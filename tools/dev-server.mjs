@@ -34,7 +34,12 @@ const server = http.createServer((req, res) => {
   }
   let file = path.join(ROOT, decodeURIComponent(url.pathname));
   if (!file.startsWith(ROOT) || PRIVATE.has(path.relative(ROOT, file).split(path.sep)[0].toLowerCase())) { res.writeHead(403).end(); return; }
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    // (a folder asked for without its slash, /dev, is sent on to /dev/, as any web server does: served as it was, the page's
+    // own links, anims.html and the like, went looking at the root and came back "Not found")
+    if (!url.pathname.endsWith('/')) { res.writeHead(301, { Location: url.pathname + '/' + url.search }).end(); return; }
+    file = path.join(file, 'index.html');
+  }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found'); return; }
     const ext = path.extname(file).toLowerCase();
