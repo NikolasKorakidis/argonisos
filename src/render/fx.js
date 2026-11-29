@@ -148,12 +148,14 @@ export function cracks(at, { r = 6, life = 7 } = {}) {
 function updateMarks(dt) {
   for (let i = live.length - 1; i >= 0; i--) { const e = live[i]; e.t += dt; if (e.t >= e.life) { e.m.visible = false; live.splice(i, 1); continue; } e.f(e.m, e.t, e); if (e.life <= 0) { e.m.visible = false; live.splice(i, 1); } }
 }
-// ---- slow motion: a moment of it as a boss lands (main.js scales the frame's time by TIME.k, eased back to 1 over real time)
-const TIME = { k: 1, hold: 0, low: 1 };
+// ---- slow motion: a moment of it as a boss lands (main.js scales the frame's time by TIME.k, eased back to 1 over real
+// time); and the fight arena's slow motion under it all, base (src/dev/arena.js: a quarter, half or full speed)
+const TIME = { k: 1, hold: 0, low: 1, base: 1 };
 export function slowMo(secs, k = 0.3) { TIME.hold = Math.max(TIME.hold, secs); TIME.low = Math.min(TIME.low, k); }
+export const setTimeBase = (k) => { TIME.base = k; };
 export function timeK(raw) {
   if (TIME.hold > 0) { TIME.hold -= raw; TIME.k += (TIME.low - TIME.k) * Math.min(1, raw * 14); } else { TIME.low = 1; TIME.k += (1 - TIME.k) * Math.min(1, raw * 5); if (TIME.k > 0.995) TIME.k = 1; }
-  return TIME.k;
+  return TIME.k * TIME.base;
 }
 export function updateFx(dt, camera) {
   updateArrival(dt); updateMarks(dt);

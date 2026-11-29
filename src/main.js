@@ -73,7 +73,10 @@ veg.onCell = (key, items, cx, cz) => {
 
 // ---- State
 // (still: for the screenshot tests, hold the wind, water and clouds at one moment so pictures can be compared)
-export const S = { time: 0.06, day: 1, timeScale: 1, debug: false, fly: false, flySpeed: 40, bed: null, still: false };
+// (arena: the fight arena, ?arena, src/dev/arena.js: only where the game is served from this computer or the local network,
+// the dev server's, never on the live site, so no player comes on it by chance; it starts afresh and never saves)
+const QUERY = new URLSearchParams(location.search), LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/.test(location.hostname);
+export const S = { time: 0.06, day: 1, timeScale: 1, debug: false, fly: false, flySpeed: 40, bed: null, still: false, arena: QUERY.has('arena') && LOCAL };
 const SPAWN = { x: 6, z: 4 };
 
 // ---- Player, pack and HUD
@@ -172,7 +175,8 @@ CONTEXT.onLost.push(() => {
 });
 CONTEXT.restored.push(() => { veg.bakeImpostors(); warmed = 0; gpuNote.classList.add('hidden'); hud.toast('The picture is back. If the game stutters, try a lower graphics preset (F3 shows the details).'); });   // (and the warm-up run again, below)
 pauseMenu(game); devMenu(game);
-if (new URLSearchParams(location.search).has('play')) game.started = true; else titleScreen(game, readiness);
+if (S.arena) { game.started = true; import('./dev/arena.js').then((m) => m.arena(game)); }   // (no title, no creator, no owl: straight into the fight)
+else if (QUERY.has('play')) game.started = true; else titleScreen(game, readiness);
 const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_FRACTION) * 15 : (21 + ((t - DAY_FRACTION) / (1 - DAY_FRACTION)) * 9) % 24; return `Day ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 
 // ---- Loop

@@ -227,10 +227,12 @@ export function installGame(g) {
   };
   g.lateUpdate = (dt) => { updateFx(dt, camera); updateLights(); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
-  g.loaded = load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
+  // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
+  g.loaded = g.S.arena ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
   // (a save that couldn't be read: load kept a copy of it beside the save and starts the page again on a new trial,
   // saving nothing meanwhile; the title screen and a toast say so, save.js)
   if (g.loaded === 'lost') { g.loaded = false; g.save = () => false; location.reload(); }
+  else if (g.S.arena) g.save = () => false;
   else {
     if (g.saveLost) setTimeout(() => hud.toast(SAVE_LOST), 3000);
     // (a save that fails, the browser's storage full, says so on the HUD, once in a while rather than every minute; a

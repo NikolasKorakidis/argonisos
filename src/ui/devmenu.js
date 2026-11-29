@@ -14,7 +14,7 @@ const DEV = { god: false, free: false, peaceful: false, valtos: false, flySpeed:
 try { Object.assign(DEV, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* defaults */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(DEV)); } catch { /* private mode */ } };
 
-const KITS = {
+export const KITS = {
   tools: [['hammer', 1], ['crudeAxe', 1], ['pickaxe', 1], ['crudeClub', 1], ['crudeBow', 1], ['crudeArrow', 100], ['crudeShield', 1], ['torch', 1], ['hoe', 1]],
   best: [['lightstoneAxe', 1], ['lightstoneSpear', 1], ['lightstoneDagger', 1], ['lightstoneSword', 1], ['peltaShield', 1], ['cretanBow', 1], ['crudeArrow', 100], ['lightstoneArrow', 100], ['crudeTowerShield', 1], ['cretanHelmet', 1], ['cretanArmor', 1], ['cretanLegs', 1], ['cretanCape', 1]],
   mats: [['wood', 50], ['stone', 50], ['rope', 50], ['leather', 50], ['resin', 50], ['feather', 50], ['lightstone', 50], ['deerHide', 50], ['foxHide', 50]],
@@ -23,7 +23,7 @@ const KITS = {
 };
 const PLACES = () => [['Start', { x: 6, z: 4 }], ['Ancient Temple', SITES.temple], ['Abandoned House', SITES.house], ['Abandoned Town', SITES.town], ['The Labyrinth', SITES.labyrinth], ["Chimera's Shrine", SITES.chimera],
   ...SITES.olives.map((s, i) => [`Olive ${i + 1}`, s]), ...SITES.caves.map((s, i) => [`Cave ${i + 1}`, s]), ['Valtos edge', { x: -330, z: 520 }]];
-const WEATHERS = [['', 'Auto'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['lightRain', 'Rain'], ['heavyRain', 'Downpour'], ['thunder', 'Storm'], ['fog', 'Fog'], ['thickFog', 'Thick fog'], ['denseFog', 'Dense fog'], ['deepFog', 'Forest fog']];
+export const WEATHERS = [['', 'Auto'], ['clear', 'Clear'], ['cloudy', 'Cloudy'], ['lightRain', 'Rain'], ['heavyRain', 'Downpour'], ['thunder', 'Storm'], ['fog', 'Fog'], ['thickFog', 'Thick fog'], ['denseFog', 'Dense fog'], ['deepFog', 'Forest fog']];
 
 export function devMenu(g) {
   const el = document.createElement('div'); el.id = 'devPanel'; el.className = 'hidden';
@@ -92,8 +92,8 @@ export function devMenu(g) {
   $('#dvMap').onclick = () => { const m = g.map; m.fctx.clearRect(0, 0, m.fog.width, m.fog.height); for (const s of m.sites()) m.know(s); toast('The whole island is on your map'); };
   $('#dvRecipes').onclick = () => { for (const r of g.crafting.list()) g.crafting.known.add(r.key); for (const id of Object.keys(ITEMS)) g.inv.seen.add(id); g.S.tier = 2; g.crafting.draw(); toast('Every recipe and tier unlocked'); };
   $('#dvClues').onclick = () => { for (const k of ['labyrinth', 'chimera']) { g.trial.st.revealed[k] = true; g.map.reveal(SITES[k]); } toast('The Labyrinth and the Chimera\'s Shrine are on your map'); };
-  $('#dvSpawn').onclick = () => { const k = $('#dvMob').value, f = 6; const c = g.creatures.spawn(k, P.pos.x + Math.sin(P.yaw) * f, P.pos.z + Math.cos(P.yaw) * f, { level: +$('#dvLvl').value }); c.yaw = P.yaw + Math.PI; toast(`Spawned a ${TYPES[k].name.toLowerCase()}`); };
-  $('#dvKill').onclick = () => { let n = 0; for (const c of g.creatures.list) if (!c.dead && c.pos.distanceTo(P.pos) < 80) { g.creatures.hurt(c, [[1e6, 'force']], null); n++; } toast(`${n} creatures struck down`); };
+  $('#dvSpawn').onclick = () => { const k = $('#dvMob').value; spawnAhead(g, k, 6, { level: +$('#dvLvl').value }); toast(`Spawned a ${TYPES[k].name.toLowerCase()}`); };
+  $('#dvKill').onclick = () => toast(`${strikeDown(g)} creatures struck down`);
   $('#dvBack').onclick = () => { close(); };
   $('#dvGuideReset').onclick = () => { g.guide.st.done = []; g.guide.set(DEV.guide); toast('Guided gameplay starts over from step 1'); };
   $('#dvOwl').onclick = () => { const o = g.owl; o.st.done = []; o.st.queue = []; o.want('intro'); toast('The Owl will tell you everything again'); };
@@ -102,14 +102,25 @@ export function devMenu(g) {
   const showTab = (t) => { tab = t; el.querySelectorAll('.dvtabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t)); el.querySelectorAll('.pane').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== t)); el.querySelector('.pbody').scrollTop = 0; };
   el.querySelector('.dvtabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
   showTab(tab);
-  function teleport(x, z) { if (g.S.fly) g.setFly(false); P.spawn(x, z); P.camYaw = Math.atan2(4, 10); P.yaw = P.camYaw + Math.PI; snapWeather(); }
-  function fightBoss(boss) {
-    const u = g.structures.uses.find((v) => v.kind === 'summon' && v.boss === boss); if (!u) return;
-    if (g.trial.boss) { toast('A boss fight is already on'); return; }
-    g.trial.st.down[boss] = false; g.trial.st.revealed[boss === 'minotaur' ? 'labyrinth' : 'chimera'] = true;
-    for (const [id, n] of boss === 'minotaur' ? [['deerHide', 5], ['olive', 10]] : [['dryadHeart', 3], ['pomegranate', 10]]) g.give(id, n);
-    close(); g.pause(false); teleport(u.at.x, u.at.z + 3); setTimeout(() => g.trial.summon(u), 600);
-  }
+  const teleport = (x, z) => teleportTo(g, x, z);
+  function fightBoss(boss) { if (g.trial.boss) { toast('A boss fight is already on'); return; } close(); g.pause(false); callBoss(g, boss); }
   function close() { el.classList.add('hidden'); document.getElementById('pause')?.classList.toggle('hidden', !g.paused); }
   g.devMenu = { open: () => { sync(); el.classList.remove('hidden'); document.getElementById('pause')?.classList.add('hidden'); }, close, DEV };
+}
+// ---- what the dev tools do, for the fight arena too (src/dev/arena.js)
+// to a place, set down on the ground there facing a little off north, the weather caught up at once
+export function teleportTo(g, x, z) { const P = g.player; if (g.S.fly) g.setFly(false); P.spawn(x, z); P.camYaw = Math.atan2(4, 10); P.yaw = P.camYaw + Math.PI; snapWeather(); }
+// a creature d metres in front of you, facing you (o: creatures.js spawn's own: level, young, aware, and the arena's age and look)
+export function spawnAhead(g, kind, d = 6, o = {}, side = 0) {
+  const P = g.player, f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) }, c = g.creatures.spawn(kind, P.pos.x + f.x * d + f.z * side, P.pos.z + f.z * d - f.x * side, o); c.yaw = P.yaw + Math.PI; return c;
+}
+// everything alive within r of you struck down at once; how many
+export function strikeDown(g, r = 80) { let n = 0; for (const c of [...g.creatures.list]) if (!c.dead && c.pos.distanceTo(g.player.pos) < r) { g.creatures.hurt(c, [[1e6, 'force']], null); n++; } return n; }
+// A boss called as at its altar: you taken there, the tribute given you and laid, its lair marked as found; the summons
+// a moment later, once the land round the altar is in. The altar (structures.js uses), or null if there's none
+export function callBoss(g, boss) {
+  const u = g.structures.uses.find((v) => v.kind === 'summon' && v.boss === boss); if (!u || g.trial.boss || g.trial.calling) return null;
+  g.trial.st.down[boss] = false; g.trial.st.revealed[boss === 'minotaur' ? 'labyrinth' : 'chimera'] = true;
+  for (const [id, n] of boss === 'minotaur' ? [['deerHide', 5], ['olive', 10]] : [['dryadHeart', 3], ['pomegranate', 10]]) g.give(id, n);
+  teleportTo(g, u.at.x, u.at.z + 3); setTimeout(() => g.trial.summon(u), 600); return u;
 }

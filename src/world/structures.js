@@ -402,14 +402,24 @@ export class Structures {
   // Break a site (live: as the boss lands, everything falling in turn; else at once, as a save loads into a broken one)
   ruin(key, { live = true } = {}) {
     const R = this.ruins?.[key]; if (!R || R.broken) return false; R.broken = true; const C = this.g.colliders; this.dropFar(R.ctx.grp);
-    for (const m of R.wholeMeshes) { m.removeFromParent(); m.geometry.dispose(); } R.wholeMeshes = [];
+    for (const m of R.wholeMeshes) { m.removeFromParent(); if (!this.keep) m.geometry.dispose(); } R.kept = this.keep ? R.wholeMeshes : null; R.wholeMeshes = [];   // (keep: the fight arena puts it up again, restore)
     C.removeGroup('ruin:' + key); C.addGroup('rubble:' + key, R.rubble.map((c) => ({ ...c, low: true, ref: { site: true } })));
     R.debrisG.visible = true; if (key === 'labyrinth' && this.lab) this.lab.broken = true;
     if (live) { R.t = 0; for (const f of R.falls) { f.g.visible = true; f.g.userData.nearShadow = true; } (this.falling ||= []).push(R); R.onBreak?.(); }
     else this.settle(R);
     SHADOW.farDirty = true; return true;
   }
-  settle(R) { this.dropFar(R.ctx.grp); for (const f of R.falls) { f.g.removeFromParent(); f.g.traverse((o) => o.geometry?.dispose()); } R.falls = []; R.fallenG.visible = true; SHADOW.farDirty = true; }
+  settle(R) { this.dropFar(R.ctx.grp); for (const f of R.falls) { f.g.removeFromParent(); if (!this.keep) f.g.traverse((o) => o.geometry?.dispose()); } R.keptFalls = this.keep ? R.falls : null; R.falls = []; R.fallenG.visible = true; SHADOW.farDirty = true; }
+  // A broken site stood up again as it was built, to be broken once more (the fight arena's, src/dev/arena.js: only a
+  // site that broke while keep was on, its parts kept rather than thrown away; not while it is still coming down)
+  restore(key) {
+    const R = this.ruins?.[key]; if (!R?.broken || !R.kept || this.falling?.includes(R)) return false; const C = this.g.colliders, grp = R.ctx.grp; this.dropFar(grp);
+    R.broken = false; R.wholeMeshes = R.kept; R.kept = null; for (const m of R.wholeMeshes) grp.add(m);
+    R.falls = R.keptFalls || []; R.keptFalls = null; for (const f of R.falls) { f.hit = false; f.g.visible = false; f.g.position.copy(f.pivot); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); grp.add(f.g); }
+    R.debrisG.visible = R.fallenG.visible = false; R.t = -1; if (key === 'labyrinth' && this.lab) this.lab.broken = false;
+    C.removeGroup('rubble:' + key); C.addGroup('ruin:' + key, R.walls.map((c) => ({ ...c, ref: { site: true } })));
+    SHADOW.farDirty = true; return true;
+  }
   // Where a boss came down (at, site-local [x, z]): the cracked floor (crackSheet, over the site's floor of radius r), the
   // flagstones round the crater heaved up on edge and broken, lumps of earth thrown up between them (glow: the Chimera's,
   // fissures lit from below)

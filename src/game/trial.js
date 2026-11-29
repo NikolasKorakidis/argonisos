@@ -63,7 +63,7 @@ const ARRIVE = { light: 1.9, drop: 2.55, land: 2.95, high: 45, roar: 1.8, done: 
 //   sweep:  the labrys across in front: reach m from his middle, arc rad either side of his heading
 //   throw:  a block of the ruin size m across
 //   tired:  spent after after big moves (charges, slams, roars, throws), for secs; after a charge into a wall, for wall
-const MOVE = {
+export const MOVE = {
   rest: [[1.1, 1.8], [0.5, 0.9]],
   roar: { r: 16, shove: 10, stun: 2, ring: 0.5, cd: [16, 21], t: 1.3 },
   charge: { paw: [1.3, 1], top: [11, 12.5], acc: 5.5, turn: [0.6, 0.12], horns: 2.2, wide: 1.6, max: 4.5, far: 48, skid: 7, pant: 1.6, dmg: [42, 46, 'pierce'], cd: [9, 12] },

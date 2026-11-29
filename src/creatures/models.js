@@ -101,12 +101,13 @@ function wear(m, look) {
   own[0].parent.add(v); for (const o of own) o.removeFromParent();
 }
 class PackBody {
-  constructor(kind, scale = 1) {
+  constructor(kind, scale = 1, look) {
     this.obj = new THREE.Group(); this.mixer = null; this.acts = {}; this.cur = null; this.mats = []; this.speedRef = PACK[kind].run; this.walkRef = PACK[kind].walk;
     packTemplate(kind).then((T) => {
       if (this.gone) return; const m = cloneSkinned(T.root); m.scale.multiplyScalar(scale);
-      // (which one goes by where it was born: the spawner has put the body there by the time its model is in)
-      if (T.looks.length) wear(m, T.looks[Math.floor(hash21(Math.round(this.obj.position.x * 10), Math.round(this.obj.position.z * 10)) * T.looks.length)]);
+      // (which one goes by where it was born: the spawner has put the body there by the time its model is in; or the one
+      // asked for, look: the fight arena's, src/dev/arena.js)
+      if (T.looks.length) wear(m, T.looks[look !== undefined ? look % T.looks.length : Math.floor(hash21(Math.round(this.obj.position.x * 10), Math.round(this.obj.position.z * 10)) * T.looks.length)]);
       m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const c = pixelate(mt.clone(), 'fur'); c.userData.shared = false; this.mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });   // (the coat in texels, on the body as it rests: render/pixel.js)
       this.obj.add(m); this.mixer = new THREE.AnimationMixer(m);
       for (const [k, clip] of Object.entries(T.clips)) this.acts[k] = this.mixer.clipAction(clip);
@@ -333,14 +334,15 @@ class KitBody {
 
 // A level-0 animal is young one time in four: picked by where it was born, as its looks are (with dice of its own),
 // unless the spawner says (young: a sow's piglets and a doe's fawn are young, the mothers and lone hogs and deer grown).
-// The body says which it is (body.young).
+// The body says which it is (body.young). (pick: the fight arena's own choice, src/dev/arena.js: age 0 young, 1 grown, 2
+// the biggest, a deer's stag, whatever the level; look, which of the pack's looks)
 const YOUNG = 0.25;
-export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1) {
+export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1, pick = {}) {
   if (kind === 'chimera' || kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
   if (kind === 'dryadling') return new RigBody('dryadling', 1 + level * 0.1);
   if (kind === 'dryad' || kind === 'giant') return new RigBody(kind);
-  const ages = AGES[kind] || AGES.rabbit, lv = clamp(level, 0, 2), small = young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
-  const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
+  const ages = AGES[kind] || AGES.rabbit, lv = pick.age ?? clamp(level, 0, 2), small = pick.age !== undefined ? pick.age === 0 : young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
+  const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1, pick.look);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
   b.young = small; return b;
 }
 export function preloadBodies() { for (const k of ['calf', 'rabbitCub']) packTemplate(k); rigTemplate('dryad'); rigTemplate('dryadling'); }
