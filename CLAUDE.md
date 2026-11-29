@@ -66,6 +66,11 @@ edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `gam
 
 ## Run and test
 - `npm run dev`: dev server on :8000 with live reload (`tools/dev-server.mjs`). `index.html?play` skips the title screen.
+- The fight arena (`?arena`, or the Arena tab on `/dev/`; local and LAN only, never on the live site): the real game with every
+  weapon and the best gear, saving off (the player's save is only read, for their look), a panel on ` or F2 (`src/dev/arena.js`:
+  spawn any creature by kind, level, age and look, fight either boss through the trial's own summoning and reset it, god
+  mode, slow motion, hit rings, a blow-by-blow readout) and notes kept with what was being fought (`arena-notes.js`), copied
+  for feedback. `structures.keep`/`restore` stand a broken arena up again there; `tests/suites/arena.mjs`.
 - `npm run check`, all without a browser: the repository guard (`tools/check-repo.mjs`: nothing under `concept/`,
   `incoming assets/` or `assets/*/pack/` and no spreadsheet at the root is tracked or staged; every tracked JSON file
   parses), lint (ESLint, mistakes only, no style rules), the stylesheet (`tools/check-css.mjs`), the tests' in-page
