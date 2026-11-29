@@ -487,9 +487,10 @@ const SFX = {
   // deeper (the air takes the highs out) and the longer it rolls (it comes from the whole length of the bolt, kilometres
   // of it). Close by the crack and burst of a strike right overhead, then a near peal; a few hundred metres off a peal;
   // far off a low roll. Each recording starts from just before its sound, so it lands when the delay says.
-  stormThunder: ({ dist = 500, pan = 0, big = 1 } = {}) => {
-    // (under a roof it comes muffled through the walls; the start is noted for the tests: THUNDER)
-    const delay = dist / 343, k = big / (1 + dist / 380) * (1 - shut * 0.4), lp = (180 + 4200 * Math.exp(-dist / 450)) * (1 - shut * 0.7), o = { pan: pan * 0.8, bus: ambBus };
+  stormThunder: ({ dist = 500, pan = 0, big = 1, lead = 0 } = {}) => {
+    // (under a roof it comes muffled through the walls; the start is noted for the tests: THUNDER; lead: how long until
+    // its return stroke, lightning.js, which the sound counts from)
+    const delay = lead + dist / 343, k = big / (1 + dist / 380) * (1 - shut * 0.4), lp = (180 + 4200 * Math.exp(-dist / 450)) * (1 - shut * 0.7), o = { pan: pan * 0.8, bus: ambBus };
     THUNDER.at = now() + delay; THUNDER.n++; THUNDER.k = k; duck(Math.min(1, k * 1.6), delay);
     let rec;
     if (dist < 260) { rec = sampleFar('thunderClap', { ...o, vol: 0.95 * k, wet: 0.3, rate: rnd(0.95, 1.05), delay, lp: Math.max(lp, 6000), from: 'onset' }); sampleFar('thunderNear', { ...o, vol: 0.6 * k, wet: 0.45, rate: rnd(0.9, 1), delay: delay + 0.35, lp: Math.max(lp, 2500), from: 'onset' }); }
