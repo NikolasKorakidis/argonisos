@@ -167,12 +167,13 @@ export class Harvest {
   dmg(item, kind) { const d = item?.dmg?.find(([, k]) => k === kind)?.[0] ?? 0; return d; }
   hitTree(c, sp, item, at, dir) {
     const { player } = this.g, id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`;
-    if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.07, dir); this.g.sound?.('clink', true); this.warn('warned', 'You need an <b>axe</b> to fell trees'); return 'clink'; }
+    if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.1, dir); this.g.sound?.('clink', true); this.warn('warned', 'You need an <b>axe</b> to fell trees'); return 'clink'; }
     const max = treeHP(sp.name, c.ref.s), hp = (this.hp.get(id) ?? max) - this.dmg(item, 'slash') * player.stats.damageK('axe');
     player.stats.train('axe', 12.5);
-    // (a sapling's blow is a light one, a great trunk's a heavy one that holds the swing; it rings lower too)
+    // (a sapling's blow is a light one, a great trunk's a heavy one; every one a solid thud that holds the swing a moment
+    // where the axe bites, a great trunk's longer; it rings lower too. The kick: render/fx.js punch's ladder)
     const size = Math.min(2, max / 70), k = clamp(0.16 + 0.1 * size, 0.18, 0.36);
-    impact(at, 'wood', k); punch(k, dir); if (size > 1.2) player.hitStop(0.04);
+    impact(at, 'wood', k); punch(clamp(0.32 + 0.12 * size, 0.35, 0.55), dir); player.hitStop(size > 1.2 ? 0.06 : 0.04);
     this.g.sound?.('chop', 1.25 - 0.15 * size);
     this.wobble(c, dir);
     if (hp > 0) { this.hp.set(id, hp); return true; }
@@ -192,7 +193,7 @@ export class Harvest {
     const f = { pivot, obj, sp, s: r.s, th: 0, w: o.w ?? 0.18, dx, dz, axis: new THREE.Vector3(dz, 0, -dx), t: 0, state: 'fall', x: c.x, y: c.y, z: c.z, ...T, chain: !!o.chain, broke: false, met: new Set() };
     f.obs = this.fallObstacles(f); this.falling.push(f); this.addStump(c.x, c.y, c.z, T.girth);
     if (o.chain) return f;
-    player.stats.train('gathering', 12.5); this.g.sound?.('creak'); punch(0.35, dir); player.hitStop(0.08);   // (the last blow goes through: a heavier kick)
+    player.stats.train('gathering', 12.5); this.g.sound?.('creak'); punch(0.6, dir); addShake(0.12); player.hitStop(0.08);   // (the last blow goes through: a heavier kick)
     return f;
   }
   // The size of a standing tree (ref: its collider's) from its model as drawn: the trunk's girth, its height, how far its
@@ -275,7 +276,7 @@ export class Harvest {
         this.g.sound?.('treeFall', { at, big: big * 0.7 }); impact(at, hit.tree ? 'leaves' : 'wood', 0.8);
         if (hit.tree) this.g.veg.shake(hit.c.ref.cx, hit.c.ref.cz, hit.c.ref.i, f.dx, f.dz, 4); else dust(at, 10, 0x9b958c, 0.4);
       }
-      const near = clamp(1 - Math.hypot(at.x - P.x, at.z - P.z) / 30, 0, 1) * Math.min(1.3, big) * (hit === GROUND ? 1 : 0.5); punch(0.6 * near, { x: f.dx, z: f.dz }); addShake(0.25 * near);
+      const near = clamp(1 - Math.hypot(at.x - P.x, at.z - P.z) / 30, 0, 1) * Math.min(1.3, big) * (hit === GROUND ? 1 : 0.5); punch(0.8 * near, { x: f.dx, z: f.dz }); addShake(0.35 * near);
     }
     if (f.w > 0.7) { f.w *= hit === GROUND ? -0.14 : -0.18; return; }
     f.w = 0; f.state = hit === GROUND ? 'down' : 'lean'; f.on = hit; f.t = 0;
@@ -289,7 +290,7 @@ export class Harvest {
     this.fell(c, SPECIES[c.ref.sp], { x: f.dx + bx / bl, z: f.dz + bz / bl }, { chain: true, w: Math.max(0.5, f.w * 0.9) });
     f.w *= 0.55;
     impact(at, 'wood', 1); impact(at, 'leaves', 1); this.g.sound?.('chop', 0.6); this.g.sound?.('creak');   // (the crack of it going)
-    const P = this.g.player.pos; punch(0.3 * clamp(1 - Math.hypot(c.x - P.x, c.z - P.z) / 30, 0, 1), { x: f.dx, z: f.dz });
+    const P = this.g.player.pos; punch(0.45 * clamp(1 - Math.hypot(c.x - P.x, c.z - P.z) / 30, 0, 1), { x: f.dx, z: f.dz });
   }
   // The collider c as it is now, or null if what it belonged to is gone (a tree felled, a log split, a wall pulled down):
   // a tree's or a log's is made again when its cell streams back in or the log moves, so they're known by what they are
@@ -313,8 +314,8 @@ export class Harvest {
   clearStumps(under) { for (const s of [...this.stumps]) if (under(s.x, s.z, s.y)) this.removeStump(s); }
   hitStump(s, item, at, dir) {
     const { player } = this.g; at.y = s.y + 0.2;
-    if (!item?.chop) { impact(at, 'dull'); punch(0.07, dir); this.g.sound?.('clink', true); this.warn('warned', 'Cut up a stump with an <b>axe</b>'); return 'clink'; }
-    impact(at, 'wood', 0.4); punch(0.22, dir); player.hitStop(0.03); this.g.sound?.('chop', 1.1); player.stats.train('axe', 6);
+    if (!item?.chop) { impact(at, 'dull'); punch(0.1, dir); this.g.sound?.('clink', true); this.warn('warned', 'Cut up a stump with an <b>axe</b>'); return 'clink'; }
+    impact(at, 'wood', 0.4); punch(0.38, dir); player.hitStop(0.04); this.g.sound?.('chop', 1.1); player.stats.train('axe', 6);
     if ((s.hp = (s.hp ?? STUMP.hits) - 1) > 0) return true;
     this.removeStump(s); dust(new THREE.Vector3(s.x, s.y + 0.2, s.z), 10, 0x6e5e46, 0.3); impact(at, 'wood', 0.8);
     this.g.give('wood', Math.max(1, Math.round((STUMP.wood[0] + Math.floor(Math.random() * (STUMP.wood[1] - STUMP.wood[0] + 1))) * player.stats.skillK('gathering')))); player.stats.train('gathering', 6);
@@ -514,14 +515,14 @@ export class Harvest {
       l.fx = 0.15; const k = clamp((l.bang - 1.5) / 6, 0.15, 1) * big, p = l.struck ? new THREE.Vector3().lerpVectors(l.P[0], l.P[1], l.struck.u) : l.at.clone(), w = l.struck?.c;
       this.g.sound?.('logThud', { at: p, k }); dust(p, 6 + Math.round(10 * k), 0xa89a78, 0.35);
       if (w?.ref?.cx !== undefined && SPECIES[w.ref.sp]?.res === 'tree') this.g.veg.shake(w.ref.cx, w.ref.cz, w.ref.i, w.x - p.x, w.z - p.z, 2 * k); else if (w?.ref?.sp !== undefined) impact(p, 'stone', 0.3 * k);
-      const P = this.g.player.pos, near = clamp(1 - Math.hypot(p.x - P.x, p.z - P.z) / 25, 0, 1) * k; if (near > 0.05) { punch(0.25 * near); addShake(0.12 * near); }
+      const P = this.g.player.pos, near = clamp(1 - Math.hypot(p.x - P.x, p.z - P.z) / 25, 0, 1) * k; if (near > 0.05) { punch(0.35 * near); addShake(0.15 * near); }
     } else if (rs > 1.5 && l.touch && (l.dustT = (l.dustT ?? 0) - dt) <= 0) { l.dustT = 0.3; dust(l.at.clone(), 3, 0xa89a78, 0.25); }
   }
   hitLog(c, item, at) {
     const log = c.ref.log, { player } = this.g;
-    if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.07); this.g.sound?.('clink', true); this.warn('warned', 'Split logs with an <b>axe</b>'); return 'clink'; }
+    if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.1); this.g.sound?.('clink', true); this.warn('warned', 'Split logs with an <b>axe</b>'); return 'clink'; }
     log.hp -= this.dmg(item, 'slash') * player.stats.damageK('axe'); player.stats.train('axe', 12.5);
-    burst(at, { color: 0xd9b07a, n: 10, speed: 3, size: 0.06 }); impact(at, 'wood', 0.3); punch(0.26); player.hitStop(0.03); this.g.sound?.('chop', 0.95);
+    burst(at, { color: 0xd9b07a, n: 10, speed: 3, size: 0.06 }); impact(at, 'wood', 0.3); punch(0.4); player.hitStop(0.04); this.g.sound?.('chop', 0.95);
     if (log.asleep) { log.kick = 0; log.y0 ??= log.mesh.position.y; }   // (the log jumps under the blow, update; one rolling has other things to do)
     if (log.hp > 0) return true;
     this.g.scene.remove(log.mesh); log.mesh.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); if (o.material !== trunkMat && o.material !== logMat) o.material.dispose(); }); log.rumble?.stop();
@@ -536,15 +537,16 @@ export class Harvest {
   hitRock(c, sp, item, at, dir) {
     const { player } = this.g, id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`;
     // (the wrong tool glances off: a dull clink, a chip or two and a spark, a little jolt)
-    if (item?.tool !== 'mine') { impact(at, 'dull'); punch(0.08, dir); this.g.sound?.('clink'); this.warn('warnedR', 'You need a <b>pickaxe</b> to break rock'); return 'clink'; }
+    if (item?.tool !== 'mine') { impact(at, 'dull'); punch(0.11, dir); this.g.sound?.('clink'); this.warn('warnedR', 'You need a <b>pickaxe</b> to break rock'); return 'clink'; }
     const max = rockHP(sp.name, c.ref.s), hp = (this.hp.get(id) ?? max) - this.dmg(item, 'pierce') * 2.5 * player.stats.skillK('gathering');
-    // (rock doesn't give: the hardest kick of all the gathering, and the swing held a few frames where the pick bites)
-    const big = sp.name === 'boulder' || c.ref.s > 1.6; impact(at, 'stone', big ? 0.7 : 0.5); punch(big ? 0.48 : 0.42, dir); player.hitStop(0.06); this.g.sound?.('mine', big ? 0.9 : 1.05);
+    // (rock doesn't give: the hardest kick of all the everyday blows, jarring, with a shudder after it, and the swing held a
+    // few frames where the pick bites: Valheim's pickaxe on stone)
+    const big = sp.name === 'boulder' || c.ref.s > 1.6; impact(at, 'stone', big ? 0.7 : 0.5); punch(big ? 0.85 : 0.75, dir); addShake(big ? 0.14 : 0.1); player.hitStop(0.08); this.g.sound?.('mine', big ? 0.9 : 1.05);
     if (Math.random() < 0.5) this.g.give('stone', 1);
     if (hp > 0) { this.hp.set(id, hp); return true; }
     this.hp.delete(id);
     this.g.veg.remove(c.ref.cx, c.ref.cz, c.ref.i); this.g.colliders.removeOne(c);
-    dust(new THREE.Vector3(c.x, c.y + 0.5, c.z), 24, 0x9b958c, 0.55); burst(new THREE.Vector3(c.x, c.y + 0.6, c.z), { color: 0x8f887e, n: 22, speed: 4, size: 0.14 }); spark(at, 5); punch(0.55, dir); addShake(0.12);
+    dust(new THREE.Vector3(c.x, c.y + 0.5, c.z), 24, 0x9b958c, 0.55); burst(new THREE.Vector3(c.x, c.y + 0.6, c.z), { color: 0x8f887e, n: 22, speed: 4, size: 0.14 }); spark(at, 5); punch(0.95, dir); addShake(0.3);
     const w = biomeWeights(c.x, c.z), k = player.stats.skillK('gathering');
     this.g.give('stone', Math.round((2 + c.ref.s * 2) * k));
     if (w.y > 0.5 && (sp.name === 'boulder' || hash2(c.x, c.z) < 0.35)) this.g.give('lightstone', Math.round((1 + c.ref.s) * k));
@@ -580,19 +582,19 @@ export class Harvest {
     const at = new THREE.Vector3(b.x - dir.x * b.r * 0.6, b.y + clamp(h * 0.55, 0.25, 1.1), b.z - dir.z * b.r * 0.6);
     if (!item?.chop) {
       if (w.leafy) { veg.shake(b.cx, b.cz, b.i, dir.x, dir.z, 2); impact(at, 'leaves', 0.1); this.g.sound?.('rustle', 0.6); } else { impact(at, 'dull'); this.g.sound?.('clink', true); }
-      punch(0.06, dir); this.warn('warnedB', `You need an <b>axe</b> to cut ${w.leafy ? 'bushes' : 'it'} for wood`); return 'clink';
+      punch(0.08, dir); this.warn('warnedB', `You need an <b>axe</b> to cut ${w.leafy ? 'bushes' : 'it'} for wood`); return 'clink';
     }
     const hits = w.hits ?? (h < BUSH_H[0] ? 2 : h < BUSH_H[1] ? 3 : 4), left = (this.hp.get(id) ?? hits) - 1;
     player.stats.train('axe', 6);
     if (w.leafy) { veg.shake(b.cx, b.cz, b.i, dir.x, dir.z, 5); impact(at, 'leaves', 0.5); this.g.sound?.('rustle'); }   // (the whole bush thrashes: vegetation.js shake)
     else { impact(at, 'wood', 0.4); this.g.sound?.('chop', 1.1); player.hitStop(0.03); }
-    punch(w.leafy ? 0.12 : 0.22, dir);
+    punch(w.leafy ? 0.18 : 0.35, dir);
     if (left > 0) { this.hp.set(id, left); return true; }
     this.hp.delete(id); veg.remove(b.cx, b.cz, b.i);
     for (const c of [...this.g.colliders.near(b.x, b.z, 1)]) if (c.ref?.i === b.i && c.ref.cx === b.cx && c.ref.cz === b.cz) this.g.colliders.removeOne(c);   // (a stump's or log's)
     const mid = new THREE.Vector3(b.x, b.y + clamp(h * 0.4, 0.2, 0.8), b.z);
     if (w.leafy) { impact(mid, 'leaves', 1); impact(mid.setY(mid.y + h * 0.3), 'leaves', 0.8); } else { impact(mid, 'wood', 0.8); dust(mid, 6, 0x6e5e46, 0.3); }
-    punch(w.leafy ? 0.16 : 0.26, dir);
+    punch(w.leafy ? 0.22 : 0.4, dir);
     const k = player.stats.skillK('gathering'), wood = Array.isArray(w.wood) ? w.wood[0] + Math.floor(Math.random() * (w.wood[1] - w.wood[0] + 1)) : w.wood ?? hits - 1;
     if (this.bare.delete(id)) veg.setBare(b.cx, b.cz, b.i, false);   // (a tomato bush cut down while bare: nothing left to grow back)
     this.g.give('wood', Math.max(1, Math.round(wood * k)));

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { scene } from './core.js';
 import { loadPack, bake } from '../assets.js';
 import { pixelate } from './pixel.js';
+import { spawn } from './emit.js';
+import { askLight } from './lights.js';
 
 const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips and the dust in texels, render/pixel.js)
 const make = (mt = mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mt, N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; };
@@ -25,49 +27,59 @@ export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, l
   }
 }
 export function dust(pos, n = 14, color = 0xb8a684, size = 0.35) { burst(pos, { color, n, speed: 1.6, size, life: 1.4, grav: -0.6, up: 0.7, spread: 1.6 }); }
-// ---- The camera's shake (tester, 14 Nov: "like Valheim"). Two kinds, both turning the camera a little after it has been
-// placed (player.js), so nothing carries over into the next frame's follow and the view never drifts or wobbles:
+// ---- The camera's shake (tester, 14 Nov: "like Valheim"; the player, 29 Nov: "a lot more shaking", Patch 29). Two kinds,
+// both moving the camera a little after it has been placed (player.js), so nothing carries over into the next frame's
+// follow and the view never drifts or wobbles:
 // - punch(k, dir): an impact, a blow landing or taken. A quick kick that peaks within PUNCH_T0 and is gone by about a
-//   quarter of a second, nodding the view along the blow (dir, across the ground) with a short rattle over it. k from 0 to 1:
-//   about 0.1 for a twig, 0.3 for an axe in a trunk, 0.45 for a pickaxe on rock, 0.6 for a tree crashing down beside you.
+//   quarter of a second, nodding the view along the blow (dir, across the ground) and jolting the camera that way, with a
+//   short rattle over it. k from 0 to 1 for the everyday ones, more for a giant's (to 1.5). The ladder (combat.js,
+//   harvest.js): a twig 0.15; your weapon in a beast 0.3 to 0.6 by its heft and the damage; an axe in a trunk 0.35 to
+//   0.55; a beast's blow taken 0.45 to 0.9 by how much it hurt (a guard that held it 0.3 to 0.45, a parry 0.65); a pickaxe
+//   on rock 0.75 to 0.85, the hardest of them (Valheim's pick on stone); a tree crashing down beside you 0.6, a boss's
+//   blow 1 and over.
 // - addShake(k): a rumble that dies away over a second or so (a boss's slam, thunder, the storm wall's buffeting).
-// SHAKE.k is the setting (On 1, Reduced 0.4, Off 0: settings.js); every shake goes through it.
-// GAIN: every shake a tenth stronger (a Greek reviewer, 23 Nov: "camera shake 10% stronger"), whatever asked for it, and
-// CAP the most the view may turn on any axis however many come at once (radians: 4.5°, more than a boss's landing at its
-// peak, so only a pile of them meets it), so a slam, a roar and a blow landing together never throw the view about.
+// SHAKE.k is the setting (On 1, Reduced 0.35, Off 0: settings.js); every shake goes through it. CAP is the most the view
+// may turn on any axis however many come at once (radians: 11°), CAP_P the furthest the camera may be jolted (m), so a
+// slam, a roar and a blow landing together never throw the view about. The shake runs on real time (timeK's raw), so it
+// plays out whole through a hit-stop or a boss's slow motion.
 export const SHAKE = { k: 1 };
-export const shake = { k: 0, kicks: [], n: 0, last: 0 };   // (n, last: how many punches so far and the last one's strength, for the tests)
-const PUNCH_T0 = 0.035, PUNCH_END = 0.28, PUNCH_A = 0.045, RUMBLE_A = 0.02, GAIN = 1.1, CAP = 0.08;   // (seconds; radians at full strength: 2.6° and 1.1°, before GAIN)
+export const shake = { k: 0, kicks: [], n: 0, last: 0, log: [], turn: 0, peak: 0, jolt: 0 };   // (n, last, log: how many punches so far, the last one's strength and the last few's; turn, jolt: this frame's; peak: the largest turn since the tests last set it to 0)
+const PUNCH_T0 = 0.03, PUNCH_END = 0.3, PUNCH_A = 0.1, PUNCH_P = 0.09, RUMBLE_A = 0.03, RUMBLE_P = 0.04, CAP = 0.19, CAP_P = 0.2;   // (seconds; radians at full strength: 5.7° and 1.7°; metres)
 export function addShake(k) { shake.k = Math.min(1, shake.k + k); }
 // a rumble held at k for as long as it's asked for each frame (the ground shaking as a boss comes)
 export function rumble(k) { shake.k = Math.max(shake.k, Math.min(1, k)); }
 export function punch(k, dir) {
-  k = Math.min(1, k); if (!(k > 0)) return; shake.n++; shake.last = k;
+  k = Math.min(1.5, k); if (!(k > 0)) return; shake.n++; shake.last = k; shake.log.push(k); if (shake.log.length > 8) shake.log.shift();
   if (shake.kicks.length > 6) shake.kicks.shift();
   const l = dir ? Math.hypot(dir.x, dir.z) : 0;
   shake.kicks.push({ k, t: 0, dx: l ? dir.x / l : 0, dz: l ? dir.z / l : 0, side: Math.random() < 0.5 ? -1 : 1, ph: Math.random() * 6.283 });
 }
-const _f = new THREE.Vector3();
+const _f = new THREE.Vector3(), _j = new THREE.Vector3();
 function applyShake(dt, camera) {
-  let pitch = 0, yaw = 0, roll = 0;
+  let pitch = 0, yaw = 0, roll = 0; _j.set(0, 0, 0);
   if (shake.kicks.length) camera.getWorldDirection(_f);
   const fx = _f.x, fz = _f.z, fl = Math.hypot(fx, fz) || 1;
   for (let i = shake.kicks.length - 1; i >= 0; i--) {
     const q = shake.kicks[i]; q.t += dt; if (q.t > PUNCH_END) { shake.kicks.splice(i, 1); continue; }
-    const u = q.t / PUNCH_T0, env = u * Math.exp(1 - u), rattle = Math.sin(q.t * 70 + q.ph) * Math.exp(-q.t * 22), A = q.k * PUNCH_A;
-    // (a blow going away from the camera nods the view down, one across it turns it a touch; always a little roll)
-    const along = q.dx || q.dz ? (q.dx * fx + q.dz * fz) / fl : 1, across = q.dx || q.dz ? (q.dx * -fz + q.dz * fx) / fl : 0;
-    pitch -= A * (0.55 * along * env + 0.3 * rattle); yaw -= A * (0.45 * across * env + 0.15 * q.side * rattle); roll += A * q.side * (0.35 * env + 0.25 * rattle);
+    const u = q.t / PUNCH_T0, env = u * Math.exp(1 - u), rattle = Math.sin(q.t * 65 + q.ph) * Math.exp(-q.t * 18), A = q.k * PUNCH_A, J = q.k * PUNCH_P;
+    // (a blow going away from the camera nods the view down, one coming at it throws it up, one across it turns it; always
+    // a little roll; and the camera itself jolted the way the blow goes, bouncing on the rattle)
+    const aim = q.dx || q.dz, along = aim ? (q.dx * fx + q.dz * fz) / fl : 1, across = aim ? (q.dx * -fz + q.dz * fx) / fl : 0;
+    pitch -= A * (0.6 * along * env + 0.35 * rattle); yaw -= A * (0.5 * across * env + 0.2 * q.side * rattle); roll += A * q.side * (0.3 * env + 0.25 * rattle);
+    _j.x += J * (aim ? q.dx : fx / fl) * env * 0.7; _j.z += J * (aim ? q.dz : fz / fl) * env * 0.7; _j.y -= J * (0.3 * env + 0.4 * rattle);
   }
   if (shake.k > 0.001) {
-    const t = performance.now() / 1000, a = shake.k * shake.k * RUMBLE_A;
+    const t = performance.now() / 1000, k2 = shake.k * shake.k, a = k2 * RUMBLE_A, p = k2 * RUMBLE_P;
     pitch += a * (Math.sin(t * 37) * 0.6 + Math.sin(t * 61 + 1.3) * 0.4); yaw += a * (Math.sin(t * 43 + 2.1) * 0.6 + Math.sin(t * 71 + 0.4) * 0.4); roll += a * 0.5 * Math.sin(t * 29 + 4);
+    _j.x += p * Math.sin(t * 53 + 0.7); _j.y += p * Math.sin(t * 47 + 2.6); _j.z += p * Math.sin(t * 59 + 5.1);
     shake.k = Math.max(0, shake.k - dt * 2.5);
   }
-  const k = SHAKE.k * GAIN, cap = (a) => Math.max(-CAP, Math.min(CAP, a * k)); shake.turn = 0; if (!k || !(pitch || yaw || roll)) return;
-  shake.turn = Math.max(Math.abs(cap(yaw)), Math.abs(cap(pitch)), Math.abs(cap(roll)));   // (the largest turn this frame, for the tests)
+  const k = SHAKE.k, cap = (a) => Math.max(-CAP, Math.min(CAP, a * k)); shake.turn = shake.jolt = 0; if (!k || !(pitch || yaw || roll)) return;
+  shake.turn = Math.max(Math.abs(cap(yaw)), Math.abs(cap(pitch)), Math.abs(cap(roll))); shake.peak = Math.max(shake.peak, shake.turn);   // (the largest turn this frame, for the tests)
+  const jl = _j.length() * k; if (jl > 1e-5) { camera.position.addScaledVector(_j, Math.min(k, CAP_P / (jl / k))); shake.jolt = Math.min(jl, CAP_P); }
   camera.rotateY(cap(yaw)); camera.rotateX(cap(pitch)); camera.rotateZ(cap(roll));
 }
+export const shakeStep = applyShake;   // (for the tests: a shake stepped by hand, on a camera of their own)
 // What a blow throws up, by what it struck: wood chips and pale splinters off a trunk or log, stone chips, dust and a
 // spark off rock, leaves and twigs off a bush, a puff and a few sparks off a creature's hide. k: how hard (0 to 1)
 export function impact(at, kind, k = 0.5) {
@@ -80,6 +92,32 @@ export function impact(at, kind, k = 0.5) {
 }
 // a few hot, quick sparks (they fly fast, fall and burn out within a third of a second)
 export function spark(at, n = 3) { burst(at, { color: 0xffc070, n, speed: 4.5, size: 0.045, grav: 9, life: 0.3, up: 2, glow: true }); }
+// ---- The guard meeting a blow (combat.js hitPlayer, Patch 29). A parry rings out: a white-hot flash where the blow
+// met the guard, a spray of sparks flung back the way it came, a ring of light and the place lit for a moment (the
+// fire's light pool, lights.js), all of it in the GPU pool (emit.js) and the glints, so nothing new to compile. A plain
+// block is duller: a few dull sparks, splinters or grit, no flash. away: the way the blow is thrown back (from the guard
+// towards whoever struck); wood: a wooden guard (a shield, a club) rather than metal. FLASH.soft: the calm-flashes
+// setting (settings.js), which takes the flash and the light down to under half.
+export const FLASH = { soft: false };
+const lit = [];   // { at, t, life, k }: lights asked for each frame while they last
+export function parryFx(at, away, { wood = false } = {}) {
+  const s = FLASH.soft ? 0.45 : 1, ax = away?.x ?? 0, az = away?.z ?? 0, al = Math.hypot(ax, az) || 1, dx = ax / al, dz = az / al;
+  spawn(at, _v0.set(0, 0, 0), { life: 0.14, size: 0.8, col: 0xfff0d0, k: 4 * s, cover: 0, soft: 1, grow: 0.8, fade: 0.01 });   // (the flash: a soft disc of light, swelling and gone)
+  spawn(at, _v0.set(0, 0, 0), { life: 0.08, size: 0.3, col: 0xffffff, k: 10 * s, cover: 0, soft: 1, fade: 0.01 });   // (its white-hot heart)
+  for (let i = 0; i < 34; i++) {   // (the sparks, sprayed out of the guard back towards the one that struck, falling and burning out)
+    const a = (Math.random() - 0.5) * 2.6, sp = 5 + Math.random() * 9, ca = Math.cos(a), sa = Math.sin(a);
+    spawn(at, _v0.set((dx * ca - dz * sa) * sp, (Math.random() * 1.4 - 0.2) * sp * 0.6, (dz * ca + dx * sa) * sp), { life: 0.25 + Math.random() * 0.4, size: 0.05 + Math.random() * 0.05, col: wood ? 0xffc070 : 0xffe0a0, k: 6, cover: 0, grav: 14, drag: 1.6, heat: 0.7 });
+  }
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; spawn(at, _v0.set(dz * Math.cos(a) * 7, Math.sin(a) * 7, -dx * Math.cos(a) * 7), { life: 0.12, size: 0.12, col: 0xfff4dc, k: 6 * s, cover: 0, drag: 6, fade: 0.01 }); }   // (a ring of light bursting out round it, square to the blow)
+  spark(at, 10); if (wood) burst(at, { color: 0xc8a070, n: 6, speed: 3, size: 0.05 });
+  lit.push({ at: at.clone(), t: 0, life: 0.18, k: 26 * s });
+}
+export function blockFx(at, away, { wood = false } = {}) {
+  burst(at, wood ? { color: 0x9a7a52, n: 8, speed: 2.4, size: 0.06 } : { color: 0x8c8478, n: 6, speed: 2.2, size: 0.045 }); dust(at, 3, wood ? 0x8a7458 : 0x8c867c, 0.16); spark(at, wood ? 1 : 3);
+  void away;
+}
+const _v0 = new THREE.Vector3();
+function updateLit(dt) { for (let i = lit.length - 1; i >= 0; i--) { const L = lit[i]; L.t += dt; if (L.t >= L.life) { lit.splice(i, 1); continue; } askLight(L.at, L.k * (1 - L.t / L.life) ** 2, 10, 0xffe8c0, 1.6, false); } }
 // ---- A boss's arrival (trial.js): a pillar of light rising where it will come down, then the blast as it lands, a white
 // flash and a shockwave racing out along the ground, the dust it raises following it out. One of each, made at load and kept
 // in the scene unseen (so their shaders are compiled with the rest: main.js warmUp), moved and faded here.
@@ -150,15 +188,23 @@ function updateMarks(dt) {
 }
 // ---- slow motion: a moment of it as a boss lands (main.js scales the frame's time by TIME.k, eased back to 1 over real
 // time); and the fight arena's slow motion under it all, base (src/dev/arena.js: a quarter, half or full speed)
-const TIME = { k: 1, hold: 0, low: 1, base: 1 };
+// The hit-stop (Valheim's freeze frame, Patch 29): a solid blow landing holds the whole world still for a few frames,
+// the weapon in the hide and the beast mid-flinch, then lets go at once: hitStop(secs) of real time at STOP_K of its
+// pace (a blow 0.05 s, a heavy one or a kill 0.08, a parry 0.14). Unlike slowMo it starts and ends in a frame. The
+// sounds, the camera's shake and the mouse go on through it.
+const TIME = { k: 1, hold: 0, low: 1, base: 1, stop: 0, raw: 0, log: [] }, STOP_K = 0.04;
 export function slowMo(secs, k = 0.3) { TIME.hold = Math.max(TIME.hold, secs); TIME.low = Math.min(TIME.low, k); }
+export function hitStop(secs) { TIME.stop = Math.max(TIME.stop, Math.min(0.25, secs)); TIME.stops = (TIME.stops || 0) + 1; TIME.lastStop = secs; TIME.log.push(secs); if (TIME.log.length > 8) TIME.log.shift(); }
 export const setTimeBase = (k) => { TIME.base = k; };
+export const timeState = () => ({ stop: TIME.stop, stops: TIME.stops || 0, last: TIME.lastStop || 0, log: TIME.log });   // (for the tests: the last few asked for in log)
 export function timeK(raw) {
+  TIME.raw = raw;
   if (TIME.hold > 0) { TIME.hold -= raw; TIME.k += (TIME.low - TIME.k) * Math.min(1, raw * 14); } else { TIME.low = 1; TIME.k += (1 - TIME.k) * Math.min(1, raw * 5); if (TIME.k > 0.995) TIME.k = 1; }
+  if (TIME.stop > 0) { const held = Math.min(raw, TIME.stop); TIME.stop -= raw; return TIME.k * TIME.base * (STOP_K + (1 - STOP_K) * (1 - held / Math.max(raw, 1e-6))); }   // (a stop ending partway through a frame lets the rest of it run)
   return TIME.k * TIME.base;
 }
 export function updateFx(dt, camera) {
-  updateArrival(dt); updateMarks(dt);
+  updateArrival(dt); updateMarks(dt); updateLit(TIME.raw || dt);
   const n = [0, 0, 0];
   for (let i = P.length - 1; i >= 0; i--) {
     const b = P[i]; b.t += dt; if (b.t >= b.life) { P.splice(i, 1); continue; }
@@ -169,5 +215,5 @@ export function updateFx(dt, camera) {
   }
   // (only the bits alive are sent to the card, and nothing when there are none: the buffers hold room for 600 each)
   for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }
-  applyShake(dt, camera);
+  applyShake(TIME.raw || dt, camera);
 }

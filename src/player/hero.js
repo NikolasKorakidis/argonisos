@@ -303,6 +303,8 @@ export function strikeOf(kind, n = 0) {
 }
 // A hit this hard (or this share of the hero's health) staggers rather than flinches; a fall this fast (m/s) lands hard
 const HIT_LARGE = { dmg: 15, share: 0.2 }, HARD_LANDING = 11.5;
+// The guard's kick (parried): how long (s), how far back at the most (radians), and each bone's share of it
+const KICK = { t: 0.34, lean: 0.3, bones: [['mixamorigSpine1', 0.35], ['mixamorigSpine2', 0.5], ['mixamorigLeftArm', 1], ['mixamorigRightArm', 0.7], ['mixamorigLeftForeArm', 0.4]] };
 // The base layer's cycles, kept in step: [clip, which way it goes (from the way the hero faces)]
 const CYCLES = [['walk', 0], ['run', 0], ['sprint', 0], ['walkBack', Math.PI], ['runBack', Math.PI], ['walkLeft', Math.PI / 2], ['jogLeft', Math.PI / 2], ['walkRight', -Math.PI / 2], ['jogRight', -Math.PI / 2],
   ['crouchWalk', 0], ['crouchBack', Math.PI], ['crouchLeft', Math.PI / 2], ['crouchRight', -Math.PI / 2]];
@@ -671,6 +673,8 @@ export class Hero {
   }
   // The game's own: a flinch or (a hard enough blow) a stagger back, a death (held on the ground until revive), a hard
   // landing. Each returns false when its clips aren't in yet (the caller does as before)
+  // the guard kicked back by a blow it met (combat.js: k 1 a parry, less a plain block)
+  parried(k = 1) { this.kickT = KICK.t; this.kickK = k; }
   hurt(dmg, maxHealth = 100) {
     const big = dmg >= Math.min(HIT_LARGE.dmg, maxHealth * HIT_LARGE.share), C = want(big ? 'hitLarge' : 'hitSmall'); if (!C.ready || this.death) return false;
     this.action(big ? 'hitLarge' : 'hitSmall', { layer: true, blend: 0.06, fade: 0.3, rate: big ? 1.15 : 1.3, root: big && this.upperK < 0.5 ? 'move' : undefined, lock: big ? 0.35 : undefined, quiet: true });
@@ -761,6 +765,10 @@ export class Hero {
       const S = st.strike || strikeOf(st.swingKind === 'punch' ? 'punch' : 'tool'), p = 1 - st.swing, k = S.time;
       this.overlay(S.C, (S.from + p * (S.to - S.from)) / S.C.dur, Math.min(1, p * k / 0.07, st.swing * k / 0.15 + 0.1), this.upperK);
     }
+    // the guard thrown back as a blow meets it (parried: a parry's whole kick, a plain block's smaller one), the chest
+    // rocked back and the arms knocked up, then brought to bear again (KICK)
+    if (this.kickT > 0) { this.kickT = Math.max(0, this.kickT - dt); const u = 1 - this.kickT / KICK.t, a = -KICK.lean * this.kickK * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - u) ** 1.6, ax = _sv.set(1, 0, 0).applyQuaternion(this.root.quaternion);
+      for (const [n, k] of KICK.bones) if (B[n]) turnWorld(B[n], _sq.setFromAxisAngle(ax, a * k)); }
     // standing idle a while (nothing in hand but a tool, no bow, no guard, not in the creator: calm): a look around
     const idle = lib && speed < 0.05 && st.onGround && !st.swimming && !st.swing && !st.bow && !st.equip && !st.blocking && !st.sneaking && !st.guard && !this.calm && !this.actions.length;
     this.stillT = idle ? this.stillT + dt : 0;

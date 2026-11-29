@@ -133,16 +133,18 @@ export function arena(g) {
   // ---- what each blow did: the creatures' hurt and the blows that land on you, wrapped to be read (nothing changed)
   const hurt0 = C.hurt.bind(C);
   C.hurt = (c, list, from, opts = {}) => {
-    const dead = c.dead, n = hurt0(c, list, from, opts); if (dead) return n;
+    const dead = c.dead, reeling = c.staggerT > 0, n = hurt0(c, list, from, opts); if (dead) return n;   // (reeling: struck while staggered by a parry, for double)
     const mine = from === P.pos || !!opts.ranged; if (!mine) { if (n > 0 && from) log(`Lightning → ${c.T.name}: <strong>${n.toFixed(1)}</strong>`, 'out'); return n; }
     const k = opts.k ?? 1, parts = list.map(([v, kind]) => `${Math.round(v * k)} ${kind}${c.T.weak?.includes(kind) ? ' ×1.5' : c.T.resist?.includes(kind) ? ' ×0.5' : ''}`).join(' + ');
     c._t0 ??= R.clock; c._blows = (c._blows || 0) + 1; R.last = c; R.hits.push({ t: R.clock, n });
-    log(`${opts.ranged ? 'Arrow' : g.held()?.name ?? 'Fist'} → ${c.T.name}: <strong>${n.toFixed(1)}</strong> (${parts})${c.dead ? ' · killed' : ''}`, 'out');
+    log(`${opts.ranged ? 'Arrow' : g.held()?.name ?? 'Fist'} → ${c.T.name}: <strong>${n.toFixed(1)}</strong> (${parts}${reeling ? ', staggered ×2' : ''})${c.dead ? ' · killed' : ''}`, 'out');
     if (c.dead) R.kill = { name: c.T.name + (c.level ? ' ' + '★'.repeat(c.level) : ''), secs: R.clock - c._t0, blows: c._blows };
     return n;
   };
   const hit0 = g.combat.hitPlayer.bind(g.combat);
-  g.combat.hitPlayer = (c, d, o) => { const r = hit0(c, d, o); log(`${c.T?.name ?? 'Zeus\'s bolt'}${c.move ? ` (${c.move.k})` : o?.from && c.T?.name ? ' (thrown)' : ''} → you: ${typeof r === 'number' ? `<strong>${r.toFixed(1)}</strong> ${d[2]}${A.god ? ' (god mode)' : ''}` : r}`, 'in'); return r; };
+  // (a blow met on the guard: parried, and whether it staggered, or blocked, and what got through)
+  g.combat.hitPlayer = (c, d, o) => { const g0 = g.combat.lastGuard, r = hit0(c, d, o), gd = g.combat.lastGuard !== g0 ? g.combat.lastGuard : null, how = gd ? (gd.parry ? `parried${c.staggerT > 0 ? ', staggered' : ''}` : 'blocked') : '';
+    log(`${c.T?.name ?? 'Zeus\'s bolt'}${c.move ? ` (${c.move.k})` : o?.from && c.T?.name ? ' (thrown)' : ''} → you: ${typeof r === 'number' ? `<strong>${r.toFixed(1)}</strong> ${d[2]}${how ? ` (${how})` : ''}${A.god ? ' (god mode)' : ''}` : how || r}`, 'in'); return r; };
   const dmg0 = P.stats.damage.bind(P.stats); P.stats.damage = (n) => { if (!A.god) dmg0(n); };
   function log(html, cls) { R.log.unshift({ html, cls, t: R.clock }); R.log.length = Math.min(R.log.length, 8); }
   // (frozen: nothing comes of the boss's storm or its waves of help either)

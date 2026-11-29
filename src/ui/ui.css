@@ -116,6 +116,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .toast { padding:7px 16px; border-radius:var(--r); font-size:15px; color:var(--ink); background:var(--papyrus), linear-gradient(180deg,rgba(244,232,200,.97),rgba(226,206,158,.97));
          box-shadow:0 0 0 1px rgba(31,22,16,.7), 0 6px 16px rgba(0,0,0,.35); border-left:4px solid var(--clay2); animation:toast 3.4s forwards; }
 .toast b { color:var(--red); }
+.toast.small { padding:3px 11px; font-size:12px; opacity:.92; }
 @keyframes toast { 0%{opacity:0;transform:translateY(-8px)} 10%{opacity:1;transform:none} 80%{opacity:1} 100%{opacity:0} }
 #pickups { position:absolute; left:16px; bottom:172px; display:flex; flex-direction:column-reverse; gap:4px; }
 .pick { display:flex; align-items:center; gap:8px; padding:3px 12px 3px 4px; border-radius:16px; background:rgba(31,22,16,.7); font-size:14px; animation:pick 3s forwards; }
@@ -214,6 +215,8 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .plate span { width:70px; height:5px; border-radius:2px; background:rgba(20,10,6,.75); box-shadow:0 0 0 1px rgba(0,0,0,.6); overflow:hidden; }
 .plate span u { display:block; height:100%; background:linear-gradient(180deg,#e05a48,#9a2a1e); transition:width .15s; }
 .dmgn { position:absolute; transform:translate(-50%,-50%); font:700 18px 'Alegreya Sans',sans-serif; color:#ffe7b0; text-shadow:0 2px 3px #000, 0 0 2px #000; animation:dmgn .9s ease-out forwards; }
+.dmgn.x2 { font-size:25px; color:#ffcf4a; text-shadow:0 2px 3px #000, 0 0 6px rgba(255,170,40,.8); }
+.dmgn.x2 i { font-style:normal; font-size:15px; margin-left:3px; color:#fff2c0; }
 @keyframes dmgn { 0%{opacity:0; transform:translate(-50%,-30%) scale(.7)} 15%{opacity:1; transform:translate(-50%,-80%) scale(1.15)} 100%{opacity:0; transform:translate(-50%,-260%)} }
 
 /* boss bar and power */

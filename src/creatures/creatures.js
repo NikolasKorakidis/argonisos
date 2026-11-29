@@ -31,6 +31,9 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 // how long before a blow lands the attacker stops turning after you (a heavy one a little sooner): long enough to see it
 // coming and step out of the way
 const COMMIT = 0.3;
+// A blow parried (combat.js hitPlayer), Valheim's way: the one that struck is thrown back push metres and reels for secs,
+// open, unable to strike, and every blow it takes meanwhile does k times the damage (heavy: a giant, thrown back less)
+export const STAGGER = { secs: 1.8, push: 0.8, heavyPush: 0.4, k: 2 };
 // flee: how far an animal notices you and bolts, in metres (a deer from 18 m, as in Valheim, so that the bow and
 // sneaking are how you get one: senseK). drops: [item, min, max, chance]. fearFire: keeps out of the firelight (a lit fire within 7 m, or your lit torch);
 // fury: once you hurt it, or its family, it fights through fire until the fight is over (c.angered); torchShy: your torch
@@ -150,14 +153,15 @@ export class Creatures {
     total *= opts.k ?? 1;
     if (c.tired > 0) total *= c.T.tiredK ?? 1.5;   // (a boss spent and heaving for breath takes blows harder: trial.js)
     if (!c.aware && opts.backstab) { total *= opts.backstab; this.g.hud.toast('<b>Sneak attack!</b>'); }
-    if (c.T.block && c.state === 'chase' && Math.random() < 0.25 && !opts.ranged) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    const reeling = c.staggerT > 0; if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
+    if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
     c.hp -= total; c.flash = 1; c.aware = true;
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
-    if (!c.boss) c.hitT = 0.25; else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
+    if (!c.boss) c.hitT = Math.max(c.hitT, 0.25); else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
     const at = c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
     burst(at, { color: c.T.blood ?? 0x8a1a10, n: 8 + Math.min(12, total), speed: 2.6, size: 0.06 });
-    this.g.hud.damageNumber?.(at, total);
+    this.g.hud.damageNumber?.(at, total, { stagger: reeling });
     if (opts.knock && from && Math.random() < opts.knock && !c.T.heavy) { const d = c.pos.clone().sub(from).setY(0).normalize(); c.pos.addScaledVector(d, 0.8); }
     if (c.T.passive) { c.state = 'flee'; c.t = rr(5, 8); }
     else if (c.state !== 'attack') { c.state = 'chase'; c.retreat = false; }
@@ -197,10 +201,10 @@ export class Creatures {
       if (c.dead) { c.deadT += dt; c.body.animate('dead', 0, dt); c.flash = Math.max(0, c.flash - dt * 3); c.body.flash(c.flash, c.glow || 0); if (c.boss ? c.ashen || c.deadT > 15 : c.deadT > (T.heavy ? 3 : 2)) this.vanish(c); continue; }
       // (the fight arena's peaceful AI, src/dev/arena.js: all that lives stands where it is, flinching at a blow, until it's
       // let go; a boss coming down out of the sky still lands)
-      if (this.hold && !(c.boss && (c.fall !== undefined || c.intro > 0))) { c.hitT -= dt; c.speed = 0; c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow); c.body.animate(c.hitT > 0 ? 'hit' : 'idle', 0, dt); continue; }
+      if (this.hold && !(c.boss && (c.fall !== undefined || c.intro > 0))) { c.hitT -= dt; c.staggerT = (c.staggerT || 0) - dt; c.speed = 0; c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow); c.body.animate(c.staggerT > 0 ? 'stagger' : c.hitT > 0 ? 'hit' : 'idle', 0, dt); continue; }
       const d = c.pos.distanceTo(pp);
       if (d > 140 && !c.boss) { this.remove(c); continue; }
-      c.t -= dt; c.atkCd -= dt; c.rangedCd -= dt; c.hitT -= dt; if (c.poise) c.poise = Math.max(0, c.poise - dt * c.max * 0.03); c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow);
+      c.t -= dt; c.atkCd -= dt; c.rangedCd -= dt; c.hitT -= dt; if (c.staggerT > 0) c.staggerT -= dt; if (c.poise) c.poise = Math.max(0, c.poise - dt * c.max * 0.03); c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow);
       // decide
       if (P.dead && c.state === 'chase') { c.state = 'idle'; c.aware = false; }   // (a fight over, it is caught unawares again: a sneak attack works on it)
       if (P.dead || calm(c)) c.angered = c.torchSeen = false;   // (the fight is over: it calmed down or lost you)
@@ -284,6 +288,7 @@ export class Creatures {
         if (Math.random() < dt * 10 * (1 - k * 0.6)) { const a = Math.random() * 6.283, p = c.pos.clone(); p.x += Math.cos(a) * 0.4; p.z += Math.sin(a) * 0.4; p.y = this.groundAt(p.x, p.z, p.y) + 0.1; burst(p, { color: 0x5e4c3a, n: 3, speed: 2, size: 0.09, up: 3.5 }); if (Math.random() < 0.4) dust(p, 2, 0x7a6a56, 0.3); } }
       // a boss move in progress steers: its own speed and heading (snapped for a leap), how fast it may turn and gather or
       // shed speed, or a leap through the air
+      if (c.staggerT > 0) { want = 0; face = c.yaw; }   // (reeling: it neither comes on nor turns after you)
       const ctl = c.ctl; if (ctl) { want = ctl.want; if (ctl.face !== undefined) face = ctl.face; if (ctl.snap) c.yaw = face; if (ctl.want === 0 && !c.boss) c.speed *= 0.8; }
       // (a boss that found itself stuck walks off the way that's open for a moment: unstick)
       else if (c.free?.t > 0) { c.free.t -= dt; face = c.free.dir; want = Math.max(want, T.speed[1] * 0.55); }
@@ -319,7 +324,7 @@ export class Creatures {
       // four-footed creatures lie along the slope they stand on: nose up a hill, down it going down
       if (QUAD.has(c.type)) { const e = T.r * 1.3 + 0.3, fx = Math.sin(c.yaw) * e, fz = Math.cos(c.yaw) * e, rise = this.groundAt(c.pos.x + fx, c.pos.z + fz, c.pos.y) - this.groundAt(c.pos.x - fx, c.pos.z - fz, c.pos.y);
         c.pitch = (c.pitch || 0) + (-Math.atan2(rise, 2 * e) * (ctl?.air !== undefined ? 0 : 1) - (c.pitch || 0)) * Math.min(1, dt * 8); c.body.obj.rotation.x = c.pitch; }
-      c.body.animate(special && special !== 'run' ? special : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
+      c.body.animate(special && special !== 'run' ? special : c.staggerT > 0 ? 'stagger' : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
       c.body.feet?.(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, ctl?.air === undefined && c.hitT <= 0);
       if (c.boss && ctl?.air === undefined) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
     }
@@ -420,11 +425,26 @@ export class Creatures {
   // A blow (or a throw: kind) taken up: its timing from the body's clip (models.js cue), or a quick one while the body
   // isn't in yet. atkE counts up from the start; the blow lands at hitAt, the move is over at atkT, and the next can't
   // start until it is.
+  // Every blow is told before it comes (Patch 29, Valheim's way): the creature's cry as it gathers itself (a hog's
+  // snorting grunt, a dryad's creak and hiss, a skeleton's rattle, a giant's grunt: sound.js windup), the wind-up held at
+  // its height a moment (models.js BLOWS tense), then the whoosh of it coming in just before it lands.
   strike(c, kind = 'attack') {
     const T = c.T, q = c.body.cue?.(kind) || { hit: T.heavy ? 0.65 : 0.3, dur: T.heavy ? 1.1 : 0.55 };
     c.state = kind; c.atkE = 0; c.hitAt = q.hit; c.atkT = q.dur; c.hitDone = false; c.blowAt = null;
-    if (kind === 'attack') { c.atkCd = q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('swing', { at: c.pos, delay: q.hit * 0.75, heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));   // (its blow whooshing in just before it lands)
+    if (kind === 'attack') { c.atkCd = q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
     return q;
+  }
+  // A blow parried (combat.js): the one that struck thrown back from where you stand (from), its blow broken off, reeling
+  // for STAGGER.secs (models.js: its stagger, over its body's own weight), unable to strike or turn after you, and taking
+  // double damage meanwhile (hurt). Never a boss. Returns whether it staggered.
+  stagger(c, from, secs = STAGGER.secs) {
+    if (!c || c.dead || c.boss) return false;
+    c.staggerT = secs; c.hitT = Math.max(c.hitT || 0, secs); c.atkCd = Math.max(c.atkCd || 0, secs + 0.4); c.rangedCd = Math.max(c.rangedCd || 0, secs + 1);
+    if (c.state === 'attack' || c.state === 'throw') { c.state = 'chase'; c.hitDone = true; }
+    const dx = c.pos.x - from.x, dz = c.pos.z - from.z, l = Math.hypot(dx, dz) || 1, push = c.T?.heavy ? STAGGER.heavyPush : STAGGER.push;
+    c.shove = { x: (dx / l) * push, z: (dz / l) * push, t: 0.3, d: 0.3 };
+    this.g.sound?.('stagger', { at: c.pos.clone?.() ?? c.pos, type: c.type, young: c.young });
+    return true;
   }
   // how loud something a creature does is where you stand (full within 6 m, gone by 40)
   near(c) { return Math.max(0, Math.min(1, 1 - (c.pos.distanceTo(this.g.player.pos) - 6) / 34)); }

@@ -286,6 +286,13 @@ const VOICE = {
   skeleton: { cry: ['enemyAlert', [0.82, 0.88], 0.45], mat: 'bone', rattle: true },
   deer: { mat: 'flesh' }, fox: { mat: 'flesh' }, rabbit: { mat: 'flesh', small: true }, minotaur: { mat: 'flesh', big: true }, chimera: { mat: 'flesh', big: true },
 };
+// What each creature's wind-up sounds like (SFX.windup): a recording [key, rate, loudness] cut to dur s, a hiss (its
+// pitch), a snort, a rattle of bones
+const TELL = {
+  hog: { rec: ['growl', [1.75, 1.95], 0.55], dur: 0.4, snort: true }, giant: { rec: ['giantCall', [0.5, 0.56], 0.7], dur: 0.6 },
+  dryad: { rec: ['leafRustle', [0.75, 0.85], 0.55], dur: 0.45, hiss: 2600 }, dryadling: { rec: ['leafRustle', [1, 1.15], 0.45], dur: 0.35, hiss: 3400 },
+  skeleton: { dur: 0.4, hiss: 2000, rattle: true },
+};
 // a weapon's swing, by how heavy it is: the whoosh's pace and loudness (fists and daggers quick and light, maces slow)
 const SWING = { unarmed: [1.35, 0.22], dagger: [1.25, 0.3], spear: [1.05, 0.34], sword: [1.05, 0.34], axe: [0.92, 0.38], mace: [0.78, 0.42], club: [0.8, 0.4], tool: [0.95, 0.32], bow: [1.1, 0.2] };
 let alertAt = -99;
@@ -350,8 +357,29 @@ const SFX = {
     if (!voice && AUDIO.has('hurtMale')) { noise(0.16, { type: 'lowpass', freq: 520, vol: 0.3, brown: true, wet: 0.1 }); return; }
     noise(0.22, { freq: 480, q: 1.5, vol: 0.3 }); tone(210, 0.2, { type: 'sawtooth', vol: 0.06, slide: -90 }); },
   death: ({ voice = true } = {}) => { if (voice && play('deathMale', { vol: 0.6, wet: 0.2, rate: [0.97, 1.02] })) return; tone(90, 0.8, { type: 'triangle', vol: 0.1, slide: -40, wet: 0.4 }); },
-  block: () => { if (play('blockHit', { vol: 0.6, wet: 0.15 })) return; tone(380, 0.18, { type: 'square', vol: 0.07, slide: -120, wet: 0.25 }); noise(0.12, { freq: 1100, q: 2, vol: 0.22 }); },
-  parry: () => { if (play('parryHit', { vol: 0.62, wet: 0.35 })) return; tone(1250, 0.6, { type: 'triangle', vol: 0.14, slide: -300, wet: 0.5 }); tone(1870, 0.5, { type: 'sine', vol: 0.06, wet: 0.5 }); noise(0.12, { freq: 3200, q: 4, vol: 0.2 }); },
+  // A blow met on the guard (Patch 29: a parry must sound nothing like a block). A plain block is a dull knock, the
+  // recording slowed and darkened, a thud of the body under it; a parry rings: the team's parry recording bright, a ring
+  // of metal over it (a wooden guard's lower and shorter, a crack of wood with it), and a thump felt through the arm.
+  // wood: a guard of wood or wicker (combat.js guardWood)
+  block: ({ wood } = {}) => { note('block'); const ok = play('blockHit', { vol: 0.62, wet: 0.12, rate: wood ? [0.68, 0.76] : [0.8, 0.88], lp: wood ? 1800 : 2600, gap: 0.08 });
+    if (!ok) { tone(300, 0.16, { type: 'square', vol: 0.06, slide: -120, wet: 0.2 }); noise(0.12, { freq: 900, q: 2, vol: 0.2 }); }
+    noise(0.18, { type: 'lowpass', freq: 380, vol: 0.45, brown: true, wet: 0.08 }); sub(0.25, { f0: 70, f1: 40, k: 0.22, attack: 0.004, rumble: 0.1 }); },
+  parry: ({ wood } = {}) => { note('parry'); if (!play('parryHit', { vol: 0.78, wet: 0.3, rate: wood ? [0.84, 0.92] : [1, 1.08], gap: 0.08 })) noise(0.12, { freq: 3200, q: 4, vol: 0.22 });
+    if (wood) { play('hitTree', { vol: 0.5, rate: [1.25, 1.4], wet: 0.15, dur: 0.35, gap: 0 }); tone(820, 0.3, { type: 'triangle', vol: 0.07, slide: -160, wet: 0.4 }); }
+    else { tone(1250, 0.7, { type: 'triangle', vol: 0.12, slide: -260, wet: 0.5 }); tone(1873, 0.55, { type: 'sine', vol: 0.06, wet: 0.5 }); tone(2790, 0.35, { type: 'sine', vol: 0.035, wet: 0.5 }); noise(0.05, { freq: 5200, q: 3, vol: 0.18 }); }
+    sub(0.3, { f0: 90, f1: 45, k: 0.35, attack: 0.003, rumble: 0.15 }); },
+  // A creature gathering itself for a blow (creatures.js strike: as its wind-up starts), so a parry can be timed by ear
+  // as well as by eye (Valheim's grunts and hisses): its TELL, from the recordings at its own pitch, cut short, and a breath
+  // of synthesis under it. The young higher and softer.
+  windup: ({ at, type, young } = {}) => { const s = place(at, 5, 45); if (s.k < 0.01) return; note('windup', s.k); const T = TELL[type]; if (!T) return; const up = young ? 1.25 : 1, v = young ? 0.6 : 1;
+    if (T.rec) play(T.rec[0], { vol: T.rec[2] * v, at, near: 5, far: 45, rate: [T.rec[1][0] * up, T.rec[1][1] * up], dur: T.dur, from: 'onset', wet: 0.15, gap: 0.3 });
+    if (T.hiss) noise(T.dur, { type: 'bandpass', freq: T.hiss * up, q: 1.2, vol: 0.16 * s.k * v, attack: T.dur * 0.6, slide: T.hiss * 0.4, wet: 0.15, pan: s.pan });
+    if (T.snort) noise(0.22, { type: 'bandpass', freq: 520 * up, q: 0.9, vol: 0.35 * s.k * v, attack: 0.02, slide: -240, brown: true, wet: 0.1, pan: s.pan });
+    if (T.rattle) SFX.boneRattle({ at, k: 0.7 }); },
+  // ...and reeling from a parry: a pained cry, higher and shorter than its alarm
+  stagger: ({ at, type, young } = {}) => { const s = place(at, 5, 45); if (s.k < 0.01) return; note('stagger', s.k); const V = VOICE[type]?.cry, up = young ? 1.25 : 1;
+    if (V) play(V[0], { vol: V[2] * 0.9, at, near: 5, far: 45, rate: [V[1][0] * 1.2 * up, V[1][1] * 1.2 * up], dur: 0.55, wet: 0.15, gap: 0.2 });
+    if (VOICE[type]?.rattle) SFX.boneRattle({ at, k: 1 }); },
   // the guard broken by a blow too heavy for it: the parry's ring cracked and low, a jolt under it
   guardBreak: () => { note('guardBreak'); if (!play('parryHit', { vol: 0.48, wet: 0.3, rate: [0.66, 0.74], gap: 0 })) noise(0.2, { freq: 900, q: 1.5, vol: 0.25 }); play('blockHit', { vol: 0.45, rate: [0.8, 0.9], gap: 0 }); sub(0.5, { f0: 70, f1: 36, k: 0.45, attack: 0.004, rumble: 0.3 }); },
   pick: () => { if (play('pickupItem', { vol: 0.42, wet: 0.03, rate: [0.94, 1.08], gap: 0.12, from: rnd(0, 0.02) })) return; SFX.ui(); },

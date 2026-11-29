@@ -20,6 +20,8 @@ const H = `const until = async (f, ms) => { const t0 = performance.now(); while 
 
 // How each blow's moment is found in its clip: which bone strikes, and by what (stop: where it stops dead after its
 // fastest; fwd: furthest forward; low: lowest; peak: fastest, a throw letting go). [kind, level, move, clip, bone, by]
+// The least wind-up each blow has (s from the move's start to the blow, Patch 29): long enough to read and parry by
+const WIND = { hog: 0.75, dryadling: 0.75, dryad: 0.85, skeleton: 0.8, giant: 1.3 };
 const MEASURE = [
   ['hog', 1, 'attack', 'Attack', 'mouth_1', 'stop'],
   ['dryad', 0, 'attack', 'attack', 'mixamorigRightHand', 'stop'], ['dryad', 0, 'throw', 'throw', 'mixamorigRightHand', 'peak'],
@@ -52,21 +54,24 @@ export default {
 
     // ---- every attacker's damage when its clip strikes
     await t.eval(`AG.S.peaceful = true; P.stats.damage = () => {}; const real = g.combat.hitPlayer.bind(g.combat); window._real = real;
-      g.combat.hitPlayer = (c, dmg, o) => { const mv = c.body.move; window._rec = { c, e: c.atkE ?? c.move?.e, hitAt: c.hitAt ?? c.move?.hit, off: mv ? (mv.a.time - mv.hit) / mv.rate : NaN, clip: mv?.name, from: o?.from }; return real(c, dmg, o); }; return true;`);
+      g.combat.hitPlayer = (c, dmg, o) => { const mv = c.body?.move; window._rec = { c, e: c.atkE ?? c.move?.e, hitAt: c.hitAt ?? c.move?.hit, off: mv ? (mv.a.time - mv.hit) / mv.rate : NaN, clip: mv?.name, from: o?.from, tense: mv?.tense ? [mv.t0, mv.t1] : null }; return real(c, dmg, o); }; return true;`);
     const kinds = ['hog', 'dryadling', 'dryad', 'giant', 'skeleton', 'minotaur', 'chimera'];
     for (const k of kinds) {
       const r = await t.eval(`${H} clear(); const T = (await import('/src/creatures/creatures.js')).TYPES['${k}'], c = place('${k}', T.reach + T.r * 0.5 - 0.3); if (!(await ready(c))) return 'body never came in';
-        const res = [];
+        const res = []; AG.AUDIO.calls = [];
         for (let n = 0; n < 3; n++) {
           window._rec = null; c.atkCd = 0; c.state = 'chase'; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z);
           if (!(await until(() => window._rec, 15000))) return 'no blow landed (state ' + c.state + ', ' + c.pos.distanceTo(P.pos).toFixed(1) + ' m)';
           res.push(window._rec); c.atkCd = 99; await until(() => c.state !== 'attack', 5000); c.pos.copy(P.pos).addScaledVector(new V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), -(T.reach + T.r * 0.5 - 0.3));
         }
-        return res.map((q) => ({ clip: q.clip, e: +q.e.toFixed(3), hitAt: +q.hitAt.toFixed(3), off: +q.off.toFixed(3) }));`);
+        const told = AG.AUDIO.calls.filter((q) => q.k === 'windup').length; return res.map((q) => ({ clip: q.clip, e: +q.e.toFixed(3), hitAt: +q.hitAt.toFixed(3), off: +q.off.toFixed(3), held: q.tense && +q.tense[1].toFixed(3), told }));`);
       if (typeof r === 'string') { t.check(`${k}: blows land`, false, r); continue; }
       t.metric(`${k} blows`, r);
       t.check(`${k}: each blow lands within 0.1 s of its clip's impact`, r.every((q) => Math.abs(q.off) <= 0.1), JSON.stringify(r));
       t.check(`${k}: …after a wind-up, not as the attack starts`, r.every((q) => q.e >= 0.4), JSON.stringify(r));
+      // (Patch 29: a wind-up long enough to read and time a parry by, its pose held a moment at its height and the blow
+      // coming after the hold; and a cry as it starts)
+      if (WIND[k]) t.check(`${k}: …no sooner than ${WIND[k]} s into the wind-up, its height held a moment first, and told by a cry as it starts`, r.every((q) => q.e >= WIND[k] && q.held && q.e >= q.held + 0.15 && q.told >= 3), JSON.stringify(r));
     }
 
     // ---- stepping aside from a committed swing makes it miss
@@ -75,6 +80,62 @@ export default {
         window._rec = null; c.atkCd = 0; if (!(await until(() => c.state === 'attack', 3000))) return 'did not attack';
         await until(() => c.atkE >= c.hitAt - 0.22, 3000); const s = new V(Math.cos(c.yaw), 0, -Math.sin(c.yaw)); P.pos.addScaledVector(s, 2.4);
         await until(() => c.hitDone, 3000); const r = c.blowAt; c.atkCd = 99; P.spawn(P.pos.x, P.pos.z); return (r && !r.hit && !window._rec) || 'hit anyway: ' + JSON.stringify(r);`);
+    }
+
+    // ---- Parrying, Valheim's way (Patch 29, the player: "after I parry nothing really happens"). The guard raised within
+    // the quarter second before the blow lands (the hog's lunge, the arm coming down) is a parry: a flash and a ring, the
+    // world held a moment, the view punched, and the one that struck thrown back reeling in its stagger for 1.8 s, its blow
+    // broken off; struck meanwhile it takes double. Raised long before, the guard only blocks: no stagger, a dull knock, a
+    // step back, single damage after. A giant only staggers when the guard held most of its blow (features.mjs).
+    const PARRY = `${H} const { input } = await import('/src/input.js'), { ITEMS } = await import('/src/game/items.js'), fx = await import('/src/render/fx.js');
+      const kit = (...ids) => { for (const s of inv.slots) if (s?.worn) delete s.worn; for (const id of ids) { if (!inv.count(id)) g.give(id, 1); g.equip(inv.slots.findIndex((s) => s?.id === id && !s.worn)); } P.equip = null; };
+      const due = (c, item) => item.dmg.reduce((a, [v, kd]) => a + v * (c.T.weak?.includes(kd) ? 1.5 : 1) * (c.T.resist?.includes?.(kd) ? 0.5 : 1), 0) * P.stats.damageK(item.skill) * g.combat.blessK();
+      const front = (c) => { P.yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); c.pos.set(P.pos.x + Math.sin(P.yaw) * (1.1 + c.T.r), c.pos.y, P.pos.z + Math.cos(P.yaw) * (1.1 + c.T.r)); };
+      const counter = (c) => { front(c); c.hp = c.max = 900; c.aware = true; if (!(c.staggerT > 0)) c.state = 'idle'; const h0 = c.hp;   // (not chasing, so a dryad's or a skeleton's own guard takes none of it)
+        g.combat.strike(ITEMS.lightstoneSword); return { got: +(h0 - c.hp).toFixed(2), one: +due(c, ITEMS.lightstoneSword).toFixed(2) }; };
+      // (the guard raised lead seconds before the blow is due, held until it has landed)
+      const meet = async (c, lead) => { input.rmb = false; await frames(4); P.stats.stamina = P.stats.maxStamina; c.atkCd = 0; c.state = 'chase'; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); if (!(await until(() => c.state === 'attack', 4000))) return null;
+        AG.AUDIO.calls = []; await until(() => c.atkE >= c.hitAt - lead, 4000); input.rmb = true; fx.shake.log.length = 0; fx.timeState().log.length = 0; const hv0 = P.hv.length(); await until(() => c.hitDone, 4000); await frames(1);
+        const o = { lead, staggered: c.staggerT > 0, state: c.state, kicks: [...fx.shake.log], stops: [...fx.timeState().log], sounds: AG.AUDIO.calls.map((q) => q.k).filter((k) => k === 'parry' || k === 'block'), shoved: +(P.hv.length() - hv0).toFixed(2), toast: [...document.querySelectorAll('#toasts .toast')].at(-1)?.className };
+        await frames(12); o.anim = c.body.cur === 'Idle_HitReact1' || c.body.one?.st === 'stagger' || c.body.once === 'stagger'; input.rmb = false; c.atkCd = 99; return o; };`;
+    const parries = {};
+    for (const k of ['hog', 'dryadling', 'dryad', 'skeleton']) {
+      parries[k] = await t.eval(`${PARRY} clear(); kit('lightstoneSword', 'peltaShield'); P.stats.god = true; const T = (await import('/src/creatures/creatures.js')).TYPES['${k}'], c = place('${k}', T.reach + T.r * 0.5 - 0.3); if (!(await ready(c))) return 'body never came in'; await frames(20);
+        const p = await meet(c, 0.12); if (!p) return 'no attack'; p.counter = counter(c); p.stillReeling = c.staggerT > 0;
+        await until(() => !(c.staggerT > 0), 4000); await frames(10); c.pos.copy(P.pos).addScaledVector(new V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), T.reach + T.r * 0.5 - 0.3);
+        const b = await meet(c, c.hitAt - 0.05); if (!b) return 'no second attack'; b.counter = counter(c); P.stats.god = false; return { parry: p, block: b };`);
+    }
+    t.metric('a parry and a block (lead s, staggered, kick, hit-stop s, the next blow against one plain blow)', parries);
+    for (const [k, r] of Object.entries(parries)) {
+      if (typeof r === 'string') { t.check(`${k}: parried`, false, r); continue; }
+      const p = r.parry, b = r.block;
+      t.check(`${k}: the guard raised 0.12 s before the blow parries: it's thrown back reeling in its stagger, its blow broken off, with a ring, a punch (0.65, before any of the blow that got through) and a 0.14 s hit-stop`, p.staggered && p.anim && p.state === 'chase' && p.sounds.includes('parry') && p.kicks[0] >= 0.65 && p.stops.includes(0.14) && /small/.test(p.toast || ''), JSON.stringify(p));
+      t.check(`${k}: …and the next blow, while it reels, does double`, p.stillReeling && Math.abs(p.counter.got - 2 * p.counter.one) < 0.6, JSON.stringify(p.counter));
+      t.check(`${k}: raised long before the blow, the guard only blocks: no stagger, a dull knock, a smaller kick, a step back, and single damage after`, !b.staggered && b.sounds.includes('block') && !b.sounds.includes('parry') && b.kicks[0] < p.kicks[0] && !b.stops.includes(0.14) && b.shoved > 0.5 && Math.abs(b.counter.got - b.counter.one) < 0.6, JSON.stringify(b));
+    }
+
+    // ---- The camera's shake (Patch 29, the player: "a lot more shaking"): the ladder of kicks (render/fx.js punch) from
+    // the game's own blows: an axe in a trunk under a pickaxe on rock, your sword in a hog under a hog's blow taken, a block
+    // under a parry; a boss's blow over them all. Off keeps the view still, Reduced turns it well down.
+    const ladder = await t.eval(`${PARRY} const { SPECIES } = await import('/src/world/flora.js'), S = await import('/src/ui/settings.js'); clear(); kit('lightstoneSword', 'peltaShield'); input.rmb = false; await frames(4); const k = {};
+      const c = place('hog', 1.6); await ready(c); front(c); c.hp = c.max = 900; g.combat.strike(ITEMS.lightstoneSword); k.blow = fx.shake.last; k.blowStop = fx.timeState().last;
+      g.combat.hitPlayer({ ...c, boss: false }, [12, 12, 'pierce']); k.taken = fx.shake.last; g.combat.hitPlayer({ ...c, boss: true, T: { ...c.T, heavy: false } }, [30, 30, 'blunt']); k.boss = fx.shake.last;
+      let tree = null, rock = null; for (const q of g.colliders.near(P.pos.x, P.pos.z, 150)) { const sp = q.ref?.sp !== undefined && q.ref.cx !== undefined ? SPECIES[q.ref.sp] : null; if (!sp) continue; if (!tree && sp.res === 'tree' && sp.name !== 'titan') tree = [q, sp]; if (!rock && sp.res === 'rock') rock = [q, sp]; }
+      if (!tree || !rock) return 'no tree or rock near: ' + !!tree + ' ' + !!rock; const at = (q) => new V(q.x, q.y + 1, q.z), dir = { x: 1, z: 0 };
+      g.harvest.hitTree(tree[0], tree[1], ITEMS.crudeAxe, at(tree[0]), dir); k.tree = fx.shake.last; g.harvest.hitRock(rock[0], rock[1], ITEMS.pickaxe, at(rock[0]), dir); k.rock = fx.shake.last;
+      // (the view's largest turn and the camera's jolt for a pickaxe's kick straight ahead, at each setting: the shake stepped
+      // by hand on a camera of the test's own, 5 ms at a time, its random side and rattle held the same each time)
+      const peak = (v) => { S.setShake(v); fx.shake.kicks.length = 0; fx.shake.k = 0; const cam = new AG.THREE.PerspectiveCamera(), rnd = Math.random; Math.random = () => 0.3; fx.punch(0.75, { x: 0, z: -1 }); Math.random = rnd; let turn = 0, jolt = 0;
+        for (let i = 0; i < 80; i++) { cam.position.set(0, 0, 0); cam.quaternion.identity(); fx.shakeStep(0.005, cam); turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(cam.quaternion.w)))); jolt = Math.max(jolt, cam.position.length()); }
+        return { turn: +turn.toFixed(4), jolt: +jolt.toFixed(3), left: fx.shake.kicks.length }; };
+      k.on = peak('on'); k.reduced = peak('reduced'); k.off = peak('off'); S.setShake('on'); for (const q of [...g.creatures.list]) g.creatures.remove(q); return k;`);
+    if (typeof ladder === 'string') t.check('the shake ladder', false, ladder);
+    else {
+      t.metric('camera kicks (punch k) and a pickaxe\'s turn (rad) and jolt (m) by setting', ladder);
+      const blockK = parries.hog?.block?.kicks?.[0], parryK = parries.hog?.parry?.kicks?.[0];
+      t.check('the shake ladder: an axe in a trunk < a pickaxe on rock; your blow on a hog < a hog\'s blow taken < a boss\'s; a block < a parry', ladder.tree >= 0.35 && ladder.tree < ladder.rock && ladder.rock >= 0.75 && ladder.blow >= 0.3 && ladder.blow < ladder.taken && ladder.taken < ladder.boss && (!blockK || blockK < parryK), JSON.stringify({ ...ladder, blockK, parryK }));
+      t.check('…a blow landing holds the world a few frames (hit-stop 0.05 s)', Math.abs(ladder.blowStop - 0.05) < 1e-6, String(ladder.blowStop));
+      t.check('…a pickaxe\'s kick turns the view more than 2.5° (before Patch 29, 0.7°) and jolts the camera, and is over within 0.4 s; Reduced about a third of it; Off not at all', ladder.on.turn > 0.045 && ladder.on.jolt > 0.04 && !ladder.on.left && ladder.reduced.turn > 0 && ladder.reduced.turn < ladder.on.turn * 0.4 && ladder.off.turn === 0 && ladder.off.jolt === 0, JSON.stringify(ladder));
     }
 
     // ---- the bosses' moves keep time with their clips
