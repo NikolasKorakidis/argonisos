@@ -148,12 +148,14 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
   };
   GRASS.mesh = carpet(false); GRASS.far = carpet(true);
   const T = NEAR_TILE;
-  // Flowers use the same wrap-around carpet, placed by the flower-density channel of the heightmap
-  const flowerCarpet = (geo, count, colors, size) => {
-    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' };
+  // Flowers use the same wrap-around carpet, placed by the flower-density channel of the heightmap: only in the flower
+  // patches (terrain-worker.js grassTex), each patch thick with its own kind, its second kind among it at two thirds of
+  // that and the others a quarter (kind: this carpet's place in the order the patches' kinds are packed by)
+  const flowerCarpet = (geo, count, colors, size, kind) => {
+    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' };   // (the kind a uniform of each, so the five share one program)
     fm.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, grassU, PIXEL_U);
-      sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight; attribute vec3 aPet; varying vec3 vPet, vFlP;\n` + sh.vertexShader.replace('#include <begin_vertex>', `
+      Object.assign(sh.uniforms, grassU, PIXEL_U); sh.uniforms.uKind = { value: kind };
+      sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uKind; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight; attribute vec3 aPet; varying vec3 vPet, vFlP;\n` + sh.vertexShader.replace('#include <begin_vertex>', `
         vPet = aPet; vFlP = position + fract(instanceMatrix[3].xyz * 0.1371) * 17.0;   // (the flower's own frame, each its own pattern)
         vec3 ip = instanceMatrix[3].xyz;
         vec2 wp = ip.xz + uTile * floor((uCenter - ip.xz) / uTile + 0.5);
@@ -161,7 +163,9 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         float rnd = fract(sin(dot(ip.xz, vec2(39.3, 11.7))) * 43758.5453);
         float fade = 1.0 - smoothstep(0.6, 1.0, length(wp - uCenter) / (uTile * 0.5));
         ${COVERED}
-        float gg = max(hm.g, 0.0), on = step(rnd, hm.a) * step(0.5, gg - floor(gg * 0.5) * 2.0) * step(gg, 1.99) * fade;   // (the amount, unpacked; none in tall grass)
+        vec4 hk = texture2D(uHeight, (floor((wp - uOrigin) / uSize * ${TEX_N}.0) + 0.5) / ${TEX_N}.0);   // (the flowers' amount and kinds from the texel's middle: blended with the next texel's, the kinds packed above it would be wrong)
+        float fc = floor(hk.a * 0.5), fa = floor(fc / 5.0 + 0.01), fb = fc - fa * 5.0, fw = abs(fa - uKind) < 0.5 ? 1.0 : abs(fb - uKind) < 0.5 ? 0.65 : 0.25;
+        float gg = max(hm.g, 0.0), on = step(rnd, (hk.a - fc * 2.0) * fw) * step(0.5, gg - floor(gg * 0.5) * 2.0) * step(gg, 1.99) * fade;   // (the amount, unpacked; none in tall grass)
         vec3 p = position * on * ${size.toFixed(2)} * (0.8 + rnd * 0.5);
         float bend = max(position.y, 0.0) * 0.12;
         p.x += sin(uWind * 1.9 + wp.x * 0.35 + wp.y * 0.22) * bend;
@@ -215,15 +219,15 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
     for (const sgn of [-1, 1]) { const l = new THREE.PlaneGeometry(0.05, 0.14).translate(0, 0.07, 0); l.rotateZ(sgn * 0.9); l.translate(0, stemH * 0.35, 0); P.push([l, 0x4c7a30]); }
     return merge(P);
   };
-  const mk = (geo, n, col, size) => { const f = flowerCarpet(geo, n, [col], size); f.material.vertexColors = true; f.material.side = THREE.DoubleSide; return f; };
-  mk(flower(10, 0.09, 0.035, 0.35, 0xffffff, 0xe8b830, 0.42), Math.round(3200 * AREA), 0xffffff, 1);        // daisies
-  mk(flower(5, 0.08, 0.06, 0.55, 0xffd23a, 0xc98a1a, 0.36), Math.round(2400 * AREA), 0xffffff, 1);          // buttercups
-  mk(flower(4, 0.12, 0.11, 0.95, 0xd8322a, 0x201810, 0.5), Math.round(2200 * AREA), 0xffffff, 1.05);       // poppies (cupped)
-  mk(flower(8, 0.08, 0.04, 0.4, 0x4f74e0, 0x2a2a60, 0.44), Math.round(1600 * AREA), 0xffffff, 1);          // cornflowers
+  const mk = (geo, n, col, size, kind) => { const f = flowerCarpet(geo, n, [col], size, kind); f.material.vertexColors = true; f.material.side = THREE.DoubleSide; return f; };
+  mk(flower(10, 0.09, 0.035, 0.35, 0xffffff, 0xe8b830, 0.42), Math.round(3200 * AREA), 0xffffff, 1, 0);        // daisies
+  mk(flower(5, 0.08, 0.06, 0.55, 0xffd23a, 0xc98a1a, 0.36), Math.round(2400 * AREA), 0xffffff, 1, 1);          // buttercups
+  mk(flower(4, 0.12, 0.11, 0.95, 0xd8322a, 0x201810, 0.5), Math.round(2200 * AREA), 0xffffff, 1.05, 2);       // poppies (cupped)
+  mk(flower(8, 0.08, 0.04, 0.4, 0x4f74e0, 0x2a2a60, 0.44), Math.round(1600 * AREA), 0xffffff, 1, 3);          // cornflowers
   // Lavender spikes
   const spikeParts = [[new THREE.CylinderGeometry(0.012, 0.012, 0.55, 3).translate(0, 0.27, 0), 0x3f6a2a]];
   for (let i = 0; i < 6; i++) spikeParts.push([new THREE.OctahedronGeometry(0.045 - i * 0.004, 0).translate(0, 0.42 + i * 0.07, 0), 0xffffff]);
-  const f2 = flowerCarpet(merge(spikeParts), Math.round(2600 * AREA), [0x7a5fd0, 0x5b4fc4, 0x9a6ad8], 1.1);
+  const f2 = flowerCarpet(merge(spikeParts), Math.round(2600 * AREA), [0x7a5fd0, 0x5b4fc4, 0x9a6ad8], 1.1, 4);
   f2.material.vertexColors = true;
 }
 // The meadow's clumps: in Pedias the near carpet's blades give way to the pack's clumps (a dozen crossed cards cut out
@@ -366,7 +370,7 @@ function stamp(c, R = [0, 0, c.N - 1, c.N - 1]) {
       if (s.r !== undefined) d = Math.hypot(dx, dz) - s.r;
       else { const u = Math.abs(dx * cs - dz * sn) - s.hw, v = Math.abs(dx * sn + dz * cs) - s.hd; d = Math.max(u, v); }
       const f = Math.min(1, Math.max(0, (d - 0.1) / 0.5)), o = (j * N + i) * 4 + 1;   // none at all inside, fading back in just outside the edge
-      const tl = Math.max(0, Math.floor(data[o] / 2) * 2); data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] *= f;   // grass and flowers both (keeping the tallness packed in with the grass)
+      const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
     }
   }
   // under and around buildings the blades stand on the reshaped ground (the same rule as the terrain shader)

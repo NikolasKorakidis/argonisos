@@ -2,7 +2,7 @@
 // the world never stutters. Also bakes the world height texture used by the water shader.
 import { heightAt, biomeWeights, groundColor, fbm, isRock, meadowPath, routeAt, CAVE, CAVES } from './gen.js';
 import { caveRock } from './cave.js';
-import { layoutCell, CELL, shadeAround, bakeShade, solidsAround, SPECIES, STRIDE, treeDensity, mtnK } from './flora.js';
+import { layoutCell, CELL, shadeAround, bakeShade, solidsAround, SPECIES, STRIDE, treeDensity, mtnK, flowerPatch, flowerKinds, FLOWER_CARPET } from './flora.js';
 // how wide a space to keep round the things that stand about but aren't solid (metres at scale 1)
 const CLEAR_R = { lavender: 0.5, broom: 0.7, myrtle: 0.8, fern: 0.6, redbush: 0.7, colfall: 1.4, colstand: 0.6, herm: 0.4, amphorae: 0.7, wallruin: 1.6, stump: 0.6, log: 1.6, driftwood: 1.2 };
 import './sites.js';   // registers the flattened ground under the trial's sites
@@ -73,7 +73,7 @@ self.onmessage = (e) => {
   if (msg.type === 'patch') { const r = patch(msg); self.postMessage({ type: 'patch', ...r }, [r.pos.buffer, r.nor.buffer, r.col.buffer, r.uv.buffer, r.rock.buffer, r.bio.buffer]); }
   else if (msg.type === 'heightTex') { const r = heightTexture(msg); self.postMessage({ type: 'heightTex', ...r }, [r.data.buffer]); }
   else if (msg.type === 'woodsTex') { const r = woodsTexture(msg); self.postMessage({ type: 'woodsTex', ...r }, [r.data.buffer]); }
-  else if (msg.type === 'grassTex') {      // local ground texture for the grass carpet: R height, G grass amount (+ 2 × tallness 0-7), B tint variation, A flowers
+  else if (msg.type === 'grassTex') {      // local ground texture for the grass carpet: R height, G grass amount (+ 2 × tallness 0-7), B tint variation, A flowers (+ 2 × their kinds, below)
     // (on the hill over a Giant's cave, not on its floor: where the ground is cut down for the cave, the grass grows on the
     // rock's top, which is the hill as it would be without the cave: gen.js CAVE)
     CAVE.cut = false;
@@ -90,7 +90,12 @@ self.onmessage = (e) => {
       g *= 1 - meadowPath(x, z, w) * 0.85;   // (thin on the meadows' worn paths: gen.js)
       const onPath = smooth(0.25, 0.75, routeAt(x, z).k); g *= 1 - onPath;   // (and none on the path up Olympos: its bed is trodden bare)
       data[k] = h; data[k + 1] = g; data[k + 2] = Math.min(0.99, Math.max(0, fbm(x * 0.03 + 9, z * 0.03 - 4, 2))) + Math.round(Math.min(1, w.y + w.v * 0.6 + occ[j * N + i] * 1.3) * 15) * 2;   // tint, plus the forest shade packed above it
-      data[k + 3] = Math.min(1, Math.max(0, (fbm(x * 0.07, z * 0.07 + 5, 2) - 0.42) * 3)) * (w.p * 1 + w.y * 0.2) * (1 - onPath);
+      // the little flowers only in the flower patches (flora.js flowerPatch, grown a little so they fringe the big flowers
+      // there: the reviewer, 30 Nov, a third of them and those gathered "like the trees"), thick in them, and the patch's
+      // two kinds packed above the amount: 5 × the kind most of it is + the one among it, in the carpet's own order (grass.js
+      // reads them at the texel's middle, where they aren't blended with the next texel's)
+      const fl = w.p + w.y * 0.2 > 0.01 ? flowerPatch(x, z, 0.04) * Math.min(1, w.p + w.y * 0.2) * (1 - onPath) : 0, fk = fl > 0 ? flowerKinds(x, z) : null;
+      data[k + 3] = fk ? Math.min(0.999, fl) + 2 * (FLOWER_CARPET[fk[0]] * 5 + FLOWER_CARPET[fk[1]]) : 0;
       // taller grass: patches here and there, 20-40 m across, where it all grows to about 0.7x the hero's height (a crisp
       // edge, the same height throughout); mostly in the meadows, some in the marsh, fewer in the forest (packed into the
       // whole part of G)
@@ -111,7 +116,7 @@ self.onmessage = (e) => {
         const i0 = Math.max(0, Math.floor((sx - R - x0) / kk2)), i1 = Math.min(N - 1, Math.ceil((sx + R - x0) / kk2)), j0 = Math.max(0, Math.floor((sz - R - z0) / kk2)), j1 = Math.min(N - 1, Math.ceil((sz + R - z0) / kk2));
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
           const d = Math.hypot(x0 + (i + 0.5) * kk2 - sx, z0 + (j + 0.5) * kk2 - sz), f = Math.min(1, Math.max(0, (d - r) / 0.5)), k = (j * N + i) * 4;
-          if (f >= 1 || data[k + 1] <= 0) continue; const tl = Math.floor(data[k + 1] / 2) * 2; data[k + 1] = tl + (data[k + 1] - tl) * f; data[k + 3] *= f;
+          if (f >= 1 || data[k + 1] <= 0) continue; const tl = Math.floor(data[k + 1] / 2) * 2, fk = Math.floor(data[k + 3] / 2) * 2; data[k + 1] = tl + (data[k + 1] - tl) * f; data[k + 3] = fk + (data[k + 3] - fk) * f;   // (keeping the kinds packed in with the flowers)
         }
       }
     }
