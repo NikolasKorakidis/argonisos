@@ -215,7 +215,11 @@ export const STRAP = { along: 15, out: 5 };
 // lower for a tall one so its top comes no higher than top metres over that bone (about the crown of the head); its inside
 // gap metres off the back, or off the cape (cape.depth more, the cloth's own depth) when one is worn; a round one leant
 // tilt radians
-const BACK = { top: 0.45, gap: 0.02, tilt: 0.12 };
+const BACK = { top: 0.45, gap: 0.02, tilt: 0.12, hem: 0.05 };
+// The tower shield carried (hero.carry): its inside at least front metres ahead of the hero's middle and ahead metres in
+// front of the forearm; in the block drawn across his body by across of the way to his middle, its grip blockY metres up
+// (the raised arm would lift it clear of his legs: so it covers him from the shins to over the head)
+const CARRY = { front: 0.32, ahead: 0.06, across: 0.6, blockY: 0.9 }, _cm = new THREE.Matrix4(), _cm2 = new THREE.Matrix4();
 // The run and sprint clips put each foot down across the line under the body (the run's right foot most, the sprint's
 // left), a catwalk stride on our long-legged heroes, each planted shin leaning in over a flat foot (the ankle seen to
 // buckle): in motion each thigh turns out this far (radians, [left, right] at full stride, the run's and the sprint's),
@@ -527,7 +531,7 @@ export class Hero {
     const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); o.updateMatrixWorld(true);   // (measured in its own frame)
     const box = new THREE.Box3().setFromObject(o); par?.add(o); const h = box.max.y - box.min.y, tall = h > 1.2, cape = this.cape?.group.visible;
     const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), armour = this.cape && this.wearing?.body && this.parts?.['wear_' + this.wearing.body];
-    const back = (armour ? this.cape.backArmour : this.cape?.backBare ?? -0.13) - BACK.gap - (cape ? this.cape.depth : 0);
+    const back = (armour ? this.cape.backArmour : this.cape?.backBare ?? -0.13) - BACK.gap - (cape ? this.cape.depth + (tall ? BACK.hem : 0) : 0);   // (a tall one reaches down past the hem, which hangs out further)
     const at = new THREE.Vector3(0, Math.min(chest.y, chest.y + BACK.top - h / 2) - (box.max.y + box.min.y) / 2, chest.z + back - box.max.z);   // (its inside, +z, against the back)
     const want = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tall ? 0 : BACK.tilt), new THREE.Vector3(1, 1, 1));
     new THREE.Matrix4().copy(this.chestRest).invert().multiply(want).decompose(o.position, o.quaternion, o.scale);
@@ -536,20 +540,25 @@ export class Hero {
   // Sling something across the back (scaled out of bone space like the hand items)
   sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
   // Hold something in the left hand (the bow), or strap it on the forearm (a shield: userData.strap, its face along -z)
-  // (a strap of its own, userData.strap { along, out, upright }: upright, a tall shield kept standing up however the forearm
-  // turns, turned about its own face each frame, keepUpright)
+  // (a strap of its own, userData.strap { along, out, upright }: upright, a tall shield carried square to the front
+  // whatever the forearm does, carry)
   holdLeft(obj) {
     this.handL.clear(); this.armL.clear(); this.gripL = !!obj; this.upright = null; if (!obj) return;
     obj.scale.setScalar(1 / this.s);
     if (!obj.userData.strap) { this.handL.add(obj); obj.position.fromArray(GRIP.at); obj.rotation.set(0, 0, Math.PI / 2); return; }   // (the bow, by its grip, in the fist)
     const S = obj.userData.strap === true ? STRAP : obj.userData.strap;
     obj.rotation.set(0, 0, Math.PI); const back = new THREE.Box3().setFromObject(obj).max.z;   // (turned upright as the arm hangs; how deep its back is, in bone units)
-    this.armL.add(obj); obj.position.set(0, S.along, -S.out - back); if (S.upright) this.upright = obj;
+    this.armL.add(obj); obj.position.set(0, S.along, -S.out - back); if (S.upright) { this.upright = obj; obj.userData.carry = { along: S.along, inner: back * this.s }; }
   }
-  // the tall shield turned about its face (its own z) so its long side (its y) stands as near upright as the face allows
-  keepUpright(o) {
-    o.updateWorldMatrix(true, false); o.getWorldQuaternion(_sq); const n = _ab[0].set(0, 0, 1).applyQuaternion(_sq), a = _ab[1].set(0, 1, 0).applyQuaternion(_sq), u = _ab[2].copy(UPV).addScaledVector(n, -n.y);
-    if (u.lengthSq() < 0.04) return; u.normalize(); o.rotateZ(Math.atan2(_sv.crossVectors(a, u).dot(n), a.dot(u)));
+  // The tower shield carried, Valheim's way: upright and square to the front whatever the arm does (idle, the guard, the
+  // block, a swing, a run), its painted face the way the hero faces; where the forearm holds it, but never back in the
+  // body: its inside at least CARRY.front ahead of the hero's middle and CARRY.ahead in front of the forearm, and in the
+  // block drawn in across him (CARRY.across of the way to his middle), so it covers him from the shins to the head
+  carry(o) {
+    this.armL.updateWorldMatrix(true, false); const c = o.userData.carry, p = _ab[0].set(0, c.along, 0).applyMatrix4(this.armL.matrixWorld).applyMatrix4(_cm.copy(this.root.matrixWorld).invert());
+    p.x *= 1 - CARRY.across * this.blockK; p.y = lerp(p.y, CARRY.blockY, this.blockK); p.z = Math.max(p.z + CARRY.ahead, CARRY.front) + c.inner;
+    _cm.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI), _ab[1].set(1, 1, 1)).premultiply(this.root.matrixWorld).premultiply(_cm2.copy(this.armL.matrixWorld).invert());
+    _cm.decompose(o.position, o.quaternion, o.scale);
   }
   // A base-layer action on the mixer (made the first time its clip is in). idleAt: a held frame of it (the old idle);
   // synced: its time set by the shared step (the cycles), not by the mixer
@@ -851,7 +860,7 @@ export class Hero {
       this.wrap.position.y += this.ik.plan(dt, st.rootY, st.onGround && !st.swimming && jumpT === 0 && this.noFeet < 0.5 && this.fallK < 0.5);
       this.root.updateMatrixWorld(true); this.ik.solve(st.rootY);
     }
-    if (this.upright) this.keepUpright(this.upright);
+    if (this.upright) this.carry(this.upright);
     this.cape?.update(dt); this.lastY = this.root.rotation.y;
   }
   // The points watched for the floor: every so many of the vertices of what shows (the body, its hair, what it wears:
