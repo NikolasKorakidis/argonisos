@@ -15,7 +15,7 @@ import { GRASS, clumpShare } from '../world/grass.js';
 import { setVolume, setMusicVolume, setSfxVolume, setAmbienceVolume } from '../audio/sound.js';
 import { input, BROWSER_KEYS } from '../input.js';
 import { LIGHTNING } from '../world/lightning.js';
-import { SHAKE } from '../render/fx.js';
+import { SHAKE, FLASH } from '../render/fx.js';
 import { showPerf } from './perf.js';
 
 const KEY = SETTINGS_KEY;
@@ -86,9 +86,10 @@ export function setPixel(v) { SETTINGS.pixel = v; store(); applyPixel(); }
 // The focus blur at the edges of the view (the review of 20 Nov: on High it read as a low-resolution picture): on or off
 export function setFocusBlur(on) { SETTINGS.focusBlur = on; store(); applyGraphics(); }
 // Reduce flashing (for the photosensitive): lightning softer and slower, and nothing blinds (lightning.js)
-export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = on; }
-// Camera shake: on as in Valheim, reduced to under half, or off (render/fx.js: blows, felled trees, slams, thunder)
-export const SHAKES = [['on', 'On', 1], ['reduced', 'Reduced', 0.4], ['off', 'Off', 0]];
+export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = FLASH.soft = on; }
+// Camera shake: on as in Valheim (Patch 29: about twice what it was), reduced to about a third of that (a little under
+// the old full shake), or off (render/fx.js: blows, felled trees, slams, thunder; the hit-stop stays, it moves nothing)
+export const SHAKES = [['on', 'On', 1], ['reduced', 'Reduced', 0.35], ['off', 'Off', 0]];
 const shakeK = (v) => SHAKES.find((q) => q[0] === v)?.[2] ?? 1;
 export function setShake(v) { SETTINGS.shake = v; store(); SHAKE.k = shakeK(v); }
 // The performance overlay (F3): frame rate, frame times, hitches and what caused the last one (ui/perf.js)
@@ -116,5 +117,5 @@ addEventListener('keyup', (e) => { if (e.code === 'Escape') clearTimeout(escTime
 let onFsChange = null;
 export function onFullscreenChange(f) { onFsChange = f; document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); f(); }); }
 
-input.sens = SETTINGS.sens; setVolume(SETTINGS.volume); setMusicVolume(SETTINGS.music); setSfxVolume(SETTINGS.sfx); setAmbienceVolume(SETTINGS.ambience); LIGHTNING.soft = SETTINGS.calmFlash; SHAKE.k = shakeK(SETTINGS.shake);
+input.sens = SETTINGS.sens; setVolume(SETTINGS.volume); setMusicVolume(SETTINGS.music); setSfxVolume(SETTINGS.sfx); setAmbienceVolume(SETTINGS.ambience); LIGHTNING.soft = FLASH.soft = SETTINGS.calmFlash; SHAKE.k = shakeK(SETTINGS.shake);
 if (SETTINGS.fullscreen) wantFs = true;   // fullscreen needs a click to come back after a reload: the first one does it

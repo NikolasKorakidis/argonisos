@@ -19,7 +19,7 @@ import { bossAura, dissolve, dissolving, updateBossFx } from '../render/bossfx.j
 import * as FX from '../render/bossblows.js';
 import { askLight } from '../render/lights.js';
 import { setWeather, gatherStorm, breakStorm } from '../world/weather.js';
-import { strike, skyStrike, LIGHTNING } from '../world/lightning.js';
+import { strike, skyStrike } from '../world/lightning.js';
 import { daze } from '../audio/sound.js';
 import { hit } from '../input.js';
 import { clamp, rr } from '../util/math.js';
@@ -63,7 +63,7 @@ const ARRIVE = { light: 1.9, drop: 2.55, land: 2.95, high: 45, roar: 1.8, done: 
 //   sweep:  the labrys across in front: reach m from his middle, arc rad either side of his heading
 //   throw:  a block of the ruin size m across
 //   tired:  spent after after big moves (charges, slams, roars, throws), for secs; after a charge into a wall, for wall
-const MOVE = {
+export const MOVE = {
   rest: [[1.1, 1.8], [0.5, 0.9]],
   roar: { r: 16, shove: 10, stun: 2, ring: 0.5, cd: [16, 21], t: 1.3 },
   charge: { paw: [1.3, 1], top: [11, 12.5], acc: 5.5, turn: [0.6, 0.12], horns: 2.2, wide: 1.6, max: 4.5, far: 48, skid: 7, pant: 1.6, dmg: [42, 46, 'pierce'], cd: [9, 12] },
@@ -75,7 +75,7 @@ const MOVE = {
 // The fight's storm (Trial.storm): a bolt every every s; that share of them near you (within spread m), their place
 // glowing warn s first (never while you're stunned and can't get out of the way); a bolt hurts what stands within r m of
 // it (dmg you, boss: the boss, unless its TYPES entry has a bolt of its own; the boss's dead it destroys)
-const STORM = { every: [[2.6, 4.2], [1.5, 2.6]], near: [0.3, 0.45], spread: 4, warn: 1.3, r: 2.8, dmg: [14, 18, 'force'], boss: 35 };
+const STORM = { every: [[2.6, 4.2], [1.5, 2.6]], near: [0.3, 0.45], spread: 4, warn: 1.3, r: 2.8, dmg: [14, 18, 'force'], boss: 35, lead: 0.3 };   // (lead: how long before a bolt lands its strike begins, lightning.js)
 // Running from a fight (update, bossThink; the reviewer, 24 Nov: "no more fled from combat"): further than r metres from
 // the arena's middle (half again the 70 at which a fight used to end) you're out of it, and back in it once within r - back.
 // While you're out the fight waits: the beast walks back to within home metres of its arena's middle and stands there,
@@ -83,7 +83,7 @@ const STORM = { every: [[2.6, 4.2], [1.5, 2.6]], near: [0.3, 0.45], spread: 4, w
 const FLEE = { r: 105, back: 5, heal: 0.05, home: 10 };   // (home: the altar stands in the middle)
 // A boss's end (presence): its body lies lie seconds after the killing blow (the death clip has it down by then), then
 // Zeus's bolt strikes it; it glows up over glow seconds and is gone into embers and ash on the wind (bossfx.js dissolve)
-const END = { lie: 2.9, glow: 0.35 };
+const END = { lie: 2.9, glow: 0.35, lead: 0.3 };   // (lead: how long before the bolt lands its strike begins: the cloud flickering, the leader coming down, lightning.js)
 // the block of stone in the Minotaur's hand as he winds up a throw
 const ROCK_GEO = new THREE.DodecahedronGeometry(1.3, 0), ROCK_MAT = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true });
 const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3, pomegranate: 10 } };
@@ -108,7 +108,7 @@ function skyBeam(scene, at) {
 export class Trial {
   constructor(g) {
     this.g = g; const st = (g.S.trial ||= { scraps: [], carvings: [], revealed: {}, down: {}, offered: {}, prayDay: -1, looted: [], power: null, powerCd: 0, guards: {}, olympos: false });
-    this.st = st; this.boss = null; this.helperT = 0; this.bolts = []; this.marks = []; this.lit = [];
+    this.st = st; this.boss = null; this.helperT = 0; this.bolts = []; this.marks = [];
     const bar = document.createElement('div'); bar.id = 'bossBar'; bar.className = 'hidden'; bar.innerHTML = '<div class="bn"></div><div class="bb"><i></i></div>'; document.getElementById('hud').appendChild(bar); this.bar = bar;
     const pw = document.createElement('div'); pw.id = 'power'; pw.className = 'hidden'; document.getElementById('hud').appendChild(pw); this.pw = pw;
     g.onKill = (c) => this.onKill(c);
@@ -351,7 +351,7 @@ export class Trial {
     if (c.rest > 0) return null;
     if (c.type === 'minotaur') {
       const M = MOVE, can = { roar: cd.roar <= 0 && d < M.roar.r - 2, slam: cd.slam <= 0 && d < 10 && front && clear, sweep: cd.sweep <= 0 && d < M.sweep.reach + 0.5 && front && clear,
-        charge: cd.charge <= 0 && d > 13 && d < 46 && clear, throw: cd.throw <= 0 && d > 17 && clear };   // (behind a boulder or a wall you are out of reach of all but his roar: nav.js brings him round to you)
+        charge: cd.charge <= 0 && d > 13 && d < 46 && clear && g.creatures.clearTo(c, toP, T.r + 6) >= T.r + 5.5, throw: cd.throw <= 0 && d > 17 && clear };   // (behind a boulder or a wall you are out of reach of all but his roar: nav.js brings him round to you; a charge needs room for his breadth too)
       const next = c.next; c.next = null;
       for (const k of next && can[next] ? [next] : ['roar', 'slam', 'sweep', 'charge', 'throw']) if (can[k]) { cd[k] = rr(...M[k].cd); return start(k, k === 'charge' ? M.charge.paw[c.enraged ? 1 : 0] : M[k].t, k === 'charge' ? { dir: toP } : {}); }
     } else if (c.type === 'chimera') {
@@ -370,8 +370,9 @@ export class Trial {
   // a move's timing: from its clip, if it has one (t: the wind-up, hit: when it lands, dur: when it's over), or t for all
   timed(c, k, t) { const q = c.body.cue?.(k); return q ? { t: q.hit, hit: q.hit, dur: q.dur } : { t, hit: t, dur: t }; }
   // nothing solid between the boss and you (a wall, a column, a tree)
-  // (not the rubble of a ruin, which a giant strides over, nor the trees it tramples)
-  clearLine(c, d) { const P = this.g.player.pos, dx = (P.x - c.pos.x) / Math.max(d, 0.01), dz = (P.z - c.pos.z) / Math.max(d, 0.01); return !this.g.colliders.pick(c.pos.x + dx * c.T.r, c.pos.z + dz * c.T.r, dx, dz, Math.max(0.1, d - c.T.r - 0.8), SOLID); }
+  // (not the rubble of a ruin, which a giant strides over, nor the trees it tramples). From his middle, as the charge's
+  // crash is found: a brazier or a column right against his chest stood inside a line begun at his front
+  clearLine(c, d) { const P = this.g.player.pos, dx = (P.x - c.pos.x) / Math.max(d, 0.01), dz = (P.z - c.pos.z) / Math.max(d, 0.01); return !this.g.colliders.pick(c.pos.x, c.pos.z, dx, dz, Math.max(0.1, d - 0.8), SOLID); }
   // One step of a move: wind-up (ph 0), then the move itself (ph 1), sometimes more (a charge's crash or skid). over(big):
   // the move is done; a big one tires the boss, and it stands a moment before the next (c.rest), or goes straight into
   // the move it was leading up to (c.next: a roar into a charge or a slam; enraged, a slam into a sweep)
@@ -436,7 +437,12 @@ export class Trial {
           c.ctl = { want: 0, face: toP, turn: 1 }; m.dir = c.yaw;
           if (Math.floor(m.e * 3.5) !== m.dust) { m.dust = Math.floor(m.e * 3.5); const p = at(0.2).addScaledVector(fwd(), -T.r * 0.6); dust(p, 7, 0x9a8a70, 0.7); burst(p, { color: 0x6e604e, n: 5, speed: 3, size: 0.15, up: 3 }); g.sound?.('giantStep', { at: p, k: 0.5 }); }
           if (!m.snd) { m.snd = true; g.sound?.('snort', { at: c.pos }); setTimeout(() => this.boss === c && g.sound?.('snort', { at: c.pos }), 650); }
-          if (m.t <= 0) { m.ph = 1; m.v = 2; m.run = 0; m.from = c.pos.clone(); g.sound?.('charge', { at: c.pos, dur: C.top[en] / C.acc + 1 }); } return 'paw';
+          // (he runs only once he faces you with nothing right before him: turned slowly round from a brazier or a column
+          // he stood against, he charged straight into it, crashed at once and was spent, again and again, never reaching
+          // you. Still turning, he paws a moment longer; facing you with no clear run, he gives it up, unspent)
+          if (m.t <= 0) { const facing = Math.abs(angDiff(toP, c.yaw)) < 0.35, open = g.creatures.clearTo(c, c.yaw, T.r + 6) >= T.r + 5.5;   // (his whole breadth: creatures.js)
+            if (!(facing && open)) return facing || m.t < -1.2 ? over(false) : 'paw';
+            m.ph = 1; m.v = 2; m.run = 0; m.from = c.pos.clone(); g.sound?.('charge', { at: c.pos, dur: C.top[en] / C.acc + 1 }); } return 'paw';
         }
         if (m.ph === 1) {   // the charge: gathering speed over a few strides to its top, turning less and less as it goes (and not at all once you're past his shoulder)
           m.run += dt; const top = C.top[en]; m.v = Math.min(top, m.v + C.acc * dt);
@@ -445,7 +451,10 @@ export class Trial {
           const dx = P.pos.x - c.pos.x, dz = P.pos.z - c.pos.z, ahead = dx * Math.sin(m.dir) + dz * Math.cos(m.dir), side = Math.abs(dx * Math.cos(m.dir) - dz * Math.sin(m.dir));
           if (!m.gored && !P.dead && m.v > 4 && ahead > -1 && ahead < T.r + C.horns && side < T.r * 0.5 + C.wide) { const r = g.combat.hitPlayer(c, C.dmg); if (r !== 'dodged') m.gored = true; }   // (the ram's gore: docs/plans/balance.md)
           const wall = g.colliders.pick(c.pos.x, c.pos.z, Math.sin(m.dir), Math.cos(m.dir), T.r + 1.2, SOLID);
-          if (m.run > 0.25 && (wall || c.stuck > 0.2)) {   // straight into a wall: a crash you feel, stones flying, and he reels, dazed
+          // (held up: going under a third of the pace he runs at. creatures.js's stuck counts anything under 3 m/s, and a
+          // charge sets off at 2: setting off with a shoulder brushing a brazier, he read as crashed and was spent at once)
+          const moved = m.lx === undefined ? Infinity : Math.hypot(c.pos.x - m.lx, c.pos.z - m.lz); m.lx = c.pos.x; m.lz = c.pos.z; m.jam = moved < m.v * dt * 0.3 ? (m.jam || 0) + dt : 0;
+          if (m.run > 0.25 && (wall || m.jam > 0.2)) {   // straight into a wall: a crash you feel, stones flying, and he reels, dazed
             const p = at(3).addScaledVector(fwd(), T.r + 0.5), k0 = near(c.pos);
             m.ph = 2; m.t = 1.1; FX.crashFx(p, at(0.1).addScaledVector(fwd(), T.r)); addShake(0.6 + 0.4 * k0); punch(0.9 * k0 + 0.2, { x: P.pos.x - p.x, z: P.pos.z - p.z }); g.sound?.('slam', { at: p, big: true }); g.sound?.('collapse', { at: p, k: 1.2 }); dust(p, 20, 0x7a6c5c, 1.1); burst(p, { color: 0x8f8678, n: 36, speed: 9, size: 0.35, grav: 14, up: 6 }); spark(p, 10);
             return 'dazed';
@@ -511,14 +520,16 @@ export class Trial {
   presence(dt) {
     updateBossFx(dt); const E = this.dying; if (!E) return; const g = this.g, c = E.c, P = g.player; E.t += dt;
     if (c.gone && !E.did.bolt) { this.dying = null; return; }   // (its body taken away first: a test clearing the arena)
+    // (the strike begins a moment before: the cloud over it flickering, the leader coming down, so that its first return
+    // stroke lands with the boom)
+    if (!E.did.sky && E.t > END.lie - END.lead) { E.did.sky = true; E.at = c.body.point?.(BOSS_HEAD[c.type]) || c.pos.clone().setY(c.pos.y + c.T.h * 0.3);
+      strike({ at: E.at.clone().add(new THREE.Vector3(rr(-12, 12), 190, rr(-12, 12))), ground: E.at, light: 1.6, big: 2, kind: 'zeus', hit: END.lie - E.t, impact: false }); }   // (not counted in struck: that's the fight's storm)
     if (!E.did.bolt && E.t > END.lie) { E.did.bolt = true;
-      const head = c.body.point?.(BOSS_HEAD[c.type]) || c.pos.clone().setY(c.pos.y + c.T.h * 0.3); E.at = head; E.ground = c.pos.clone();
-      strike({ at: head.clone().add(new THREE.Vector3(rr(-12, 12), 190, rr(-12, 12))), ground: head, light: 1.6, big: 2 });   // (not counted in struck: that's the fight's storm)
-      g.sound?.('bossEnd', { at: head }); g.flashSky(1); addShake(1); punch(1, { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z }); slowMo(0.35, 0.5);
+      const head = E.at; E.ground = c.pos.clone();
+      g.sound?.('bossEnd', { at: head }); g.flashSky(0.55); addShake(1); punch(1, { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z }); slowMo(0.35, 0.5);
       ring(E.ground, { reach: c.type === 'chimera' ? 40 : 32, time: 1.1, k: 1 }); spark(head, 40); cracks(E.ground, { r: c.type === 'chimera' ? 12 : 8, life: 14 });
       E.bits = dissolve(c.body.obj, head, { n: c.type === 'chimera' ? 18000 : 14000, glowFor: END.glow });
     }
-    if (E.did.bolt && E.t < END.lie + 0.3) askLight(E.at.clone().setY(E.at.y + 3), 90, 60, 0xc8d8ff, undefined, false);   // (the bolt lighting the ruin)
     if (E.did.bolt && !E.did.ash) { c.glow = 3 * Math.min(1, (E.t - END.lie) / END.glow);
       if (E.t > END.lie + END.glow) { E.did.ash = true; c.body.obj.visible = false; c.ashen = true; dust(E.ground.clone().setY(E.ground.y + 1), 30, 0x3a332c, 1.2); burst(E.at, { color: 0xffa040, n: 40, speed: 7, size: 0.12, life: 1.4, grav: 2, up: 5, glow: true }); } }
     if (E.did.ash && !dissolving()) this.dying = null;
@@ -545,24 +556,24 @@ export class Trial {
     }
   }
   // a bolt at p (on the ground there): warned (seconds of glow first) or not
-  bolt(p, { warn = STORM.warn, big = 1.3 } = {}) { p.y = this.g.creatures.groundAt(p.x, p.z, p.y + 2); const h = warn ? mark(p, { r: STORM.r, color: 0x9fc4ff, life: warn + 1 }) : null; if (warn) this.g.sound?.('zap', { at: p, dur: warn }); this.bolts.push({ p, t: warn, warn, h, big }); }
+  bolt(p, { warn = STORM.warn, big = 1.3 } = {}) { p.y = this.g.creatures.groundAt(p.x, p.z, p.y + 2); const h = warn ? mark(p, { r: STORM.r, color: 0x9fc4ff, life: warn + 1 }) : null; if (warn) this.g.sound?.('zap', { at: p, dur: warn }); this.bolts.push({ p, t: Math.max(warn, STORM.lead), warn, h, big }); }
   updateBolts(dt) {
     const g = this.g, P = g.player;
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i]; b.t -= dt; if (b.h) b.h.set(Math.min(1, 1 - b.t / b.warn) * (0.65 + 0.35 * Math.sin(b.t * 40)));
+      // (heavier than a storm's own (the user, 25 Nov): its strike begins a moment before it lands, the cloud over it
+      // flickering and the leader coming down, so that its first return stroke falls with the blow; more strokes, thicker)
+      if (!b.sky && b.t <= STORM.lead) { b.sky = true; strike({ at: b.p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 40, 190, (Math.random() - 0.5) * 40)), ground: b.p, light: 1.8, big: b.big * 1.4, kind: 'boss', hit: Math.max(0, b.t), impact: false }); }
       if (b.t > 0) continue; this.bolts.splice(i, 1); b.h?.done(); this.struck = (this.struck || 0) + 1;   // (struck: how many so far, for the tests)
-      // (heavier than a storm's own (the user, 25 Nov): a brighter strike and a bigger crack, the ground blasted and left
-      // scorched with embers in it, smoke and embers rising off it a while, and a jolt if it's near you)
-      strike({ at: b.p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 40, 190, (Math.random() - 0.5) * 40)), ground: b.p, light: 1.8, big: b.big * 1.4 });
+      // (as it lands: a bigger crack, the ground blasted and left scorched with embers in it, smoke and embers rising off it
+      // a while, and a jolt if it's near you; its light on the ruin is the strike's own, flickering with its strokes)
       spark(b.p.clone().setY(b.p.y + 0.4), 24); burst(b.p.clone().setY(b.p.y + 0.3), { color: 0x4a4038, n: 18, speed: 6, size: 0.18, up: 6 }); dust(b.p.clone().setY(b.p.y + 0.5), 8, 0x6a6a72, 0.6); cracks(b.p, { r: 2.6, life: 9 });
-      FX.boltFx(b.p, b.big / 1.3); b.lit = 0.35; this.lit.push(b); g.sound?.('boltHit', { at: b.p });
+      FX.boltFx(b.p, b.big / 1.3); g.sound?.('boltHit', { at: b.p });
       { const dn = Math.hypot(P.pos.x - b.p.x, P.pos.z - b.p.z); if (dn < 30) { const k = 1 - dn / 30; punch(0.25 + 0.6 * k, { x: P.pos.x - b.p.x, z: P.pos.z - b.p.z }); addShake(0.5 * k); } }
       if (!b.warn) continue;   // (a far bolt, or the enrage's: lightning only)
       if (!P.dead && Math.hypot(P.pos.x - b.p.x, P.pos.z - b.p.z) < STORM.r) g.combat.hitPlayer({ pos: b.p, dmgK: 1, T: {}, body: {} }, STORM.dmg, { from: b.p });   // (the bolt as the blow's source)
       for (const k of g.creatures.list) if (!k.dead && (k.boss ? g.creatures.gap(k, b.p.x, b.p.z).d < k.T.r + STORM.r : k.pos.distanceTo(b.p) < STORM.r + k.T.r)) { g.creatures.hurt(k, [[k.boss ? k.T.bolt ?? STORM.boss : 999, 'force']], b.p); if (k.boss && !this.boltTold) { this.boltTold = true; g.hud.toast('Zeus\'s lightning strikes the beast!'); } }
     }
-    // (the bolts' light on the ruin for a moment after they fall)
-    for (let i = this.lit.length - 1; i >= 0; i--) { const b = this.lit[i]; b.lit -= dt; if (b.lit <= 0) { this.lit.splice(i, 1); continue; } askLight(b.p.clone().setY(b.p.y + 3), 90 * b.lit / 0.35 * (LIGHTNING.soft ? 0.4 : 1), 40, 0xc8d8ff, undefined, false); }
     // (a thrown rock's shadow, growing as it comes down, gone when it lands; its trail of grit, and the burst where it lands)
     for (let i = this.marks.length - 1; i >= 0; i--) { const q = this.marks[i]; if (!g.combat.thorns.includes(q.t)) { FX.rockLandFx(q.h.m.position.clone()); q.h.done(); this.marks.splice(i, 1); continue; } FX.rockTrail(q.t.m.position); q.h.set(0.9, 0.6 + 2.2 * Math.max(0, 1 - q.t.m.position.distanceTo(q.h.m.position) / q.from)); }
   }

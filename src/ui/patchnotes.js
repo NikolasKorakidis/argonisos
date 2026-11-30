@@ -4,6 +4,26 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-29', name: 'Patch 29', title: 'Thunderstruck', date: '29 November 2026',
+    intro: 'Blows you feel, parries that pay off, and lightning remade.',
+    sections: [
+      { t: 'Fighting', icon: 'sword', items: [
+        '<b>Every blow lands hard.</b> The camera shakes a lot harder, in the direction of the blow: every hit you land, every hit you take, every axe in a trunk, and a pickaxe on rock hardest of all. Solid blows freeze the action for an instant, so you feel them land. (Camera shake "Reduced" is now about a third of that.)',
+        '<b>See it coming.</b> Enemies now show every attack before it lands: a hog draws back and snorts before it lunges, and dryads, skeletons and giants hold their swing a moment at the top, with a cry as they start. The blow lands when you see it land.',
+        '<b>Parrying pays off.</b> Raise your guard just as the blow lands for a flash, sparks and a ring of metal (or a crack of wood) and a jolt; the attacker is thrown back reeling for a couple of seconds, can\'t strike, and takes double damage from everything you hit it with meanwhile. A plain block is a duller knock that pushes you back a step.',
+      ] },
+      { t: 'Lightning', icon: 'zeus', items: [
+        '<b>Lightning, remade.</b> Every bolt now forks and flickers like the real thing: the cloud flickers first, a faint leader branches down, then the bolt blazes two to four times in a split second, a white-hot core in a blue-violet glow, and lingers violet on your eye as it fades. Far-off bolts are thin and hazy in the mist; now and then lightning crawls along the base of the clouds.',
+        'Each flash lights the clouds round it and the land, and a strike close by lights the ground at its foot, blasts it with sparks and steam, and leaves it scorched with glowing cracks. Its thunder comes the moment it lands, after a delay for distance.',
+        '<b>Zeus\'s lightning in the boss fights</b> is heavier, thicker and flickers longer, and now lands exactly when its blow does; his bolt on a slain boss is the mightiest of all.',
+        '<b>Reduce flashing</b> now also gives fewer, slower flickers and a far softer flash, while the bolt itself stays easy to see.',
+      ] },
+      { t: 'The Minotaur', icon: 'bull', items: [
+        'The Minotaur no longer stalls round the Labyrinth\'s braziers and columns: he charges only when he faces you with room for his bulk, a charge that has no clear way is given up instead of crashing at once, and he no longer squeezes into gaps too narrow for him.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-28', name: 'Patch 28', title: 'Lightstone', date: '26 November 2026',
     intro: 'New lightstone gear (a crescent shield, a sword and arrows), arrows you choose, a softer pickup, and stone and flowers in texels.',
     sections: [

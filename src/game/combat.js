@@ -10,7 +10,7 @@ import { ITEMS } from './items.js';
 import { heightAt } from '../world/gen.js';
 import { camera, scene } from '../render/core.js';
 import { input } from '../input.js';
-import { burst, dust, addShake, punch, impact, spark } from '../render/fx.js';
+import { burst, dust, addShake, punch, impact, hitStop, parryFx, blockFx } from '../render/fx.js';
 import { BOW_DUR, CLIPS } from '../player/hero.js';
 import { loadFBX, loadGLB, loadTex } from '../assets.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
@@ -19,7 +19,7 @@ import { pixelate } from '../render/pixel.js';
 import { clamp, rr } from '../util/math.js';
 
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 };
+export const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 };
 const ARROW_V = [24, 70], ARROW_FLAT = [0.05, 0.6];
 // The bow is drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way). Holding LMB draws it, letting go looses
 // the arrow, with all of the bow's damage only at a full draw: less the less it was drawn (minK of it from a bare tap),
@@ -30,10 +30,18 @@ const ARROW_V = [24, 70], ARROW_FLAT = [0.05, 0.6];
 // the bow up and nocks; the rest pulls the string (the clip's pull, PULL on, stretched over it). After the loose the
 // arms follow through a moment (loose s) before they lower, or draw again at once if LMB is pressed again
 const BOW = { minK: 0.25, skill: 1 / 3, stam: 4, raise: 0.5, share: 0.4, loose: 0.22 }, PULL = 0.62;
-// How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): by the weapon's heft
-// and the damage done, more for a killing blow. The heavy weapons' hits and every killing blow hold the swing a moment
-// (player.hitStop). A swing that meets nothing is not felt at all.
-const HEFT = { dagger: 0.1, spear: 0.15, sword: 0.18, axe: 0.22, mace: 0.26, unarmed: 0.1 }, HEAVY = new Set(['axe', 'mace']);
+// How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): a firm kick the way
+// it went, by the weapon's heft and the damage done, more for a killing blow, never more than HIT_MAX (a pickaxe on rock
+// stays the hardest of the everyday blows). Every blow that lands holds the whole world a few frames (render/fx.js
+// hitStop, Valheim's freeze frame): STOP s, the heavy weapons' longer, a kill's longer still. A swing that meets nothing
+// is not felt at all. (Patch 29, the player: "a lot more shaking"; before it the kicks were a third of these.)
+const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unarmed: 0.03 }, HEAVY = new Set(['axe', 'mace']), HIT_MAX = 0.65, STOP = { blow: 0.05, heavy: 0.07, kill: 0.09 };
+// A blow taken (hitPlayer): the view kicked away from whoever struck it and the camera jolted, by how much it hurt
+// (TAKEN: from base to most, a whole kick at full damage), a rumble under a big one, and a moment's hit-stop. On the guard:
+// a plain block kicks less (by how much it held) and shoves you back a step, dull, and costs the stamina the blow drew; a
+// parry (raised within PARRY_WINDOW of the blow, Valheim's quarter of a second) rings out, flashes and holds the world
+// longest, and throws the one that struck back reeling (creatures.js stagger): open to a counter for double damage.
+const TAKEN = { base: 0.45, full: 30, most: 0.9 }, BLOCK = { base: 0.3, most: 0.45, shove: 2.2, stop: 0.04 }, PARRY = { kick: 0.65, stop: 0.14 }, PARRY_WINDOW = 0.25;
 // The swings that meet more than one: an axe's, a club's and a sword's (Valheim's sword cuts through what stands together)
 const WIDE = new Set(['axe', 'mace', 'sword']);
 // How much of a heavy beast's blow a parry must hold for the beast to stagger (the guard's block over the blow)
@@ -102,8 +110,8 @@ export class Combat {
     let felt = 0, kill = false;
     for (const c of targets) { const n = g.creatures.hurt(c, dmg, P.pos, { k, backstab: item?.backstab || 2, knock: item?.knock ?? 0.1 }); felt = Math.max(felt, n); kill ||= c.dead;
       impact(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), -Math.min(0.5, c.T.r ?? 0.4)), 'hide', clamp(felt / 40, 0.2, 1)); }
-    punch((HEFT[kind] ?? 0.15) + clamp(felt / 80, 0, 0.2) + (kill ? 0.12 : 0), { x: Math.sin(P.yaw), z: Math.cos(P.yaw) });
-    if (kill || HEAVY.has(kind)) P.hitStop(kill ? 0.08 : 0.045);
+    punch(Math.min(HIT_MAX, 0.26 + (HEFT[kind] ?? 0.08) + clamp(felt / 60, 0, 0.15) + (kill ? 0.15 : 0)), { x: Math.sin(P.yaw), z: Math.cos(P.yaw) });
+    hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : STOP.blow);
     // (its sound: an axe's, a blade's (a dagger, a spear, the Chimera's claws), or a blunt one's (a club, a fist))
     P.stats.train(kind, 12.5); g.sound?.('hit', { at: targets[0].pos.clone().setY(targets[0].pos.y + targets[0].T.h * 0.6), kind: kind === 'axe' ? 'axe' : kind === 'dagger' || kind === 'spear' || kind === 'sword' || (!item && P.stats.has('claws')) ? 'blade' : 'blunt', type: targets[0].type });
     return true;
@@ -118,25 +126,32 @@ export class Combat {
     const facing = Math.abs(angDiff(Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z), P.yaw)) < 1.2;
     if (P.blocking && facing) {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard)
-      const bonus = this.parryBonus(), parry = this.blockT < 0.25 && bonus > 0, blk = this.blockValue() * S.damageK('blocking') * this.blessK() * (parry ? bonus : 1);
+      const bonus = this.parryBonus(), parry = this.blockT < PARRY_WINDOW && bonus > 0, blk = this.blockValue() * S.damageK('blocking') * this.blessK() * (parry ? bonus : 1);
       const soaked = Math.min(dmg, blk), cost = 5 + soaked * 0.5;
       if (S.use(cost, 'blocking')) {
-        const at = P.pos.clone().setY(P.pos.y + 1.3).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), 0.6), away = { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z };
-        dmg -= soaked; S.train('blocking', 12.5); burst(at, { color: 0xfff0c0, n: 10, speed: 3, size: 0.04, grav: 4 }); spark(at, parry ? 8 : 4); punch(parry ? 0.24 : 0.15, away);   // (a crisp jolt as the blow meets the guard)
-        g.sound?.(parry ? 'parry' : 'block');
-        // A parry staggers the one that struck, as in Valheim, but never a boss, nor a heavy beast (a giant) unless the
-        // guard held at least PARRY_FORCE of its blow; a thrown thing, a shockwave or a bolt staggers no one (from)
-        if (parry) { const stagger = !from && !c.boss && (!c.T.heavy || blk >= (dmg + soaked) * PARRY_FORCE); if (stagger) { c.hitT = 1.2; c.atkCd = 2.5; }
-          g.hud.toast(stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger'); }
-        else this.g.owl?.hint?.('parry');   // (the first blow met on the guard: how to turn a block into a parry)
-      } else { S.add('stunned', 1.2); g.hud.toast('Your guard breaks'); g.sound?.('guardBreak'); }
+        const fwd = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), at = this.guardAt(fwd), away = { x: P.pos.x - src.x, z: P.pos.z - src.z }, back = { x: -away.x, z: -away.z }, wood = this.guardWood();
+        dmg -= soaked; S.train('blocking', 12.5); this.lastGuard = { parry, at: performance.now() };
+        if (parry) {
+          // A parry staggers the one that struck, as in Valheim, but never a boss, nor a heavy beast (a giant) unless the
+          // guard held at least PARRY_FORCE of its blow; a thrown thing, a shockwave or a bolt staggers no one (from)
+          parryFx(at, back, { wood }); punch(PARRY.kick, away); hitStop(PARRY.stop); g.sound?.('parry', { wood }); P.hero.parried?.(1);
+          const stagger = !from && !c.boss && (!c.T.heavy || blk >= (dmg + soaked) * PARRY_FORCE); if (stagger && !g.creatures.stagger?.(c, P.pos)) { c.hitT = 1.8; c.atkCd = 2.2; }
+          g.hud.toast(stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger', 'small');
+        } else {
+          // (a plain block: a dull knock, a few splinters or grit, a smaller kick, and the blow shoves you back a step)
+          blockFx(at, back, { wood }); punch(Math.min(BLOCK.most, BLOCK.base + soaked / 60), away); hitStop(BLOCK.stop); g.sound?.('block', { wood }); P.hero.parried?.(0.45);
+          { const l = Math.hypot(away.x, away.z) || 1; P.hv.x += (away.x / l) * BLOCK.shove; P.hv.z += (away.z / l) * BLOCK.shove; }
+          this.g.owl?.hint?.('parry');   // (the first blow met on the guard: how to turn a block into a parry)
+        }
+      } else { S.add('stunned', 1.2); g.hud.toast('Your guard breaks'); g.sound?.('guardBreak'); punch(0.7, { x: P.pos.x - src.x, z: P.pos.z - src.z }); }
     }
     if (dmg <= 0.05) return 'blocked';
     const final = armorReduce(dmg, g.armor?.() ?? 0);
     // (a blow taken kicks the view away from whoever struck it, by how much it hurt; a big one rumbles on a little; and the
     // edge of the screen it came from glows red, as the camera sees it: ahead is the top, behind the bottom)
     // (a giant boss's blow lands harder still: a heavy impact under the cry, the view kicked hard and rumbling on)
-    S.damage(final); g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(c.boss ? clamp(0.55 + final / 40, 0.6, 1) : clamp(final / 22, 0.2, 0.85), { x: P.pos.x - src.x, z: P.pos.z - src.z }); if (final > 20 || c.boss) addShake(c.boss ? clamp(0.35 + final / 60, 0.35, 0.8) : clamp((final - 20) / 60, 0, 0.3)); g.sound?.('hurt', { voice: g.heroVoice?.() ?? true });
+    S.damage(final); g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(c.boss ? clamp(0.9 + final / 40, 1, 1.4) : TAKEN.base + (TAKEN.most - TAKEN.base) * clamp(final / TAKEN.full, 0, 1), { x: P.pos.x - src.x, z: P.pos.z - src.z });
+    addShake(c.boss ? clamp(0.4 + final / 60, 0.4, 0.85) : clamp(0.12 + final / 80, 0.12, 0.4)); hitStop(c.boss || final > 20 ? 0.08 : 0.05); g.sound?.('hurt', { voice: g.heroVoice?.() ?? true });
     if (c.boss) g.sound?.('bossHit', { k: clamp(0.6 + final / 40, 0.6, 1.2) });
     if (c.type) g.owl?.want?.('fight');   // (the first blow a beast lands on you brings the Owl with her counsel on guarding and rolling)
     { const f = camera.getWorldDirection(new THREE.Vector3()), dx = src.x - P.pos.x, dz = src.z - P.pos.z, fl = Math.hypot(f.x, f.z) || 1; g.hud.hurtFrom?.((dx * -f.z + dz * f.x) / fl, (dx * f.x + dz * f.z) / fl, clamp(final / 25, 0.25, 1)); }
@@ -148,6 +163,14 @@ export class Combat {
     for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id].armor && s.dur !== undefined) s.dur = Math.max(0, s.dur - 0.5);
     return final;
   }
+  // where a blow meets the guard: before the chest, drawn towards the hand that holds it up (the shield's, or the weapon's)
+  guardAt(fwd) {
+    const P = this.g.player, at = P.pos.clone().setY(P.pos.y + 1.3).addScaledVector(fwd, 0.6), shield = this.g.inv.slots.some((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'), hb = P.hero.bones?.[shield ? 'mixamorigLeftHand' : 'mixamorigRightHand'];
+    if (hb) { const h = hb.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 0.2); if (h.distanceTo(at) < 1.2) at.lerp(h, 0.6); }
+    return at;
+  }
+  // whether the guard is wood (a shield of wood or wicker, a club, the bow) or metal (bronze, a blade): how it rings
+  guardWood() { const l = this.g.inv.slots.find((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'), d = l ? ITEMS[l.id] : this.g.bow?.() || this.g.held(); return !d || d.wood === true || (d.wood !== false && /crude|wood|club|bow|wicker|pelta/i.test(d.id + ' ' + (d.name || ''))); }
   blockValue() { const l = this.g.inv.slots.find((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'); if (l) return ITEMS[l.id].block; const r = this.g.bow?.() || this.g.held(); return r?.block ?? 0; }
   // (what can't parry, a tower shield or a tool, has no parry bonus: 0, and the guard only soaks)
   parryBonus() { const l = this.g.inv.slots.find((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'); return (l ? ITEMS[l.id].parry : (this.g.bow?.() || this.g.held())?.parry) ?? 0; }

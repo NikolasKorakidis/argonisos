@@ -40,25 +40,40 @@ const TEX = {
 // fast the game plays it (a rig's pace, DRESS, on top). Each move plays from its start, so the wind-up is always there
 // to read, and the game lands the blow at that moment (cue: creatures.js, trial.js), not when the move begins.
 //   (a rig is any body on the hero's Mixamo rig: the downward chop is the hero's own 'attack' clip, the throw is acts.glb's)
+// tense: [the clip's second at the height of its wind-up (the tusks at their lowest, the arm drawn furthest back), how
+// long it's held there, in the clip's seconds]: the anticipation Valheim's beasts show before they strike (Patch 29, the
+// player: "I cannot time it properly"). The clip all but stops there (TENSE_K of its pace) for the hold, so the pose is
+// held long enough to read, then the blow comes at its own pace: raising the guard as it comes is a parry (combat.js).
+// The hold's game seconds are in cue()'s hit and dur, so the blow still lands as the clip strikes.
 export const BLOWS = {
-  hog: { attack: [['Attack', { hit: 0.6, to: 1.1 }]] },
-  rig: { attack: [['attack', { hit: 0.85, to: 1.5 }]], throw: [['throw', { from: 0.2, hit: 0.87, to: 1.6 }]] },
+  hog: { attack: [['Attack', { hit: 0.6, to: 1.1, tense: [0.38, 0.25] }]] },
+  rig: { attack: [['attack', { hit: 0.85, to: 1.5, tense: [0.42, 0.22] }]], throw: [['throw', { from: 0.2, hit: 0.87, to: 1.6 }]] },
   // (the Minotaur's sweep: the labrys drawn back and swung flat across in front of him, Attack2)
   minotaur: { attack: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }], ['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], slam: [['Attack1', { hit: 1.25, to: 2, rate: 1.15 }]], sweep: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }]],
     throw: [['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], roar: [['Taunt', { hit: 0.9, to: 2, rate: 1.2 }]] },
-  skeleton: { attack: [['Attack1', { hit: 0.85, to: 1.45, rate: 1.1 }], ['Attack2', { hit: 0.88, to: 1.6, rate: 1.1 }], ['Attack3', { hit: 0.75, to: 1.9, rate: 1.1 }]] },
+  skeleton: { attack: [['Attack1', { hit: 0.85, to: 1.45, rate: 1.1, tense: [0.5, 0.22] }], ['Attack2', { hit: 0.88, to: 1.6, rate: 1.1, tense: [0.42, 0.22] }], ['Attack3', { hit: 0.75, to: 1.9, rate: 1.1, tense: [0.5, 0.22] }]] },
   // (breath: the lion's head drawn low, then held there while the fire pours out, hold)
   chimera: { attack: [['Attack1', { from: 0.45, hit: 1.1, to: 2.2, rate: 1.1 }]], claw: [['Attack1', { from: 0.45, hit: 1.1, to: 2.2, rate: 1.1 }]], sting: [['Attack2', { hit: 1.65, to: 2.5, rate: 1.3 }]],
     breath: [['Roar', { from: 0.3, hit: 0.95, to: 3.2, hold: true }]], roar: [['Roar', { hit: 1.3, to: 2.4, rate: 1.2 }]] },
 };
+const TENSE_K = 0.15;
+// A stagger (a blow parried: creatures.js stagger) plays the body's flinch slowed to this share of its pace, so the reel
+// lasts about as long as the stagger (an animal's 0.88 s flinch over about 1.5 s); the hero's rig its big hit reaction
+// (hitLarge, moves.glb), the skeletons their own GotHit
+const STAGGER_RATE = 0.58, STAGGER_S = 1.7;
 // A move taken up (one of its clips at random): what the body will play once the state starts, and when, in the game's
-// seconds from then, its blow lands (hit) and it's over (dur)
+// seconds from then, its blow lands (hit), it's over (dur), and its wind-up's hold begins and ends (tense: [t0, t1])
 function cueMove(body, list, st, pace = 1) {
   if (!list) return null;
   const [name, b] = list[Math.floor(Math.random() * list.length)], from = b.from ?? 0, rate = (b.rate ?? 1) * pace;
-  body.cued = { ...b, st, name, from, rate };
-  return { hit: (b.hit - from) / rate, dur: (b.to - from) / rate };
+  const t0 = b.tense ? (b.tense[0] - from) / rate : 0, hold = b.tense ? b.tense[1] / rate : 0, more = hold * (1 - TENSE_K);
+  const hit = (b.hit - from) / rate + more, dur = (b.to - from) / rate + more;
+  body.cued = { ...b, st, name, from, rate, t0, t1: t0 + hold, e: 0, hitG: hit, durG: dur };
+  return { hit, dur, tense: b.tense ? [t0, t0 + hold] : null };
 }
+// how fast a move's clip plays this frame (dt: the frame's seconds, counted into the move's own): its pace, but all but
+// stopped through its wind-up's hold
+function paceOf(m, dt) { if (!m) return 1; const e = m.e; m.e += dt; if (!m.tense || dt <= 0) return m.rate; const held = Math.max(0, Math.min(e + dt, m.t1) - Math.max(e, m.t0)); return m.rate * (1 - (1 - TENSE_K) * held / dt); }   // (a frame that crosses into or out of the hold: its share of it)
 const at = (bone) => (bone ? bone.getWorldPosition(new THREE.Vector3()) : null);
 
 // ---- the rigged animal pack (PolyArt forest animals, converted by tools/assets: Idle / Walk / Gallop / Attack / Death...)
@@ -101,12 +116,13 @@ function wear(m, look) {
   own[0].parent.add(v); for (const o of own) o.removeFromParent();
 }
 class PackBody {
-  constructor(kind, scale = 1) {
-    this.obj = new THREE.Group(); this.mixer = null; this.acts = {}; this.cur = null; this.mats = []; this.speedRef = PACK[kind].run; this.walkRef = PACK[kind].walk;
+  constructor(kind, scale = 1, look) {
+    this.obj = new THREE.Group(); this.mixer = null; this.acts = {}; this.cur = null; this.mats = []; this.speedRef = PACK[kind].run; this.walkRef = PACK[kind].walk; this.len = PACK[kind].len * scale; this.lean = { z: 0, x: 0, r: 0 };
     packTemplate(kind).then((T) => {
       if (this.gone) return; const m = cloneSkinned(T.root); m.scale.multiplyScalar(scale);
-      // (which one goes by where it was born: the spawner has put the body there by the time its model is in)
-      if (T.looks.length) wear(m, T.looks[Math.floor(hash21(Math.round(this.obj.position.x * 10), Math.round(this.obj.position.z * 10)) * T.looks.length)]);
+      // (which one goes by where it was born: the spawner has put the body there by the time its model is in; or the one
+      // asked for, look: the fight arena's, src/dev/arena.js)
+      if (T.looks.length) wear(m, T.looks[look !== undefined ? look % T.looks.length : Math.floor(hash21(Math.round(this.obj.position.x * 10), Math.round(this.obj.position.z * 10)) * T.looks.length)]);
       m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const c = pixelate(mt.clone(), 'fur'); c.userData.shared = false; this.mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });   // (the coat in texels, on the body as it rests: render/pixel.js)
       this.obj.add(m); this.mixer = new THREE.AnimationMixer(m);
       for (const [k, clip] of Object.entries(T.clips)) this.acts[k] = this.mixer.clipAction(clip);
@@ -116,16 +132,35 @@ class PackBody {
   }
   animate(st, speed, dt) {
     if (!this.mixer) return;
-    let want = 'Idle', rate = 1; const q = this.cued?.st === st ? this.cued : null;
-    if (st === 'dead') want = 'Death'; else if (st === 'attack') { want = q?.name || 'Attack'; rate = this.move?.rate ?? 1; } else if (st === 'hit' && this.acts.Idle_HitReact1) want = 'Idle_HitReact1';
+    let want = 'Idle', rate = 1; const q = this.cued?.st === st ? this.cued : null, fresh = st !== this.prevSt; this.prevSt = st;
+    if (fresh && st === 'stagger') this.stagE = 0;
+    if (st === 'dead') want = 'Death'; else if (st === 'attack') want = q?.name || 'Attack';
+    else if (st === 'stagger' && this.acts.Idle_HitReact1) { want = 'Idle_HitReact1'; rate = STAGGER_RATE; } else if (st === 'hit' && this.acts.Idle_HitReact1) want = 'Idle_HitReact1';
     else if (speed > this.speedRef * 0.45) { want = 'Gallop'; rate = clamp(speed / (this.speedRef * 0.8), 0.7, 1.8); }   // (the young scurry to keep up)
     else if (speed > 0.15) { want = 'Walk'; rate = clamp(speed / this.walkRef, 0.6, 1.8); }
     else if (st === 'graze') want = 'Eating';
     const a = this.acts[want] || this.acts.Idle; if (!a) return;
-    // (a blow taken up starts its clip again from the top, even straight after the last one)
-    if (this.cur !== want || q) { const prev = this.acts[this.cur]; a.reset().setEffectiveWeight(1).play(); if (prev !== a) { a.fadeIn(0.2); prev?.fadeOut(0.2); } this.cur = want;
-      if (q) { this.cued = null; a.time = q.from; rate = q.rate; this.move = { a, ...q }; } }
-    a.timeScale = rate; this.mixer.update(dt);
+    // (a blow taken up starts its clip again from the top, even straight after the last one; a stagger too, after a flinch)
+    if (this.cur !== want || q || (fresh && st === 'stagger')) { const prev = this.acts[this.cur]; a.reset().setEffectiveWeight(1).play(); if (prev !== a) { a.fadeIn(st === 'stagger' ? 0.08 : 0.2); prev?.fadeOut(0.2); } this.cur = want;
+      if (q) { this.cued = null; a.time = q.from; this.move = { a, ...q }; } }
+    if (st === 'attack' && this.move?.a === a) rate = paceOf(this.move, dt);
+    a.timeScale = rate; this.mixer.update(dt); this.weigh(st, dt);
+  }
+  // The body's own weight in a blow and a stagger, over the clip (Patch 29: the pack's attack only dips the head a hand's
+  // breadth, too little to read): through the wind-up it draws back and crouches, its head low, trembling through the
+  // hold; at the blow it lunges forward a third of its length and tosses its tusks up, then settles. Staggered, it's
+  // thrown back, head up, and reels, swaying from side to side as it finds its feet. (The body's model moved in its own
+  // place: the creature stays where it stands.)
+  weigh(st, dt) {
+    const m = this.obj.children[0], L = this.len, M = this.move; if (!m) return; const rest = (m.userData.rest ||= { z: m.position.z, x: m.rotation.x, r: m.rotation.z });
+    let z = 0, x = 0, r = 0;
+    if (st === 'attack' && M?.tense) { const e = M.e, ss = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+      if (e < M.t1) { const k = ss(e / Math.max(M.t0, 0.05)); z = -0.2 * L * k; x = 0.12 * k; if (e > M.t0) r = Math.sin(e * 46) * 0.03; }
+      else if (e < M.hitG) { const u = (e - M.t1) / Math.max(M.hitG - M.t1, 0.05), o = 1 - (1 - u) ** 3; z = -0.2 * L + 0.52 * L * o; x = 0.12 - 0.26 * u; }
+      else { const k = 1 - ss((e - M.hitG) / 0.45); z = 0.32 * L * k; x = -0.14 * k; } }
+    else if (st === 'stagger') { const e = (this.stagE = (this.stagE ?? 0) + dt), out = clamp((e - 0.25) / 1.2, 0, 1); z = -0.3 * L * Math.min(1, e / 0.18) * (1 - out * out); x = -0.22 * Math.exp(-e * 2.5); r = Math.sin(e * 7.5) * 0.15 * Math.exp(-e * 1.1); }
+    const l = this.lean, f = Math.min(1, dt * (st === 'attack' || st === 'stagger' ? 30 : 10)); l.z += (z - l.z) * f; l.x += (x - l.x) * f; l.r += (r - l.r) * f;
+    m.position.z = rest.z + l.z; m.rotation.x = rest.x + l.x; m.rotation.z = rest.r + l.r;
   }
   cue(st) { return cueMove(this, BLOWS.hog[st], st); }
   point(name) { let b = null; this.obj.traverse((o) => { if (!b && o.isBone && o.name === name) b = o; }); return at(b); }
@@ -189,7 +224,9 @@ class RigBody {
         w.position.fromArray(H.at); w.rotation.set(...H.turn); hand.add(w); });
       const act = (C, key, once) => { if (!C.ready) return; const a = this.mixer.clipAction(C.clip.clone()); if (once) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.setEffectiveWeight(0); a.play(); this.acts[key] = a; };
       // (the throw is in acts.glb, fetched for the dryads as their bodies come in)
-      const go = () => { act(CLIPS.run, 'run'); act(CLIPS.attack, 'attack', true); act(CLIPS.punch, 'punch', true); loadMoves('acts').then(() => !this.gone && CLIPS.throw && act(CLIPS.throw, 'throw', true)); if (CLIPS.disarm.ready) { const a = this.mixer.clipAction(CLIPS.disarm.clip.clone()); a.time = CLIPS.disarm.dur * 0.97; a.paused = true; a.play(); this.acts.idle = a; } this.ready = true; };
+      // (and the hero's hit reactions from moves.glb: the big one for a stagger, the small one for a flinch)
+      const go = () => { act(CLIPS.run, 'run'); act(CLIPS.attack, 'attack', true); act(CLIPS.punch, 'punch', true); loadMoves('acts').then(() => !this.gone && CLIPS.throw && act(CLIPS.throw, 'throw', true));
+        loadMoves('moves').then(() => { if (this.gone) return; if (CLIPS.hitLarge?.ready) act(CLIPS.hitLarge, 'stagger', true); if (CLIPS.hitSmall?.ready) act(CLIPS.hitSmall, 'flinch', true); }); if (CLIPS.disarm.ready) { const a = this.mixer.clipAction(CLIPS.disarm.clip.clone()); a.time = CLIPS.disarm.dur * 0.97; a.paused = true; a.play(); this.acts.idle = a; } this.ready = true; };
       const wait = () => (CLIPS.run.ready && CLIPS.attack.ready && CLIPS.disarm.ready ? go() : setTimeout(wait, 300)); wait();
     }).catch((e) => console.warn(kind, 'rig failed', e));
   }
@@ -197,12 +234,15 @@ class RigBody {
     if (!this.ready) return; this.t += dt;
     if (st === 'dead') { this.deadT += dt; this.obj.rotation.x = -Math.min(Math.PI / 2, this.deadT * 2.5 * this.deadT * 2); this.mixer.update(0); return; }
     const runV = (this.dress.scale) * 3.9, k = clamp(speed / (runV * 0.5), 0, 1);
-    const A = this.acts, q = this.cued?.st === st ? this.cued : null;
+    const A = this.acts, q = this.cued?.st === st ? this.cued : null, fresh = st !== this.prevSt; this.prevSt = st;
     // a blow or a throw taken up: its clip from the top, over the run and the stance (which give way to it, so it's seen
     // whole, not half mixed with them), until it has settled or the creature does something else (a throw cut short)
-    if (q) { this.cued = null; const a = A[q.name]; if (a) { if (this.one && this.one.a !== a) this.one.a.setEffectiveWeight(0); a.reset(); a.time = q.from; a.timeScale = q.rate; a.play(); this.one = { a, st, e: 0, t: (q.to - q.from) / q.rate }; this.move = { a, ...q }; } }
+    const start = (a, time, rate, t) => { if (this.one && this.one.a !== a) this.one.a.setEffectiveWeight(0); a.reset(); a.time = time; a.timeScale = rate; a.play(); this.one = { a, st, e: 0, t }; };
+    if (q) { this.cued = null; const a = A[q.name]; if (a) { start(a, q.from, q.rate, q.durG); this.move = { a, ...q }; } }
+    // ...or a stagger (a blow parried: the big hit reaction played over about STAGGER_S) or a flinch (the small one, quick)
+    else if (fresh && (st === 'stagger' || (st === 'hit' && this.one?.st !== 'stagger'))) { const a = A[st === 'stagger' ? 'stagger' : 'flinch'], d = a?.getClip().duration; if (a) { const rate = st === 'stagger' ? clamp(d / STAGGER_S, 0.6, 1.4) : 1.4; start(a, 0, rate, d / rate); } }
     let w = 0; const o = this.one;
-    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.t <= 0) this.one = null; }
+    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && o.st === 'attack') o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }
     A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
@@ -230,7 +270,7 @@ const KIT = {
     clips: { idle: 'Idle', walk: 'Walk', run: 'RamRun', dead: 'Death', tired: 'Idle',
       attack: [['Attack2', 1.53], ['Attack3', 0.53]], slam: [['Attack1', 1.17]], sweep: [['Attack2', 1.53]], roar: [['Taunt', 0.93]], paw: [['RamStart', 1.3]], hit: [['GotHit', 0.2]], dazed: [['RamWall', 0.17]] } },
   skeleton: { file: 'pack/skeleton', legs: (s) => [`Base_Human${s[0]}Thigh1`, `Base_Human${s[0]}Calf`, `Base_Human${s[0]}Foot`], h: 1.9, walk: 1.02, run: 1.02, fix: { Walk: ['base_sk', 0, false, 'all'] },
-    clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', attack: [['Attack1', 0.8], ['Attack2', 0.8], ['Attack3', 0.67]], roar: [['Taunt', 0.87]], rise: [['Taunt', 0.87]], hit: [['GotHit', 0.2]] } },
+    clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', attack: [['Attack1', 0.8], ['Attack2', 0.8], ['Attack3', 0.67]], roar: [['Taunt', 0.87]], rise: [['Taunt', 0.87]], hit: [['GotHit', 0.2]], stagger: [['GotHit', 0.2]] } },
   // the Chimera: a great spined beast six metres long; its fire, claws and sting are the boss's moves (trial.js)
   chimera: { file: 'pack/chimera', len: 6, tall: 0.39, feet: ['Leg_L_F5', 'Leg_R_F5', 'Leg_L_B5', 'Leg_R_B5'], walk: 2.4, run: 2.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', tired: 'Idle',
     attack: [['Attack1', 1.1]], roar: [['Roar', 1.3]], crouch: [['Block', 0.4]], leap: [['Attack1', 1.02]], hit: [['GotHit', 0.2]] } },
@@ -238,7 +278,7 @@ const KIT = {
 // when in the clip the game's moment falls (s after the state starts) for each one-shot state (leap: the paws come down
 // as the pounce lands, trial.js)
 // (paw: the lunge into the charge as the pawing ends, trial.js MOVE.charge.paw)
-const WHEN = { paw: 1.1, hit: 0.1, dazed: 0.1, crouch: 0.3, leap: 0.8, rise: 0.9 };
+const WHEN = { paw: 1.1, hit: 0.1, dazed: 0.1, crouch: 0.3, leap: 0.8, rise: 0.9, stagger: 0.2 };   // (stagger: its GotHit whole, from the top)
 const kits = {};
 function kitTemplate(kind) {
   const K = KIT[kind];
@@ -282,7 +322,7 @@ class KitBody {
     const moves = C[st], fresh = st !== this.prevSt, q = this.cued?.st === st ? this.cued : null; this.prevSt = st;
     if (q) {   // a blow (or a roar, the fire) from BLOWS: played whole, from its start
       this.cued = null; const a = this.play(q.name, 0.12); a.reset(); a.time = q.from; a.timeScale = q.rate;
-      this.once = st; this.onceT = (q.to - q.from) / q.rate; this.move = { a, ...q };
+      this.once = st; this.onceT = q.durG; this.move = { a, ...q };
     } else if (Array.isArray(moves) && fresh) {
       const [name, at] = moves[Math.floor(Math.random() * moves.length)], want = WHEN[st] ?? 0.3;
       const rate = clamp(at / Math.max(want, 0.05), 0.8, 1.4), a = this.play(name, 0.12); a.reset(); a.time = Math.max(0, at - want * rate); a.timeScale = rate;
@@ -290,6 +330,7 @@ class KitBody {
     }
     // (the fire: once the head is down, it stays there, barely moving, while the state lasts; then the clip plays out)
     const m = this.move; if (m?.hold && this.once === m.st) { if (st === m.st && m.a.time >= m.hit) { m.a.timeScale = 0.05; this.onceT = Math.max(this.onceT, 0.3); } else if (st !== m.st) { m.a.timeScale = m.rate; m.hold = false; } }
+    if (m?.tense && this.once === m.st && st === m.st) m.a.timeScale = paceOf(m, dt);   // (the wind-up's hold)
     if (this.once && (this.onceT -= dt) > 0) { this.mixer.update(dt); return; }
     this.once = null;
     // spent (trial.js): standing heaving for breath, the idle slowed and the chest and shoulders rising and falling over it
@@ -333,14 +374,15 @@ class KitBody {
 
 // A level-0 animal is young one time in four: picked by where it was born, as its looks are (with dice of its own),
 // unless the spawner says (young: a sow's piglets and a doe's fawn are young, the mothers and lone hogs and deer grown).
-// The body says which it is (body.young).
+// The body says which it is (body.young). (pick: the fight arena's own choice, src/dev/arena.js: age 0 young, 1 grown, 2
+// the biggest, a deer's stag, whatever the level; look, which of the pack's looks)
 const YOUNG = 0.25;
-export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1) {
+export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1, pick = {}) {
   if (kind === 'chimera' || kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
   if (kind === 'dryadling') return new RigBody('dryadling', 1 + level * 0.1);
   if (kind === 'dryad' || kind === 'giant') return new RigBody(kind);
-  const ages = AGES[kind] || AGES.rabbit, lv = clamp(level, 0, 2), small = young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
-  const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
+  const ages = AGES[kind] || AGES.rabbit, lv = pick.age ?? clamp(level, 0, 2), small = pick.age !== undefined ? pick.age === 0 : young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
+  const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1, pick.look);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
   b.young = small; return b;
 }
 export function preloadBodies() { for (const k of ['calf', 'rabbitCub']) packTemplate(k); rigTemplate('dryad'); rigTemplate('dryadling'); }

@@ -11,6 +11,8 @@ const KEY = 'argonisos.world.v1', BAK = KEY + '.bak', LOST = 'argonisos.saveLost
 export const SAVE_LOST = 'Your saved world could not be loaded (it is damaged, or from a version too different). A copy of it is kept in this browser, and a new trial begins.';
 export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
 export function clearSave() { try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+// The look the player made, read from the save and nothing changed (the fight arena wears it: src/dev/arena.js), or null
+export function savedLook() { try { return JSON.parse(localStorage.getItem(KEY) || 'null')?.player?.look ?? null; } catch { return null; } }
 
 // The layout of the land (which trees and pickups stand where). Saves remember felled trees and gathered pickups by their
 // place in that layout, so when it changes (2: the woods of Pedias and bare rock on steep ground, Patch 4; 3: woods over

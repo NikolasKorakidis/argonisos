@@ -25,6 +25,18 @@ export default {
       Wd.WIND.speed = 3; Wd.updateWindLines(0.016, { light: 1 }); const breeze = Wd.WINDLINE_U.uAmount.value; Wd.WIND.speed = 9; Wd.updateWindLines(0.016, { light: 1 }); const gale = Wd.WINDLINE_U.uAmount.value;
       for (let i = 0; i < 200; i++) Wd.updateWind(0.1, { rain: 1, storm: 1, overcast: 1 }); const storm = Wd.WIND.speed; Wd.WIND.speed = s0;
       return (breeze > 0.2 && gale > breeze * 2 && storm > 8) || JSON.stringify({ breeze, gale, storm });`);
+    // a lightning strike (lightning.js, docs/plans/lightning.md), frame by frame: the leader before the first stroke, 2 to 4
+    // return strokes, the afterimage, and the bolt gone; no shader made for it; Reduce flashing far softer on the world,
+    // the bolt still plain to see
+    await t.step('a lightning strike: the leader, 2 to 4 return strokes, the afterimage, then gone; no program made; Reduce flashing softens the flash, not the bolt', `const Lg = await import('/src/world/lightning.js'); AG.STORM_WALL.quiet = true; AG.WEATHER.boltT = 999; const p0 = AG.renderer.info.programs.length;
+      const run = async (soft) => { Lg.LIGHTNING.soft = soft; const x = P.pos.x + 200, z = P.pos.z, gy = AG.heightAt(x, z); Lg.strike({ at: new V(x + 20, gy + 230, z), ground: new V(x, gy, z), impact: false });   // (no scorch and smoke left about for the pictures below)
+        const r = { strokes: 0, lead: false, first: 0, k: 0, after: 0 }; let last = 0;
+        const gone = await until(() => { const A = Lg.BOLT_U.boltA.value, B = Lg.BOLT_U.boltB.value, y = Math.max(...A.map((a) => a.y));
+          if (y > last + 0.15) r.strokes++; last = y; if (!r.first && y > 0.05) { r.first = y; r.k = Lg.LIGHTNING.glow / y; } r.after = Math.max(r.after, ...A.map((a) => a.w));   // (the first stroke's light on the world for its brightness, in the same frame)
+          if (A.some((a, i) => a.x > 0 && a.y === 0 && B[i].w > 0)) r.lead = true; return !Lg.boltsLit(); }, 6000);
+        return { ...r, gone: !!gone }; };
+      const n = await run(false), s = await run(true); Lg.LIGHTNING.soft = false; AG.STORM_WALL.quiet = false; const made = AG.renderer.info.programs.length - p0;
+      return (n.lead && n.strokes >= 2 && n.strokes <= 4 && n.after > 0.05 && n.gone && s.gone && s.strokes <= 2 && s.k < n.k * 0.75 && s.first > n.first * 0.5 && made === 0) || JSON.stringify({ n, s, made });`);
     await visit(t, 'meadow');
     await t.eval(`for (const e of document.querySelectorAll('body > *')) if (e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; P.camPitch = -0.6; P.camDist = 5; return true;`); await t.wait(800);
     const shot = async () => shrink(read(await t.page.screenshot()), 4);

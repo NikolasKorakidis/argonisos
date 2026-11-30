@@ -116,6 +116,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .toast { padding:7px 16px; border-radius:var(--r); font-size:15px; color:var(--ink); background:var(--papyrus), linear-gradient(180deg,rgba(244,232,200,.97),rgba(226,206,158,.97));
          box-shadow:0 0 0 1px rgba(31,22,16,.7), 0 6px 16px rgba(0,0,0,.35); border-left:4px solid var(--clay2); animation:toast 3.4s forwards; }
 .toast b { color:var(--red); }
+.toast.small { padding:3px 11px; font-size:12px; opacity:.92; }
 @keyframes toast { 0%{opacity:0;transform:translateY(-8px)} 10%{opacity:1;transform:none} 80%{opacity:1} 100%{opacity:0} }
 #pickups { position:absolute; left:16px; bottom:172px; display:flex; flex-direction:column-reverse; gap:4px; }
 .pick { display:flex; align-items:center; gap:8px; padding:3px 12px 3px 4px; border-radius:16px; background:rgba(31,22,16,.7); font-size:14px; animation:pick 3s forwards; }
@@ -214,6 +215,8 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .plate span { width:70px; height:5px; border-radius:2px; background:rgba(20,10,6,.75); box-shadow:0 0 0 1px rgba(0,0,0,.6); overflow:hidden; }
 .plate span u { display:block; height:100%; background:linear-gradient(180deg,#e05a48,#9a2a1e); transition:width .15s; }
 .dmgn { position:absolute; transform:translate(-50%,-50%); font:700 18px 'Alegreya Sans',sans-serif; color:#ffe7b0; text-shadow:0 2px 3px #000, 0 0 2px #000; animation:dmgn .9s ease-out forwards; }
+.dmgn.x2 { font-size:25px; color:#ffcf4a; text-shadow:0 2px 3px #000, 0 0 6px rgba(255,170,40,.8); }
+.dmgn.x2 i { font-style:normal; font-size:15px; margin-left:3px; color:#fff2c0; }
 @keyframes dmgn { 0%{opacity:0; transform:translate(-50%,-30%) scale(.7)} 15%{opacity:1; transform:translate(-50%,-80%) scale(1.15)} 100%{opacity:0; transform:translate(-50%,-260%)} }
 
 /* boss bar and power */
@@ -355,22 +358,46 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator), body.creatin
 #devPanel .dvtabs { display:flex; gap:4px; padding:18px 24px 0; }
 #devPanel .dvtabs button { flex:1; padding:8px 0; font:700 12px Stoix,Cinzel,serif; letter-spacing:.1em; text-transform:uppercase; cursor:pointer; color:var(--ink2); background:rgba(120,80,30,.12); border:1px solid rgba(90,60,25,.35); border-radius:var(--r) var(--r) 0 0; }
 #devPanel .dvtabs button.on { color:var(--cream); background:linear-gradient(180deg,var(--glaze2),var(--glaze)); border-color:#000; }
-#devPanel section { padding:10px 14px 12px; border-radius:var(--r); background:rgba(255,248,230,.35); box-shadow:inset 0 0 0 1px rgba(90,60,25,.2); display:flex; flex-direction:column; gap:8px; }
-#devPanel section .psub { margin:0 0 2px; }
-#devPanel .set small { color:var(--ink2); font-size:12px; margin-left:4px; }
+#devPanel section, #arenaPanel section { padding:10px 14px 12px; border-radius:var(--r); background:rgba(255,248,230,.35); box-shadow:inset 0 0 0 1px rgba(90,60,25,.2); display:flex; flex-direction:column; gap:8px; }
+#devPanel section .psub, #arenaPanel section .psub { margin:0 0 2px; }
+#devPanel .set small, #arenaPanel .set small { color:var(--ink2); font-size:12px; margin-left:4px; }
 #devPanel .script { font-size:15px; line-height:1.5; color:var(--ink); }
 #devPanel .script h3 { margin:14px 0 4px; font:700 16px Stoix,Cinzel,serif; color:var(--red); letter-spacing:.04em; }
 #devPanel .script h3:first-child { margin-top:0; }
 #devPanel .script p { margin:4px 0; } #devPanel .script ul { margin:4px 0; padding-left:20px; } #devPanel .script li { margin:3px 0; }
-#devPanel .pbody { overflow:auto; display:flex; flex-direction:column; gap:8px; }
+#devPanel .pbody, #arenaPanel .pbody { overflow:auto; display:flex; flex-direction:column; gap:8px; }
 
-#devPanel .set { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:14.5px; color:var(--ink); }
-#devPanel .set b { color:var(--red); font-weight:700; }
-#devPanel .set input[type=range] { width:220px; accent-color:var(--red); }
-#devPanel .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-#devPanel select { flex:1; min-width:160px; padding:6px 8px; font:15px 'Alegreya Sans',sans-serif; color:var(--ink); background:rgba(255,248,230,.6); border:1px solid rgba(90,60,25,.45); border-radius:var(--r); }
-#devPanel .hint { margin:2px 0 0; font-size:12.5px; color:var(--ink2); font-style:italic; }
-#devPanel .seg button { padding:5px 9px; }
+#devPanel .set, #arenaPanel .set { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:14.5px; color:var(--ink); }
+#devPanel .set b, #arenaPanel .set b { color:var(--red); font-weight:700; }
+#devPanel .set input[type=range], #arenaPanel .set input[type=range] { width:220px; accent-color:var(--red); }
+#devPanel .row, #arenaPanel .row { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+#devPanel select, #arenaPanel select { flex:1; min-width:160px; padding:6px 8px; font:15px 'Alegreya Sans',sans-serif; color:var(--ink); background:rgba(255,248,230,.6); border:1px solid rgba(90,60,25,.45); border-radius:var(--r); }
+#devPanel .hint, #arenaPanel .hint { margin:2px 0 0; font-size:12.5px; color:var(--ink2); font-style:italic; }
+#devPanel .seg button, #arenaPanel .seg button { padding:5px 9px; }
+
+/* the fight arena (dev, ?arena: src/dev/arena.js): its panel docked at the right, the fight going on beside it, and the
+   readouts over the world while it's closed */
+#arenaPanel { position:fixed; right:12px; top:12px; bottom:12px; width:min(430px,94vw); z-index:56; display:flex; }
+#arenaPanel .pnl { flex:1; display:flex; flex-direction:column; min-height:0; }
+#arenaPanel .pnl > h2 { padding:11px 44px 10px; font-size:14px; }
+#arenaPanel .pbody { padding:18px 14px 14px; }
+#arenaPanel section { padding:8px 11px 10px; gap:6px; }
+#arenaPanel .set { font-size:14px; gap:10px; }
+#arenaPanel select { min-width:0; font-size:14px; padding:4px 6px; }
+#arenaPanel .btn.small { min-width:0; padding:5px 10px; }
+#arenaPanel .seg { flex-wrap:wrap; }
+#arenaPanel textarea { width:100%; min-height:64px; resize:vertical; padding:6px 8px; font:14px/1.35 'Alegreya Sans',sans-serif; color:var(--ink); background:rgba(255,248,230,.75); border:1px solid rgba(90,60,25,.45); border-radius:var(--r); }
+#arenaPanel .alist { display:flex; flex-direction:column; gap:4px; max-height:180px; overflow:auto; font-size:13px; color:var(--ink); }
+#arenaPanel .alist p { margin:0; padding:3px 6px; border-radius:var(--r); background:rgba(255,248,230,.45); display:flex; gap:6px; align-items:flex-start; }
+#arenaPanel .alist p span { flex:1; } #arenaPanel .alist p small { display:block; color:var(--ink2); font-size:11.5px; }
+#arenaPanel .alist button { border:0; background:none; color:var(--red); cursor:pointer; font-size:13px; padding:0 2px; }
+#arenaPanel .state { font-size:13px; color:var(--ink2); }
+#arenaRead { position:fixed; right:16px; top:112px; width:300px; z-index:5; pointer-events:none; padding:8px 10px; border-radius:var(--r); background:rgba(20,14,10,.62); box-shadow:0 0 0 1px rgba(0,0,0,.5); color:var(--cream); font:13px/1.35 'Alegreya Sans',sans-serif; }
+#arenaRead b { font:700 12px Stoix,Cinzel,serif; letter-spacing:.05em; color:var(--gold); }
+#arenaRead .hp { height:5px; margin:3px 0 5px; background:rgba(0,0,0,.6); border-radius:2px; overflow:hidden; } #arenaRead .hp i { display:block; height:100%; background:#c0392b; }
+#arenaRead strong { color:#fff; font-weight:700; }
+#arenaRead .log { margin-top:5px; font-size:12px; opacity:.9; } #arenaRead .log div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #arenaRead .log .in { color:#ffb09a; } #arenaRead .log .out { color:#d8f0b0; }
+#arenaRead .key { margin-top:5px; font-size:11.5px; color:rgba(244,230,196,.6); }
 
 /* guided gameplay (dev) */
 #guide { position:absolute; left:16px; top:88px; width:300px; padding:10px 14px 12px; color:var(--ink); border-radius:var(--r); border-left:5px solid var(--gold);

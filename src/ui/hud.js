@@ -47,7 +47,7 @@ export class HUD {
     this.buildGrid(); this.dirtyInv = true;
   }
   // ---- toasts, pickups, banners
-  toast(msg) { const t = el('div', 'toast', msg); $('toasts').appendChild(t); setTimeout(() => t.remove(), 3400); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); }
+  toast(msg, cls) { const t = el('div', cls ? 'toast ' + cls : 'toast', msg); $('toasts').appendChild(t); setTimeout(() => t.remove(), 3400); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); }
   pickup(id, n) {
     const box = $('pickups'), def = ITEMS[id]; if (!def) return;
     const cur = [...box.children].find((c) => c.dataset.id === id && Date.now() - c.dataset.t < 2500);
@@ -93,9 +93,10 @@ export class HUD {
     e.style.setProperty('--d', (RETICLE[0] + (RETICLE[1] - RETICLE[0]) * (1 - (1 - f) ** 2)).toFixed(1) + 'px');   // (closing in quickly at first, settling into the full draw)
   }
   // A number that pops off a creature when you hit it
-  damageNumber(world, n) {
+  // (stagger: struck while reeling from a parry, for double: the number bigger, gold, marked ×2)
+  damageNumber(world, n, { stagger } = {}) {
     const v = world.clone().project(this.camera || window.AG?.camera); if (v.z > 1) return;
-    const e = el('div', 'dmgn', Math.max(1, Math.round(n))); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
+    const e = el('div', stagger ? 'dmgn x2' : 'dmgn', Math.max(1, Math.round(n)) + (stagger ? '<i>×2</i>' : '')); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
     document.getElementById('hud').appendChild(e); setTimeout(() => e.remove(), 900);
   }
   // which way a blow came from: a red glow at that edge of the screen (x: to the right of the view, y: ahead of it), held a

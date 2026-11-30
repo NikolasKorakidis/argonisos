@@ -65,7 +65,12 @@ export function scorch(p, { r = 1.8, life = rr(15, 25), glow = 5 } = {}) {
   live.push({ m: e, t: 0, life: glow, f: (m, t) => { m.material.opacity = k * 1.6 * Math.min(1, t * 10) * (1 - t / glow) ** 1.5 * (0.8 + 0.2 * Math.sin(t * 13 + p.x)); } });
 }
 // cracks glowing hot where a great blow bit, r metres out, cooling over life seconds
-export function hotCracks(p, { r = 6, life = 3.5 } = {}) { const m = take(GLOW), k = soft(); onGround(m, p, r, 0.12); live.push({ m, t: 0, life, f: (m, t) => { m.material.opacity = k * 1.8 * Math.min(1, t * 14) * (1 - t / life) ** 2; } }); }
+export function hotCracks(p, { r = 6, life = 3.5 } = {}) { const m = take(GLOW), k = soft(); onGround(m, p, r, 0.12); m.material.color.copy(HOT); live.push({ m, t: 0, life, f: (m, t) => { m.material.opacity = k * 1.8 * Math.min(1, t * 14) * (1 - t / life) ** 2; } }); }
+// cracks a bolt burnt into the ground, r metres out: white-blue as it lands, cooling through orange to a dull red glow
+// over life seconds
+const HOT = new THREE.Color(0xff6a20), ARC = new THREE.Color(0.75, 0.85, 1.0).multiplyScalar(2.2), DULL = new THREE.Color(0xb02808);
+function boltCracks(p, { r = 3, life = 6 } = {}) { const m = take(GLOW), k = soft(); onGround(m, p, r, 0.12);
+  live.push({ m, t: 0, life, f: (m, t) => { const c = m.material.color; if (t < 0.35) c.copy(ARC).lerp(HOT, t / 0.35); else c.copy(HOT).lerp(DULL, Math.min(1, (t - 0.35) / 2.5)); m.material.opacity = k * 1.9 * Math.min(1, t * 30) * (1 - t / life) ** 1.6; } }); }
 // a sweep through the air: round the point at (its heading yaw), from r0 to r1 metres out, from angle a0 to a1 either side
 // of the heading (radians), drawn out over time seconds, then fading over fade; tilt: the plane of it leaning (radians)
 export function arc(at, yaw, { r0 = 3, r1 = 9, a0 = -1, a1 = 1, time = 0.2, fade = 0.45, col = 0xffe2a8, k = 2.2, tilt = 0 } = {}) {
@@ -167,10 +172,15 @@ export function goatSpellFx(back, ground, to = []) {
     for (let i = 0; i < 30; i++) spawn(t.clone().setY(t.y + 0.3), V(rr(-1, 1), rr(1, 4), rr(-1, 1)), { life: rr(1, 1.8), size: rr(0.15, 0.35), col: 0x80ffb0, k: 2.2 * soft(), cover: 0, turb: 1.4, delay: 0.9 + Math.random() * 0.3 }); }
 }
 
-// ---- Zeus's storm
-// where a bolt came down: the ground blasted (stone and earth flung up, a white burst of sparks), a burnt patch with
-// embers glowing in it, smoke rising off it and embers drifting up a while after (big: how great a bolt)
+// ---- Zeus's storm, and every bolt that lands near you (lightning.js hands its strikes here: LIGHTNING.impact)
+// where a bolt came down: white-blue sparks bursting out and some flung high, stone and earth thrown up, a ring of dust,
+// steam and smoke at once, the ground cracked white-hot and cooling to orange, a burnt patch with embers glowing in it,
+// and smoke and embers rising off it a while after (big: how great a bolt)
 export function boltFx(p, big = 1) {
-  debris(p, Math.round(26 * big), { speed: 9, up: 9, size: 0.3, col: 0x3a3430 }); sparks(p.clone().setY(p.y + 0.4), Math.round(60 * big), { speed: 12, up: 8, col: 0xe0ecff, k: 5, life: 0.5 }); sparks(p.clone().setY(p.y + 0.4), 30, { speed: 7, up: 6 });
-  dustRing(p, 16, 3 * big, { size: 1.6, col: 0x6a6a72 }); scorch(p, { r: 1.7 * big, glow: 6 }); smoke(p, 14, { r: 1.2, life: 5, size: 1.4, delay: 3 }); embers(p, Math.round(30 * big), { r: 1.6 * big, life: 3, delay: 4 });
+  const at = p.clone().setY(p.y + 0.4);
+  debris(p, Math.round(26 * big), { speed: 9, up: 9, size: 0.3, col: 0x3a3430 }); sparks(at, Math.round(70 * big), { speed: 13, up: 9, col: 0xe0ecff, k: 6, life: 0.5 });
+  sparks(at, Math.round(22 * big), { speed: 4, up: 16, col: 0xc8dcff, k: 6, life: 0.8, size: 0.06 }); sparks(at, 30, { speed: 7, up: 6 });
+  dustRing(p, Math.round(18 * big), 3.2 * big, { size: 1.6, col: 0x6a6a72 }); smoke(p, Math.round(8 * big), { r: 0.8, life: 2.6, size: 1.8, col: 0x7a7a80, up: 2.5 });
+  boltCracks(p, { r: 3 * big }); scorch(p, { r: 1.7 * big, glow: 7 }); smoke(p, 14, { r: 1.2, life: 5, size: 1.4, delay: 3 }); embers(p, Math.round(30 * big), { r: 1.6 * big, life: 3, delay: 4 });
 }
+LIGHTNING.impact = boltFx;

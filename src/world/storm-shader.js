@@ -1,6 +1,6 @@
 // The storm wall's shaders (stormwall.js): the cloud noise baked once into a 3D texture, the march through the cloud at
-// a quarter of the resolution and its softening (the atmosphere pass lays the result over the frame), the bolts of
-// lightning and the dust swept into the wall.
+// a quarter of the resolution and its softening (the atmosphere pass lays the result over the frame), the depth kept
+// for the bolts of lightning (theirs are in lightning.js) and the dust swept into the wall.
 // The cloud is a volume, not a sheet: its shape comes from how far each point lies inside the marsh's border (a 2D
 // field, `tField`: r the signed distance in metres, inside Valtos positive, g the smoothed ground) and how high it is
 // above the ground. How far the cloud reaches out past the border at each height (`reach`) gives the storm its profile:
@@ -181,29 +181,6 @@ export const BLUR_FRAG = `${COMMON}
 export const KEEP_FRAG = `
   uniform sampler2D tDepth; uniform vec2 camNF; varying vec2 vUv;
   void main() { float d = texture2D(tDepth, vUv).x; gl_FragColor = vec4(d > 0.99999 ? 60000.0 : camNF.x * camNF.y / (camNF.y - d * (camNF.y - camNF.x)), 0.0, 0.0, 1.0); }`;
-
-// ---- A bolt of lightning: each segment a ribbon turned to face the camera, a white-hot core in a blue glow, drawn after
-// the atmosphere pass (over the storm cloud it strikes out of) and hidden behind whatever stands in front of it
-export const BOLT_VERT = `
-  attribute vec3 aB; attribute vec2 aSide; attribute float aBolt; uniform vec3 camPos; uniform float boltI[4];
-  varying float vX, vI, vDist;
-  void main() {
-    vec3 a = position, b = aB, p = mix(a, b, aSide.y), dir = normalize(b - a + 1e-4), v = normalize(p - camPos);
-    float dist = length(p - camPos), w = aSide.x * max(2.2, dist * 0.004) * (aBolt < 0.0 ? 0.0 : 1.0);
-    vec3 side = normalize(cross(dir, v) + 1e-5); p += side * w * 3.0;
-    vX = sign(aSide.x) * 3.0; vI = boltI[int(abs(aBolt))] * abs(aSide.x); vDist = dist;
-    gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  }`;
-export const BOLT_FRAG = `
-  uniform sampler2D tLin; uniform vec2 fullRes, camNF; uniform vec3 boltCol; uniform float fogV;
-  varying float vX, vI, vDist;
-  float lin(float d) { return camNF.x * camNF.y / (camNF.y - d * (camNF.y - camNF.x)); }
-  void main() {
-    if (vI <= 0.0) discard;
-    if (texture2D(tLin, gl_FragCoord.xy / fullRes).r < lin(gl_FragCoord.z) - 2.0) discard;
-    float x = abs(vX), core = exp(-x * x * 6.0), halo = exp(-x * 0.9) * 0.45;
-    gl_FragColor = vec4(boltCol * vI * (core * 3.0 + halo) * exp(-vDist / (fogV * 1.6)), 1.0);   // (alpha 1: additive blending weighs by it)
-  }`;
 
 // ---- Dust and leaves swept along the ground into the wall near it: a box of motes round the camera, each on its own
 // path, drifting in on the wind and lifted as they near the cloud

@@ -17,11 +17,11 @@ import { scene, camera, composer, atmosphere, renderer, GFX, hemi, CONTEXT } fro
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
 import { WEATHER } from './weather.js';
-import { strike, flashP, flashI, boltGeo, BOLT_U } from './lightning.js';
+import { strike, flashP, flashI, boltGeo, BOLT_U, boltsLit, BOLT_VERT, BOLT_FRAG } from './lightning.js';
 import { addShake } from '../render/fx.js';
 import { stormAmbience } from '../audio/sound.js';
 import { buildStormRings, updateStormRings } from './storm-rings.js';
-import { COMMON, NOISE_FRAG, MARCH_FRAG, BLUR_FRAG, KEEP_FRAG, BOLT_VERT, BOLT_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
+import { COMMON, NOISE_FRAG, MARCH_FRAG, BLUR_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
 import { ULTRA } from '../render/quality.js';
 import { lerp } from '../util/math.js';
 
@@ -169,14 +169,20 @@ class StormPass extends Pass {
 class BoltPass extends Pass {
   constructor() {
     super(); this.needsSwap = false;
-    this.bolts = new THREE.Mesh(boltGeo, new THREE.ShaderMaterial({ uniforms: U, vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-    this.bolts.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.bolts);
+    // (the core and its glow blended by the brighter of bolt and scene, then the faint halo added: lightning.js BOLT_FRAG)
+    const mat = (halo) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: BOLT_VERT, fragmentShader: BOLT_FRAG, defines: halo ? { HALO: 1 } : {}, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+      blending: halo ? THREE.AdditiveBlending : THREE.CustomBlending, blendEquation: halo ? THREE.AddEquation : THREE.MaxEquation });
+    this.bolts = new THREE.Mesh(boltGeo, mat(false)); this.halo = new THREE.Mesh(boltGeo, mat(true)); this.halo.renderOrder = 1;
+    this.scene = new THREE.Scene(); for (const m of [this.bolts, this.halo]) { m.frustumCulled = false; this.scene.add(m); }
   }
   render(renderer, writeBuffer, readBuffer) {   // (the bolts of the wall and of the weather's storms)
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.renderToScreen ? null : readBuffer); renderer.render(this.scene, camera); renderer.autoClear = ac;
   }
 }
-const BOLTS_LIT = () => BOLT_U.boltI.value.some((k) => k > 0);
+// (the bolts' pass and the depth kept for it are drawn on the first two frames whatever, under the loading screen, so
+// their programs are made and linked then and not at the first strike; again after a lost context)
+let warmBolts = 2; CONTEXT.restored.push(() => { warmBolts = 2; });
+const BOLTS_LIT = () => warmBolts > 0 || boltsLit();
 // Whether any of the wall can be seen: the field's tiles that hold cloud, each a box, against the view (within the
 // distance it shows at); none from deep in a cave. Held on for a moment once seen, so it never flickers at the edge.
 let PASS = null, BOLT_PASS = null, seenT = 0;
@@ -244,7 +250,7 @@ export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunD
   m.visible = !open && !GFX.post;
   // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too), or the rings round it are in
   // view (storm-rings.js: they need the scene's depth kept)
-  if (PASS) { PASS.wall = !open && wallInView(dt, inside); PASS.rings = updateStormRings(!open && !inside); BOLT_PASS.enabled = BOLTS_LIT(); PASS.enabled = PASS.wall || PASS.rings || BOLT_PASS.enabled; if (!PASS.enabled) ATMO.stormOn.value = 0; } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
+  if (PASS) { PASS.wall = !open && wallInView(dt, inside); PASS.rings = updateStormRings(!open && !inside); BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || PASS.rings || BOLT_PASS.enabled; if (!PASS.enabled) ATMO.stormOn.value = 0; } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
   U.uT.value = time;
   // the cloud's light: the sun (or moon) and the sky's light round it, from the hemisphere light's sky colour; its
   // distance haze from the fog, but thinner (it must read from across the island) and never quite closing in
