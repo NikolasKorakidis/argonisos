@@ -1,6 +1,7 @@
-// The three building packs' pieces on trial (the reviewer, 26 Nov: every building piece of RPGPP_AG, Synty Vikings and
-// Synty Ancient Empire in the game, to choose from; build/pieces.js packDef, tools/assets/pack-pieces.mjs): only with
-// Free build on, nothing loaded until wanted, and each kind of piece from each pack snaps where a player aims and stands
+// The three building packs' pieces (the reviewer, 26 Nov: every building piece of RPGPP_AG, Synty Vikings and Synty
+// Ancient Empire in the game, to choose from; build/pieces.js packDef, tools/assets/pack-pieces.mjs): RPGPP's in normal
+// play since batch 8 (the workbench suite has their learning and costs), the other two only with Free build on; nothing
+// loaded until wanted, and each kind of piece from each pack snaps where a player aims and stands
 // once built, as our own do; a door fills a doorway of its size; they save and load.
 import { LIB } from '../lib/building.mjs';
 
@@ -16,9 +17,9 @@ const HELD = `const { PIECES } = await import('/src/build/pieces.js'); const I =
 export default {
   name: 'Building packs',
   async run(t) {
-    await t.step('nothing of the packs is loaded or offered without Free build', `const { PIECES } = await import('/src/build/pieces.js'); AG.S.freeBuild = false;
-      const loaded = PIECES.filter((p) => p.free && (p.looking || p.meshes)).length, offered = g.buildMenu.pieces().filter((p) => p.free).length, learnable = C.list().filter((r) => PIECES.find((p) => p.id === r.id)?.free).length;
-      return (PIECES.filter((p) => p.free).length > 1000 && !loaded && !offered && !learnable) || JSON.stringify({ loaded, offered, learnable });`);
+    await t.step('without Free build nothing of the packs is loaded, and of them only RPGPP\'s pieces can be learned (with a bench)', `const { PIECES } = await import('/src/build/pieces.js'); AG.S.freeBuild = false; await until(() => B.packOn, 20000);
+      const loaded = PIECES.filter((p) => p.free && (p.looking || p.meshes)).length, offered = g.buildMenu.pieces().filter((p) => p.trial).length, ids = new Set(C.list().map((r) => r.id)), learnable = PIECES.filter((p) => p.trial && ids.has(p.id)).length, ag = PIECES.filter((p) => p.free && !p.trial && ids.has(p.id)).length;
+      return (PIECES.filter((p) => p.free).length > 1000 && !loaded && !offered && !learnable && ag > 750 && PIECES.filter((p) => p.free && !p.trial).every((p) => p.id.startsWith('ag.'))) || JSON.stringify({ loaded, offered, learnable, ag });`);
     await t.step("with Free build on, every pack piece is in the hammer's menu, in a tab per pack and kind", `const { PIECES } = await import('/src/build/pieces.js'); AG.S.freeBuild = true;
       const free = PIECES.filter((p) => p.free), shown = g.buildMenu.pieces().filter((p) => p.free).length, cats = g.buildMenu.cats();
       g.buildMenu.toggle(true); g.buildMenu.cat = 'Vikings · Big'; g.buildMenu.draw(); const tiles = document.querySelectorAll('#buildMenu .bmtile[data-id^="vk."]').length, tabs = [...document.querySelectorAll('#buildMenu nav button.pk')].length; g.buildMenu.toggle(false);
@@ -50,7 +51,7 @@ export default {
 
     // ---- one of each kind from each pack: somewhere an aim at a small house (or by it) puts it, held up, and it stands
     // once built (a door beside a doorway of its size, set up first)
-    const kinds = await t.eval(`const { PIECES } = await import('/src/build/pieces.js'); const out = {}; for (const p of PIECES) if (p.free && !/snow|light/.test(p.name)) { const k = p.cat.split(' · ')[0] + ' ' + p.pack.tpl; out[k] ||= p.id; } return out;`);
+    const kinds = await t.eval(`const { PIECES } = await import('/src/build/pieces.js'); const out = {}; for (const p of PIECES) if (p.free && !/snow|light/.test(p.name)) { const k = (p.trial ? p.cat.split(' · ')[0] : 'RPGPP') + ' ' + p.pack.tpl; out[k] ||= p.id; } return out;`);
     for (const [k, id] of Object.entries(kinds)) {
       await t.step(`${k} (${id}): placed where a player aims, held up, and it stands`, `${LIB} ${HELD} ${CLEAR} floors(); walls(['f2']); put('roof63', -1.5, 3, -3, Math.PI);
         const def = B.piece('${id}');

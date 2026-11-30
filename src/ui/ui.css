@@ -421,10 +421,10 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator), body.creatin
 
 /* the hammer's build menu */
 #buildMenu { position:fixed; inset:0; z-index:24; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:rgba(10,6,4,.25); }
-#buildMenu > .pnl { width:min(900px,94vw); padding:12px 14px 14px; }
+#buildMenu > .pnl { width:min(1060px,96vw); padding:12px 14px 14px; }
 #buildMenu .bmtabs { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-#buildMenu .bmtabs nav { flex:1; display:flex; gap:4px; }
-#buildMenu .bmtabs nav button { flex:1; padding:7px 4px; font:700 12px Stoix,Cinzel,serif; letter-spacing:.06em; cursor:pointer; color:var(--ink2); background:rgba(120,80,30,.12); border:1px solid rgba(90,60,25,.35); border-radius:var(--r); white-space:nowrap; }
+#buildMenu .bmtabs nav { flex:1; display:flex; flex-wrap:wrap; gap:4px; }   /* (eleven tabs: a narrow window takes them on two rows) */
+#buildMenu .bmtabs nav button { flex:1 1 auto; padding:7px 3px; font:700 11px Stoix,Cinzel,serif; letter-spacing:.02em; cursor:pointer; color:var(--ink2); background:rgba(120,80,30,.12); border:1px solid rgba(90,60,25,.35); border-radius:var(--r); white-space:nowrap; }
 #buildMenu .bmtabs nav button b { color:var(--red); font-weight:700; }
 #buildMenu .bmtabs nav button.on { color:var(--cream); background:linear-gradient(180deg,var(--glaze2),var(--glaze)); border-color:#000; } #buildMenu .bmtabs nav button.on b { color:var(--gold); }
 #buildMenu .bmtabs nav button:disabled { opacity:.4; cursor:default; }

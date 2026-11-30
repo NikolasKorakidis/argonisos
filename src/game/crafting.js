@@ -1,17 +1,19 @@
 // Crafting. A recipe shows up in the menu (C) once you have held every one of its materials (and, for a workbench's, have
 // stood by one; for a tier's, hold its boss's head); it can be made when you carry everything and stand at the right
 // station. Workbench recipes need a workbench close by, and (except rope) a roof over it. Some need a tier that a boss's
-// head unlocks. The Build tab lists structures for the hammer (build/pieces.js).
+// head unlocks. The Build tab lists structures for the hammer (build/pieces.js): as in Valheim, a piece that needs a
+// workbench (every building piece) is learned only once you've built one or stood by one, and is built within its reach.
 import { ITEMS, RECIPES, SOURCES } from './items.js';
-import { PIECES } from '../build/pieces.js';
+import { PIECES, BENCH_R } from '../build/pieces.js';
 import { icon } from '../ui/icons.js';
 
 const $ = (id) => document.getElementById(id);
 const TIER_HINT = ['', 'Offer the Minotaur\'s head to learn this', 'Offer the Chimera\'s head to learn this'];
 const TIER_KEY = ['', 'minotaurHead', 'chimeraHead'];   // (holding the head shows what offering it will teach)
 const BATCH = 5;   // (Shift-click, or the ×5 button: that many at once, or as many as you can)
-// what each thing is used in (recipes and pieces), for the pack's info and the crafting panel
-const USED = {}; for (const r of [...RECIPES, ...PIECES.filter((q) => !q.free)]) for (const m of Object.keys(r.mats)) (USED[m] ||= new Set()).add(ITEMS[r.id]?.name ?? r.name);
+// what each thing is used in (recipes and pieces), for the pack's info and the crafting panel (our own pieces: the packs'
+// hundreds are of wood, rope and stone, which our own already name)
+const USED = {}; for (const r of [...RECIPES, ...PIECES.filter((q) => !q.pack)]) for (const m of Object.keys(r.mats)) (USED[m] ||= new Set()).add(ITEMS[r.id]?.name ?? r.name);
 export const usedIn = (id) => [...(USED[id] || [])];
 // What a crafted thing breaks down into (Shift + right-click in the pack, crafting's undoing): its first recipe, made for gear only.
 // Materials are left out, since several are made from each other (wood from a branch, rope from leather) and breaking
@@ -67,8 +69,10 @@ export class Crafting {
   }
   list() {
     const out = RECIPES.map((r) => ({ key: r.id + (r.n ? 'x' + r.n : ''), id: r.id, name: ITEMS[r.id].name + (r.n > 1 ? ` ×${r.n}` : ''), icon: ITEMS[r.id].icon, mats: r.mats, at: r.at || null, tier: r.tier || 0, n: r.n || 1, kind: 'item' }));
-    for (const p of this.g.build?.pieces || []) if (!p.free) out.push({   // (the packs' pieces on trial are the hammer menu's alone, with Free build on: pieces.js packDef)
-      key: 'b:' + p.id, id: p.id, name: p.name, icon: p.icon, mats: p.mats, at: null, tier: p.tier || 0, n: 1, kind: 'piece', cat: p.cat });
+    // (the packs' pieces on trial are the hammer menu's alone, with Free build on, and RPGPP's only where its models are:
+    // pieces.js packDef, build.js packOn; a piece's station is what it's learned by, not where it's chosen: blocker)
+    for (const p of this.g.build?.pieces || []) if (!p.trial && (!p.pack || this.g.build.packOn)) out.push({
+      key: 'b:' + p.id, id: p.id, name: p.name, icon: p.icon, mats: p.mats, at: p.needs || null, tier: p.tier || 0, n: 1, kind: 'piece', cat: p.cat });
     return out;
   }
   // Why a recipe can't be made right now (null if it can)
@@ -77,7 +81,7 @@ export class Crafting {
     if (g.S.freeBuild) return r.kind === 'piece' && !g.equippedTool?.('build') ? 'Hold the hammer to build' : null;   // dev: everything is free
     if (r.tier > (g.S.tier || 0)) return TIER_HINT[r.tier];
     if (r.kind === 'piece') { if (!g.equippedTool?.('build')) return 'Hold the hammer to build'; }
-    if (r.at === 'workbench') {
+    if (r.at === 'workbench' && r.kind === 'item') {
       const wb = g.build?.nearStation?.('workbench', g.player.pos, 6);
       if (!wb) return 'Needs a workbench nearby';
       if (r.id !== 'rope' && !g.build.sheltered(wb.pos, 1.2)) return 'The workbench needs a roof over it';
@@ -154,6 +158,6 @@ export class Crafting {
     $('craftDetail').innerHTML = `<div class="big">${icon(r.icon)}</div><h3>${r.name}</h3><p class="desc">${d.desc || d.note || ''}${stats.length ? `<br>${stats.join(' · ')}` : ''}</p>
       <div class="cost">${Object.entries(r.mats).map(([m, n]) => { const have = this.g.inv.count(m); return `<div class="slot${have < n ? ' no' : ''}" title="${ITEMS[m].name}: ${n} needed, ${have} carried${SOURCES[m] ? ` · ${SOURCES[m]}` : ''}">${icon(ITEMS[m].icon)}<em>${have >= n ? n : `${have}/${n}`}</em></div>`; }).join('')}</div>
       ${short.length ? `<p class="srcs">${short.map((m) => `<b>${ITEMS[m].name}</b>: ${SOURCES[m]}`).join('<br>')}</p>` : ''}
-      ${r.at ? `<p class="where">${icon('anvil')} At a workbench</p>` : ''}<button class="btn" id="craftGo" ${why ? 'disabled' : ''} title="${r.kind === 'item' ? `Shift-click: make ${BATCH}` : ''}">${why || (r.kind === 'piece' ? 'Build' : 'Craft')}</button>${!why && r.kind === 'item' && this.g.inv.has(Object.fromEntries(Object.entries(r.mats).map(([m, n]) => [m, n * 2]))) ? `<button class="btn small" id="craftGo5">Craft ×${BATCH}</button>` : ''}`;
+      ${r.at ? `<p class="where">${icon('anvil')} ${r.kind === 'piece' ? `Within ${BENCH_R} m of a workbench` : 'At a workbench'}</p>` : ''}<button class="btn" id="craftGo" ${why ? 'disabled' : ''} title="${r.kind === 'item' ? `Shift-click: make ${BATCH}` : ''}">${why || (r.kind === 'piece' ? 'Build' : 'Craft')}</button>${!why && r.kind === 'item' && this.g.inv.has(Object.fromEntries(Object.entries(r.mats).map(([m, n]) => [m, n * 2]))) ? `<button class="btn small" id="craftGo5">Craft ×${BATCH}</button>` : ''}`;
   }
 }

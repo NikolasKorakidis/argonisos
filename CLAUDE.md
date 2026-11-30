@@ -171,6 +171,11 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
 - **Building pieces need support.** One not held up from the ground collapses on the next recompute; tests that need a
   roof build walls under it.
+- **And a workbench**, Valheim's way (`needs` and `BENCH_R` in `pieces.js`, `inReach` in `build.js`): every piece but the
+  workbench, the campfire and the cooking stand is learned only once a bench has been built or stood by, and is placed,
+  taken down and mended only within 20 m of one. `S.freeBuild` skips all of it (`B.place` never asks); a test that builds
+  by aiming without it puts a bench down first (`tests/suites/workbench.mjs`). RPGPP's pieces are in normal play (only
+  where its models are: `build.packOn`); Vikings' and Ancient Empire's are `trial`, Free build only.
 - Vertex-coloured site models come out several times brighter under the lighting than their palette suggests: keep
   palettes dark (see `MARBLE` in `vegetation.js`).
 - The GPU timer is unreliable on ANGLE/Metal; resolution scaling decides on frame time only.

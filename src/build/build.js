@@ -5,7 +5,7 @@
 // piece is tinted by its support (blue on the ground, then green, yellow, red); pieces left without enough support
 // collapse. Pieces have hit points: creatures and storms wear them down, the Repair tool mends them.
 import * as THREE from 'three';
-import { PIECES, PIECE } from './pieces.js';
+import { PIECES, PIECE, BENCH_R } from './pieces.js';
 import { loadKit, loadPackLook } from './kit.js';
 import { heightAt } from '../world/gen.js';
 import { clearGrass } from '../world/grass.js';
@@ -30,6 +30,10 @@ const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, tr
 // The ghost is tinted by the support the piece would have, as the pieces already built are with the hammer out: green
 // standing on the ground or held up well, yellow, then orange as it weakens; red where it can't go at all
 const ghostOk = ghostMat(0x7fe08a, 0x2a8a3a), ghostMid = ghostMat(0xf0dc60, 0x8a7a1a), ghostWeak = ghostMat(0xffa050, 0x8a4a12), ghostBad = ghostMat(0xff6a5a, 0x8a2a1a);
+// The workbench's reach, shown as Valheim shows it with the hammer out near one: a ring of small amber markers about the
+// ground BENCH_R round it, faint, in the ghost's kind of material (one program for both: ghostMat), every MARK m
+const reachMat = ghostMat(0xffc060, 0xff9a30), MARK = 1.5, MARK_GEO = new THREE.OctahedronGeometry(0.09, 0).scale(1, 1.6, 1).toNonIndexed();
+reachMat.opacity = 0.5;
 const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 : s > 0.4 ? 0xe8d040 : 0xff4a2a);
 // How much of a piece's support reaches a piece it holds up (p, from q): an eighth is lost going up, a fifth sideways
 // (Valheim's wood; a log less, def.loss), for every STEP metres between their middles, so it goes by how far a floor
@@ -37,6 +41,7 @@ const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 
 // half as far again as Valheim's; now about 20 m, and a tower of walls some 33 m); a door frame passes all of its own
 // to its door
 const STEP = 2;
+const NO_BENCH = `Needs a workbench within ${BENCH_R} m`;   // (Valheim's "Requires: Workbench": the ghost goes red, and so do removing and mending)
 const carry = (p, q) => (p.def.door ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
 const midOf = (def, pos, rot) => toWorld(pos, rot, (def.centre ||= centreOf(def)));
 // Which of our pieces a piece builds like (its kind: the packs' pieces are in menu categories of their own, pieces.js packDef)
@@ -118,7 +123,11 @@ export class Build {
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
     this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES];
     this.meshes = []; this.lights = [];
-    loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; } });   // (the kit's models replace the carved look)
+    loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
+      // (the RPGPP pieces are offered only where its models are: the kit's window wall is one of them, so if that came,
+      // so can they; a copy of the game without the packs goes on with our own pieces, crafting.js list)
+      this.packOn = !!PIECE.wallWindow?.meshes; if (this.packOn) this.g.crafting?.discover(true); });   // (the kit's models replace the carved look)
+    this.packOn = false; this.rings = new Map();
     this.flameMat = pixelate(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');   // (in squares of brighter and duller flame, render/pixel.js)
     this.flameMat2 = pixelate(new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');
     this.tint = false; this.chest = null;
@@ -161,6 +170,9 @@ export class Build {
   // abandoned house wouldn't work, as only roofs you'd built counted). An old roof's hole doesn't shelter until patched.
   sheltered(pos, above = 1.0) { return this.underRoof(pos, above) || !!this.g.structures?.underRoof(pos, above); }
   nearStation(type, pos, r) { let best = null, bd = r; for (const p of this.near(pos.x, pos.z, r)) if (p.def.station === type) { const d = p.pos.distanceTo(pos); if (d < bd) { bd = d; best = p; } } return best; }
+  // Whether a piece may be built, taken down or mended at pos: a workbench within BENCH_R of it, for the pieces that need
+  // one (pieces.js needs; the distance in three dimensions, as Valheim measures it), or Free build on
+  inReach(def, pos) { return !def.needs || !!this.g.S.freeBuild || !!this.nearStation(def.needs, pos, BENCH_R); }
   nearFire(pos, r = 6) { for (const p of this.near(pos.x, pos.z, r)) if ((p.def.fire || p.def.torch) && p.state.lit && p.pos.distanceTo(pos) < (p.def.fire ? r : 3)) return p; return null; }
   // Distance from a to b to the first building surface in between (null if clear): keeps the camera inside rooms
   rayBlock(a, b) {
@@ -290,6 +302,7 @@ export class Build {
   invalid(def, pos, rot, snapped, a) {
     const P = this.g.player; this.lastSup = null;
     if (pos.distanceTo(P.pos) > REACH) return 'Too far away';
+    if (!this.inReach(def, pos)) return NO_BENCH;
     if (!this.g.inv.has(def.mats) && !this.g.S.freeBuild) return this.g.inv.need(def.mats);   // (what's short, and by how much)
     if (def.door && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
     if (def.equip && !snapped && !(a.terrain || (a.piece && a.piece.def.tops))) return 'Place it on the ground or a floor';
@@ -642,6 +655,23 @@ export class Build {
     for (const p of this.placed) for (const m of p.mats) { m.emissive.setHex(on ? supportColor(p.support, p.grounded) : 0); m.emissiveIntensity = on ? 0.2 : 0; }
     this.tint = on;
   }
+  // (the rings of the benches within a few metres of their reach, while the hammer is out: each made as it comes into
+  // view, on the ground or the floor built over it, and let go again once you're away)
+  showReach(on) {
+    const P = this.g.player.pos, R = BENCH_R + 6, want = new Set();
+    if (on) for (const p of this.near(P.x, P.z, R)) if (p.def.station === 'workbench' && Math.hypot(p.pos.x - P.x, p.pos.z - P.z) < R) want.add(p);
+    for (const [p, m] of this.rings) if (!want.has(p)) { this.g.scene.remove(m); m.geometry.dispose(); this.rings.delete(p); }
+    for (const p of want) {
+      if (this.rings.has(p)) continue;
+      const n = Math.round((2 * Math.PI * BENCH_R) / MARK), src = MARK_GEO.attributes, k = src.position.count, pos = new Float32Array(n * k * 3), nor = new Float32Array(n * k * 3);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, x = p.pos.x + Math.cos(a) * BENCH_R, z = p.pos.z + Math.sin(a) * BENCH_R, gr = groundAt(x, z), y = Math.max(gr, this.floorAt(x, z, Math.max(gr, p.pos.y) + 0.2)) + 0.35;
+        for (let j = 0; j < k; j++) { const o = (i * k + j) * 3; pos[o] = x + src.position.getX(j); pos[o + 1] = y + src.position.getY(j); pos[o + 2] = z + src.position.getZ(j); nor[o] = src.normal.getX(j); nor[o + 1] = src.normal.getY(j); nor[o + 2] = src.normal.getZ(j); }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, reachMat); m.renderOrder = 5; this.g.scene.add(m); this.rings.set(p, m);
+    }
+  }
   // ---- doors, fires, beds, chests, stations
   setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) p.inner.rotation.y = p.targetA; if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
   addFlame(p) {
@@ -757,6 +787,7 @@ export class Build {
     if (armed) { this.flash(this.arm.fall, now); if (input.keys.KeyX && (this.arm.held += dt) > 0.6) { this.arm = null; this.takeOff(tp); return; } }
     if (!press) return;
     if (armed) { this.arm = null; this.takeOff(tp); return; }
+    if (!this.inReach(tp.def, tp.pos)) { g.hud.toast(NO_BENCH); return; }
     if (tp.inv?.slots.some(Boolean)) { g.hud.toast('Empty the chest before you take it down'); return; }
     const fall = this.wouldFall(tp);
     if (!fall.length) { this.takeOff(tp); return; }
@@ -769,6 +800,7 @@ export class Build {
   update(dt) {
     const g = this.g, hammer = g.equippedTool('build');
     if (hammer !== this.tint) this.updateTint();
+    this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }
     if (hammer && !input.uiOpen && !g.player.dead) {
       if (input.clicks.includes(2)) { g.buildMenu.toggle(true); input.clicks.length = 0; return; }
@@ -782,7 +814,7 @@ export class Build {
       this.takeDown(tp, dt);   // (MMB or X)
       if (this.sel === 'repair') {
         g.hud.prompt(tp ? 'LMB' : null, tp ? `Repair ${tp.def.name}` : '', tp ? `${Math.ceil(tp.hp)} / ${tp.def.hp}` : '');
-        if (tp && input.clicks.includes(0)) { if (tp.hp < tp.def.hp) { tp.hp = tp.def.hp; burst(target.p, { color: 0xffe0a0, n: 8, speed: 1.5, grav: -1 }); g.sound?.('repair'); } else g.hud.toast('Not damaged'); }
+        if (tp && input.clicks.includes(0)) { if (!this.inReach(tp.def, tp.pos)) g.hud.toast(NO_BENCH); else if (tp.hp < tp.def.hp) { tp.hp = tp.def.hp; burst(target.p, { color: 0xffe0a0, n: 8, speed: 1.5, grav: -1 }); g.sound?.('repair'); } else g.hud.toast('Not damaged'); }
       } else if (this.sel && this.ghost) {
         const r = this.placeGhost();
         if (r) { const s = this.lastSup; g.hud.prompt('LMB', r.why || `Place ${this.ghostDef.name}`, r.why ? '' : Object.entries(this.ghostDef.mats).map(([m, n]) => `${n} ${ITEMS[m].name.toLowerCase()}`).join(', ') + (s && !s.grounded ? ` · held up ${Math.round(s.s * 100)}%` : '')); }

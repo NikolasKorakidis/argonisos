@@ -226,14 +226,18 @@ function stairs(rise, run) {
   for (let i = 0; i < n; i++) P.push(part(box(1.8, 0.08, run / n + 0.06, 0, (i + 1) * (rise / n) - 0.04, -(i + 0.5) * (run / n)), MAT.plank));
   return P;
 }
-// ---- The three building packs' pieces (RPGPP_AG, Synty Vikings, Synty Ancient Empire), every one of them, for the
-// reviewer to try and choose from (26 Nov): shown and learned only with the dev tools' Free build on (free: crafting.js
-// leaves them out of what can be learned, buildmenu.js of the menu without it), each pack in tabs of its own. Measured
-// and fitted to our grid by tools/assets/pack-pieces.mjs (pack-pieces.js); here each gets what our own pieces of its
-// kind have, by its template: snap points, solids, surfaces to stand on, shelter. Their models load when first wanted
+// ---- The three building packs' pieces (RPGPP_AG, Synty Vikings, Synty Ancient Empire), every one of them, measured and
+// fitted to our grid by tools/assets/pack-pieces.mjs (pack-pieces.js); here each gets what our own pieces of its kind
+// have, by its template: snap points, solids, surfaces to stand on, shelter. Their models load when first wanted
 // (kit.js loadPackLook); until then, and for aiming always, the carved shape: their solids and surfaces as boxes.
+// The reviewer's choice (batch 8): every RPGPP piece is built in the game as our own are, learned once you have a
+// workbench, in our own tabs by kind (AG_TAB) and Stone for the stone ones; Vikings and Ancient Empire stay on trial,
+// with the dev tools' Free build only (trial: crafting.js leaves them out of what can be learned, buildmenu.js gives
+// them tabs of their own), as do RPGPP's light versions (its optimised models of the same pieces) and the few models it
+// has twice under two names (TWICE).
 // kind: which of our pieces it builds like (build.js: walls stand on the ground and raise it, floors are laid on it,
-// fences follow it); free: goes on any face where you aim (trims, windows, ornaments); frame: a doorway {ox, ow, oh}
+// fences follow it); free: a pack's piece (and a deco one goes on any face where you aim: trims, windows, ornaments);
+// frame: a doorway {ox, ow, oh}
 const PK = { wall: 'Walls', tri: 'Walls', door: 'Walls', gable: 'Roofs', trim: 'Roofs', roof: 'Roofs', ridge: 'Roofs', rafter: 'Roofs', floor: 'Floors', deck: 'Floors', stairs: 'Floors', fence: 'Fences' };
 const PICON = { wall: 'wall', tri: 'roofEnd', gable: 'roofEnd', trim: 'roofEnd', roof: 'roof', ridge: 'roof', rafter: 'roof', floor: 'floor', deck: 'floor', stairs: 'stairs', ladder: 'stairs', fence: 'fence', door: 'door', block: 'wall', canopy: 'roof' };
 const PHP = { wall: 800, tri: 400, gable: 400, trim: 200, roof: 400, ridge: 600, rafter: 300, floor: 800, deck: 600, stairs: 600, post: 300, ladder: 150, beam: 300, fence: 300, door: 800, block: 1500, canopy: 400 };
@@ -241,9 +245,32 @@ const PHP = { wall: 800, tri: 400, gable: 400, trim: 200, roof: 400, ridge: 600,
 const around = (x0, x1, h, [ox, ow, oh]) => [[(x0 + ox - ow / 2) / 2, h / 2, 0, ox - ow / 2 - x0, h, T + 0.1], [(ox + ow / 2 + x1) / 2, h / 2, 0, x1 - ox - ow / 2, h, T + 0.1], [ox, (oh + h) / 2, 0, ow, h - oh, T + 0.1]].filter((b) => b[3] > 0.05 && b[4] > 0.05);
 const flat = (w, d, y) => ({ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y });
 const grid9 = (w, d, y) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((k) => [(i * w) / 2, y, (k * d) / 2]));
+// the RPGPP pieces' tabs in the hammer's menu, from their kinds in the reviewer's list (its stone ones in Stone, but for
+// its gables), and the models it has twice under two names (the same mesh in the same box: one is enough)
+const AG_TAB = { Walls: 'Walls', Doors: 'Walls', Floors: 'Floors', Stairs: 'Floors', Roofs: 'Roofs', Gables: 'Gables', Rafters: 'Beams', Beams: 'Beams', Fences: 'Fences', Windows: 'Decor', Trims: 'Decor' };
+const TWICE = new Set(['tower-01-platform-02-roof-01a', 'tower-01-platform-02-roof-01b', 'tower-01-platform-02-roof-02a', 'tower-01-platform-02-roof-support-01', 'tower-01-platform-02-roof-support-02',
+  ...['6x3x1-5', '6x3x3', '6x5x1-5', '6x5x3', '9x4x1-5', '9x4x3'].map((s) => `roof-02a-${s}-half-cut`), 'roof-support-01-6x3x3-roof-02-end-04', 'roof-support-01-9x4x3-roof-02-end-04', 'wall-platform-02-handrail-01-corner', 'wall-platform-02-handrail-02-corner'].map((k) => 'ag.' + k));
+// What a pack's piece costs and how strong it is, by its kind and size, in line with our own pieces: u is how much of a
+// 3×3 wall it comes to (a wall or a floor by its area; a gable, a triangle, half; a roof panel half again, as our thatch
+// is; stairs a quarter for every 2 m of flight; a fence a 2 m length; a door its own). Wood and rope as ours are (4 wood
+// and 2 rope to a wall), a frame (rafters, beams, posts, a gable's bare beams) wood alone, stone one and a half times
+// the wood in stone (Valheim's stone pieces are stone alone) and twice as strong
+function packCost(tpl, p, m, x) {
+  const [a, b, c] = p, slope = (run, rise) => Math.hypot(run, rise);
+  const frame = tpl === 'rafter' || tpl === 'beam' || tpl === 'post' || tpl === 'ladder' || (x.frame && (tpl === 'gable' || tpl === 'ridge' || tpl === 'tri'));
+  const u = { wall: (a * b) / 9, tri: (a * b) / 18, gable: (a * b) / 18, trim: 0.25, roof: (a * slope(b, c)) / 24, ridge: (a * 2 * slope(b / 2, c)) / 24, rafter: (a * slope(b, c)) / 18,
+    floor: (a * b) / 9, deck: (a * b * 1.25) / 9, stairs: (a * b) / 8, post: (Math.ceil(a / 3 - 0.05) * (b * c > 0.3 ? 2 : 1)) / 4, ladder: 0.5, beam: Math.max(1, Math.round(a / 3)) / 4,
+    fence: (a * b) / 4.8, door: (a * b) / 6.4, block: Math.min(30, Math.max(4, a * b * c * 0.75)) / 6, canopy: (a * c) / 9 + 0.5 }[tpl] ?? Math.min(2, Math.max(0.25, (a * b) / 4.5));
+  const n = (k) => Math.max(1, Math.round(k * u)), stone = m === 's';
+  const mats = stone ? { stone: Math.max(2, n(6)) } : frame || tpl === 'deco' ? { wood: n(4) } : { wood: n(4), rope: n(2) };
+  const sized = { wall: 1, tri: 2, gable: 1, floor: 1, deck: 1, roof: 1.9, ridge: 1, fence: 1, door: 2 }[tpl];   // (hit points by size, against the piece of ours it's like)
+  const hp = Math.round((PHP[tpl] || 100) * (sized ? Math.min(2, Math.max(0.5, u * sized)) : 1) * (stone ? 2 : 1));
+  return { mats, hp, ...(stone && { loss: [0.1, 0.35] }) };   // (stone holds up high but reaches out less: three floors from a wall, where wood goes seven)
+}
 function packDef([id, file, cat, name, tpl, turn, fit, p, m, x]) {
   x ||= {};
-  const d = { id, name, cat, kind: PK[tpl] || 'Beams', icon: PICON[tpl] || 'beam', mats: m === 's' ? { stone: 2 } : { wood: 2 }, hp: PHP[tpl] || 100, free: true, pack: { file, tpl, turn, box: fit, m, half: !!x.half }, solids: [] };
+  const ag = id.startsWith('ag.'), trial = !ag || /\(light\)/.test(name) || TWICE.has(id), tab = ag && !trial ? (m === 's' && !/Gables$/.test(cat) ? 'Stone' : AG_TAB[cat.split(' · ')[1]]) : cat;
+  const d = { id, name, cat: tab, kind: PK[tpl] || 'Beams', icon: PICON[tpl] || 'beam', ...packCost(tpl, p, m, x), free: true, trial, pack: { file, tpl, turn, box: fit, m, half: !!x.half }, solids: [] };
   const [w, h] = p, by1 = fit[3];
   switch (tpl) {
     case 'wall': d.w = w; d.snaps = corners(w, h); d.solids = x.open ? around(-w / 2, w / 2, h, x.open) : [[0, h / 2, 0, w, h, T + 0.1]]; if (x.open) { d.frame = { ox: x.open[0], ow: x.open[1], oh: x.open[2] }; d.snaps.push([x.open[0] - x.open[1] / 2, 0, 0], [x.open[0] + x.open[1] / 2, 0, 0]); } break;
@@ -284,6 +311,14 @@ function packDef([id, file, cat, name, tpl, turn, fit, p, m, x]) {
   return d;
 }
 PIECES.push(...PACK_PIECES.map(packDef));
+// The station a piece is built near (Valheim's crafting station): within BENCH_R of a workbench (build.js), which must
+// also have been built, or stood by, before the piece is learned (crafting.js). Every building piece needs one, and the
+// bed, the chest, the hearth and the standing torch; only the workbench itself, the campfire and the cooking stand go up
+// anywhere, as in Valheim, so a first camp can be made before any bench. Taking a piece down or mending it needs the
+// same station in reach of it. The dev tools' Free build asks for none.
+export const BENCH_R = 20;
+const ANYWHERE = new Set(['workbench', 'campfire', 'cookingStand']);
+for (const p of PIECES) p.needs = ANYWHERE.has(p.id) ? null : 'workbench';
 // Trim (every part after the main panel) is grown by a couple of millimetres, a different amount per part, so that no two
 // parts of a piece ever share a face exactly: where they did (a wall's posts and top beam on its planks, a floor's edge
 // beams) the two surfaces flickered against each other
