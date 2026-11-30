@@ -211,6 +211,11 @@ export const GRIP = { at: [0, 10.6, 4.1], tilt: -1.8, curl: 1.0 };
 // A shield is strapped to the left forearm (bone space: +y elbow to wrist, the body's side +z): its middle this far down
 // the forearm, its back this far out from the bone, on the outside of the arm, so the arm never passes through it
 export const STRAP = { along: 15, out: 5 };
+// A shield taken off hangs on the upper back (hero.slingShield, Valheim's way): its middle at the chest bone's height, or
+// lower for a tall one so its top comes no higher than top metres over that bone (about the crown of the head); its inside
+// gap metres off the back, or off the cape (cape.depth more, the cloth's own depth) when one is worn; a round one leant
+// tilt radians
+const BACK = { top: 0.45, gap: 0.02, tilt: 0.12 };
 // The run and sprint clips put each foot down across the line under the body (the run's right foot most, the sprint's
 // left), a catwalk stride on our long-legged heroes, each planted shin leaning in over a flat foot (the ankle seen to
 // buckle): in motion each thigh turns out this far (radians, [left, right] at full stride, the run's and the sprint's),
@@ -377,7 +382,7 @@ export class Hero {
     // how freely the player may move (1 free, 0 held still), how long the hero has stood idle (for a look around)
     this.actions = []; this.step = new THREE.Vector3(); this.moveK = 1; this.stillT = 0; this.fidgetAt = 9; this.calm = false; this.sneak = false;
     // attachment points, filled once the rig loads: right hand (tools and weapons), left hand (bow, shield), back
-    this.handR = new THREE.Group(); this.handL = new THREE.Group(); this.armL = new THREE.Group(); this.back = new THREE.Group(); this.backBow = new THREE.Group();
+    this.handR = new THREE.Group(); this.handL = new THREE.Group(); this.armL = new THREE.Group(); this.back = new THREE.Group(); this.backBow = new THREE.Group(); this.backShield = new THREE.Group();
     this.placeholder = this.makePlaceholder(); this.wrap.add(this.placeholder);
     this.look = normLook(look);
     this.ready = this.load();
@@ -424,7 +429,7 @@ export class Hero {
     this.s = (gl ? kind.height : 1.95) / size.y; obj.scale.multiplyScalar(this.s);
     obj.animations = [];
     // (a body swapped in the settings: the old one goes, with what it held, the clips bound to it and its feet)
-    const held = [this.handR, this.handL, this.armL, this.back, this.backBow];
+    const held = [this.handR, this.handL, this.armL, this.back, this.backBow, this.backShield];
     if (this.model) { this.wrap.remove(this.model); this.mixer.stopAllAction(); this.acts = {}; this.samplers = {}; this.ik = null; }
     this.bones = bones; this.parts = {}; obj.traverse((m) => { if (m.isMesh) this.parts[m.name] = m; }); this.show();
     this.wrap.remove(this.placeholder); this.wrap.add(obj); this.model = obj;
@@ -437,7 +442,10 @@ export class Hero {
     // Bones are in centimetres: attachment points sit in bone space, the objects on them undo the model scale
     const B = this.bones;
     B.mixamorigRightHand.add(this.handR); B.mixamorigLeftHand.add(this.handL); B.mixamorigLeftForeArm.add(this.armL);
-    for (const g of [this.back, this.backBow]) B.mixamorigSpine2.add(g);
+    for (const g of [this.back, this.backBow, this.backShield]) B.mixamorigSpine2.add(g);
+    // (the chest bone as it rests, in the hero's own frame: what's hung on the back is placed from it, slingShield)
+    this.root.updateMatrixWorld(true); this.chestRest = new THREE.Matrix4().copy(this.root.matrixWorld).invert().multiply(B.mixamorigSpine2.matrixWorld);
+    this.placeBack();
     for (const g of held) for (const o of g.children) o.scale.setScalar(1 / this.s);
     this.back.position.set(2, 8, -16); this.backBow.position.set(-2, 2, -17); this.backBow.rotation.set(0, 0, 0.6);
     return this;
@@ -496,7 +504,7 @@ export class Hero {
     const hides = (slot) => on(slot) && !P['wear_' + ids[slot]].userData.shell;
     if (P.base_body) P.base_body.visible = !hides('body'); if (P.base_legs) P.base_legs.visible = !hides('legs');
     for (const n of ['base_head', 'base_body', 'base_legs']) P[n]?.userData.under?.forEach((w, k) => { P[n].morphTargetInfluences[k] = P[w].visible ? 1 : 0; });   // (the body drawn in under the shells worn: overBody)
-    this.cape?.show(!!ids.cape, on('body'));
+    this.cape?.show(!!ids.cape, on('body')); this.placeBack();   // (the shield on the back stands off the armour and the cape)
     const want = [part(BEARDS, L.beard), ...(on('head') ? [] : [part(HAIRS, L.hair), part(WREATHS, L.wreath)])].flat();
     for (const n of want) if (n && P[n]) P[n].visible = true;
     const U = this.mat?.userData.look; if (!U) return;
@@ -511,6 +519,20 @@ export class Hero {
   // blade, a hammer's face, a dagger's edge; held.js turns each so) faces the way the knuckles do, the way the hand
   // strikes, so a blade cuts edge first instead of lying flat across the swing
   holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(1 / this.s); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; }
+  // Hang a shield on the upper back (BACK), or take it off (null): flat against the back, its painted face out, standing
+  // up, outside the armour and the cape; the cape is kept between it and the back (cape.js shield)
+  slingShield(obj) { this.backShield.clear(); this.slung = obj || null; if (obj) this.backShield.add(obj); this.placeBack(); }
+  placeBack() {
+    const o = this.slung; if (this.cape) this.cape.shield = null; if (!o || !this.chestRest) return;
+    const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); o.updateMatrixWorld(true);   // (measured in its own frame)
+    const box = new THREE.Box3().setFromObject(o); par?.add(o); const h = box.max.y - box.min.y, tall = h > 1.2, cape = this.cape?.group.visible;
+    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), armour = this.cape && this.wearing?.body && this.parts?.['wear_' + this.wearing.body];
+    const back = (armour ? this.cape.backArmour : this.cape?.backBare ?? -0.13) - BACK.gap - (cape ? this.cape.depth : 0);
+    const at = new THREE.Vector3(0, Math.min(chest.y, chest.y + BACK.top - h / 2) - (box.max.y + box.min.y) / 2, chest.z + back - box.max.z);   // (its inside, +z, against the back)
+    const want = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tall ? 0 : BACK.tilt), new THREE.Vector3(1, 1, 1));
+    new THREE.Matrix4().copy(this.chestRest).invert().multiply(want).decompose(o.position, o.quaternion, o.scale);
+    if (this.cape) this.cape.shield = { o, h: h / 2, mid: (box.max.y + box.min.y) / 2, inner: box.max.z };
+  }
   // Sling something across the back (scaled out of bone space like the hand items)
   sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
   // Hold something in the left hand (the bow), or strap it on the forearm (a shield: userData.strap, its face along -z)
