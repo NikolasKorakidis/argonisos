@@ -514,12 +514,20 @@ export class Hero {
   // Sling something across the back (scaled out of bone space like the hand items)
   sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
   // Hold something in the left hand (the bow), or strap it on the forearm (a shield: userData.strap, its face along -z)
+  // (a strap of its own, userData.strap { along, out, upright }: upright, a tall shield kept standing up however the forearm
+  // turns, turned about its own face each frame, keepUpright)
   holdLeft(obj) {
-    this.handL.clear(); this.armL.clear(); this.gripL = !!obj; if (!obj) return;
+    this.handL.clear(); this.armL.clear(); this.gripL = !!obj; this.upright = null; if (!obj) return;
     obj.scale.setScalar(1 / this.s);
     if (!obj.userData.strap) { this.handL.add(obj); obj.position.fromArray(GRIP.at); obj.rotation.set(0, 0, Math.PI / 2); return; }   // (the bow, by its grip, in the fist)
+    const S = obj.userData.strap === true ? STRAP : obj.userData.strap;
     obj.rotation.set(0, 0, Math.PI); const back = new THREE.Box3().setFromObject(obj).max.z;   // (turned upright as the arm hangs; how deep its back is, in bone units)
-    this.armL.add(obj); obj.position.set(0, STRAP.along, -STRAP.out - back);
+    this.armL.add(obj); obj.position.set(0, S.along, -S.out - back); if (S.upright) this.upright = obj;
+  }
+  // the tall shield turned about its face (its own z) so its long side (its y) stands as near upright as the face allows
+  keepUpright(o) {
+    o.updateWorldMatrix(true, false); o.getWorldQuaternion(_sq); const n = _ab[0].set(0, 0, 1).applyQuaternion(_sq), a = _ab[1].set(0, 1, 0).applyQuaternion(_sq), u = _ab[2].copy(UPV).addScaledVector(n, -n.y);
+    if (u.lengthSq() < 0.04) return; u.normalize(); o.rotateZ(Math.atan2(_sv.crossVectors(a, u).dot(n), a.dot(u)));
   }
   // A base-layer action on the mixer (made the first time its clip is in). idleAt: a held frame of it (the old idle);
   // synced: its time set by the shared step (the cycles), not by the mixer
@@ -821,6 +829,7 @@ export class Hero {
       this.wrap.position.y += this.ik.plan(dt, st.rootY, st.onGround && !st.swimming && jumpT === 0 && this.noFeet < 0.5 && this.fallK < 0.5);
       this.root.updateMatrixWorld(true); this.ik.solve(st.rootY);
     }
+    if (this.upright) this.keepUpright(this.upright);
     this.cape?.update(dt); this.lastY = this.root.rotation.y;
   }
   // The points watched for the floor: every so many of the vertices of what shows (the body, its hair, what it wears:

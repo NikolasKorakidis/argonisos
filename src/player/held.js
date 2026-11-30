@@ -73,13 +73,13 @@ const CARVED = {
     M(new THREE.CylinderGeometry(0.02, 0.035, 0.52, 4).scale(1, 1, 0.3).translate(0, 0.36, 0), LIGHTSTONE), M(new THREE.ConeGeometry(0.02, 0.1, 4).scale(1, 1, 0.3).translate(0, 0.67, 0), LIGHTSTONE)),
   pelta: () => { const g = new THREE.Group(), r = 0.32, s = new THREE.Shape(); s.absarc(0, 0, r, 0.75, Math.PI * 2 - 0.75, false); s.absarc(r * 1.05, 0, r * 0.5, Math.PI + 1.1, Math.PI - 1.1, true);
     g.add(M(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }).rotateZ(Math.PI / 2).translate(0, 0, -0.02), leather)); g.add(M(new THREE.TorusGeometry(r, 0.014, 4, 20, Math.PI * 2 - 1.5).rotateZ(Math.PI / 2 + 0.75), LIGHTSTONE)); return outward(g); },
-  shield: (big) => { const g = new THREE.Group(); if (big) g.add(M(new THREE.BoxGeometry(0.6, 1.1, 0.05), wood)); else g.add(M(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14).rotateX(Math.PI / 2), wood));
-    g.add(M(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10).rotateX(Math.PI / 2).translate(0, 0, 0.03), stone)); g.add(M(new THREE.TorusGeometry(big ? 0.45 : 0.33, 0.012, 4, 20), leather)); return outward(g); },
+  shield: (big) => { const g = new THREE.Group(); if (big) g.add(M(new THREE.BoxGeometry(0.75, TOWER.h, 0.05).translate(0, TOWER.grip, 0), wood)); else g.add(M(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14).rotateX(Math.PI / 2), wood));
+    g.add(M(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10).rotateX(Math.PI / 2).translate(0, 0, 0.03), stone)); if (!big) g.add(M(new THREE.TorusGeometry(0.33, 0.012, 4, 20), leather)); const o = outward(g); if (big) o.userData.strap = TOWER.strap; return o; },
 };
 // What each item looks like held
 const LOOK = {
   crudeAxe: 'axe', lightstoneAxe: 'axeLight', crudeClub: 'club', crudeDagger: 'dagger', lightstoneDagger: 'daggerLight', hammer: 'hammer', pickaxe: 'pickaxe', hoe: 'hoe',
-  crudeSpear: 'spear', lightstoneSpear: 'spearDoru', torch: 'torch', crudeBow: 'bow', cretanBow: 'cretanBow', crudeShield: 'shieldCretan', crudeTowerShield: 'shieldHoplon',
+  crudeSpear: 'spear', lightstoneSpear: 'spearDoru', torch: 'torch', crudeBow: 'bow', cretanBow: 'cretanBow', crudeShield: 'shieldCretan', crudeTowerShield: 'shieldTower',
   peltaShield: 'pelta', lightstoneSword: 'swordLight', lightstoneArrow: 'arrowLight',   // (an arrow is never held: its model is for its icon, tools/assets/icons.mjs)
 };
 let axeP = null, bowP = null; const props = {};
@@ -90,6 +90,9 @@ const bowModel = () => (bowP ||= loadFBX('bow').then((o) => { const tex = loadTe
   const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -c.y, -c.z); return grp(o); }));
 // A model from the pack, sized and turned by fit(model) the first time; null if it can't be had (the carved one stands in)
 const prop = (name, fit) => (props[name] ||= loadPack(name).then((gl) => { gl.scene.traverse((m) => { if (m.isMesh) m.castShadow = true; }); return fit(gl.scene); }).catch(() => null));
+// The tower shield: how tall (m), how far below its middle it's gripped (m: so it stands from about the knee to over the
+// head in the guard), and how it's strapped on (hero.holdLeft: as a round one, but kept upright however the arm turns)
+export const TOWER = { h: 1.7, grip: 0.25, strap: { along: 15, out: 5, upright: true } };
 const outward = (o) => { o.rotation.y = Math.PI; const g = grp(o); g.userData.strap = true; return g; };   // (and strapped on the forearm: hero.holdLeft)
 // A bow put with its grip (the middle of the riser, where the most of its middle slice lies: not the string) at the origin
 const byGrip = (o) => {
@@ -102,7 +105,10 @@ const PACKED = {
   cretanBow: () => prop('cretanBow', (o) => byGrip(centred(o, 1.25))),   // (its limbs bow out along +x, its tips and string side to -x: as held, towards the archer)
   // shields: painted face out (the model's +z is the palm's side as held)
   shieldCretan: () => prop('shieldCretan', (o) => outward(centred(o, 0.7))),
-  shieldHoplon: () => prop('shieldHoplon', (o) => outward(centred(o, 0.9))),
+  // the tower shield, Valheim's (its wood tower shield is a door of planks, knees to over the head): a tall thureos of
+  // hide over boards, its spine and boss down the middle, TOWER.h tall (it lies flat in its pack, the spine up: stood up,
+  // the spine to +z)
+  shieldTower: () => prop('all/rpgpp-ag/rpgpp-ag-shield-10', (o) => { o.rotation.x = Math.PI / 2; const g = outward(centred(o, TOWER.h)); g.children[0].position.y += TOWER.grip; g.userData.strap = TOWER.strap; return g; }),
   spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -0.35; return h; }),
   // the Greek warfare pack's peltast shield, the crescent cut away at the top as carried, its bronze rim and bands lightstone
   pelta: () => prop('pelta', (o) => { o.rotation.z = -Math.PI / 2; return outward(inStone(centred(o, 0.75), bronze)); }),
@@ -144,7 +150,7 @@ async function heldModel0(id) {
   if (k === 'axe' || k === 'axeLight') { const m = (await axeModel()).clone(); if (k === 'axeLight') m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(0xf4efe0); } }); return m; }
   if (k === 'bow' || k === 'cretanBow') { const b = (await bowModel()).clone(); b.rotation.y = Math.PI; return byGrip(b); }   // turned so the string faces the archer and the limbs curve away
   if (k === 'daggerLight') return CARVED.dagger(light);
-  if (k === 'towerShield' || k === 'shieldHoplon') return CARVED.shield(true); if (k === 'shieldCretan') return CARVED.shield();
+  if (k === 'shieldTower') return CARVED.shield(true); if (k === 'shieldCretan') return CARVED.shield();
   if (k === 'spearDoru') return CARVED.spear(light);
   if (k === 'swordLight') return CARVED.sword(); if (k === 'pelta') return CARVED.pelta();
   return CARVED[k]?.() ?? null;

@@ -137,5 +137,14 @@ export default {
       g.hud.toggle(true); document.dispatchEvent(new Event('fullscreenchange')); await frames(2); out.pack = g.paused && menu() && !g.hud.open; g.pause(false); await frames(2);
       input.uiOpen = false; document.dispatchEvent(new Event('pointerlockchange')); await frames(2); out.mouse = g.paused && menu(); g.pause(false); await frames(2);
       return (out.plain && out.pack && out.mouse && !g.paused) || JSON.stringify(out);`);
+    // Shields, Valheim's way (the reviewer, 30 Nov): the tower shield is a door to hold (1.6 to 1.8 m tall, about 0.8 m
+    // wide), standing upright on the arm in the guard from the knees to over the head
+    const SH = `const eq = (id) => g.equip(inv.slots.findIndex((s) => s?.id === id)), up = new V(0, 1, 0), fwd = new V(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+      const size = (o) => { const c = o.clone(); c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); c.updateMatrixWorld(true); return new AG.THREE.Box3().setFromObject(c); };`;
+    await t.step('26 the tower shield stands like a door: 1.6 to 1.8 m tall, about 0.8 m wide, upright in the guard from the knees to over the head', `${SH} inv.slots.fill(null); g.inv.onChange?.(); P.spawn(-220, 360);
+      for (const id of ['lightstoneSword', 'crudeTowerShield']) { g.give(id); eq(id); } const o = await until(() => P.hero.upright?.parent && P.hero.guardK > 0.95 && P.hero.upright, 8000); if (!o) return 'no tower shield held: ' + P.hero.armL.children.length;
+      await frames(20); const bx = size(o), sz = bx.getSize(new V()), mid = (bx.max.y + bx.min.y) / 2, q = o.getWorldQuaternion(new AG.THREE.Quaternion()), a = new V(0, 1, 0).applyQuaternion(q), c = o.getWorldPosition(new V()), top = c.y + a.y * (mid + sz.y / 2) - P.pos.y, low = c.y + a.y * (mid - sz.y / 2) - P.pos.y;   // (its grip below its middle: held.js TOWER.grip)
+      const out = { h: +sz.y.toFixed(2), w: +sz.x.toFixed(2), tilt: +(a.angleTo(up) * 57.3).toFixed(1), top: +top.toFixed(2), low: +low.toFixed(2) };
+      return (sz.y >= 1.6 && sz.y <= 1.8 && sz.x >= 0.7 && sz.x <= 0.9 && out.tilt < 12 && top > 1.95 && low < 0.6) || JSON.stringify(out);`);
   },
 };
