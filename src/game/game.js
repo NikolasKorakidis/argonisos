@@ -18,7 +18,7 @@ import { Guide } from './guide.js';
 import { BuildMenu } from '../ui/buildmenu.js';
 import { Occlusion } from '../render/occlusion.js';
 import { save, load, Graves, SAVE_LOST } from './save.js';
-import { sound, updateAmbience, listen, fires, waters } from '../audio/sound.js';
+import { sound, updateAmbience, listen, fires, waters, GAIT } from '../audio/sound.js';
 import { riverSounds } from '../world/river.js';
 import { WIND } from '../world/wind.js';
 import { LIGHT } from '../world/sky.js';
@@ -28,7 +28,7 @@ import { treeDensity } from '../world/flora.js';
 import { groundAt } from '../world/groundcut.js';
 import { heldModel, isLeftHanded } from '../player/held.js';
 import { strikeKind } from '../player/hero.js';
-import { updateFx } from '../render/fx.js';
+import { updateFx, stepDust, landDust } from '../render/fx.js';
 import { askLight, updateLights } from '../render/lights.js';
 import { camera } from '../render/core.js';
 import { input, hit } from '../input.js';
@@ -69,7 +69,18 @@ export function installGame(g) {
   const surface = () => { const p = player.pos; if (player.swimming || player.wading > 0.05 || groundAt(p.x, p.z) < 0) return 'water'; if (g.build.floorAt(p.x, p.z, p.y) > p.y - 0.1) return 'wood';
     if (g.structures.floorAt(p.x, p.z, p.y) > p.y - 0.1 || isRock(p.x, p.z)) return 'stone'; const w = biomeWeights(p.x, p.z); return heightAt(p.x, p.z) < 1.6 && w.v < 0.5 ? 'sand' : w.y > 0.5 ? 'leaves' : 'ground'; };
   // footsteps and landings by how near the camera is: as loud as ever zoomed right in (1.8 m), a quarter fully out (11 m)
-  player.onStep = (k) => sound(k, k === 'step' || k === 'land' ? surface() : undefined, 1 - 0.75 * Math.min(1, Math.max(0, (player.camDist - 1.8) / 9.2)));
+  player.onStep = (k, side) => { const on = k === 'step' || k === 'land' ? surface() : undefined; sound(k, on, 1 - 0.75 * Math.min(1, Math.max(0, (player.camDist - 1.8) / 9.2))); if (on) kickDust(k, on, side); };
+  // ...and the dust they kick up (Valheim's way, by what's underfoot: none off water or boards), a little puff at each
+  // stride's footfall running or sprinting (not walking or sneaking: faster than DUST_RUN), a ring of it on landing from a
+  // fall, more the harder (GAIT.fall, m/s: from a jump's 6 to a long drop's 16)
+  const DUST_COL = { ground: 0xb4a27e, leaves: 0x7e6c54, sand: 0xd4c4a0, stone: 0xa6a298 }, DUST_RUN = 3.2, _foot = new THREE.Vector3();
+  const kickDust = (k, on, side) => {
+    const col = DUST_COL[on], P = player; if (!col) return;
+    if (k === 'land') { landDust(_foot.set(P.pos.x, P.groundHere(P.pos.x, P.pos.z, P.pos.y + 0.3), P.pos.z), col, Math.min(1, Math.max(0, (GAIT.fall - 6) / 10))); return; }
+    const b = side && P.hero.bones[`mixamorig${side}Foot`]; if (!b || P.sneaking || P.speed < DUST_RUN) return;
+    b.getWorldPosition(_foot); _foot.y = P.groundHere(_foot.x, _foot.z, P.pos.y + 0.3); const l = Math.hypot(P.hv.x, P.hv.z) || 1;
+    stepDust(_foot, col, P.hv.x / l, P.hv.z / l, P.sprinting ? 1.4 : 1);
+  };
 
   // ---- giving items: into the pack, the rest at your feet
   g.give = (id, n = 1, extra) => {

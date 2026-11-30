@@ -126,7 +126,22 @@ export default {
     // Sitting (X): cross-legged, the camera the follow camera still (Valheim's), square on and let down to the seated head
     // (in the meadows' wide clearing, nothing near to pull the camera in)
     await t.eval(`P.spawn(-220, 360); await new Promise((r) => { const w = () => (P.hero.has('sit') && P.hero.has('getUp') ? r() : setTimeout(w, 200)); w(); }); return true;`);
-    await t.until('AG.terrain.pending === 0 && P.onGround', 4000); await t.wait(300); await t.page.keyboard.press('KeyX');
+    await t.until('AG.terrain.pending === 0 && P.onGround', 4000); await t.wait(300);
+    // Dust at the feet (Valheim's way): a little puff at each running stride's footfall, none walking slowly or sneaking, and
+    // a ring of it on landing (fx.js stepDust, landDust; FX.dust counts the puffs)
+    const dust = `(await import('/src/render/fx.js')).FX.dust`;
+    await t.eval(`P.stats.stamina = P.stats.maxStamina; P.sneaking = false; window._d0 = ${dust}; window._st = 0; window._ivs = setInterval(() => { if (P.speed > 3.2) window._st++; }, 50); return true;`);
+    await t.page.keyboard.down('KeyW'); await t.wait(1800); await t.page.keyboard.up('KeyW');
+    await t.step('running, each stride kicks up a little dust', `clearInterval(window._ivs); const n = ${dust} - window._d0; return (window._st > 10 && n >= 4 && n <= 60) || JSON.stringify({ n, ran: window._st });`);
+    await t.until('P.speed < 0.1', 3000); await t.eval(`P.spawn(-220, 360); P.sneaking = true; window._d0 = ${dust}; return true;`); await t.until('AG.terrain.pending === 0 && P.onGround', 4000);
+    await t.page.keyboard.down('KeyW'); await t.wait(1500); await t.page.keyboard.up('KeyW');
+    await t.step('…sneaking (slow steps), none', `const n = ${dust} - window._d0, moved = P.pos.distanceTo(new V(-220, P.pos.y, 360)); P.sneaking = false; return (n === 0 && moved > 1) || JSON.stringify({ n, moved });`);
+    await t.until('P.speed < 0.1', 3000); await t.eval(`P.spawn(-220, 360); return true;`); await t.until('AG.terrain.pending === 0 && P.onGround', 4000); await t.wait(300);
+    await t.step('a jump lands in a ring of dust, a drop in more', `const F = (await import('/src/render/fx.js')).FX; let n0 = F.dust; P.stats.stamina = P.stats.maxStamina;
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); await frames(2); dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' })); await until(() => !P.onGround, 1000); await until(() => P.onGround, 3000); await frames(2); const jump = F.dust - n0;
+      n0 = F.dust; P.pos.y += 5; P.onGround = false; P.vel.y = 0; await until(() => P.onGround, 3000); await frames(2); const drop = F.dust - n0;
+      return (jump >= 8 && drop > jump) || JSON.stringify({ jump, drop });`);
+    await t.page.keyboard.press('KeyX');
     await t.step('X sits you down cross-legged', `const HB = P.hero.bones, at = (n) => HB[n].getWorldPosition(new V()).applyMatrix4(P.hero.root.matrixWorld.clone().invert());
       let l, r, lk, rk; await until(() => { if (g.acts.pose?.kind !== 'sit' || !P.seat?.eye) return false; l = at('mixamorigLeftFoot'); r = at('mixamorigRightFoot'); lk = at('mixamorigLeftLeg'); rk = at('mixamorigRightLeg'); return lk.x - rk.x > 0.6 && lk.y < 0.35 && rk.y < 0.35 && lk.x - l.x > 0.25 && r.x - rk.x > 0.25 && l.z > 0 && r.z > 0; }, 4000);
       if (g.acts.pose?.kind !== 'sit' || !P.seat?.eye) return 'not seated: ' + g.acts.pose?.kind;

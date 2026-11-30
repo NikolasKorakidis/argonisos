@@ -78,8 +78,9 @@ export class Player {
     // 'jump': stand up, stop praying...)
     this.seat = null;
     this.stats.onDeath = () => this.die();
-    // a footstep each time a foot comes down in the stride the legs are playing (hero.update), on the ground
-    this.hero.onFootfall = () => { if (this.onGround && !this.swimming) { GAIT.k = this.sneaking ? 0.5 : this.sprinting ? 1.3 : 1; this.onStep?.('step'); } };   // (louder sprinting, softer sneaking: sound.js)
+    // a footstep each time a foot comes down in the stride the legs are playing (hero.update), on the ground; side: which
+    // foot ('Left' | 'Right', for the dust it kicks up: game.js)
+    this.hero.onFootfall = (side) => { if (this.onGround && !this.swimming) { GAIT.k = this.sneaking ? 0.5 : this.sprinting ? 1.3 : 1; this.onStep?.('step', side); } };   // (louder sprinting, softer sneaking: sound.js)
   }
   spawn(x, z) { this.seat = null; this.pos.set(x, Math.max(groundAt(x, z), waterAt(x, z) - SWIM_DEPTH), z); this.vel.set(0, 0, 0); this.hv.set(0, 0, 0); this.camInit = false; this.seatK = 0; }
   get camForward() { return new THREE.Vector3(-Math.sin(this.camYaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), -Math.cos(this.camYaw) * Math.cos(this.camPitch)); }
