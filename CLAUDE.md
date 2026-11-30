@@ -229,7 +229,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu,
-  `buildmenu.js` the hammer's menu, `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
+  `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world
   loads): effects, ambience and music each on a bus (the settings' sliders); `play()` picks a variant (never the last),

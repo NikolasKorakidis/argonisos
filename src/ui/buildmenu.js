@@ -4,6 +4,7 @@
 import { icon } from './icons.js';
 import { ITEMS } from '../game/items.js';
 import { BENCH_R } from '../build/pieces.js';
+import { thumbOf, ask, pump } from './thumbs.js';
 import { input, lock, unlock } from '../input.js';
 
 // Crafting pieces first, then the structure (our own pieces and RPGPP's in the same tabs, its stone ones in Stone), then
@@ -24,7 +25,11 @@ export class BuildMenu {
     grid.addEventListener('pointerover', (e) => { const t = e.target.closest('.bmtile'); if (t) { this.hover = t.dataset.id; this.drawInfo(); } });
     grid.addEventListener('click', (e) => { const t = e.target.closest('.bmtile'); if (t) this.pick(t.dataset.id); });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.toggle(false); });
+    // (each tile's picture asked for as it comes into view, or nearly: ui/thumbs.js draws a few a frame, update)
+    this.io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) ask(this.g.build.piece(e.target.dataset.id)); }, { root: grid, rootMargin: '160px 0px' });
   }
+  // a piece's picture: its own model drawn (thumbs.js), or its icon until then (and for good without the packs)
+  pic(p) { const t = thumbOf(p); return t ? `<img class="ic pk th" src="${t}" alt="" draggable="false">` : icon(p.icon, '', 'p_' + p.id); }
   pieces() { const C = this.g.crafting; return this.g.build.pieces.filter((p) => C.isKnown('b:' + p.id)); }   // (all of them with Free build on)
   cats(known = this.pieces()) { return [...CATS, ...new Set(known.filter((p) => p.trial).map((p) => p.cat))]; }
   toggle(on = !this.open) {
@@ -39,11 +44,13 @@ export class BuildMenu {
   noBench(p) { return !!p.needs && !this.g.build.inReach(p, this.g.player.pos); }
   draw() {
     const known = this.pieces();
-    this.el.querySelector('nav').innerHTML = this.cats(known).map((c) => { const n = known.filter((p) => (p.cat || 'Tools') === c).length; return `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}${CATS.includes(c) ? '' : ' pk'}" ${n ? '' : 'disabled'}>${c} <b>[${n}]</b></button>`; }).join('');
+    // (only the tabs with something in them: a copy of the game without the packs has no Stone, Gables or Decor)
+    this.el.querySelector('nav').innerHTML = this.cats(known).map((c) => { const n = known.filter((p) => (p.cat || 'Tools') === c).length; return n ? `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}${CATS.includes(c) ? '' : ' pk'}">${c} <b>[${n}]</b></button>` : ''; }).join('');
     const list = known.filter((p) => (p.cat || 'Tools') === this.cat), sel = this.g.build.sel;
-    const cells = list.map((p) => `<button class="bmtile${p.id === sel ? ' on' : ''}${this.missing(p) || this.noBench(p) ? ' no' : ''}" data-id="${p.id}" title="${p.name}">${icon(p.icon, '', 'p_' + p.id)}<i>${p.name.replace(/^Wooden /, '')}</i></button>`);
+    const cells = list.map((p) => `<button class="bmtile${p.id === sel ? ' on' : ''}${this.missing(p) || this.noBench(p) ? ' no' : ''}" data-id="${p.id}" title="${p.name}">${this.pic(p)}<i>${p.name.replace(/^Wooden /, '')}</i></button>`);
     while (cells.length < 18) cells.push('<div class="bmtile empty"></div>');
-    this.el.querySelector('.bmgrid').innerHTML = cells.join('');
+    const grid = this.el.querySelector('.bmgrid'); grid.innerHTML = cells.join(''); if (this.drawn !== this.cat) { grid.scrollTop = 0; this.drawn = this.cat; }   // (another tab starts at its top)
+    this.io.disconnect(); for (const t of grid.querySelectorAll('.bmtile[data-id]')) if (!t.querySelector('img.th')) this.io.observe(t);
     if (!list.find((p) => p.id === this.hover)) this.hover = list[0]?.id || null;
     this.drawInfo();
   }
@@ -52,10 +59,14 @@ export class BuildMenu {
     if (!p) { box.innerHTML = '<p class="empty">Gather wood and stone to learn what you can build.</p>'; return; }
     const cost = Object.entries(p.mats).map(([m, n]) => { const have = this.g.inv.count(m); return `<div class="slot${have < n && !this.g.S.freeBuild ? ' no' : ''}" title="${ITEMS[m].name}">${icon(ITEMS[m].icon)}<em>${have}/${n}</em></div>`; }).join('');
     const need = [this.missing(p) && this.g.inv.need(p.mats), this.noBench(p) && `Needs a workbench within ${BENCH_R} m`].filter(Boolean).join('<br>');   // (what's short, by how much)
-    box.innerHTML = `<div class="big">${icon(p.icon, '', 'p_' + p.id)}</div><div class="txt"><h3>${p.name}</h3><p>${p.desc || (p.hp ? `${p.hp} hit points` : '')}${need ? `<br><i class="need">${need}</i>` : ''}</p></div><div class="cost">${cost || '<span class="free">No cost</span>'}</div>`;
+    box.innerHTML = `<div class="big">${this.pic(p)}</div><div class="txt"><h3>${p.name}</h3><p>${p.desc || (p.hp ? `${p.hp} hit points` : '')}${need ? `<br><i class="need">${need}</i>` : ''}</p></div><div class="cost">${cost || '<span class="free">No cost</span>'}</div>`;
   }
   update() {
     if (!this.open) return;
+    for (const p of pump(this.g.build)) {   // (pictures drawn this frame, into their tiles)
+      const t = this.el.querySelector(`.bmtile[data-id="${CSS.escape(p.id)}"]`); if (t?.firstElementChild) { t.firstElementChild.outerHTML = this.pic(p); this.io.unobserve(t); }
+      if (p.id === this.hover) this.drawInfo();
+    }
     if (input.pressed.has('KeyQ')) this.step(-1); if (input.pressed.has('KeyE')) this.step(1);
     if (input.pressed.has('Escape') || input.clicks.includes(2)) { this.toggle(false); input.pressed.delete('Escape'); input.clicks.length = 0; }   // used up: it mustn't also pause or cancel the piece
   }

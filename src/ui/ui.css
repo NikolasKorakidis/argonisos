@@ -478,7 +478,7 @@ img.ic.pk { filter:drop-shadow(0 1px 1.5px rgba(40,25,10,.45)); }
 .food img.pk { width:32px; height:32px; position:relative; } .pick img.pk { font-size:28px; padding:0; }
 #craftDetail .big img.pk { width:62px; height:62px; } #buildMenu .bminfo .big img.pk, #dropAsk .big img.pk { width:54px; height:54px; }
 .rrow i img.pk { width:30px; height:30px; } #craftDetail .rp > i img.pk { width:30px; height:30px; }
-#buildMenu .bmtile img.pk { width:64%; height:64%; }
+#buildMenu .bmtile img.pk { width:64%; height:64%; } #buildMenu .bmtile img.th { width:80%; height:72%; object-fit:contain; }   /* (a piece's own model, drawn: ui/thumbs.js) */
 html.packui {
   --sp-slot:url(../../assets/ui/pack/ui/slot.webp); --sp-slot-on:url(../../assets/ui/pack/ui/slotOn.webp); --sp-round:url(../../assets/ui/pack/ui/round.webp); --sp-round-on:url(../../assets/ui/pack/ui/roundOn.webp);
   --sp-button:url(../../assets/ui/pack/ui/button.webp); --sp-header:url(../../assets/ui/pack/ui/header.webp); --sp-bar:url(../../assets/ui/pack/ui/bar.webp); --sp-bar-fill:url(../../assets/ui/pack/ui/barFill.webp);

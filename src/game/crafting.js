@@ -10,7 +10,9 @@ import { icon } from '../ui/icons.js';
 const $ = (id) => document.getElementById(id);
 const TIER_HINT = ['', 'Offer the Minotaur\'s head to learn this', 'Offer the Chimera\'s head to learn this'];
 const TIER_KEY = ['', 'minotaurHead', 'chimeraHead'];   // (holding the head shows what offering it will teach)
-const BATCH = 5;   // (Shift-click, or the ×5 button: that many at once, or as many as you can)
+const BATCH = 5;
+// the hammer's tabs as a line says them (announce)
+const KIND_WORD = { Crafting: 'crafting stations', Walls: 'walls', Stone: 'stone', Floors: 'floors', Roofs: 'roofs', Gables: 'gables', Beams: 'beams', Fences: 'fences', Decor: 'windows and trims', Furniture: 'furniture', Tools: 'tools' };   // (Shift-click, or the ×5 button: that many at once, or as many as you can)
 // what each thing is used in (recipes and pieces), for the pack's info and the crafting panel (our own pieces: the packs'
 // hundreds are of wood, rope and stone, which our own already name)
 const USED = {}; for (const r of [...RECIPES, ...PIECES.filter((q) => !q.pack)]) for (const m of Object.keys(r.mats)) (USED[m] ||= new Set()).add(ITEMS[r.id]?.name ?? r.name);
@@ -51,20 +53,26 @@ export class Crafting {
     if (r.at && !seen.has('@' + r.at)) return false;
     return !r.tier || (this.g.S.tier || 0) >= r.tier || seen.has(TIER_KEY[r.tier]);
   }
-  discover(silent) {
+  // (opened: the station just built, whose pieces are told of in a line of their own: announce)
+  discover(silent, opened) {
     const seen = this.g.inv.seen, list = this.list(), B = this.g.build;
-    if (!seen.has('@workbench') && (B?.nearStation?.('workbench', this.g.player.pos, 8) || B?.placed?.some((p) => p.def.station === 'workbench'))) seen.add('@workbench');   // (a bench built, or stood by)
+    if (!seen.has('@workbench') && (B?.nearStation?.('workbench', this.g.player.pos, 8) || B?.placed?.some((p) => p.def.station === 'workbench'))) { seen.add('@workbench'); opened = 'workbench'; }   // (a bench built, or stood by)
     const fresh = [];
     for (const r of list) if (!this.known.has(r.key) && this.learnable(r, seen)) { this.known.add(r.key); if (!silent) { this.fresh.add(r.key); fresh.push(r); } }
-    if (fresh.length) this.announce(fresh);
+    if (fresh.length) this.announce(fresh, opened);
     if (this.g.hud.open) this.draw();
   }
   // (several found at once, or within a moment, as a pile of loot lands in the pack: one toast for them all)
-  announce(list) {
-    (this.news ||= []).push(...list); clearTimeout(this.newsT);
+  // Building pieces have a line of their own, by kind: the hundreds a workbench opens, or a few learned later ("New to
+  // build: walls and floors"), never named one by one past three
+  announce(list, opened) {
+    (this.news ||= []).push(...list); if (opened) this.opened = opened; clearTimeout(this.newsT);
     this.newsT = setTimeout(() => {
-      const n = this.news, names = n.slice(0, 3).map((r) => `<b>${r.name}</b>`).join(', '), more = n.length > 3 ? ` and ${n.length - 3} more` : ''; this.news = [];
-      this.g.hud.toast(n.length === 1 ? `New recipe: ${names} <span class="kbd">C</span>` : `${n.length} new recipes: ${names}${more} <span class="kbd">C</span>`);
+      const items = this.news.filter((r) => r.kind !== 'piece'), pieces = this.news.filter((r) => r.kind === 'piece'), bench = this.opened; this.news = []; this.opened = null;
+      if (items.length) { const names = items.slice(0, 3).map((r) => `<b>${r.name}</b>`).join(', '), more = items.length > 3 ? ` and ${items.length - 3} more` : ''; this.g.hud.toast(items.length === 1 ? `New recipe: ${names} <span class="kbd">C</span>` : `${items.length} new recipes: ${names}${more} <span class="kbd">C</span>`); }
+      if (!pieces.length) return;
+      const kinds = [...new Set(pieces.map((r) => KIND_WORD[r.cat]).filter(Boolean))], what = kinds.length > 3 ? `${kinds.slice(0, 3).join(', ')} and more` : kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}` : kinds[0];
+      this.g.hud.toast(bench ? `The workbench opens building: ${what} in the hammer's menu` : pieces.length <= 3 ? `New to build: ${pieces.map((r) => `<b>${r.name}</b>`).join(', ')}` : `New to build: ${what} in the hammer's menu`);
     }, 250);
   }
   list() {

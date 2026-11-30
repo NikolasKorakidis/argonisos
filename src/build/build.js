@@ -31,9 +31,10 @@ const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, tr
 // standing on the ground or held up well, yellow, then orange as it weakens; red where it can't go at all
 const ghostOk = ghostMat(0x7fe08a, 0x2a8a3a), ghostMid = ghostMat(0xf0dc60, 0x8a7a1a), ghostWeak = ghostMat(0xffa050, 0x8a4a12), ghostBad = ghostMat(0xff6a5a, 0x8a2a1a);
 // The workbench's reach, shown as Valheim shows it with the hammer out near one: a ring of small amber markers about the
-// ground BENCH_R round it, faint, in the ghost's kind of material (one program for both: ghostMat), every MARK m
-const reachMat = ghostMat(0xffc060, 0xff9a30), MARK = 1.5, MARK_GEO = new THREE.OctahedronGeometry(0.09, 0).scale(1, 1.6, 1).toNonIndexed();
-reachMat.opacity = 0.5;
+// ground BENCH_R round it, faint, in the ghost's kind of material (one program for both: ghostMat): a small dot of warm
+// light every MARK m, a hand's breadth across, like the sparks of Valheim's ring
+const reachMat = ghostMat(0xffe0a0, 0xffb050), MARK = 1, MARK_GEO = new THREE.OctahedronGeometry(0.06, 1).toNonIndexed();
+reachMat.opacity = 0.5; reachMat.emissiveIntensity = 1;
 const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 : s > 0.4 ? 0xe8d040 : 0xff4a2a);
 // How much of a piece's support reaches a piece it holds up (p, from q): an eighth is lost going up, a fifth sideways
 // (Valheim's wood; a log less, def.loss), for every STEP metres between their middles, so it goes by how far a floor
@@ -540,7 +541,7 @@ export class Build {
     // its support: it joins its neighbours (and they it), the ground round it is asked again, and it all settles
     p.grounded = this.standsUp(p); p.nb = this.neighbours(def, pos, rot, p); for (const q of p.nb) if (!q.nb.includes(p)) q.nb.push(p);
     this.dirty.add(p); this.moved.push(p.pos); this.recompute();
-    if (def.station && this.g.inv?.seen && !this.g.inv.seen.has('@' + def.station)) { this.g.inv.seen.add('@' + def.station); this.g.crafting?.discover(); }   // (a bench built: its recipes are learnt)
+    if (def.station && this.g.inv?.seen && !this.g.inv.seen.has('@' + def.station)) { this.g.inv.seen.add('@' + def.station); this.g.crafting?.discover(false, def.station); }   // (a bench built: its recipes are learnt)
     return p;
   }
   // The ground meets what's built on it (groundcut.js): under a floor it's always pressed down below the boards, and under
@@ -665,7 +666,7 @@ export class Build {
       if (this.rings.has(p)) continue;
       const n = Math.round((2 * Math.PI * BENCH_R) / MARK), src = MARK_GEO.attributes, k = src.position.count, pos = new Float32Array(n * k * 3), nor = new Float32Array(n * k * 3);
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, x = p.pos.x + Math.cos(a) * BENCH_R, z = p.pos.z + Math.sin(a) * BENCH_R, gr = groundAt(x, z), y = Math.max(gr, this.floorAt(x, z, Math.max(gr, p.pos.y) + 0.2)) + 0.35;
+        const a = (i / n) * Math.PI * 2, x = p.pos.x + Math.cos(a) * BENCH_R, z = p.pos.z + Math.sin(a) * BENCH_R, gr = groundAt(x, z), y = Math.max(gr, this.floorAt(x, z, Math.max(gr, p.pos.y) + 0.2)) + 0.3;
         for (let j = 0; j < k; j++) { const o = (i * k + j) * 3; pos[o] = x + src.position.getX(j); pos[o + 1] = y + src.position.getY(j); pos[o + 2] = z + src.position.getZ(j); nor[o] = src.normal.getX(j); nor[o + 1] = src.normal.getY(j); nor[o + 2] = src.normal.getZ(j); }
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.computeBoundingSphere();

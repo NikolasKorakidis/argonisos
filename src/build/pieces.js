@@ -9,7 +9,7 @@ import { wettable } from '../world/wetness.js';
 import { stony } from '../world/rock.js';
 import { wetKept } from '../world/wood.js';
 import { pixelate } from '../render/pixel.js';
-import { PACK_PIECES } from './pack-pieces.js';
+import { PACK_PIECES, TWICE as TWICE_IDS } from './pack-pieces.js';
 
 // ---- materials: painted planks, rough beams, golden thatch
 function canvasTex(w, h, draw, repeat = [1, 1]) {
@@ -246,10 +246,10 @@ const around = (x0, x1, h, [ox, ow, oh]) => [[(x0 + ox - ow / 2) / 2, h / 2, 0, 
 const flat = (w, d, y) => ({ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y });
 const grid9 = (w, d, y) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((k) => [(i * w) / 2, y, (k * d) / 2]));
 // the RPGPP pieces' tabs in the hammer's menu, from their kinds in the reviewer's list (its stone ones in Stone, but for
-// its gables), and the models it has twice under two names (the same mesh in the same box: one is enough)
+// its gables), and the models it has twice under two names (the same mesh in the same box: one is enough; found by
+// tools/assets/pack-pieces.mjs)
 const AG_TAB = { Walls: 'Walls', Doors: 'Walls', Floors: 'Floors', Stairs: 'Floors', Roofs: 'Roofs', Gables: 'Gables', Rafters: 'Beams', Beams: 'Beams', Fences: 'Fences', Windows: 'Decor', Trims: 'Decor' };
-const TWICE = new Set(['tower-01-platform-02-roof-01a', 'tower-01-platform-02-roof-01b', 'tower-01-platform-02-roof-02a', 'tower-01-platform-02-roof-support-01', 'tower-01-platform-02-roof-support-02',
-  ...['6x3x1-5', '6x3x3', '6x5x1-5', '6x5x3', '9x4x1-5', '9x4x3'].map((s) => `roof-02a-${s}-half-cut`), 'roof-support-01-6x3x3-roof-02-end-04', 'roof-support-01-9x4x3-roof-02-end-04', 'wall-platform-02-handrail-01-corner', 'wall-platform-02-handrail-02-corner'].map((k) => 'ag.' + k));
+const TWICE = new Set(TWICE_IDS);
 // What a pack's piece costs and how strong it is, by its kind and size, in line with our own pieces: u is how much of a
 // 3×3 wall it comes to (a wall or a floor by its area; a gable, a triangle, half; a roof panel half again, as our thatch
 // is; stairs a quarter for every 2 m of flight; a fence a 2 m length; a door its own). Wood and rope as ours are (4 wood
