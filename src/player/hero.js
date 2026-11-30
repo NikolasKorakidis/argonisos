@@ -223,9 +223,12 @@ const AIM_REACH = [0.9, 1.6];
 const RELEASE = 0.16, _rk = [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), _rq = [0, 1, 2].map(() => new THREE.Quaternion());
 // How the hips' turn follows the cycles' (easeHips): eased at k a second, never faster than max (radians a second)
 const HIPS_EASE = { k: 10, max: 8 };
-// The swimming clip is a crawl under the water, the body flat: tipped this far head up (radians), the head kept this far
-// over the surface (its bone sits at the base of the skull: the face clears it)
-const SWIM_TILT = 0.45, SWIM_HEAD = 0.16;
+// In the water, Valheim's way: swimming, the body laid out near level, chest and head up (pitch: radians head up, of the
+// line from the hips to the neck; Mixamo's crawl is made a little head down, and its head bowed into the water: the neck
+// lifted by neck radians, so the face looks ahead); treading water, upright, as its clip is. Either way the body is
+// lifted or let down so the shoulders are at the surface (shoulder: m over it) and the head clear of it (head: its bone,
+// at the base of the skull, at least this far over: the face clears it)
+const SWIM = { pitch: 0.3, neck: 0.55, shoulder: 0.0, head: 0.14 };
 
 // A clip from an animation-only FBX, with its root motion taken out (we move the player ourselves): only the hips' steady
 // travel, start to end, so their sway stays and planted feet stay planted; the travel kept as the clip's root (as
@@ -796,13 +799,21 @@ export class Hero {
     }
     // a closed fist round a held handle, the bow or the shield's grip (the clips leave the hands open)
     for (const [side, on] of [['Right', this.gripR], ['Left', this.gripL]]) if (on) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let k = 1; k <= 3; k++) { const b = B[`mixamorig${side}Hand${f}${k}`]; if (b) b.rotation.x += GRIP.curl; }
-    // in the water: the head kept just over the surface (the swimming clip is made under it, the body flat: tipped head
-    // up a little), the body lifted or let down to put it there
-    if (this.swimK > 0.01 && B.mixamorigHead) {
-      if (B.mixamorigHips) B.mixamorigHips.rotateOnWorldAxis(_sv.set(1, 0, 0).applyQuaternion(this.root.quaternion), -SWIM_TILT * this.swimK * (W.w.swim || 0));
-      this.root.updateMatrixWorld(true); const y = B.mixamorigHead.getWorldPosition(_ab[0]).y;   // (before the lift is added)
-      this.lift = lerp(this.lift, clamp((st.water ?? 0) + SWIM_HEAD - y, -0.9, 0.9) * this.swimK, e(6));
-    } else this.lift = lerp(this.lift, 0, e(6));
+    // in the water (SWIM): the swimming body turned about its hips to lie near level (by what the pose has, eased, so the
+    // stroke's own rise and fall stay), the neck lifted; then the shoulders put at the surface, the head over it. (Patch 29
+    // and before tipped the hips about an axis taken in their parent's frame, which is turned: the body went head down,
+    // its seat out of the water, and the lift that should have raised the head ran into its limit)
+    if (this.swimK > 0.01 && B.mixamorigHead && B.mixamorigHips && B.mixamorigNeck) {
+      const sw = (W.w.swim || 0) * this.swimK, side = _sv.set(1, 0, 0).applyQuaternion(this.root.quaternion), fx = Math.sin(this.root.rotation.y), fz = Math.cos(this.root.rotation.y);
+      this.root.updateMatrixWorld(true); const hp = B.mixamorigHips.getWorldPosition(_ab[0]), nk = B.mixamorigNeck.getWorldPosition(_ab[1]).sub(hp);
+      this.swimPitch = Math.atan2(nk.y, nk.x * fx + nk.z * fz);   // (as the clip has it)
+      this.swimFix = lerp(this.swimFix || 0, sw > 0.01 ? (SWIM.pitch - this.swimPitch) * sw : 0, e(4));
+      if (Math.abs(this.swimFix) > 1e-3) turnWorld(B.mixamorigHips, _sq.setFromAxisAngle(side, -this.swimFix));
+      if (sw > 0.01) turnWorld(B.mixamorigNeck, _sq.setFromAxisAngle(side, -SWIM.neck * sw));
+      this.root.updateMatrixWorld(true);   // (before the lift is added)
+      const w = st.water ?? 0, sh = (B.mixamorigLeftArm.getWorldPosition(_ab[0]).y + B.mixamorigRightArm.getWorldPosition(_ab[1]).y) / 2, hd = B.mixamorigHead.getWorldPosition(_ab[2]).y;
+      this.lift = lerp(this.lift, clamp(Math.max(w + SWIM.shoulder - sh, w + SWIM.head - hd), -1.6, 1.6) * this.swimK, e(6));
+    } else { this.lift = lerp(this.lift, 0, e(6)); this.swimFix = 0; }
     this.wrap.position.y += this.lift;
     // feet on the real ground: the hips drop for the lower foot, the legs bend, planted feet follow the slope
     if (st.ground) {

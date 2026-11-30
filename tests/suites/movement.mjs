@@ -98,6 +98,18 @@ export default {
     await t.step('into the sea', `for (let r = 600; r < 2000; r += 20) if (AG.heightAt(r, 0) < -3) { P.spawn(r, 0); return true; } return 'no sea found';`);
     await t.page.keyboard.down('KeyW'); await t.until('P.swimming && P.hero.ik.w <= 0.2', 4000); await t.page.keyboard.up('KeyW');
     await t.step('…swimming: no foot planting, nothing broken', `if (!P.swimming) return 'not swimming'; if (P.hero.ik.w > 0.2) return 'feet still planting (w ' + P.hero.ik.w.toFixed(2) + ')'; ${feetOk}`);
+    // Swimming, Valheim's way: the body near level (the line from the hips to the neck 5 to 30° head up), the shoulders at
+    // the surface and the head over it; treading water, upright, the head over it too (Patch 29 and before: head down, the
+    // seat out of the water)
+    const body = `const HB = P.hero.bones, w = P.waterLevel, hip = HB.mixamorigHips.getWorldPosition(new V()), d = HB.mixamorigNeck.getWorldPosition(new V()).sub(hip), f = new V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), sh = (HB.mixamorigLeftArm.getWorldPosition(new V()).y + HB.mixamorigRightArm.getWorldPosition(new V()).y) / 2;
+      const o = () => ({ pitch: Math.atan2(d.y, d.dot(f)) * 57.3, head: HB.mixamorigHead.getWorldPosition(new V()).y - w, shoulder: sh - w, swim: P.swimming, k: P.hero.weights });`;
+    await t.eval('P.camYaw = -Math.PI / 2; P.stats.stamina = P.stats.maxStamina; return true;'); await t.page.keyboard.down('KeyW'); await t.wait(1800);
+    await t.step('…swimming, the body lies near level, the shoulders at the surface and the head clear of it', `await until(() => (P.hero.weights.swim || 0) > 0.95 && P.hero.swimK > 0.98, 4000); await frames(40);   // (settled: counted in frames, a busy machine draws few)
+      const out = []; for (let i = 0; i < 6; i++) { await frames(6); ${body} out.push(o()); }
+      return out.every((q) => q.swim && q.pitch > 5 && q.pitch < 30 && Math.abs(q.shoulder) < 0.15 && q.head > 0.08 && q.head < 0.35) || JSON.stringify(out.map((q) => [q.pitch, q.head, q.shoulder].map((v) => +v.toFixed(2))));`);
+    await t.page.keyboard.up('KeyW');
+    await t.step('…treading water when still: upright, the head over the water', `await until(() => P.speed < 0.05 && (P.hero.weights.tread || 0) > 0.95, 4000); await frames(60); ${body} const q = o();
+      return (q.swim && q.pitch > 40 && Math.abs(q.shoulder) < 0.15 && q.head > 0.08 && q.head < 0.35) || JSON.stringify(q);`);
     await t.step('dying', `P.spawn(10, 10); P.stats.damage(999); return P.dead || 'not dead';`);
     await t.until('!P.dead && P.onGround && AG.terrain.pending === 0', 12000); await t.eval('await frames(10); return true;');
     await t.step('…and coming back on your feet', `if (P.dead) return 'still dead'; ${feetOk}`);
