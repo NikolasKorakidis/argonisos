@@ -114,7 +114,7 @@ export default {
     await visit(t, 'forest');
     // (silent: nothing playing, or the music bus under -60 LUFS; the longest such spell, in seconds)
     const hush = `let run = 0, worst = 0; const look = () => { const q = !cur() || A.meters().music.lufs < -60; run = q ? run + 0.1 : 0; worst = Math.max(worst, run); };`;
-    await t.step('in a land its music plays all the time: a few seconds after you come in, whatever the quiet, 30% under the others, and on from one round into the next without a break', `${A} ${hush} AG.S.still = false; Mu.stopMusic(0.2, 1e9); await wait(800); M.ended = {}; M.last = null; M.log = []; M.quiet = 1e9;
+    await t.step('in a land its music plays all the time: a few seconds after you come in, whatever the quiet, at about half the level of the others (0.7 × 0.7), and on from one round into the next without a break', `${A} ${hush} AG.S.still = false; Mu.stopMusic(0.2, 1e9); await wait(800); M.ended = {}; M.last = null; M.log = []; M.quiet = 1e9;
       M.rest = 0; M.D.land = 0; const t0 = performance.now(); for (let i = 0; i < 100 && cur() !== 'yleos'; i++) await wait(100); const came = +((performance.now() - t0) / 1000).toFixed(1);
       if (cur() !== 'yleos') return 'no Yleos: ' + JSON.stringify({ now: cur(), land: M.D.land, log: M.log });
       const p = M.playing.find((q) => !q.out), vol = p.vol; for (let i = 0; i < 50 && !(p.el?.duration > 0); i++) await wait(100);
@@ -122,7 +122,7 @@ export default {
       await wait(2000); try { p.el.currentTime = Math.max(0, p.el.duration - 8); } catch { /* plays out */ } const t1 = performance.now(); let after = 0;
       while (performance.now() - t1 < 80000 && after < 60) { look(); if (M.log.length >= 2) after++; await wait(100); }
       window._round = { came, vol, rounds: M.log.map((e) => e.key), worst: +worst.toFixed(1) };
-      return (came < 8 && vol === 0.7 && M.log.length === 2 && M.log[1].key === 'yleos' && worst < 1.5) || JSON.stringify(window._round);`);
+      return (came < 8 && vol === 0.49 && M.log.length === 2 && M.log[1].key === 'yleos' && worst < 1.5) || JSON.stringify(window._round);`);
     const round = await t.eval('return window._round;');
     t.metric('a land\'s music: seconds to start on coming in · rounds · longest silence (s)', `${round.came} · ${round.rounds.join(' → ')} · ${round.worst}`);
     await t.step('crossing into another land crossfades into its music, never silent on the way; in Pedias by night the title\'s theme, crossfaded in at dusk and out at dawn', `${A} ${hush} window._back = [P.pos.x, P.pos.z]; M.log = []; AG.teleport(-220, 360);
@@ -134,9 +134,9 @@ export default {
     const ped = await t.eval('return window._pedias;');
     t.metric('Pedias: by day → by night → at dawn · longest silence on crossing in, at dusk, at dawn (s)', `${ped.day} → ${ped.night} → ${ped.dawn} · ${ped.silent.join(' / ')}`);
     await t.page.waitForFunction(() => AG.terrain.pending === 0, null, { timeout: 90000 });
-    await t.step('the lands\' music 30% quieter (-3 dB) than a track at full', `${A} const go = async (o) => { Mu.stopMusic(0.1, 1e9); await wait(1500); Mu.playTrack('pedias', o); await wait(3500); let p = 0; for (let i = 0; i < 50; i++) { p += 10 ** (A.meters().music.lufs / 10); await wait(100); } return +(10 * Math.log10(p / 50)).toFixed(1); };
+    await t.step('the lands\' music about half as loud (0.49, -6 dB) as a track at full', `${A} const go = async (o) => { Mu.stopMusic(0.1, 1e9); await wait(1500); Mu.playTrack('pedias', o); await wait(3500); let p = 0; for (let i = 0; i < 50; i++) { p += 10 ** (A.meters().music.lufs / 10); await wait(100); } return +(10 * Math.log10(p / 50)).toFixed(1); };
       const full = await go({ vol: 1 }), land = await go(); Mu.stopMusic(0.3); window._land = { full, land, d: +(land - full).toFixed(1) };
-      return (window._land.d < -2.3 && window._land.d > -4) || JSON.stringify(window._land);`);
+      return (window._land.d < -5.4 && window._land.d > -7.2) || JSON.stringify(window._land);`);
     const land = await t.eval('return window._land;');
     t.metric('Pedias\'s track, seconds 3.5 to 8.5 (music LUFS): at full → as a land\'s', `${land.full} → ${land.land} (${land.d} dB)`);
     await t.step('the music follows its slider', `${A} const St = await import('/src/ui/settings.js'), v0 = St.SETTINGS.music; St.setMusic(0); let off = 0; for (let i = 0; i < 30 && !(off < -90); i++) { await wait(100); off = A.meters().music.lufs; }   // (waited for: the meter hears the last third of a second, and a busy machine's audio runs behind)
@@ -212,6 +212,7 @@ export default {
     t.check('the world is always heard (the ambience at -45 LUFS or louder)', all.every((m) => m.amb.lufs > -45), JSON.stringify(all.map((m) => m.amb)));
     t.check('the ambience stays a bed (under -24 LUFS, even in a downpour)', all.every((m) => m.amb.lufs < -24), JSON.stringify(all.map((m) => m.amb)));
     t.check('in a fight the blows stand out over the ambience, but don\'t blast (their loudest moments 6 to 22 LU over it, under -10 LUFS)', fight.sfx.top - fight.amb.lufs > 6 && fight.sfx.top - fight.amb.lufs < 22 && fight.sfx.top < -10, JSON.stringify(fight));
-    t.check('the music sits with the world: over the ambience, but by no more than 10 LU', tune.music.lufs - tune.amb.lufs > 0 && tune.music.lufs - tune.amb.lufs < 10, JSON.stringify(tune));
+    // (a land's music sits about level with the ambience since the reviewer asked for it 30% lower, 30 Nov: a little under it is right, lost under it is not)
+    t.check('the music sits with the world: within 4 LU under the ambience, and no more than 10 LU over it', tune.music.lufs - tune.amb.lufs > -4 && tune.music.lufs - tune.amb.lufs < 10, JSON.stringify(tune));
   },
 };
