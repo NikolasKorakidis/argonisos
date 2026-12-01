@@ -4,6 +4,31 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-30', name: 'Patch 30', title: 'The Workbench', date: '1 December 2026',
+    intro: 'Building starts at the workbench, with hundreds of new pieces; a tower shield like a door, proper swimming, dust at your feet, flowers in patches and a new start by the river.',
+    sections: [
+      { t: 'Building', icon: 'build', items: [
+        '<b>Build a workbench first.</b> Before you have one, the hammer offers only the workbench, the campfire and the cooking stand. Walls, floors, roofs, doors, the bed, the chest and the rest open up once a bench stands (or you\'ve stood by one), Valheim\'s way.',
+        '<b>Each workbench reaches 20 m.</b> Pieces can be built, taken down and repaired only within 20 m of a bench; further off, the piece shows red. With the hammer out near a bench, a faint ring of small lights shows its reach.',
+        '<b>Hundreds of new pieces.</b> Close to 800 new building pieces join the hammer\'s menu once you have a workbench: log, plank, stone, cobble and plaster walls, foundations, floors, stairs, shingle and thatch roofs, gables, beams, fences, gates, chimneys, windows and shutters. Their cost follows their size; stone ones cost stone and are tougher, but reach out less from what holds them up.',
+        'Every piece in the hammer\'s menu now has its own picture, and the menu has new tabs (Stone, Gables, Beams, Decor) to find them.',
+      ] },
+      { t: 'You', icon: 'you', items: [
+        '<b>A tower shield like a door.</b> The tower shield is now a tall plank shield with a bronze rim, from your shins to over your head, held square in front of you when you block.',
+        '<b>Shields on your back.</b> A shield you take off (or put away for a bow or a two-handed spear) now hangs on your back, outside your armour and cape.',
+        '<b>Proper swimming.</b> You now swim lying out in the water, shoulders at the surface and head clear of it, instead of leaning oddly; treading water you stay upright.',
+        '<b>Dust at your feet.</b> Running kicks up a little dust at every step, and landing from a jump throws up more, the harder you land: earth, leaves, sand or stone, by what\'s underfoot.',
+        '<b>Sitting keeps the camera.</b> Sitting down with X no longer swings the camera far off to one side: it stays behind you, lowered to your head, and you can still turn it and zoom. W, A, S or D stand you up.',
+      ] },
+      { t: 'The island', icon: 'tree', items: [
+        '<b>Flowers grow in patches.</b> About a third as many flowers as before, gathered in patches of every size, each mostly of one or two kinds, as wildflowers grow, with open meadow between.',
+        '<b>A new start by the river.</b> A new game now starts in the meadow a short walk from the river, within sight of the footbridge.',
+        'The lands\' music is 30% quieter. The boss fights\' and the title\'s music are as they were.',
+        'Because the flowers moved, some small plants laid out after them have moved too: in an existing game, felled trees and picked-up things grow back once.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-29', name: 'Patch 29', title: 'Thunderstruck', date: '29 November 2026',
     intro: 'Blows you feel, parries that pay off, and lightning remade.',
     sections: [
