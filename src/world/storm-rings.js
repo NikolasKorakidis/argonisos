@@ -20,7 +20,7 @@
 //   post passes on (on Low the wall is a plain curtain), and gone once the wall opens.
 import * as THREE from 'three';
 import { OutputPass } from '../../vendor/three/jsm/postprocessing/OutputPass.js';
-import { camera, composer } from '../render/core.js';
+import { camera, composer, CONTEXT } from '../render/core.js';
 import { ATMO } from '../render/atmosphere.js';
 import { mergeGeometries, mergeVertices } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { seeded, smooth } from '../util/math.js';
@@ -185,9 +185,13 @@ export function buildStormRings(field, U, COMMON) {
   out.render = (renderer, ...rest) => { put(renderer, ...rest); if (RINGS.on && out.renderToScreen) drawRings(renderer); };
 }
 // Per frame (stormwall.js): whether to draw them (only while a band is in view and the wall stands); the answer, so the
-// wall keeps the scene's depth for them
+// wall keeps the scene's depth for them. On the first two frames they're drawn whatever, under the loading screen (as the
+// bolts are, stormwall.js warmBolts), so their program is made and linked then: they have a scene of their own, which
+// the warm-up (main.js) doesn't draw, and first came into view by a fire turning round, a freeze mid-play
+let warmRings = 2; CONTEXT.restored.push(() => { warmRings = 2; });
 export function updateStormRings(on) {
   if (!MESH) return false;
+  if (warmRings > 0) { warmRings--; return (RINGS.on = true); }
   if (on) { _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); on = BALLS.some((b) => _frustum.intersectsSphere(b)); }
   return (RINGS.on = on);
 }
