@@ -34,7 +34,7 @@ export const SUMMIT = {
   view: { swing: 0.3, centre: 0.6, turn: 150, r: 6.8, rk: 0.5, h: 1.35, hk: 0.25, fov: 46, side: 0.25, tilt: 0.02, ease: 6 },
   gaze: { chest: 0.06, shoulders: 0.14, neck: 0.2, head: 0.24, turn: 0.15 },
   birds: { out: 200, down: 14, r: 40, round: 44, size: 2.4 }, motes: 0.8, rays: 1.6,
-  blur: { near: 30, far: 520, amt: 1.5 }, creatorBlur: { near: 4, far: 24, amt: 1.6 },   // (creatorBlur: behind the hero in the character creator, the ruin soft from a few metres)   // (the player, 1 Dec: the deep views, the sea and all down there, slightly blurred; the hero and his crag sharp)
+  blur: { near: 30, far: 520, amt: 1.5 }, creatorBlur: { near: 4, far: 24, amt: 1.6 },   // (blur: the player, 1 Dec, the deep views slightly blurred, the hero and his crag sharp; creatorBlur: behind the hero in the character creator, the ruin soft from a few metres)
 };
 // standing tall and looking down on the world: over the breathing idle (which hunches a little) the back straightened and
 // the chest lifted, each part of the spine turned back about the body's left-right axis, the shoulders drawn back, and

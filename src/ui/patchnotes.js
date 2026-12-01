@@ -5,8 +5,19 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-30', name: 'Patch 30', title: 'The Workbench', date: '1 December 2026',
-    intro: 'Building starts at the workbench, with hundreds of new pieces; a tower shield like a door, proper swimming, dust at your feet, flowers in patches and a new start by the river.',
+    intro: 'A new title on the top of Olympos; building starts at the workbench, with hundreds of new pieces; a tower shield like a door, proper swimming, dust at your feet, flowers in patches and a new start by the river; and far views that hold steady.',
     sections: [
+      { t: 'Olympos', icon: 'temple', items: [
+        '<b>A new title screen.</b> The menu now opens on the very top of Olympos at sunset: your hero stands on a crag at the edge, looking down over a sea of cloud, with the sea beyond and Zeus\'s storm on the horizon.',
+        '<b>Into the game.</b> Continue now takes you down from the mountain through a short loading screen, and you arrive exactly where you left off. Return to Main Menu takes you back up.',
+        '<b>The top of Olympos, rebuilt.</b> Real cliffs and shelves of rock round the rim, and on the far side the ruin of a temple: marble steps, a cracked floor, columns standing and fallen. The character creator now has you standing before it.',
+        '<b>A smoother character creator.</b> The camera no longer jumps back and forth as you move down the list; it eases to your face or your whole figure once you settle on a row.',
+      ] },
+      { t: 'The view', icon: 'sun', items: [
+        '<b>No more flickering far away.</b> Looking out from high ground, the sea, the coast and the clouds far off no longer blink and shimmer as you turn.',
+        '<b>One clean horizon.</b> The sea now runs out to a single horizon that meets the sky, with no second line under it, and Zeus\'s storm stands on the sea there, its foot lost in spray, instead of being cut off straight.',
+        'Clouds seen from above are softer and rounder, and where they meet the storm they blend into it smoothly.',
+      ] },
       { t: 'Building', icon: 'build', items: [
         '<b>Build a workbench first.</b> Before you have one, the hammer offers only the workbench, the campfire and the cooking stand. Walls, floors, roofs, doors, the bed, the chest and the rest open up once a bench stands (or you\'ve stood by one), Valheim\'s way.',
         '<b>Each workbench reaches 20 m.</b> Pieces can be built, taken down and repaired only within 20 m of a bench; further off, the piece shows red. With the hammer out near a bench, a faint ring of small lights shows its reach.',
