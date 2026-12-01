@@ -9,6 +9,7 @@ import { loadSiteProps, loadPieces } from './world/site-pack.js';
 import { windUniform } from './world/trees.js';
 import { updateGrass, GRASS } from './world/grass.js';
 import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen.js';
+import { START } from './world/sites.js';
 import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECONDS, DAY_FRACTION } from './world/sky.js';
 import { updateWeather, setWeather, snapWeather, WEATHER } from './world/weather.js';
 import { updateClouds } from './world/clouds.js';
@@ -77,11 +78,11 @@ veg.onCell = (key, items, cx, cz) => {
 // the dev server's, never on the live site, so no player comes on it by chance; it starts afresh and never saves)
 const QUERY = new URLSearchParams(location.search), LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/.test(location.hostname);
 export const S = { time: 0.06, day: 1, timeScale: 1, debug: false, fly: false, flySpeed: 40, bed: null, still: false, arena: QUERY.has('arena') && LOCAL };
-const SPAWN = { x: 6, z: 4 };
+const SPAWN = { x: START.x, z: START.z };   // (by the river: world/sites.js)
 
 // ---- Player, pack and HUD
 const player = new Player(scene); player.hero.root.userData.nearShadow = true;   // (the hero moves: near shadow map only, render/core.js)
-player.spawn(SPAWN.x, SPAWN.z); player.camYaw = Math.PI * 0.8; player.yaw = player.camYaw + Math.PI;
+player.spawn(SPAWN.x, SPAWN.z); player.camYaw = START.yaw; player.yaw = player.camYaw + Math.PI;
 const inv = new Inventory(), hud = new HUD();
 hud.bind(player, inv);
 player.onToast = (m) => hud.toast(m);
