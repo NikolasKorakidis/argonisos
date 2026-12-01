@@ -34,7 +34,7 @@ export const SUMMIT = {
   view: { swing: 0.3, centre: 0.6, turn: 150, r: 6.8, rk: 0.5, h: 1.35, hk: 0.25, fov: 46, side: 0.25, tilt: 0.02, ease: 6 },
   gaze: { chest: 0.06, shoulders: 0.14, neck: 0.2, head: 0.24, turn: 0.15 },
   birds: { out: 200, down: 14, r: 40, round: 44, size: 2.4 }, motes: 0.8, rays: 1.6,
-  blur: { near: 30, far: 520, amt: 1.5 },   // (the player, 1 Dec: the deep views, the sea and all down there, slightly blurred; the hero and his crag sharp)
+  blur: { near: 30, far: 520, amt: 1.5 }, creatorBlur: { near: 4, far: 24, amt: 1.6 },   // (creatorBlur: behind the hero in the character creator, the ruin soft from a few metres)   // (the player, 1 Dec: the deep views, the sea and all down there, slightly blurred; the hero and his crag sharp)
 };
 // standing tall and looking down on the world: over the breathing idle (which hunches a little) the back straightened and
 // the chest lifted, each part of the spine turned back about the body's left-right axis, the shoulders drawn back, and
@@ -122,9 +122,10 @@ export function summitScene(g) {
       this.down(); return true;
     },
     // the hero on his crag, the camera swaying behind him (again, after the character creator has had them)
-    down() { P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; standing = null; H.calm = true; if (birds) birds.visible = true; hands(false); P.updateCamera = view; },
-    // on the top behind the crag, for the character creator (which turns him to the light)
-    stand() { H.stopActions(0); standing = null; H.calm = false; if (birds) birds.visible = false; hands(true); delete P.updateCamera; P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; },
+    down() { BLUR.hold = SUMMIT.blur; P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; standing = null; H.calm = true; if (birds) birds.visible = true; hands(false); P.updateCamera = view; },
+    // before the ruin on the top, for the character creator (which turns him to the light, so the ruin and the ridge stand
+    // behind him), what's behind him a little soft (creatorBlur)
+    stand() { H.stopActions(0); standing = null; H.calm = false; if (birds) birds.visible = false; hands(true); delete P.updateCamera; const v = g.structures.ruinView; if (v) P.spawn(v.x, v.z); else P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; BLUR.hold = SUMMIT.creatorBlur; },
     // standing in his pose: what the title waits for before its menu shows
     get ready() { return !SUMMIT.on || (H.model && standing?.playing); },
     // back to the game: the hero set down where it was kept, as it was, and the light, the weather and the air let go

@@ -1,4 +1,4 @@
-// The character creator: who wakes on the shore. Shown when a new trial begins (the title's Begin the Trial) and from
+// The character creator: who wakes by the river. Shown when a new trial begins (the title's Begin the Trial) and from
 // the pause menu (Appearance). The hero stands in the living world, turned to the light, and the camera frames them on
 // the right while the choices sit down the left: body, skin, hair and its colour, beard, eyes, clothes and a wreath.
 // Every choice shows at once (hero.setLook); the look goes with the saved game, and is remembered here as the next
@@ -22,7 +22,7 @@ export function characterCreator(g) {
   const P = g.player, H = P.hero;
   const el = document.createElement('div'); el.id = 'creator'; el.className = 'hidden';
   el.innerHTML = `<div class="cside">
-      <div class="csup">The Trial of Zeus</div><h2>Who Wakes on the Shore?</h2><div class="meander"></div>
+      <div class="csup">The Trial of Zeus</div><h2>Who Wakes by the River?</h2><div class="meander"></div>
       <div class="crows">${ROWS.map(([key, label, kind, list]) => `<div class="crow" data-k="${key}"><span class="clabel">${label}<em></em></span>${
         kind === 'seg' ? `<div class="seg">${list.map(([id, name]) => `<button data-v="${id}">${name}</button>`).join('')}</div>`
         : kind === 'swatch' ? `<div class="swatches">${list.map(([id, name, c]) => `<button data-v="${id}" title="${name}" style="--c:${hex(c)}"></button>`).join('')}</div>`
