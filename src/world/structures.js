@@ -110,6 +110,7 @@ export const SMAT = {
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
+  crag: new THREE.MeshStandardMaterial({ color: 0x80725f, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the boulders' stone, a touch warmer, at the hero's grain)
   paving: new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.78, color: 0xbab3a6, envMapIntensity: 0.4 }),   // (a shade under the walls' marble: a whole plaza of it in the sun)
   // a Giant's cave: the stone dripped down from its roof (dark: it hangs in the dark), his supper, his hides and straw,
   // the roots over its mouth
@@ -125,8 +126,9 @@ export const SMAT = {
   root: new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.95 }),
   glowCap: new THREE.MeshStandardMaterial({ color: 0xbfe6d6, emissive: 0x4cc8a8, emissiveIntensity: 0.8, roughness: 0.6 }),
 };
-for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
-for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
+for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], crag: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
+for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
+stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
 for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flame: 'flame', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
@@ -143,8 +145,9 @@ const BAY = 2.5, STOREY = 3, PITCH = 0.75;
 // how far off each kind of site is drawn: the landmarks you find your way by far out under the mist, the minor sites
 // (the farmhouse, the olive markers, the caves) only a little way beyond it. On Ultra (render/quality.js) the mist lies
 // twice as far out, and so does where the minor sites go; the landmarks a little further than they already were.
-// the title's ledge on the summit (summitLedge): how far its spur stands over the dome behind it, metres
-const LEDGE = { rise: 1.6 };
+// the title's crag on the summit (summitLedge): how far its top stands over the dome behind it and how far out its middle
+// is from the top's edge (metres), its size and turn; and its shoulder's: how far to the side, its size and turn
+const LEDGE = { rise: 1.2, out: 1.6, size: 0.55, turn: 0, side: 3.2, size2: 0.5, turn2: 1.9 };
 const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 1400, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
   .map(([k, r]) => [k, ULTRA ? Math.round(r * (r < 700 ? 1.8 : 1.25)) : r]));
 // The pack's temple is converted at half the demo scene's size (tools/assets/manifest.json plTemple) and stood here TK
@@ -1365,46 +1368,39 @@ export class Structures {
     if (best) { const x = Math.cos(best.b) * best.r, z = Math.sin(best.b) * best.r; best.lx = x * Math.cos(rot) - z * Math.sin(rot); best.lz = x * Math.sin(rot) + z * Math.cos(rot); }
     return (this._spot = best);
   }
-  // The ledge itself, and its top a floor: this.ledge keeps the seat, in the world, { x, y, z, yaw } (yaw: the way the hero
-  // faces, out over the drop). Of the packs' cliffs in the island's stone (SMAT.rock, as the summit's crags): a pillar of
-  // rock for the spur, standing LEDGE.rise over the dome behind it, its top found under the seat, the cliff it stands out
-  // of under it, and a few blocks fallen at its root; without the packs, two beds of carved rock. Its own dice, so nothing
-  // laid out before it moves.
+  // The crag itself, the hero standing at its edge on the title screen: this.ledge keeps where, in the world, { x, y, z, yaw }
+  // (yaw: the way he faces, out over the drop). Of the alpine pack's cliffs in the island's stone at the hero's own grain
+  // (SMAT.crag): a prow of rock wide on top and tapering away under it, stood out over the edge LEDGE.rise over the dome
+  // behind, and a second cliff for its shoulder, going back down into the mountain; without the pack, two beds of carved
+  // rock. Its top is found by looking straight down onto it, a little square at a time, and each square is a floor at
+  // that height (so feet stand on the rock as it is drawn: hero.js FootIK asks player.groundHere); he stands as far out
+  // on it as it goes on without a step, a long stride short of its edge. Its own dice, so nothing laid out before it moves.
   summitLedge(ctx, spot) {
     if (!spot) return;
     const P = ctx.P, lr = dice(78), th = spot.b - PEAK.a, ux = -Math.sin(th), uz = Math.cos(th), L = (a, q) => [ux * a + uz * q, uz * a - ux * q], gy = (a, q) => this.groundY(ctx, ...L(a, q));
     const E = spot.r, back = Math.max(gy(E - 1.6, 0), gy(E - 1.6, -1), gy(E - 1.6, 1)), face = Math.atan2(ux, uz), yaw = face + ctx.rot;   // (yaw: the site's turn added back)
-    const CL = (k) => 'all/polygongeneric/sm-gen-env-' + k, put = (k, a, q, y, rot, sc) => { const [x, z] = L(a, q); return piece(CL(k), x, y, z, rot, sc).map(([g]) => [g, SMAT.rock]); };
-    let top = back + 0.42, lip = E + 1.25, from = E - 1.4;
-    if (hasPiece(CL('cliff-pillar-01'))) {
-      // the spur: the pillar stood out over the drop, its top just under the dome behind; where its top is under the seat
-      // is found by looking straight down onto it
-      const spur = put('cliff-pillar-01', E + 0.55, 0, back + LEDGE.rise - 10.56, face + 1.15, [1.3, 1.1, 1.2]);
-      P.push(...spur);
-      const ray = new THREE.Raycaster(), meshes = spur.map(([g]) => new THREE.Mesh(g, SMAT.rock)), down = new THREE.Vector3(0, -1, 0), topAt = (a) => { const [x, z] = L(a, 0); ray.set(new THREE.Vector3(x, back + 8, z), down); return ray.intersectObjects(meshes, false)[0]?.point.y; };
-      // (the seat: as far out on it as its top holds level, the lip a little beyond)
-      let a = E, y0 = topAt(a) ?? back + LEDGE.rise; for (let o = a; o < E + 3; o += 0.1) { const y = topAt(o); if (y === undefined || Math.abs(y - y0) > 0.18) break; a = o; }
-      top = y0; lip = a + 0.3; from = E - 0.6;
-      // (and under it the cliff it stands out of, falling away below the seat; boulders of the mountain's own grown onto its
-      // shoulders and under its lip, so it stands as a broken crag rather than a block)
-      P.push(...put('cliff-01', E - 0.6, 0.4, back - 12.6, face + Math.PI / 2, [0.8, 1.0, 0.7]));
-      for (const [v, a, q, dy, sc] of [[1, E + 0.1, 2.3, -1.5, 1.0], [2, E + 0.6, -2.3, -1.9, 1.15], [0, E - 1.5, 1.5, -1.2, 0.8], [3, E + 1.9, -0.8, -4.4, 1.3], [1, E - 1.1, -1.9, -1.5, 0.9]]) { const [x, z] = L(a, q); this.scatter(ctx, 'boulder', v, [[x, top + dy, z, sc, lr() * 6.28]]); }
+    const AL = (k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k, put = (k, a, q, y, rot, sc) => { const [x, z] = L(a, q); return piece(AL(k), x, y, z, rot, sc).map(([g]) => [g, SMAT.crag]); };
+    const rock = [];
+    if (hasPiece(AL('04')) && hasPiece(AL('06'))) {
+      const C = LEDGE; rock.push(...put('04', E + C.out, 0, back + C.rise - 13.4 * C.size, face + C.turn, C.size), ...put('06', E - 0.8, C.side, back - 9.5, face + C.turn2, C.size2));
     } else {
       // (the carved beds: a squashed, squared-off ball each, cut flat at its top, its bumps depending only on where a corner is)
-      const slab = (a, q, y, w, h, d, cut, tilt = 0) => {
+      const slab = (a, q, y, w, h, d, cut) => {
         const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(), [x, z] = L(a, q), k = lr() * 9;
         for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const sq = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.55), f = 0.9 + 0.12 * Math.sin(v.x * 4.1 + k) * Math.cos(v.z * 3.7 - k) + 0.05 * Math.sin(v.y * 9 + v.x * 7 + k);
           p.setXYZ(i, sq(v.x) * f * w / 2, Math.min(sq(v.y) * f * h / 2, cut), sq(v.z) * f * d / 2); }
-        g.computeVertexNormals(); g.rotateX(tilt).rotateY(face).translate(x, y, z); P.push([g, SMAT.rock]);
+        g.computeVertexNormals(); g.rotateY(face).translate(x, y, z); rock.push([g, SMAT.crag]);
       };
-      slab(E - 0.35, 0, top - 0.8, 2.6, 1.7, 4.1, 0.8, -0.02); slab(E - 0.6, 0.2, top - 2.6, 3.4, 2.6, 3.2, 1.0, 0.05);
+      slab(E - 0.35, 0, back + 0.42 - 0.8, 2.6, 1.7, 4.1, 0.8); slab(E - 0.6, 0.2, back + 0.42 - 2.6, 3.4, 2.6, 3.2, 1.0);
     }
+    P.push(...rock);
+    const ray = new THREE.Raycaster(), meshes = rock.map(([g]) => new THREE.Mesh(g, SMAT.crag)), down = new THREE.Vector3(0, -1, 0);
+    const topAt = (a, q) => { const [x, z] = L(a, q); ray.set(new THREE.Vector3(x, back + 12, z), down); const y = ray.intersectObjects(meshes, false)[0]?.point.y; return y !== undefined && y > gy(a, q) + 0.05 ? y : undefined; };
+    let a = E - 1, y0 = topAt(a, 0) ?? back + 0.42; for (let o = a; o < E + 6; o += 0.1) { const y = topAt(o, 0); if (y === undefined || Math.abs(y - y0) > 0.25) break; a = o; y0 = y; }
+    for (let o = E - 3; o <= a + 0.05; o += 0.4) for (let q = -2.4; q <= 2.41; q += 0.4) { const y = topAt(o, q); if (y === undefined) continue; const [x, z] = L(o, q); this.top(ctx, x - 0.22, x + 0.22, z - 0.22, z + 0.22, y); }
+    const st = a - 0.9, [sx, sz] = L(st, 0), at = this.w(ctx, sx, sz, topAt(st, 0) ?? y0); this.ledge = { x: at.x, y: at.y, z: at.z, yaw };
     // blocks fallen at its root, on the dome behind it
-    for (let i = 0; i < 6; i++) { const a = E - 2.4 + lr() * 1.4, q = (lr() - 0.5) * 5, T = []; boulder(T, 0, 0, 0, 0.2 + lr() * 0.25, SMAT.rock, 1.2, 0.7, 1); const [x, z] = L(a, q); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a, q) + 0.05, z), SMAT.rock]); }
-    // its top a floor, in squares of the site's own axes, stopping short of its lip by the seat: what hangs over the lip
-    // (the hero's knees and feet) mustn't be held up by it (hero.js floorLift)
-    for (let a = from; a < lip - 0.75; a += 0.5) for (let q = -0.9; q <= 0.9; q += 0.45) { const [x, z] = L(a, q); this.top(ctx, x - 0.3, x + 0.3, z - 0.3, z + 0.3, top); }
-    const [sx, sz] = L(lip - 0.32, 0), seat = this.w(ctx, sx, sz, top); this.top(ctx, sx - 0.25, sx + 0.25, sz - 0.25, sz + 0.25, top); this.ledge = { x: seat.x, y: seat.y, z: seat.z, yaw };
+    for (let i = 0; i < 4; i++) { const a2 = E - 3.2 + lr() * 1.4, q = (lr() - 0.5) * 5, T = []; boulder(T, 0, 0, 0, 0.2 + lr() * 0.25, SMAT.crag, 1.2, 0.7, 1); const [x, z] = L(a2, q); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a2, q) + 0.05, z), SMAT.crag]); }
   }
   // ---- (Patch 24) the places to stop on the way up Olympos (sites.js SITES.mtn), each a little site of its own; +z looks
   // out from the mountain (the spring's, from its bank onto the path)

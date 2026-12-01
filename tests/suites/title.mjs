@@ -1,13 +1,14 @@
-// The title on the summit of Olympos (1 Dec): the title screen shows the hero sitting on the ledge at the top's edge, the
-// camera turning round him (ui/summit.js), saving nothing; Continue goes through the loading screen and lands where the
+// The title on the summit of Olympos (1 Dec): the title screen shows the hero standing at the edge of a crag on the top,
+// the camera swaying behind him (ui/summit.js), saving nothing; Continue goes through the loading screen and lands where the
 // save left him, with what he carried, the day and the hour, the summit's land let go; Return to Main Menu brings the
 // summit back; a new trial, through the character creator, lands by the river (sites.js START). Saving stays on here, as
 // in the menu suite, each page a fresh browser profile.
 const SETUP = `AG.S.peaceful = true; AG.setWeather('clear'); g.weatherRain = () => 0; g.owl.st.done.push('intro', 'night', 'house', 'temple'); g.owl.st.queue = []; g.owl.st.met = true; return true;`;
 const titleUp = (page) => page.waitForFunction(() => document.querySelector('#title .tmenu:not(.hidden)') && window.AG?.player.hero.model, null, { timeout: 180000 });
-// (on the summit: the hero on his ledge, sitting, the scene on, the camera a few metres off him and above his feet)
+// (on the summit: the hero on his crag, standing in the breathing idle, the scene on, the camera a few metres off him and
+// above his feet)
 const ON_TOP = `const L = g.structures.ledge, M = (await import('/src/ui/summit.js')).SUMMIT, s = g.SITES.peak, c = AG.camera.position, d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z), cd = c.distanceTo(P.pos);
-  return (M.on && d < 0.3 && Math.abs(P.pos.y - L.y) < 0.3 && g.acts.pose?.kind === 'sit' && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 30 && cd > 4 && cd < 14 && c.y > P.pos.y && !g.started) || JSON.stringify({ on: M.on, d, dy: P.pos.y - L.y, pose: g.acts.pose?.kind, cd, started: g.started });`;
+  return (M.on && d < 0.3 && Math.abs(P.pos.y - L.y) < 0.3 && !g.acts.pose && P.hero.actions.some((a) => a.name === 'breathe' && a.playing) && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 30 && cd > 4 && cd < 14 && c.y > P.pos.y && !g.started) || JSON.stringify({ on: M.on, d, dy: P.pos.y - L.y, pose: g.acts.pose?.kind, acts: P.hero.actions.map((a) => a.name), cd, started: g.started });`;
 const into = async (t, sel) => {
   await t.page.click(sel); await t.until('document.getElementById("loading")?.classList.contains("on")', 5000); await t.wait(700);
   await t.until('AG.game.started && !document.getElementById("loading")', 60000);
@@ -21,10 +22,10 @@ export default {
     await t.eval(`${SETUP.replace('return true;', '')} AG.teleport(30, 20); await until(() => P.onGround, 5000); P.yaw = 1.1; P.camYaw = 2.2; g.S.day = 5; g.S.time = 0.21; inv.slots.fill(null); g.give('wood', 7); g.give('stone', 3); return g.save();`);
     const at = await t.eval(`return { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw };`);
     await t.page.goto(`${base}/`); await titleUp(t.page);
-    await t.step('the title opens on the summit: the hero sitting on the ledge at its edge, the camera turning round him', `${ON_TOP}`);
+    await t.step('the title opens on the summit: the hero standing at the edge of his crag, the camera swaying behind him', `${ON_TOP}`);
     await t.step('…the light and the air held for it: late in the day, clear, no rain', `const M = (await import('/src/ui/summit.js')).SUMMIT; return (Math.abs(g.S.time - M.time) < 1e-6 && AG.WEATHER.forced === 'clear' && AG.WEATHER.k.rain < 0.01) || JSON.stringify({ time: g.S.time, forced: AG.WEATHER.forced, rain: AG.WEATHER.k.rain });`);
     const p0 = await t.eval(`return AG.camera.position.toArray();`); await t.wait(2500);
-    await t.step('…and it does turn, slowly', `const a = ${JSON.stringify(p0)}, b = AG.camera.position, d = Math.hypot(b.x - a[0], b.z - a[2]); return (d > 0.05 && d < 4) || 'moved ' + d.toFixed(2) + ' m in 2.5 s';`);
+    await t.step('…and it does sway, slowly', `const a = ${JSON.stringify(p0)}, b = AG.camera.position, d = Math.hypot(b.x - a[0], b.z - a[2]); return (d > 0.05 && d < 4) || 'moved ' + d.toFixed(2) + ' m in 2.5 s';`);
     await t.step('…and nothing is saved meanwhile (the save still has the game where it was left)', `const r = g.save(), sv = JSON.parse(localStorage.getItem('argonisos.world.v1')); return (r === false && Math.hypot(sv.player.x - ${at.x}, sv.player.z - ${at.z}) < 0.5) || JSON.stringify({ r, x: sv?.player.x, z: sv?.player.z });`);
     await t.shot('title');
     // Continue: the loading screen over the summit, then the game where it was left

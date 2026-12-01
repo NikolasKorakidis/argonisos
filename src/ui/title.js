@@ -18,7 +18,7 @@ export function titleScreen(g, ready) {
   const save = (() => { try { return JSON.parse(localStorage.getItem('argonisos.world.v1') || 'null'); } catch { return null; } })();
   const ago = save?.at ? agoText(Date.now() - save.at) : '';
   const item = (id, name, sub, extra = '') => `<button class="titem" id="${id}"><b>${name}</b>${extra}${sub ? `<small>${sub}</small>` : ''}</button>`;
-  el.innerHTML = `<div class="tside">
+  el.innerHTML = `<div class="tcover"></div><div class="tside">
       <div class="tlogo"><div class="sup">The Trial of Zeus</div><h1>Argonisos</h1><div class="meander"></div></div>
       <div class="tload"><div class="load"><i></i></div><p class="tip">The island is rising from the sea…</p></div>
       ${g.saveLost ? `<p class="tlost">${SAVE_LOST}</p>` : ''}
@@ -35,8 +35,9 @@ export function titleScreen(g, ready) {
   // (no ledge to sit on, which shouldn't happen: the old title, the camera drifting slowly round the hero where he stands)
   if (!scene.begin()) { const P = g.player; let last = performance.now(); P.camDist = 9; P.camPitch = -0.08; const drift = (t) => { if (g.started) { P.camDist = 5.5; P.camPitch = -0.25; return; } P.camYaw += Math.min(0.05, (t - last) / 1000) * 0.045; last = t; requestAnimationFrame(drift); }; requestAnimationFrame(drift); }
   const bar = el.querySelector('.load i');
-  // (the menu once the summit is in, its shaders compiled, and the hero sat down on his ledge)
-  const tick = () => { if (!el.isConnected) return; const k = Math.min(ready(), scene.ready ? 1 : 0.97); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); } else requestAnimationFrame(tick); };
+  // (the menu once the summit is in, its shaders compiled and the hero standing on his crag; and the picture fading in
+  // from dark behind it, slowly: .tcover)
+  const tick = () => { if (!el.isConnected) return; const k = Math.min(ready(), scene.ready ? 1 : 0.97); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); el.querySelector('.tcover').classList.add('gone'); } else requestAnimationFrame(tick); };
   tick();
   // into the game: the title fades as the loading screen comes up over it; behind that the hero goes back where the game
   // was and the land round him comes in (main.js arrival); then it fades out and the game begins. (The pointer is taken

@@ -271,6 +271,8 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading)
          background:linear-gradient(90deg, rgba(12,8,5,.9) 0%, rgba(12,8,5,.72) 30%, rgba(12,8,5,.15) 58%, rgba(12,8,5,0) 75%),
                     linear-gradient(0deg, rgba(12,8,5,.55), rgba(12,8,5,0) 22%), radial-gradient(ellipse at 70% 45%, rgba(0,0,0,0) 40%, rgba(8,5,3,.5) 100%); }
 #title.out { opacity:0; pointer-events:none; }
+#title .tcover { position:absolute; inset:0; background:#0c0805; transition:opacity 2.8s ease-in-out; } #title .tcover.gone { opacity:0; }   /* the summit fading in once it's ready (title.js) */
+#title .tside, #title .tfoot { z-index:1; }
 #title .tside { position:absolute; left:clamp(28px,7vw,120px); top:50%; transform:translateY(-52%); width:min(560px,86vw); }
 #title .tlogo { width:max-content; max-width:92vw; }
 #title .tlogo { animation:tIn 1.4s ease-out both; }

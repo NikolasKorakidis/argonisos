@@ -66,30 +66,6 @@ function armTo(B, side, T, pole, w) {
   const elbow = S.clone().addScaledVector(n, x).addScaledVector(pole, h), hand = S.clone().addScaledVector(n, d);
   limb(bone(side + 'Arm'), bone(side + 'ForeArm'), bone(side + 'Hand'), elbow.clone().sub(S).normalize(), hand.sub(elbow).normalize(), w);
 }
-// Sitting on a ledge, the legs hanging over its edge (the title's summit, ui/summit.js; acts.perch). Over the sitting
-// clip (knees drawn up, arms round them) the thighs are laid out ahead, a little apart and just under level, the shins
-// let hang, each swinging slowly on its own beat, and the hands set down on the rock either side, a little behind the
-// hips, so he leans back on them, looking out. Directions in the body's frame, as CROSS's; hand: out from the hips, back,
-// and down from them
-const PERCH = { thigh: [0.16, -0.1, 1], shin: [0.05, -1, 0.22], swing: 0.2, beat: 0.9, toes: [0, -0.55, 1], hand: [0.3, -0.16, 0.06], lean: 0.2 };
-function hangLegs(H, w) {
-  const B = H.bones, bone = (n) => B['mixamorig' + n]; if (!bone('Hips') || !bone('LeftToeBase') || !bone('RightHand') || !bone('Spine')) return;
-  H.root.updateMatrixWorld(true); H.root.getWorldQuaternion(_body);
-  // (leaning back a little from the clip's hunch over the knees: the spine turned back about the body's left-right axis)
-  turn(bone('Spine'), _q.setFromAxisAngle(bodyDir(1, 0, 0, _d), -PERCH.lean), w);
-  const t = performance.now() / 1000;
-  for (const [side, k] of [['Left', 1], ['Right', -1]]) {
-    const [tx, ty, tz] = PERCH.thigh, sw = Math.sin(t * PERCH.beat * (k > 0 ? 1 : 1.13) + (k > 0 ? 0 : 2.1)) * PERCH.swing, [sx, sy, sz] = PERCH.shin;
-    const thigh = bodyDir(tx * k, ty, tz, _d), shin = bodyDir(sx * k, sy * Math.cos(sw) - sz * Math.sin(sw), sy * Math.sin(sw) + sz * Math.cos(sw), _e);
-    limb(bone(side + 'UpLeg'), bone(side + 'Leg'), bone(side + 'Foot'), thigh, shin, w);
-    turn(bone(side + 'Foot'), _q.setFromUnitVectors(dirOf(bone(side + 'Foot'), bone(side + 'ToeBase'), _a), bodyDir(...PERCH.toes, _b)), w);
-  }
-  const hips = bone('Hips').getWorldPosition(new THREE.Vector3()), root = H.root.getWorldPosition(new THREE.Vector3());
-  for (const [side, k] of [['Left', 1], ['Right', -1]]) {
-    const [out, back, up] = PERCH.hand, T = hips.clone().addScaledVector(bodyDir(k, 0, 0, _c), out).addScaledVector(bodyDir(0, 0, 1, _c), back); T.y = root.y + up;
-    armTo(B, side, T, bodyDir(k * 0.6, 0, -1, new THREE.Vector3()), w);
-  }
-}
 // The kick: stamina, the clip's speed, when in it the foot lands (s), how far it reaches, the blow, how far a small
 // creature is shoved back (m) and over how long (s)
 const KICK = { cost: 10, rate: 1.25, at: 0.36, reach: 1.9, dmg: [[4, 'blunt']], shove: 1.6, shoveT: 0.25 };
@@ -201,12 +177,6 @@ export class Acts {
     const g = this.g, P = this.P; if (!this.free() || P.speed > 3 || !this.H.has('sit')) return;
     const f = g.build.nearFire(P.pos, 4), yaw = f ? Math.atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z) : P.yaw;
     const p = this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.6, fade: 0.3, pose: crossLegs }, { yaw, eye: SIT.eye }); p.rest = 0;
-  }
-  // ---- sitting on a ledge at (x, z), facing yaw, the legs over its edge (the title's summit, ui/summit.js): a sitting
-  // pose (X, Space or a move stands you up as from the ground), but nothing here looks for it in the game yet
-  perch(x, z, yaw) {
-    if (!this.H.has('sit')) return null;
-    const p = this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.01, fade: 0.3, pose: hangLegs }, { x, z, yaw, eye: SIT.eye, ease: 60 }); p.rest = 0; return p;
   }
   // from sitting to your feet: the second half of getting up off the ground, carried along by its own travel
   stand() {

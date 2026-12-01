@@ -8,10 +8,11 @@
 // (recorded on 21 November 2026 after commit a64dce0, the stone material in, with Olympos's new summit, cairns and places
 // on the way up (Patch 24); again on 25 November for the Labyrinth's new fall, nearly all of its maze, and the seven
 // boulders round its arena: solids, colliders and groups changed, the rest as before; again on 1 December for the
-// summit's ledge, where the hero sits on the title screen, a crag at the top's edge facing the sunset, and the two crags
-// of the rim that stood in its place left out: solids, tops, colliders and groups changed, the rest as before)
+// summit's crag, where the hero stands on the title screen at the top's edge facing the sunset, its top a floor where
+// the rock is, and the two crags of the rim that stood in its place left out: solids, tops, colliders and groups
+// changed, the rest as before)
 const FINGERPRINT = {
-  solids: '5edb2e57', tops: 'be1b0b62', uses: '67a640ce', colliders: '2484d540', plants: 'a0d2be97', groups: '2da43bf6',
+  solids: '5edb2e57', tops: 'd5fb2817', uses: '67a640ce', colliders: '2484d540', plants: 'a0d2be97', groups: 'a31f79ac',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh

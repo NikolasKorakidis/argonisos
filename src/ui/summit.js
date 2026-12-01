@@ -1,11 +1,12 @@
-// The title's scene (the player, 1 Dec: "a nice place on the top of the Olympus… your character there, sitting on the
-// edge of the mountain, and the camera goes around"). While the title is up the hero sits on the ledge at the summit's
-// edge (structures.js summitLedge), legs over the drop, and the camera turns slowly round him, the island far below,
-// as Valheim's menu lingers on its fire. The light and the air are held for the picture: late afternoon, the sun low and
-// gold, clear weather, the mountain's clouds lying round its shoulders under the top, the player's mist let down onto the
-// meadows (from up here it would veil the whole island) and no focus blur. Where the game was (the save's place, or the
-// new trial's by the river) is kept and given back as it was when the game starts (end); meanwhile nothing saves, the
-// clock stands and nothing of the game runs (main.js: the world isn't started), so up here the hero is only a picture.
+// The title's scene (the player, 1 Dec: "a nice place on the top of the Olympus… your character there… and the camera
+// goes around"; and then: "make it being standing on the rock and looking down on the world"). While the title is up the
+// hero stands at the edge of a crag at the top of Olympos (structures.js summitLedge), looking down over a sea of cloud
+// into the setting sun, and the camera sways slowly behind him, as Valheim's menu lingers on its fire. The light and the
+// air are held for the picture: the sun low and gold, clear weather, the cloud sea under the top, the air melting into
+// the sky where you look, a warm grade, no focus blur; two eagles wheel far off over the clouds and motes drift in the
+// light. Where the game was (the save's place, or the new trial's by the river) is kept and given back as it was when
+// the game starts (end); meanwhile nothing saves, the clock stands and nothing of the game runs (main.js: the world isn't
+// started), so up here the hero is only a picture.
 import * as THREE from 'three';
 import { camera } from '../render/core.js';
 import { ATMO, GRADE } from '../render/atmosphere.js';
@@ -14,24 +15,45 @@ import { setWeather, snapWeather } from '../world/weather.js';
 import { CLOUDS } from '../world/clouds.js';
 import { smooth } from '../util/math.js';
 import { TITLE_HOUR } from '../world/sky.js';
+import { SMAT } from '../world/structures.js';
 
 // time: the hour held (sky.js TITLE_HOUR, which the ledge was laid out to face); clouds: the clouds held (clouds.js HOLD):
 // the mountain's own (its collars and the halo under the top, no cap on it), a sea of cloud well under the top, broken so
 // the island's ridges and the sea show through (the deck, from above), and none of the fair-weather cumulus, whose bases
 // stand about the height of the top and hung round the camera; mist: the player's mist's ceiling, metres over the sea, down
 // on the meadows. view: the camera sways slowly to and fro behind the hero, swing radians either side of centre, a swing in turn
-// seconds, r metres off him (breathing rk) and h over his seat (hk), looking out past him at the view: the hero aside
-// of the middle (side, radians: the menu takes the left), the view tilted down tilt radians
+// seconds, r metres off him (breathing rk) and h over his feet (hk), looking out past him at the view: the hero aside
+// of the middle (side, radians: the menu takes the left), the view tilted down tilt radians. gaze: how far his spine, neck
+// and head bow (radians) to look down on the world, and turn it. birds: the eagles' wheel (how far out ahead of him, how
+// low under the top, how wide, how long a round takes in seconds, their size); motes: how many motes drift in the light
+// (main.js: the ambient pollen); rays: the sun's shafts, how strong
 export const SUMMIT = {
   on: false, time: TITLE_HOUR, mist: 150, fog: [1200, 4600], grade: { tint: [1.06, 1.0, 0.93], sat: 1.12, shadow: [-0.01, 0.0, 0.03], contrast: 0.4 },
-  clouds: { mtn: { k: 0.55, cap: 0.75, capK: 0, mistK: 0 }, deck: { k: 0.64, base: 235, amp: 110, haze: [1100, 4300] }, cumulus: 0 },
-  view: { swing: 0.38, centre: 0.36, turn: 150, r: 11, rk: 0.8, h: 1.6, hk: 0.35, fov: 46, side: 0.22, tilt: 0.07, ease: 6 },
+  clouds: { mtn: { k: 0.55, cap: 0.75, capK: 0, mistK: 0 }, deck: { k: 0.6, base: 215, amp: 150, haze: [1100, 4300] }, cumulus: 0 },
+  view: { swing: 0.3, centre: 0.6, turn: 150, r: 6.8, rk: 0.5, h: 1.35, hk: 0.25, fov: 46, side: 0.25, tilt: 0.02, ease: 6 },
+  gaze: { spine: 0.08, neck: 0.22, head: 0.3, turn: 0.18 },
+  birds: { out: 200, down: 14, r: 40, round: 44, size: 2.4 }, motes: 0.8, rays: 1.6,
 };
+// bowed to look down on the world: the spine, the neck and the head each turned forward about the body's left-right axis,
+// and the head a little aside, over the breathing idle (an action's pose: hero.js)
+const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _r = new THREE.Quaternion(), _b = new THREE.Quaternion(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
+function bend(bone, axis, a, w) { if (!bone) return; _q.setFromAxisAngle(axis, a * w); bone.parent.getWorldQuaternion(_p); bone.getWorldQuaternion(_r); bone.quaternion.copy(_p.invert().multiply(_r.premultiply(_q))); bone.updateMatrixWorld(true); }
+function gazeAt(H, w) {
+  const B = H.bones, G = SUMMIT.gaze; H.root.updateMatrixWorld(true); H.root.getWorldQuaternion(_b);
+  _x.set(1, 0, 0).applyQuaternion(_b); _y.set(0, 1, 0);
+  bend(B.mixamorigSpine2, _x, G.spine, w); bend(B.mixamorigNeck, _x, G.neck, w); bend(B.mixamorigHead, _x, G.head, w); bend(B.mixamorigHead, _y, G.turn, w);
+}
+// a bird far off: its two wings, a little swept back and raised in a shallow V, span metres across, flying along +z
+function birdGeo(span) {
+  const h = span / 2, A = [0, 0, 0.25], W = [h, 0.18 * h, -0.2 * h], T = [0, 0, -0.3], V = [-h, 0.18 * h, -0.2 * h], g = new THREE.BufferGeometry();
+  const p = [A, W, T, A, T, V, A, T, W, A, V, T].flat();   // (each wing both ways round: seen from under or over)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(24), 2)); g.computeVertexNormals(); return g;
+}
 const N = 96;   // (bearings round the hero at which how high the camera must keep is worked out)
 
 export function summitScene(g) {
   const P = g.player, H = P.hero, S = g.S, O = SUMMIT.view;
-  let home = null, seat = null, need = null, t = 0, phi = 0, hold = 0, focus0 = 0, save0 = null, sitting = false;
+  let home = null, seat = null, need = null, t = 0, phi = 0, hold = 0, focus0 = 0, save0 = null, standing = null, birds = null;
   const noSave = () => false, C = new THREE.Vector3();
   // How high the camera must keep at each bearing round the hero: over the ground where it stands, and its line to him
   // clear of the ground between (the summit's dome behind him), smoothed round the circle so it rises and falls gently
@@ -52,7 +74,7 @@ export function summitScene(g) {
   // and fro behind him and a little up and down, eased at either end, never round over the bare top
   const look = new THREE.Vector3();
   const view = (dt) => {
-    if (!sitting) sit();
+    if (!standing || standing.done) stand(); flyBirds();
     t += dt; const k = smooth(0, O.ease, t);
     phi = seat.yaw + Math.PI + O.centre + O.swing * Math.sin(t * Math.PI * 2 / O.turn) * k + hold;
     const r = O.r + Math.sin(t * 0.083) * O.rk, base = C.y + O.h + Math.sin(t * 0.061 + 1.3) * O.hk, d = needAt(phi) - base;
@@ -64,7 +86,17 @@ export function summitScene(g) {
     if (Math.abs(camera.fov - O.fov) > 0.01) { camera.fov = O.fov; camera.updateProjectionMatrix(); }
     camera.lookAt(look);
   };
-  const sit = () => { if (g.acts.perch(seat.x, seat.z, seat.yaw)) { sitting = true; P.pos.y = seat.y; } };
+  // standing at the crag's edge in the breathing idle, held there (a seat with no seat: player.js updateSeat keeps him on
+  // the rock's floor and his feet set on it), bowed to look down on the world (gazeAt)
+  const stand = () => { P.seat = { x: seat.x, z: seat.z, yaw: seat.yaw, ease: 60 }; standing = H.action('breathe', { loop: true, upper: false, quiet: true, blend: 0.01, fade: 0.2, pose: gazeAt }); };
+  // two eagles wheeling far off ahead of him, over the cloud sea, a little apart, banked into the turn: at that distance
+  // a soaring bird is its wings' shallow V, dark against the clouds, slowly beating now and then (drawn in a stone already
+  // compiled for the summit: no program of its own)
+  const flyBirds = () => {
+    const B = SUMMIT.birds; if (!birds) { birds = new THREE.Group(); for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(birdGeo(B.size), SMAT.dark); m.rotation.order = 'YZX'; birds.add(m); } g.scene.add(birds); }
+    const fx = Math.sin(seat.yaw), fz = Math.cos(seat.yaw), cx = seat.x + fx * B.out, cz = seat.z + fz * B.out, y = seat.y - B.down;
+    birds.children.forEach((m, i) => { const a = (t / B.round) * Math.PI * 2 + i * 2.4, r = B.r * (1 - 0.3 * i); m.position.set(cx + Math.cos(a) * r + i * 30, y + Math.sin(t * 0.3 + i) * 3 - i * 12, cz + Math.sin(a) * r); m.rotation.set(0, -a, 0.4); m.scale.y = 1 + 0.9 * Math.max(0, Math.sin(t * 7 + i * 3)) * (Math.sin(t * 0.4 + i * 2) > 0.7 ? 1 : 0); });
+  };
   const scene = {
     get on() { return SUMMIT.on; },
     // (where round him the camera is, radians from straight behind his back; for the tests and the shots, a turn added to
@@ -77,19 +109,19 @@ export function summitScene(g) {
       SUMMIT.on = true; S.time = SUMMIT.time; S.timeScale = 0; setWeather('clear'); snapWeather(); Object.assign(CLOUDS.HOLD, SUMMIT.clouds);
       focus0 = ATMO.focus.value; ATMO.focus.value = 0; GRADE.hold = SUMMIT.grade;
       save0 = g.save; g.save = noSave;   // (the hero is up here only for the picture: nothing of it saved; the game's own saving comes back with end)
-      C.set(seat.x, seat.y + 0.95, seat.z); lay(); t = 0; hold = 0;
+      C.set(seat.x, seat.y + 1.0, seat.z); lay(); t = 0; hold = 0;
       this.down(); return true;
     },
-    // the hero on his ledge, the camera turning round him (again, after the character creator has had them)
-    down() { P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; sitting = false; P.updateCamera = view; },
-    // on his feet on the top behind the ledge (off its rock), facing out, for the character creator (which turns him to the light)
-    stand() { g.acts.endPose(0); H.stopActions(0); sitting = false; delete P.updateCamera; P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; },
-    // seated and in his pose: what the title waits for before its menu shows
-    get ready() { return !SUMMIT.on || (sitting && H.model && g.acts.pose?.h?.playing); },
+    // the hero on his crag, the camera swaying behind him (again, after the character creator has had them)
+    down() { P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; standing = null; H.calm = true; if (birds) birds.visible = true; P.updateCamera = view; },
+    // on the top behind the crag, for the character creator (which turns him to the light)
+    stand() { H.stopActions(0); standing = null; H.calm = false; if (birds) birds.visible = false; delete P.updateCamera; P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; },
+    // standing in his pose: what the title waits for before its menu shows
+    get ready() { return !SUMMIT.on || (H.model && standing?.playing); },
     // back to the game: the hero set down where it was kept, as it was, and the light, the weather and the air let go
     end() {
       if (!SUMMIT.on) return; SUMMIT.on = false;
-      g.acts.endPose(0); H.stopActions(0); sitting = false; delete P.updateCamera;
+      H.stopActions(0); standing = null; H.calm = false; delete P.updateCamera; if (birds) { g.scene.remove(birds); birds = null; }
       P.spawn(home.x, home.z); P.pos.y = home.y; P.yaw = home.yaw; P.root.rotation.y = home.yaw; P.camYaw = home.cam; P.camPitch = home.pitch; P.camDist = home.dist;
       S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); ATMO.focus.value = focus0; GRADE.hold = null;
       if (g.save === noSave) g.save = save0;   // (unless something has taken saving away meanwhile: a new trial begun over the old)

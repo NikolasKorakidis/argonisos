@@ -56,8 +56,8 @@ export const PIECE_NAMES = ['twHouseA', 'twHouseB', 'twHouseC', 'twHouseD', 'twH
   ...['rug-01', 'rug-03', 'table-02', 'table-08', 'banner-01-a', 'banner-large-01', 'brazier-03', 'vase-pile-01', 'vase-pile-02'].map((k) => 'all/polygonancientempire/sm-prop-' + k),
   // the Giants' caves: the giant's fire, the bones of the big beasts he ate and the skulls of the men
   'all/polygonnature/sm-prop-campfire-01', 'all/pnb-arid-desert/sm-prop-bones-01', 'all/pnb-arid-desert/sm-prop-bones-04', 'all/polygonnature/sm-prop-skull-01', 'all/polygongeneric/sm-gen-prop-skull-01',
-  // the summit's ledge, where the hero sits on the title screen: a pillar of rock and the cliff under it (structures.js summitLedge)
-  ...['cliff-pillar-01', 'cliff-01'].map((k) => 'all/polygongeneric/sm-gen-env-' + k)];
+  // the summit's crag, where the hero stands on the title screen: a prow of rock and its shoulder (structures.js summitLedge)
+  ...['04', '06'].map((k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k)];
 export function loadPieces() {
   const mats = new Map();   // (one material per texture or colour, wet in the rain, in texels; pale palettes taken down as above)
   const matFor = (src) => { const key = src.map ? src.map.uuid : src.color.getHexString(); if (!mats.has(key)) mats.set(key, pixelate(wettable(new THREE.MeshStandardMaterial({ map: src.map, color: src.map ? 0xb4b4b4 : src.color.clone().multiplyScalar(0.8), roughness: 0.85 }), { dark: 0.68, gloss: 0.3 }))); return mats.get(key); };
