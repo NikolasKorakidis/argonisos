@@ -336,6 +336,8 @@ function showCarpets() {
   for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0; }
 }
 let pending = false, lastX = 1e9, lastZ = 1e9, cur = null;
+// the grass's ground texture baked round (x, z) and nothing on its way (after a jump: the title's start waits for it, main.js)
+export const grassAround = (p) => !pending && Math.hypot(p.x - lastX, p.z - lastZ) < 25;
 // Places where grass doesn't grow: under logs, floors, fires and the like. Each is a circle (x, z, r) or a rotated
 // rectangle (x, z, hw, hd, rot); they are stamped into the grass channel of the local ground texture.
 const clears = new Map();

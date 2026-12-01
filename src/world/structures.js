@@ -7,7 +7,7 @@ import { clearGrass } from './grass.js';
 import { loadFBX } from '../assets.js';
 import { CLIPS } from '../player/hero.js';
 import { askLight } from '../render/lights.js';
-import { heightAt, PEAK, CAVE_FORM, caveShade } from './gen.js';
+import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
 import { rockGround } from './terrain.js';
 import { groundDetail, SHADOW } from '../render/core.js';
@@ -109,6 +109,7 @@ export const SMAT = {
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
+  snow: new THREE.MeshStandardMaterial({ color: 0xccd3dc, roughness: 0.9, flatShading: true, envMapIntensity: 0.4 }),   // (the summit's drifts: a little blue-grey, as the ground's snow, gen.js PAL)
   paving: new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.78, color: 0xbab3a6, envMapIntensity: 0.4 }),   // (a shade under the walls' marble: a whole plaza of it in the sun)
   // a Giant's cave: the stone dripped down from its roof (dark: it hangs in the dark), his supper, his hides and straw,
   // the roots over its mouth
@@ -1339,7 +1340,68 @@ export class Structures {
       const [x, z] = loc(R[i].x + nx * dn * 3.3, R[i].z + nz * dn * 3.3), y = this.groundY(ctx, x, z); rock(x, y + 0.35, z, 0.32, 0.9, 2.4, 0.7, lr() * 3); this.solid(ctx, x, z, 0.3);
     }
     if (R.length) { const [x, z] = loc(R[0].x, R[0].z), y = this.groundY(ctx, x - 2.4, z); cairn(x + 2.4, z, 11, 0.5); P.push([uvBox(0.6, 1.5, 0.2).rotateZ(0.06).rotateY(rot + PEAK.a).translate(x - 2.4, y + 0.6, z), SMAT.marble]); this.solid(ctx, x - 2.4, z, 0.4); }
+    this.summitLedge(ctx);
     this.finish(ctx, { r: 7 });
+  }
+  // ---- (1 Dec) the ledge at the top's edge where the hero sits on the title screen (ui/summit.js), legs over the drop,
+  // and the snow and stones about the top that make it worth a look up close. The ledge is the lip of a limestone bed
+  // jutting out where the dome breaks off into the gully beside the crest, on the side the path doesn't come up, looking
+  // out over the island's heart: found from the land, round the bearings 20 to 50° off the path's, the first place out
+  // from the top where the ground falls four metres in a metre and a half, the one whose fall below is sheerest and that keeps
+  // clear of the path. Its top is a floor (in the game you can sit there too, X); this.ledge keeps the seat, in the world:
+  // { x, y, z, yaw } (yaw: the way the hero faces, out over the drop). Its own dice, so nothing laid out before it moves.
+  summitLedge(ctx) {
+    const s = ctx.s, P = ctx.P, lr = dice(78), at = (b, r) => heightAt(s.x + Math.cos(b) * r, s.z + Math.sin(b) * r);
+    let best = null;
+    for (let k = 0; k <= 12; k++) {
+      const b = PEAK.a + 0.35 + k * 0.04; let r = 11; while (r < 26 && at(b, r + 1.5) > at(b, r) - 4) r += 0.25; if (r >= 26) continue;
+      const clear = [-2, 0, 2, 4].every((o) => [-3, 0, 3].every((q) => routeAt(s.x + Math.cos(b) * (r + o) - Math.sin(b) * q, s.z + Math.sin(b) * (r + o) + Math.cos(b) * q).k === 0));
+      const score = at(b, r) - at(b, r + 8) - Math.abs(k - 5) * 0.4; if (clear && (!best || score > best.score)) best = { b, r, score };
+    }
+    if (!best) return;
+    // the bed's own frame in the site's: u straight out over the drop, v across it; (along, across) → site-local
+    const th = best.b - PEAK.a, ux = -Math.sin(th), uz = Math.cos(th), L = (a, q) => [ux * a + uz * q, uz * a - ux * q], gy = (a, q) => this.groundY(ctx, ...L(a, q));
+    const onPath = (x, z) => { const p = this.w(ctx, x, z); return routeAt(p.x, p.z).k > 0; };
+    const E = best.r, top = Math.max(gy(E - 1.6, 0), gy(E - 1.6, -1), gy(E - 1.6, 1)) + 0.42, lip = E + 1.25, yaw = Math.atan2(ux, uz) + ctx.rot;   // (yaw: the site's turn added back)
+    // a slab of rock: a squashed, squared-off ball, its bumps (as a boulder's) depending only on where a corner is, cut flat
+    // at its top (the bed's face), turned along the ledge and tipped a little
+    const slab = (a, q, y, w, h, d, cut, tilt = 0) => {
+      const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(), [x, z] = L(a, q), k = lr() * 9;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const sq = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.55), f = 0.9 + 0.12 * Math.sin(v.x * 4.1 + k) * Math.cos(v.z * 3.7 - k) + 0.05 * Math.sin(v.y * 9 + v.x * 7 + k);
+        p.setXYZ(i, sq(v.x) * f * w / 2, Math.min(sq(v.y) * f * h / 2, cut), sq(v.z) * f * d / 2); }
+      g.computeVertexNormals(); g.rotateX(tilt).rotateY(Math.atan2(ux, uz)).translate(x, y, z); P.push([g, SMAT.rock]);
+    };
+    // the bed, sunk into the dome behind and jutting out over the drop, and under its lip the one below it standing out of
+    // the cliff a little less; and the scree at their root
+    slab(E - 0.35, 0, top - 0.8, 2.6, 1.7, 4.1, 0.8, -0.02);
+    slab(E - 0.6, 0.2, top - 2.6, 3.4, 2.6, 3.2, 1.0, 0.05);
+    for (let i = 0; i < 7; i++) { const a = E - 2.2 + lr() * 1.2, q = (lr() - 0.5) * 4.4, T = []; boulder(T, 0, 0, 0, 0.18 + lr() * 0.22, SMAT.rock, 1.2, 0.7, 1); const [x, z] = L(a, q); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a, q) + 0.05, z), SMAT.rock]); }
+    // its top a floor, in squares of the site's own axes over the bed's face, stopping short of its lip by the seat: what
+    // hangs over the lip (the hero's knees and feet) mustn't be held up by it (hero.js floorLift)
+    for (let a = E - 1.9; a < lip - 0.75; a += 0.5) for (let q = -1.1; q <= 1.1; q += 0.5) { const [x, z] = L(a, q); this.top(ctx, x - 0.3, x + 0.3, z - 0.3, z + 0.3, top); }
+    const [sx, sz] = L(lip - 0.32, 0), seat = this.w(ctx, sx, sz, top); this.top(ctx, sx - 0.25, sx + 0.25, sz - 0.25, sz + 0.25, top); this.ledge = { x: seat.x, y: seat.y, z: seat.z, yaw, b: best.b, r: E };
+    // a column broken off at the ledge's root, a votive left by someone who sat here before: its capital fallen beside it,
+    // a drum rolled away, and a bowl (low, so it never stands between the title's camera and the hero)
+    { const [x, z] = L(E - 4.6, 2.6), y0 = gy(E - 4.6, 2.6) - 0.1; for (const [h, r, y] of [[0.55, 0.31, 0], [0.38, 0.3, 0.55]]) P.push([new THREE.CylinderGeometry(r * 0.97, r, h, 16).rotateZ(y * 0.12).translate(x + y * 0.05, y0 + y + h / 2, z), SMAT.marble]);
+      const [x2, z2] = L(E - 3.6, 3.4), [x3, z3] = L(E - 5.4, 1.2);
+      P.push([uvBox(0.78, 0.13, 0.78).rotateY(0.4).rotateX(0.18).translate(x2, gy(E - 3.6, 3.4) + 0.04, z2), SMAT.marble], [new THREE.CylinderGeometry(0.3, 0.3, 0.62, 16).rotateZ(Math.PI / 2).rotateY(th + 1.1).translate(x3, gy(E - 5.4, 1.2) + 0.24, z3), SMAT.marble]);
+      const [x4, z4] = L(E - 2.2, -1.2); this.solid(ctx, x, z, 0.4); bowl(P, x4, gy(E - 2.2, -1.2), z4, 0.9); }
+    // snow: drifts banked on the lee of what stands on the top and in its hollows, long and low, a few deeper by the rim
+    // (white enough to read against the ground's own patches of snow; not on the altar's floor, the path or the ledge)
+    const drift = (x, z, len, wid, h, yaw) => {
+      const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(), k = lr() * 9;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const f = 0.85 + 0.18 * Math.sin(v.x * 3.3 + k) * Math.cos(v.z * 2.9 + k) + (v.x > 0 ? 0.15 * v.x : 0); p.setXYZ(i, v.x * f * len / 2, Math.max(v.y * f, -0.15) * h, v.z * f * wid / 2); }   // (one end trailing out longer: the wind's)
+      g.computeVertexNormals(); g.rotateY(yaw).translate(x, this.groundY(ctx, x, z) - h * 0.25, z); P.push([g, SMAT.snow]);
+    };
+    for (let i = 0; i < 26; i++) {
+      const a = lr() * Math.PI * 2, r = 4.6 + Math.sqrt(lr()) * 14, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if ((z > 0 && Math.abs(x) < 3.2) || Math.hypot(x - ux * E, z - uz * E) < 3.4 || onPath(x, z)) continue;
+      const big = r > 12 ? 1.4 : 1; drift(x, z, (1.4 + lr() * 1.6) * big, (1.0 + lr() * 0.9) * big, (0.3 + lr() * 0.25) * big, a + Math.PI / 2 + (lr() - 0.5) * 0.8);
+    }
+    // the dome round the top strewn with the mountain's own stones, a few half buried in the snow
+    const stones = [];
+    for (let i = 0; i < 18; i++) { const a = lr() * Math.PI * 2, r = 9 + lr() * 11, x = Math.cos(a) * r, z = Math.sin(a) * r; if ((z > 0 && Math.abs(x) < 3.5) || Math.hypot(x - ux * E, z - uz * E) < 3 || onPath(x, z)) continue; stones.push([x, this.groundY(ctx, x, z) - 0.1, z, 0.5 + lr() * 0.9, lr() * 6.28]); }
+    this.scatter(ctx, 'rock', 0, stones.filter((_, i) => i % 2)); this.scatter(ctx, 'rock', 2, stones.filter((_, i) => !(i % 2)));
   }
   // ---- (Patch 24) the places to stop on the way up Olympos (sites.js SITES.mtn), each a little site of its own; +z looks
   // out from the mountain (the spring's, from its bank onto the path)

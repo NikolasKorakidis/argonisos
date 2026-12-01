@@ -78,6 +78,12 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
 // The sea: a large plane at sea level that follows the camera in steps (its pattern is world-space, so it never swims)
 export const sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1).rotateX(-Math.PI / 2), makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
 sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
+// and under it, out where the ground's patches stop (the land's square, and the open sea's patches that aren't drawn), a
+// floor for it a little under the deepest the patches show: from high up (the top of Olympos, the title) the air was
+// laid over the sea by its depth, the sky's where nothing was under the water and the land's where its square was, so
+// that square showed through the sea as a darker step out to the horizon
+export const seabed = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
+seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
 export function setHeightTexture({ data, N, extent }) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   WATER_U.uH.value = t; WATER_U.uHExt.value = extent; return t;
@@ -87,5 +93,7 @@ export function updateWater(time, camPos, light, skyDome, sunDir, moonDir) {
   WATER_U.uSky.value.copy(skyDome.material.uniforms.top.value); WATER_U.uHor.value.copy(skyDome.material.uniforms.hor.value);
   WATER_U.uSunDir.value.copy(sunDir.y > 0 ? sunDir : moonDir);
   WATER_U.uSunCol.value.setHex(light.day > 0.1 ? (light.dusk > 0.4 ? 0xffb070 : 0xfff1d6) : 0x7088b8).multiplyScalar(0.3 + light.day * 0.7);
-  sea.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
+  sea.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100); seabed.position.set(sea.position.x, -6.5, sea.position.z);
+  // (high up, out to where the fog has it all: from the top of Olympos its edge, 7 km off, showed as a step under the horizon)
+  const k = 1 + 3 * Math.min(1, Math.max(0, (camPos.y - 80) / 200)); sea.scale.setScalar(k); seabed.scale.setScalar(k);
 }

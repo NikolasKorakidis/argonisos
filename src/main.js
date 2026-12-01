@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { renderer, scene, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, sceneTarget, hemi, CONTEXT } from './render/core.js';
 import { Terrain, rockGround } from './world/terrain.js';
-import { WorkerPool } from './world/pool.js';
+import { WorkerPool, PRIORITY } from './world/pool.js';
 import { Vegetation } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
 import { windUniform } from './world/trees.js';
-import { updateGrass, GRASS } from './world/grass.js';
+import { updateGrass, GRASS, grassAround } from './world/grass.js';
 import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen.js';
 import { START } from './world/sites.js';
 import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECONDS, DAY_FRACTION } from './world/sky.js';
@@ -33,6 +33,7 @@ import { updateAtmosphere, setWoodsTexture } from './render/atmosphere.js';
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
+import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, WET } from './world/wetness.js';
 import { updateWindLines } from './world/wind.js';
@@ -162,6 +163,21 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
 // (and the meadow's grass clumps in, so their shaders are compiled with the rest: grass.js)
 const loaded = () => Math.min(GRASS.settled ? 1 : 0.97, (terrain.drawn > 40 && terrain.pending === 0 ? 0.6 : terrain.drawn / 70) + (player.hero.model ? 0.25 : 0) + (veg.near.size > 6 ? 0.15 : 0));
 const readiness = () => { const k = loaded(); if (k >= 1) warmUp(); return warmed === 2 ? 1 : Math.min(k, 0.97); };
+// After the title the hero is set down where the game was (ui/summit.js end) behind the loading screen, which waits on
+// this (0..1, asked each frame from the moment of the jump): the land round him is in once no job near him is waiting
+// or running in the pool, the ground's patches are all drawn, his near cells' trees are laid out and the grass's ground
+// texture is baked round him; then everything is compiled again for what is here (warmUp), and the mist set for the
+// place at once rather than eased down from the summit's
+game.arrival = () => {
+  let frames = 0;
+  return () => {
+    if (++frames < 4) return 0.02;   // (a few frames for the ground and the trees to ask for what's round the new place)
+    const cells = [...veg.near.values()], laid = cells.filter((c) => c.items).length, grass = grassAround(player.pos), near = pool.busyAt(PRIORITY.near);
+    const k = 0.55 * Math.min(1, terrain.drawn / 60) * (terrain.pending ? 0.85 : 1) + 0.3 * (cells.length ? laid / cells.length : 0) + 0.15 * (grass ? 1 : 0);
+    if (terrain.pending || near || laid < cells.length || !grass || terrain.drawn < 40 || !player.hero.model) return Math.min(k, 0.96);
+    warmed = 0; warmUp(); aimMist(); mistTop = mistAim; return 1;
+  };
+};
 // The graphics card taking the picture away (render/core.js CONTEXT): the game saved at once and a word to the player;
 // when it comes back the distant trees' pictures are painted again and the warning goes. If it hasn't come back in ten
 // seconds, a button to reload (the save is there).
@@ -184,6 +200,9 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 // (what the performance overlay shows besides its own measures: asked only when it writes its text, ui/perf.js)
 const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log });
 const clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
+// (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
+// island shows below through clear air: ui/summit.js)
+function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
   if (!warmed && loaded() >= 1) warmUp();   // (also when the title screen is skipped)
@@ -236,8 +255,8 @@ function loop() {
     leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k), snow: snowK }, t);
   // the player's mist: its ceiling a little over the tallest thing standing near you (trees, giants, buildings), eased so
   // it doesn't jump, and never lower than a few metres over the ground you stand on
-  mistT -= dt; if (mistT <= 0) { mistT = 0.25; const g0 = heightAt(focus.x, focus.z); mistAim = Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }   // (at most 40 m up: a tree up on a hill mustn't lift it over the sky)
-  mistTop += (mistAim - mistTop) * (S.still ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests: settled at once)
+  mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
+  mistTop += (mistAim - mistTop) * (S.still || SUMMIT.on ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests and the title's summit: settled at once)
   updateAtmosphere(camera, { dt, player: focus, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + biomeWeights(focus.x, focus.z).y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   lap('ambient, air'); render(); lap('render'); adaptResolution(dt, terrain.pending > 0 || !game.started);

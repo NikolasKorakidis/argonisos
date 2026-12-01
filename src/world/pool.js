@@ -28,4 +28,6 @@ export class WorkerPool {
     }
   }
   get busy() { return this.workers.filter((w) => w.job).length + this.queue.length; }
+  // how many jobs at least this urgent are waiting or running (the title's start waits for the near ones: main.js)
+  busyAt(priority) { return this.workers.filter((w) => w.job && w.job.priority >= priority).length + this.queue.filter((j) => j.priority >= priority).length; }
 }

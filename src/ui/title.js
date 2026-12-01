@@ -3,12 +3,16 @@ import { hasSave, clearSave, SAVE_LOST } from '../game/save.js';
 import { input, lock, unlock } from '../input.js';
 import { PATCHES, notesPanel, notesUnread } from './patchnotes.js';
 import { characterCreator } from './creator.js';
+import { summitScene } from './summit.js';
 import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setColour, PIXELS, setPixel, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
 // which build this is (the commit and date the deploy stamps into index.html), so we can tell what GitHub Pages is serving
 const BUILD = document.querySelector('meta[name=build]')?.content || '';
 
-// The title screen is a main menu over the living world: the camera drifts slowly round the hero while the island
-// streams in, the HUD stays hidden, and the menu sits on the left (Continue, New Game, Patch Notes, Fullscreen).
+// The title screen is a main menu over the world: the hero sits on a ledge at the top of Olympos, legs over the drop,
+// and the camera turns slowly round him while the island streams in (ui/summit.js), the HUD hidden, the menu on the left
+// (Continue, New Game, Patch Notes, Fullscreen). Starting goes through a short loading screen (Valheim's way): it fades
+// in over the summit, the hero is set down where the game was behind it and the land round him streamed in, then it
+// fades out into play (the world only runs from then: g.started).
 export function titleScreen(g, ready) {
   const el = document.createElement('div'); el.id = 'title'; document.body.classList.add('titling');
   const save = (() => { try { return JSON.parse(localStorage.getItem('argonisos.world.v1') || 'null'); } catch { return null; } })();
@@ -20,30 +24,56 @@ export function titleScreen(g, ready) {
       ${g.saveLost ? `<p class="tlost">${SAVE_LOST}</p>` : ''}
       <nav class="tmenu hidden">
         ${g.loaded ? item('tCont', 'Continue', `Day ${g.S.day}${ago ? ` · saved ${ago}` : ''}`) : ''}
-        ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake on a quiet shore of Nisos')}
+        ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake by a river on Nisos')}
         ${item('tNotes', 'Patch Notes', `${PATCHES[0].name} · ${PATCHES[0].title}`, notesUnread() ? '<em class="new">New</em>' : '')}
         ${item('tFs', 'Fullscreen', 'Recommended')}
       </nav>
     </div>
     <div class="tfoot"><span>${PATCHES[0].name} · ${PATCHES[0].date}${BUILD ? ` · build ${BUILD}` : ''}</span><span>Esc pauses · the world saves itself every minute</span></div>`;
   document.body.appendChild(el); input.uiOpen = true;
-  const notes = notesPanel();
+  const notes = notesPanel(), scene = summitScene(g); g.summit = scene;
+  // (no ledge to sit on, which shouldn't happen: the old title, the camera drifting slowly round the hero where he stands)
+  if (!scene.begin()) { const P = g.player; let last = performance.now(); P.camDist = 9; P.camPitch = -0.08; const drift = (t) => { if (g.started) { P.camDist = 5.5; P.camPitch = -0.25; return; } P.camYaw += Math.min(0.05, (t - last) / 1000) * 0.045; last = t; requestAnimationFrame(drift); }; requestAnimationFrame(drift); }
   const bar = el.querySelector('.load i');
-  const tick = () => { const k = ready(); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); } else requestAnimationFrame(tick); };
+  // (the menu once the summit is in, its shaders compiled, and the hero sat down on his ledge)
+  const tick = () => { if (!el.isConnected) return; const k = Math.min(ready(), scene.ready ? 1 : 0.97); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); } else requestAnimationFrame(tick); };
   tick();
-  // the slow drift round the hero (the player's own camera, so it hands over seamlessly when you start)
-  const P = g.player, cam0 = { d: P.camDist, p: P.camPitch }; let last = performance.now(), on = true;
-  P.camDist = 9; P.camPitch = -0.08;
-  const drift = (t) => { if (!on) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; P.camYaw += dt * 0.045; requestAnimationFrame(drift); }; requestAnimationFrame(drift);
-  const start = () => { on = false; P.camDist = cam0.d; P.camPitch = cam0.p; document.body.classList.remove('titling'); el.classList.add('out'); setTimeout(() => el.remove(), 900); input.uiOpen = false; lock(); g.started = true; };
+  // into the game: the title fades as the loading screen comes up over it; behind that the hero goes back where the game
+  // was and the land round him comes in (main.js arrival); then it fades out and the game begins. (The pointer is taken
+  // now, while the click still counts as the player's: the browser lets a page take it only then.)
+  let going = false;
+  const start = () => {
+    if (going) return; going = true; lock(); el.classList.add('out'); setTimeout(() => el.remove(), 900);
+    const L = loadingScreen(g.loaded ? 'You come down from the mountain…' : 'You wake by a river on Nisos…');
+    L.shown(() => {
+      scene.end(); const arrived = g.arrival();
+      const wait = () => { const k = arrived(); L.bar(k); if (k < 1) { requestAnimationFrame(wait); return; } document.body.classList.remove('titling'); input.uiOpen = false; g.started = true; L.hide(); };
+      wait();
+    });
+  };
   el.querySelector('#tCont')?.addEventListener('click', start);
-  // a new trial: who wakes on the shore first (the character creator), then the trial begins
-  const create = () => { el.classList.add('hidden'); g.creator.show({ first: true, onDone: start, onBack: () => el.classList.remove('hidden') }); };
+  // a new trial: who wakes by the river first (the character creator, the hero on his feet on the summit), then the trial begins
+  const create = () => { el.classList.add('hidden'); scene.stand(); g.creator.show({ first: true, onDone: start, onBack: () => { scene.down(); el.classList.remove('hidden'); } }); };
   el.querySelector('#tNew').addEventListener('click', () => { if (g.loaded) { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); removeEventListener('beforeunload', g.save); g.save = () => false; g.leaving = true; location.reload(); return; } create(); });
   el.querySelector('#tNotes').onclick = () => notes.open(() => el.querySelector('#tNotes .new')?.remove());
   el.querySelector('#tFs').onclick = () => toggleFullscreen((m) => g.hud.toast(m));
   void hasSave;
 }
+// The loading screen between the title and play: the game's name over a dark ground, a bar and a line of what's
+// happening; shown(fn) runs fn once it covers the screen, bar(k) fills it, hide() fades it into the game
+function loadingScreen(line) {
+  const el = document.createElement('div'); el.id = 'loading';
+  el.innerHTML = `<div class="lbox"><div class="sup">The Trial of Zeus</div><h2>Argonisos</h2><div class="meander"></div><div class="load"><i></i></div><p class="tip">${line}</p></div>`;
+  document.body.appendChild(el); const bar = el.querySelector('.load i');
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));   // (a frame drawn without it first, so it fades in)
+  return {
+    shown(fn) { setTimeout(fn, LOADING.fadeIn); },
+    bar(k) { bar.style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; },
+    hide() { el.classList.remove('on'); el.classList.add('out'); setTimeout(() => el.remove(), LOADING.fadeOut); },
+  };
+}
+// (how long it takes to fade in over the title and out into the game, ms: ui.css #loading's transitions)
+const LOADING = { fadeIn: 650, fadeOut: 1100 };
 const agoText = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 60 * 24 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
 // ---- the pause menu (Esc or P), with the settings

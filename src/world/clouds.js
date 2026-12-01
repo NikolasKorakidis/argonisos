@@ -301,7 +301,7 @@ const deckOff = new THREE.Vector2(), cuOff = new THREE.Vector2(), scudOff = new 
 // wrapped round the summit itself (the halo's shape drawn tight); mist lies in the valleys at its foot. Each: its shape,
 // its height (a share of the mountain's), its tube's half-width and its height in metres, its dice and which way it turns
 const RINGS = [['clouds/olympos-band', 0.5, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.68, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.86, 30, 36, 0.02, 1], ['clouds/olympos-halo', 0.97, 34, 34, 0.3, -1]];
-const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0 };
+const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0, hold: null };   // (hold: { k, cap, capK, mistK } kept so, the title's summit: ui/summit.js)
 const mistMat = cloudMat({ soft: true, mist: true, land: true, tint: 1.05, haze: [900, 3200] });
 // (without the pack files: a plain low-poly ring)
 const ringGeo = () => { const g = new THREE.TorusGeometry(0.42, 0.05, 6, 48).rotateX(Math.PI / 2).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); return norm(g); };
@@ -420,6 +420,7 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
     MTN.k = clamp(0.12 + ov * 0.75 + morning * 0.4 + drift * 0.35, 0, 1); MTN.cap = clamp(MTN.k + 0.12 + W.fog * 0.2, 0, 1);
     MTN.capK = smooth(0.82, 0.97, 0.5 + 0.5 * Math.sin((dayN * 0.83 + dayT * 1.9) * Math.PI * 2)) * (1 - smooth(0.3, 0.6, ov));
     MTN.mistK = clamp(LIGHT.mist * 0.85 + W.fog * 0.5 + W.rain * 0.25, 0, 1);
+    if (MTN.hold) Object.assign(MTN, MTN.hold);
     placeMountain(time, wd);
   }
   // walking into a cloud: the fog closes in, pale by day and dark by night (folded into the scene's fog after the
