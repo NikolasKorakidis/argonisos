@@ -28,6 +28,7 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         float ground = hs.r, marsh = smoothstep(0.35, 0.75, hs.g);
         float depth = max(uLevel - ground, 0.0);
         vec3 V = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW);
+        float fw = length(fwidth(vW.xz));   // (how many metres of water one pixel spans here: see the duckweed below)
         // three ripple scales; far away the small ones fade so the surface doesn't sparkle into noise
         float nk = mix(1.0, 0.3, smoothstep(40.0, 280.0, dist));
         vec3 n1 = nrm(vW.xz * 0.035 * uRip + vec2(t * 0.02, t * 0.013)), n2 = nrm(vW.xz * 0.11 * uRip - vec2(t * 0.03, -t * 0.021)), n3 = nrm(vW.xz * 0.008 + vec2(-t * 0.004, t * 0.006));
@@ -60,11 +61,14 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         float lap = smoothstep(0.6, 0.95, sin(depth * 8.0 - t * 1.5 + nz * 5.0) * 0.5 + 0.5) * surge;
         float foam = clamp(pow(edge, 3.0) * (0.35 + 0.95 * smoothstep(0.3, 0.7, along)) + lap * edge * 0.9, 0.0, 1.0) * smoothstep(0.3, 0.62, nz + edge * 0.45) * uFoam * (1.0 - marsh);   // still marsh pools don't foam
         col = mix(col, vec3(0.96, 0.98, 1.0) * mix(0.25, 1.0, uDay), foam * 0.85);
-        // marsh: floating duckweed rafts
+        // marsh: floating duckweed rafts. Each of its patterns gives way to its average once it is finer than a couple of
+        // pixels (fw), the rafts to the share of the water they cover (0.36): seen from far off, from the top of Olympos,
+        // they were a speckle of pixels each landing on raft or water by chance, which changed with every sliver the view turned
         float wk = 0.0;
         float weedK = max(uWeed, marsh);
-        if (weedK > 0.0) { float w = vn(vW.xz * 0.11) * 0.6 + vn(vW.xz * 0.45) * 0.4; wk = smoothstep(0.52, 0.6, w) * weedK;
-          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * vn(vW.xz * 3.0)), wk); }
+        if (weedK > 0.0) { float k1 = 1.0 - smoothstep(0.2, 0.5, fw * 0.11), k2 = 1.0 - smoothstep(0.2, 0.5, fw * 0.45), k3 = 1.0 - smoothstep(0.2, 0.5, fw * 3.0);
+          float w = mix(0.5, vn(vW.xz * 0.11), k1) * 0.6 + mix(0.5, vn(vW.xz * 0.45), k2) * 0.4; wk = mix(0.36, smoothstep(0.52, 0.6, w), k1) * weedK;
+          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * mix(0.5, vn(vW.xz * 3.0), k3)), wk); }
         float alpha = mix(0.4, 0.97, smoothstep(0.0, 1.6 / uClar, depth));
         alpha = max(alpha, max(foam, wk)) * smoothstep(0.0, 0.05, depth + foam * 0.05);
         gl_FragColor = vec4(col, alpha);
@@ -75,14 +79,19 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
   });
 }
 
-// The sea: a large plane at sea level that follows the camera in steps (its pattern is world-space, so it never swims)
-export const sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1).rotateX(-Math.PI / 2), makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
+// The sea: a large plane at sea level that follows the camera in steps (its pattern is world-space, so it never swims).
+// It and its floor (below) are one grid of 64 × 64 squares, not a single square: the card works out a triangle's depth
+// across the screen from its corners, and a triangle kilometres wide, its corners far off the screen's edges and behind
+// the camera, came out tens of metres wrong far away; from high up (the top of Olympos, the title) the floor, 6.5 m under
+// the sea, showed through it in ragged bands that flickered with every sliver the view moved (the player, 1 Dec)
+const SEA_GEO = new THREE.PlaneGeometry(14000, 14000, 64, 64).rotateX(-Math.PI / 2);
+export const sea = new THREE.Mesh(SEA_GEO, makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
 sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
 // and under it, out where the ground's patches stop (the land's square, and the open sea's patches that aren't drawn), a
 // floor for it a little under the deepest the patches show: from high up (the top of Olympos, the title) the air was
 // laid over the sea by its depth, the sky's where nothing was under the water and the land's where its square was, so
 // that square showed through the sea as a darker step out to the horizon
-export const seabed = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
+export const seabed = new THREE.Mesh(SEA_GEO, new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
 seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
 export function setHeightTexture({ data, N, extent }) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;

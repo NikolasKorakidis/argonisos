@@ -40,7 +40,7 @@ export const NOISE_FRAG = `
 export const COMMON = `
   precision highp sampler3D;
   uniform sampler2D tDepth, tField; uniform sampler3D tNoise;
-  uniform mat4 projInv, camWorld; uniform vec3 camPos; uniform vec2 fullRes, camNF;
+  uniform mat4 projInv, camWorld; uniform vec3 camPos; uniform vec2 fullRes, camNF; uniform float dCap;
   uniform vec4 bounds; uniform vec3 field; uniform vec2 centre; uniform float uT, uTop, scale;
   vec3 worldAt(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (camWorld * v).xyz; }
   vec2 fieldAt(vec2 xz) { return texture2D(tField, ((xz + field.x) / field.y + 0.5) / field.z).rg; }
@@ -92,7 +92,7 @@ export const MARCH_FRAG = `${COMMON}
   }
   void main() {
     vec2 uv = ((gl_FragCoord.xy - 0.5) * scale + 0.5) / fullRes; float d = texture2D(tDepth, uv).x;   // (the depth at one pixel of the patch this texel stands for)
-    vec3 P = worldAt(uv, min(d, 0.9999)), rd = normalize(P - camPos); float tEnd = d < 0.99999 ? length(P - camPos) : 9000.0;
+    vec3 P = worldAt(uv, min(d, dCap)), rd = normalize(P - camPos); float tEnd = d < 0.99999 ? length(P - camPos) : 9000.0;
     float t0, t1; gl_FragColor = vec4(0.0);
     if (!box(camPos, rd, vec3(bounds.x, -40.0, bounds.y), vec3(bounds.z, uTop + 260.0, bounds.w), t0, t1)) return;
     t0 = max(t0, 0.0); t1 = min(t1, tEnd); if (t0 >= t1) return;

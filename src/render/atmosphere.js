@@ -72,6 +72,9 @@ export const ATMO = {
   // for blending it over the frames before: last frame's view, the march just made and the blend so far, and whether
   // there is a blend so far; frame: turns the march's starting spots a little each frame (held still for screenshots)
   tHaze: { value: null }, hTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) }, camNF: { value: new THREE.Vector2(0.15, 6000) },
+  // the depth that the sky's pixels and what lies past FAR_CAP are taken at, for where along its line of sight a pixel
+  // lies (worldAt): the same distance whatever the near plane (the title's summit draws with a farther one: core.js NEAR)
+  dCap: { value: 0.9999 },
   prevVP: { value: new THREE.Matrix4() }, tHazeNew: { value: null }, tHazeOld: { value: null }, histOK: { value: 0 }, frame: { value: 0 },
   // the low fog (weather.js sets it): how much, how thick at the ground (per metre), the height over which it thins to
   // a third, its colour, and how much of the sky (and of what lies far off) it veils: a deep fog's, so the crowns stand
@@ -111,10 +114,15 @@ const WOOD_STEPS = ULTRA ? 64 : 28, WOOD_LEN = MIST_R1 - 10;   // (marched as fa
 // How each part of the pass is drawn on this preset (settings.js applyGraphics): the shade in corners at full resolution
 // rather than half, and the shafts' blur at half rather than a quarter (Ultra)
 export const AQ = { aoFull: false, shaftsHalf: false };
+// How far along its line of sight the air takes the sky, and anything past this: the depth 0.9999 with the near plane at
+// 0.15 m, which the passes were made and tuned with (some 1200 m); kept at that distance when the near plane moves out
+// (dCap), so the picture doesn't change with it. depthAt: the depth buffer's value at a distance in front of the camera.
+const FAR_CAP = (far) => 0.15 * far / (far - 0.9999 * (far - 0.15));
+const depthAt = (cam, z) => cam.far * (z - cam.near) / ((cam.far - cam.near) * z);
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 // what the passes need to know about where a pixel lies and what the light reaches
 const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tShadow, tShadowN, tWoods; uniform mat4 projInv, camWorld, shadowMat, shadowMatN; uniform vec3 camPos, lightDir, lightCol, woodAmb;
-  uniform float woodK, woodLit, woodsExt; uniform vec2 shNSize; varying vec2 vUv;
+  uniform float woodK, woodLit, woodsExt, dCap; uniform vec2 shNSize; varying vec2 vUv;
   vec3 worldAt(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (camWorld * v).xyz; }
   // how wooded a place is (r) and how high its ground lies (g): fixed in the world
   vec2 woodsAt(vec2 xz) { return texture2D(tWoods, xz / woodsExt + 0.5).rg; }
@@ -145,7 +153,7 @@ const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tShadow, tShadowN, tWoo
 // Out: the light gathered (rgb) and how much of the scene shows through (a).
 const HAZE_FRAG = `${LIGHT_PARS} uniform float frame;
   void main() {
-    float d = texture2D(tDepth, vUv).x; vec3 P = worldAt(vUv, min(d, 0.9999)); float dist = length(P - camPos);
+    float d = texture2D(tDepth, vUv).x; vec3 P = worldAt(vUv, min(d, dCap)); float dist = length(P - camPos);
     float L = min(dist, ${WOOD_LEN}.0), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + frame * 0.618034);
     vec3 rd = (P - camPos) / max(dist, 1e-3); float mu = dot(rd, lightDir), od = 0.0, lit = 0.0, amb = 0.0;
     for (int i = 0; i < ${WOOD_STEPS}; i++) { float u = (float(i) + j) / ${WOOD_STEPS}.0, ds = L * (2.0 * float(i) + 1.0) / ${WOOD_STEPS * WOOD_STEPS}.0;
@@ -160,11 +168,11 @@ const HAZE_FRAG = `${LIGHT_PARS} uniform float frame;
   }`;
 // The march blended over the frames before: last frame's blend, looked up where this pixel's line of sight was then, held
 // within what this frame's march shows round the pixel (so nothing lingers that has gone), and mixed in a fifth at a time
-const RESOLVE_FRAG = `uniform sampler2D tHazeNew, tHazeOld, tDepth; uniform mat4 projInv, camWorld, prevVP; uniform vec3 camPos; uniform vec2 hTexel; uniform float histOK; varying vec2 vUv;
+const RESOLVE_FRAG = `uniform sampler2D tHazeNew, tHazeOld, tDepth; uniform mat4 projInv, camWorld, prevVP; uniform vec3 camPos; uniform vec2 hTexel; uniform float histOK, dCap; varying vec2 vUv;
   void main() {
     vec4 c = texture2D(tHazeNew, vUv), lo = c, hi = c;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec4 q = texture2D(tHazeNew, vUv + vec2(float(x), float(y)) * hTexel); lo = min(lo, q); hi = max(hi, q); }
-    vec4 v = projInv * vec4(vUv * 2.0 - 1.0, min(texture2D(tDepth, vUv).x, 0.9999) * 2.0 - 1.0, 1.0); v /= v.w; vec3 P = (camWorld * v).xyz;
+    vec4 v = projInv * vec4(vUv * 2.0 - 1.0, min(texture2D(tDepth, vUv).x, dCap) * 2.0 - 1.0, 1.0); v /= v.w; vec3 P = (camWorld * v).xyz;
     P = camPos + normalize(P - camPos) * min(length(P - camPos), ${WOOD_LEN}.0);
     vec4 q = prevVP * vec4(P, 1.0); vec2 pv = q.xy / q.w * 0.5 + 0.5;
     if (histOK < 0.5 || q.w <= 0.0 || pv.x < 0.0 || pv.y < 0.0 || pv.x > 1.0 || pv.y > 1.0) { gl_FragColor = c; return; }
@@ -287,7 +295,7 @@ export class AtmospherePass extends Pass {
           // and storm went soft as if drawn small) and, far off, a little more with distance; eight taps round a ring that
           // widens with both
           float bk = d < 0.99999 ? focus * smoothstep(0.15, 0.85, length((vUv - 0.5) * vec2(aspect, 1.0))) : 0.0;
-          vec3 P = worldAt(vUv, min(d, 0.9999)); float dist = length(P - camPos);
+          vec3 P = worldAt(vUv, min(d, dCap)); float dist = length(P - camPos);
           if (d < 0.99999) bk = max(bk, 2.4 * blurAmt * smoothstep(blurNear, blurFar, dist));
           if (bk > 0.05) { vec3 acc = col.rgb; float n = 1.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39; acc += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * texel * bk).rgb; n += 1.0; }
             if (bk > 1.5) for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472; acc += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * texel * bk * 0.5).rgb; n += 1.0; }   // (an inner ring for the wider blur, so it stays smooth)
@@ -295,7 +303,7 @@ export class AtmospherePass extends Pass {
           #ifdef SEA_SSR
           // the sea's reflections (see SEA_SSR): stronger the lower the line of sight meets it (Fresnel), and none in the
           // shallows at the water's edge, where the water is clear and the foam laps
-          if (camPos.y > 0.3 && seaK > 0.01) { vec3 rs = normalize(worldAt(vUv, min(d, 0.9999)) - camPos); float ts = camPos.y / max(-rs.y, 1e-4), floorY = d < 0.99999 ? worldAt(vUv, d).y : -100.0;
+          if (camPos.y > 0.3 && seaK > 0.01) { vec3 rs = normalize(worldAt(vUv, min(d, dCap)) - camPos); float ts = camPos.y / max(-rs.y, 1e-4), floorY = d < 0.99999 ? worldAt(vUv, d).y : -100.0;
             if (rs.y < -0.002 && floorY < -0.05 && (d >= 0.99999 || ts < length(worldAt(vUv, d) - camPos) - 0.05)) { vec4 r = seaReflect(camPos + rs * ts, rs);
               col.rgb = mix(col.rgb, r.rgb * 0.88, r.a * seaK * smoothstep(0.1, 0.9, -floorY) * min(0.92, 0.04 + 0.96 * pow(1.0 + rs.y, 5.0))); } }
           #endif
@@ -463,6 +471,7 @@ export function updateAtmosphere(camera, o) {
   ATMO.cloudOff.value.x += o.dt * (3 + o.overcast * 9); ATMO.cloudOff.value.y += o.dt * 1.2;
   ATMO.cloudCover.value = 0.5 - o.overcast * 0.25; ATMO.cloudK.value = 0.28 * o.day * clamp01((o.sunDir.y - 0.05) / 0.2) * (1 - o.overcast * 0.7);
   ATMO.camNF.value.set(camera.near, camera.far);
+  ATMO.dCap.value = depthAt(camera, FAR_CAP(camera.far));
   // (the camera as it will be drawn this frame: its world matrix is otherwise only brought up to date as the scene renders)
   camera.updateMatrixWorld();
   ATMO.prevVP.value.copy(_vp); _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); ATMO.viewProj.value.copy(_vp);

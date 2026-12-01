@@ -33,7 +33,13 @@ if (ULTRA) { const top = renderer.capabilities.getMaxAnisotropy(); Object.define
 
 export const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x9cc8e8, 380, 3200);
-export const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 6000);
+// The near plane: 0.15 m in play, where the camera can be pulled in against a wall or a trunk; 1 m on the title's summit
+// (main.js), where nothing comes nearer than the hero, metres off, and the view runs out to the horizon. The depth buffer's
+// steps far off grow with the square of the distance over the near plane's: at 3 km 3.6 m at 0.15 and half a metre at 1,
+// so from the summit the cloud sea's billows and the ridges through it, near level with each other kilometres off, fought
+// over which was in front and flickered along where they meet as the view swayed (the player, 1 Dec)
+export const NEAR = { play: 0.15, title: 1 };
+export const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, NEAR.play, 6000);
 
 export const hemi = new THREE.HemisphereLight(0xbfdcff, 0x3f6a5a, 0.9); scene.add(hemi);
 // The sun's shadows come in two cascades (docs/plans/shadows-plan.md): a sharp near one, SHADOW.nearR round a spot a
