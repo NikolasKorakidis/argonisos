@@ -38,7 +38,7 @@ export default {
       const far = [...AG.veg.near.keys()].filter((k) => { const [cx, cz] = k.split(',').map(Number); return Math.hypot((cx + 0.5) * CELL - s.x, (cz + 0.5) * CELL - s.z) < 300; }).length;
       return (!M.on && !AG.WEATHER.forced && !CL.HOLD.mtn && !CL.HOLD.deck && far === 0 && !Object.hasOwn(P, 'updateCamera') && g.S.timeScale === 1) || JSON.stringify({ on: M.on, forced: AG.WEATHER.forced, hold: CL.HOLD, far, cam: Object.hasOwn(P, 'updateCamera'), scale: g.S.timeScale });`);
     await t.step('…and lands where the save left him, facing as he was, with his pack, the day and the hour', `const d = Math.hypot(P.pos.x - ${at.x}, P.pos.z - ${at.z});
-      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && inv.count('crudeAxe') === 1 && g.S.day === 5 && Math.abs(g.S.time - 0.21) < 0.01 && !g.acts.pose && !P.seat)
+      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && inv.count('crudeAxe') === 1 && g.S.day === 5 && g.S.time >= 0.209 && g.S.time < 0.235 /* (the clock runs on from the moment play starts: on a busy machine the steps between take a while) */ && !g.acts.pose && !P.seat)
         || JSON.stringify({ d, dy: P.pos.y - ${at.y}, yaw: P.yaw, cam: P.camYaw, wood: inv.count('wood'), stone: inv.count('stone'), day: g.S.day, time: g.S.time, pose: g.acts.pose?.kind });`);
     await t.step('…the axe back in his hand', `const H = P.hero; return (H.handR.visible && H.handL.visible && H.armL.visible && H.handR.children.length > 0) || JSON.stringify({ vis: [H.handR.visible, H.handL.visible, H.armL.visible], held: H.handR.children.length });`);
     await t.step('…and the game saves again', `${SETUP.replace('return true;', '')} return g.save() === true || 'save refused';`);
@@ -52,6 +52,15 @@ export default {
     await t.step('a fresh title, without a save, is on the summit too', ON_TOP);
     await t.page.click('#tNew'); await t.until('AG.game.creator.open', 5000); await t.wait(800);
     await t.step('the character creator has the hero on his feet on the summit', `const s = g.SITES.peak; return (!g.acts.pose && !P.seat && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 30) || JSON.stringify({ pose: g.acts.pose?.kind, d: Math.hypot(P.pos.x - s.x, P.pos.z - s.z) });`);
+    // sweeping the pointer down the rows leaves the camera where it is; resting on a face row takes it there smoothly
+    // (the player, 1 Dec: "jumping too fast, back and forth")
+    await t.step('…sweeping over its rows doesn\'t throw the camera about; resting on one eases it there smoothly', `const CR = g.creator, rows = [...document.querySelectorAll('.crow')], body = rows.find((r) => r.dataset.k === 'body'), face = rows.find((r) => r.dataset.k === 'hair');
+      body.dispatchEvent(new PointerEvent('pointerenter')); await until(() => CR.view < 0.02, 4000); let max = 0;
+      for (const r of [...rows, ...rows]) { r.dispatchEvent(new PointerEvent('pointerenter')); await sleep(80); r.dispatchEvent(new PointerEvent('pointerleave')); max = Math.max(max, CR.view); }
+      for (let i = 0; i < 20; i++) { await frames(1); max = Math.max(max, CR.view); }
+      face.dispatchEvent(new PointerEvent('pointerenter')); let step = 0, prev = CR.view; const t0 = performance.now();
+      const got = await until(() => { step = Math.max(step, CR.view - prev); prev = CR.view; return CR.view > 0.98; }, 5000); const secs = (performance.now() - t0) / 1000;
+      return (rows.length >= 6 && max < 0.05 && got && step < 0.12 && secs > 0.8) || JSON.stringify({ rows: rows.length, max, got, step, secs });`);
     await into(t, '#cDone');
     await t.step('…and the new trial begins by the river with an empty pack', `${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.slots.some(Boolean)) || JSON.stringify({ started: g.started, d });`);
   },

@@ -10,6 +10,7 @@ import { ATMO } from '../render/atmosphere.js';
 import { camera } from '../render/core.js';
 import { lightDir } from '../world/sky.js';
 
+const VIEW_EASE = 0.55;   // (the camera's spring between the whole figure and the face, in seconds: it settles in about a second)
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 // the rows: [key, label, kind ('seg' | 'swatch' | 'step'), list, view ('face' brings the camera to the head)]
 const ROWS = [['body', 'Body', 'seg', Object.entries(BODIES).map(([id, b]) => [id, b.name]), 'body'], ['skin', 'Skin', 'swatch', SKINS, 'body'],
@@ -31,7 +32,7 @@ export function characterCreator(g) {
       <p class="chint">Drag to turn · scroll to look closer</p>
     </div>`;
   document.body.appendChild(el);
-  let look = normLook(H.look), before = look, done = null, back = null, view = 0, viewAim = 0, orbit = 0, dragX = null, idle = 0, focus0 = 3, raf = 0, last = 0;
+  let look = normLook(H.look), before = look, done = null, back = null, view = 0, viewAim = 0, viewV = 0, orbit = 0, dragX = null, idle = 0, focus0 = 3, raf = 0, last = 0;
   const C = { open: false };
 
   // ---- the rows
@@ -58,7 +59,15 @@ export function characterCreator(g) {
     const list = key === 'hair' ? hairsFor(look.body) : def[3], i = list.findIndex((x) => x[0] === look[key]), d = b.classList.contains('next') ? 1 : -1;
     set({ [key]: list[(i + d + list.length) % list.length][0] }); g.sound?.('ui');
   });
-  for (const row of el.querySelectorAll('.crow')) row.addEventListener('pointerenter', () => { viewAim = ROWS.find((r) => r[0] === row.dataset.k)[4] === 'face' ? 1 : 0; });
+  // (the camera goes to the face or the whole figure for the row the pointer rests on: only once it has rested there a
+  // moment, so sweeping down the rows doesn't throw the camera to and fro (the player, 1 Dec: "jumping too fast, back and
+  // forth"); a click on a row's choices goes at once)
+  const aimFor = (k) => (ROWS.find((r) => r[0] === k)[4] === 'face' ? 1 : 0); let aimT = 0;
+  for (const row of el.querySelectorAll('.crow')) {
+    row.addEventListener('pointerenter', () => { clearTimeout(aimT); aimT = setTimeout(() => { viewAim = aimFor(row.dataset.k); }, 450); });
+    row.addEventListener('pointerleave', () => clearTimeout(aimT));
+    row.addEventListener('click', () => { clearTimeout(aimT); viewAim = aimFor(row.dataset.k); });
+  }
   el.querySelector('#cRandom').onclick = () => { set(randomLook(look.body)); g.sound?.('ui'); };
   el.querySelector('#cDone').onclick = () => close(true);
   el.querySelector('#cBack').onclick = () => close(false);
@@ -75,7 +84,9 @@ export function characterCreator(g) {
   const frame = (t) => {
     if (!C.open) return; raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; idle += dt;
-    view += (viewAim - view) * Math.min(1, dt * 4);
+    // (eased there and back as a spring that comes to rest without overshooting, over about a second: smooth to start and to stop)
+    { const w = 2 / VIEW_EASE, x = w * dt, k = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), c = view - viewAim, tmp = (viewV + w * c) * dt; viewV = (viewV - w * tmp) * k; view = Math.min(1, Math.max(0, viewAim + (c + tmp) * k)); }
+    C.view = view;   // (0 the whole figure, 1 the face: for the tests)
     if (g.paused) { H.update(dt, { speed: 0, onGround: true }); P.root.rotation.y = P.yaw; }   // (from the pause menu: the game stands still, the hero doesn't)
     const sway = Math.sin(idle * 0.45) * 0.5 * Math.min(1, Math.max(0, idle - 2) / 2), a = P.yaw + orbit + sway;
     dir.set(Math.sin(a), 0, Math.cos(a)); right.set(Math.cos(a), 0, -Math.sin(a));
@@ -95,7 +106,7 @@ export function characterCreator(g) {
     // the hero turned to the light, the camera ours (the player's own camera does nothing meanwhile), the focus blur off
     P.yaw = Math.atan2(lightDir.x, lightDir.z); P.root.rotation.y = P.yaw;
     P.updateCamera = () => {}; focus0 = ATMO.focus.value; ATMO.focus.value = 0; H.calm = true;   // (no looking round while the face is framed)
-    orbit = 0; idle = 0; view = viewAim = 0; last = performance.now(); raf = requestAnimationFrame(frame);
+    orbit = 0; idle = 0; view = viewAim = viewV = 0; last = performance.now(); raf = requestAnimationFrame(frame);
   };
   function close(keep) {
     C.open = false; cancelAnimationFrame(raf); el.classList.add('hidden'); document.body.classList.remove('creating');
