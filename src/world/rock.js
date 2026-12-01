@@ -123,16 +123,17 @@ export const STONE_GLSL = `uniform sampler2D uStoneTex, uWoods; uniform float uW
   // or two.
   float stH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float stV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(stH(i), stH(i + vec2(1.0, 0.0)), f.x), mix(stH(i + vec2(0.0, 1.0)), stH(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float stoneTexels(vec3 p, vec3 fN) {
-    if (uTexel <= 0.0) return 1.0;
+  float stoneTexelsK(vec3 p, vec3 fN, float tx) {
+    if (tx <= 0.0) return 1.0;
     vec3 a = abs(fN); vec2 q = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71;
-    float s = pixelK(q, vec2(uTexel)); if (s <= 0.0) return 1.0;
-    vec2 cell = mod(floor(q * uTexel), 4096.0);
+    float s = pixelK(q, vec2(tx)); if (s <= 0.0) return 1.0;
+    vec2 cell = mod(floor(q * tx), 4096.0);
     float L = floor(stV((cell + 0.5) / 4.0) * 3.0), e = L != floor(stV((cell + vec2(1.5, 0.5)) / 4.0) * 3.0) || L != floor(stV((cell + vec2(0.5, 1.5)) / 4.0) * 3.0) ? 1.0 : 0.0;
     return mix(1.0, (1.0 + 0.5 * (stH(cell + 7.7) - 0.5) + 0.44 * (L - 1.0) * 0.5) * (1.0 - 0.4 * e) / (1.0 - 0.4 * 0.25), s);
   }
+  float stoneTexels(vec3 p, vec3 fN) { return stoneTexelsK(p, fN, uTexel); }
 `;
-const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH;
+const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH; uniform float uStoneD;
   #ifdef STONE_EDGES
   varying vec4 vStoneE; varying vec3 vStoneR;
   #endif
@@ -144,8 +145,9 @@ const FRAG = `#include <color_fragment>
     float sd = vStoneS, dist = length(vViewPosition), near = 1.0 - smoothstep(30.0, 90.0, dist);
     vec3 p = vStoneP + vec3(sd * 31.0, sd * 7.0, sd * 17.0);
     // (s, f: the slabs and the grain as they are, for the relief; sc, fc: in texels, for the colour)
-    vec4 s = stoneTri(p / 4.2, bw), f = stoneTri(p / 0.9 + 0.5, bw), sc = stoneTriP(p / 4.2, bw, uTexel * 4.2), fc = stoneTriP(p / 0.9 + 0.5, bw, uTexel * 0.9);
-    vec3 ps = pixelSnap(vStoneP, uTexel); float broad = pixelTex(uStoneTex, vStoneP.xz / 17.0 + sd, uTexel * 17.0).a;
+    float tx = uTexel * uStoneD;   // (texels to the metre: the rock's own density, finer on what's seen up close: stony's fine)
+    vec4 s = stoneTri(p / 4.2, bw), f = stoneTri(p / 0.9 + 0.5, bw), sc = stoneTriP(p / 4.2, bw, tx * 4.2), fc = stoneTriP(p / 0.9 + 0.5, bw, tx * 0.9);
+    vec3 ps = pixelSnap(vStoneP, tx); float broad = pixelTex(uStoneTex, vStoneP.xz / 17.0 + sd, tx * 17.0).a;
     // bedding: thin dark seams a hand or two apart, dipping each rock its own way, wandering with the slabs
     vec3 dip = normalize(vec3(sin(sd * 6.283) * 0.3, 1.0, cos(sd * 6.283) * 0.3));
     float lay = dot(vStoneP, dip) / (0.45 + sd * 0.4) + (s.a - 0.5) * 3.0, bed = abs(fract(lay) - 0.5), seam = (1.0 - smoothstep(0.0, 0.04, bed)) * near;
@@ -171,7 +173,7 @@ const FRAG = `#include <color_fragment>
     float m = smoothstep(1.0 - cover, 1.16 - cover, sc.b * 0.6 + fc.b * 0.25 + broad * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (fc.b - 0.5) * 0.5);
     vec3 lich = vec3(l0 * (0.82 + 0.3 * fc.g)) * mix(vec3(1.2, 1.17, 0.96), vec3(0.52, 0.86, 0.28), wood);   // (over the cracks: it grows across them)
     c = mix(c, lich, m * mix(0.75, 1.0, wood));
-    c *= stoneTexels(p, fN);   // (the moss and lichen in texels with the rest)
+    c *= stoneTexelsK(p, fN, tx);   // (the moss and lichen in texels with the rest)
     float mr = smoothstep(1.0 - cover, 1.16 - cover, s.b * 0.6 + f.b * 0.25 + texture2D(uStoneTex, vStoneP.xz / 17.0 + sd).a * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (f.b - 0.5) * 0.5);   // (the lichen from the smooth look, for the relief: from the texels it would step, and the light with it)
     diffuseColor.rgb = c;
     stoneRelief = (s.g * 0.6 + f.g * 0.5 + seam * 0.4) * near * (1.0 - mr * 0.5);
@@ -186,12 +188,14 @@ const BUMP = `#include <normal_fragment_maps>
 const U = { uStoneTex: { value: STONE_TEX }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, ...PIXEL_U };
 // Make a standard material stony (on top of any patch it has), and wettable unless it already is (wet: false). edges:
 // its models carry rockEdges' corners and ridges. Every material made the same way shares one program.
-export function stony(mat, { edges = false, wet = { dark: 0.55, gloss: 0.7, shine: 0.1 } } = {}) {
+// (fine: how many times finer its texels are than the setting's, for rock seen at the hero's own scale: the title's crag on
+// the summit; a uniform of the material's own, so the program is the one every stone shares)
+export function stony(mat, { edges = false, wet = { dark: 0.55, gloss: 0.7, shine: 0.1 }, fine = 1 } = {}) {
   if (wet) wettable(mat, wet);
-  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (edges ? '|stoneE' : '|stone');
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (edges ? '|stoneE' : '|stone'), D = { value: fine };
   const def = edges ? '#define STONE_EDGES\n' : '';   // (in the code, not the material's defines: a copy of a standard material loses those)
   mat.onBeforeCompile = (sh, r) => {
-    base?.call(mat, sh, r); Object.assign(sh.uniforms, U);
+    base?.call(mat, sh, r); Object.assign(sh.uniforms, U); sh.uniforms.uStoneD = D;
     sh.vertexShader = def + VERT_PARS + sh.vertexShader.replace('#include <project_vertex>', VERT);
     sh.fragmentShader = def + FRAG_PARS + sh.fragmentShader.replace('#include <color_fragment>', FRAG).replace('#include <normal_fragment_maps>', BUMP);
   };

@@ -23,6 +23,11 @@ export default {
     await t.step("falls come down the mountain's cliff bands, each drawn with its spray", `${RV} const W = await import('/src/world/river-water.js');
       return (F.length >= 3 && F.every((f) => f.h > 20) && W.RIVER_GFX.falls.length === F.length && W.RIVER_GFX.falls.every((q) => q.curtain && q.spray && q.mist)) || JSON.stringify(F.map((f) => +f.h.toFixed(0)));`);
     await t.step('there is a lake and a deep, wide reach, deeper than you can stand in', `${RV} return (L && D && L.depth > 4 && D.depth > 3 && L.w > 50 && D.w > 25) || JSON.stringify({ L, D });`);
+    // (the reviewer, 30 Nov: "the first spawn should be closer to the river": sites.js START)
+    await t.step('a new trial wakes you by the river: 15 to 40 m from its bank, where it is heard, on dry, level, open meadow (off the rock, out of the woods)', `${RV} const St = g.spawnAt, S = (await import('/src/world/sites.js')).START, G = await import('/src/world/gen.js'), Fl = await import('/src/world/flora.js');
+      let e = 1e9; for (let i = 0; i < R.n; i++) e = Math.min(e, Math.hypot(R.X[i] - St.x, R.Z[i] - St.z) - Math.max(R.WL[i], R.WR[i]));
+      const h = AG.heightAt(St.x, St.z), wet = RM.waterAt(St.x, St.z) > h - 0.25, rock = G.isRock(St.x, St.z), grade = G.slopeGrade(St.x, St.z), meadow = G.biomeWeights(St.x, St.z).p, wood = Fl.pediasWood(St.x, St.z).wood, heard = RM.riverSounds(St).some((q) => q.kind === 'stream');
+      return (St.x === S.x && St.z === S.z && e > 15 && e < 40 && !wet && !rock && grade < 0.1 && meadow > 0.8 && wood < 0.2 && heard) || JSON.stringify({ e, h, wet, rock, grade, meadow, wood, heard });`);
     // swimming across the deep reach: in its middle, deeper than SWIM_DEPTH, the hero swims at the river's own level
     await t.step("in the deep reach the hero swims, at the river's level (not the sea's)", `${into('Math.round((D.i0 + D.i1) / 2)')} const wl = RM.waterAt(P.pos.x, P.pos.z);
       return (P.swimming && Math.abs(P.pos.y - (wl - 1.35)) < 0.2 && wl > 3) || JSON.stringify({ swim: P.swimming, y: P.pos.y, wl, ground: AG.heightAt(P.pos.x, P.pos.z) });`);

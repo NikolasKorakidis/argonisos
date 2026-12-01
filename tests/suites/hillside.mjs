@@ -39,6 +39,7 @@ export default {
       done(); return (placed >= 1 && !top) || JSON.stringify({ placed, top });`);   // (on a steady 30% drop only one more wall fits under the 2.5 m fill: FILL_MAX)
     await t.step('aiming a floor clears the grass and shapes the ground under the green tile (for the eye only), and puts it back when you stop', `${ROW}
       const s = slope(0.1, 0.3); if (!s) return 'no slope found'; clear(s); const GM = await import('/src/world/grass.js'); P.spawn(s.x - 3, s.z - 3);
+      await until(() => { const o = GM.grassU.uOrigin.value, h = GM.TEX_SIZE / 2; return Math.hypot(o.x + h - P.pos.x, o.y + h - P.pos.z) < 30; }, 30000);   // (the grass's ground texture baked round here: a new trial wakes some 500 m off since 30 Nov)
       const tgt = new V(s.x, G.heightAt(s.x, s.z), s.z); B.select('floor'); B.rot = 0; AG.camera.position.set(s.x - 4, tgt.y + 3, s.z - 4); AG.camera.lookAt(tgt); AG.camera.updateMatrixWorld(); AG.scene.updateMatrixWorld(true);
       const r = B.placeGhost(); if (!r) return 'no ghost'; const look = [...GC.cutList()].filter((c) => c.look).length, walk = GC.groundAt(r.pos.x, r.pos.z) - G.heightAt(r.pos.x, r.pos.z);
       const up = B.update; B.update = () => {}; await new Promise((q) => setTimeout(q, 300)); B.update = up;   // (the build tool isn't in hand: its own update would put the ghost away)

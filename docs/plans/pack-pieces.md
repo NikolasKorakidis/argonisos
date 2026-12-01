@@ -1,6 +1,11 @@
 # Pack building pieces: the reviewer's list
 
-Status: **for review** (26 Nov). Every building piece of RPGPP_AG, Synty Vikings and Synty Ancient Empire is in the game
+Status: **RPGPP chosen** (batch 8): every RPGPP piece is now built in normal play, learned once you have a workbench
+and placed within 20 m of one like our own pieces, in our own tabs by kind (Walls, Stone, Floors, Roofs, Gables, Beams,
+Fences, Decor), named for players by rule (`agName` in `tools/assets/pack-pieces.mjs`; the list below still has the pack's names, until the next full run),
+each with a cost and hit points by its kind and size (`packCost` in `src/build/pieces.js`); its light
+versions and the few models it has twice stay with Free build. Vikings and Ancient Empire are still on trial as below
+(26 Nov). Every building piece of RPGPP_AG, Synty Vikings and Synty Ancient Empire is in the game
 as a piece the hammer can place, **only with the dev tools' Free build on** (Esc → Dev tools → Free crafting and building), each pack in tabs
 of its own in the hammer's menu ("RPGPP · Walls", "Vikings · Roofs", "Empire · Stairs"…). Tick the ones that stay
 (`[x]`); the rest go. Their textures become stylised texels afterwards.

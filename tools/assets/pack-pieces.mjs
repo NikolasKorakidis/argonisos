@@ -9,6 +9,7 @@
 // docs/plans/pack-pieces.md (the reviewer's list, with each piece's picture: icons.mjs p_<id>).
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { serve, ROOT } from '../../tests/lib/server.mjs';
 import { launch } from '../../tests/lib/harness.mjs';
 
@@ -226,23 +227,104 @@ function piece(it, c, me) {
   return [id, 'all/' + it.id, `${P.label} · ${c.kind}`, pretty(c.pack, it.name), t, me.turn, box.map(r2), p.map(r2), c.m, Object.keys(extra).length ? extra : 0];
 }
 
-// ---- run
-const want = CAT.items.filter((it) => PACKS[it.id.split('/')[0]] && it.kind === 'Buildings').map((it) => ({ it, c: { pack: it.id.split('/')[0], ...(classify(it.id.split('/')[0], it.name) || { skip: true }) } }));
-const left = want.filter((w) => w.c.skip), take = want.filter((w) => !w.c.skip);
-const server = await serve(), browser = await launch(), tab = await browser.newPage();
-tab.on('pageerror', (e) => console.error('page:', e.message));
-const html = `<!doctype html><meta charset="utf-8"><script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script><script type="module">(${page})()</script>`;
-await tab.route('**/tools/assets/__pieces.html', (rt) => rt.fulfill({ contentType: 'text/html', body: html }));
-await tab.goto(server.url + '/tools/assets/__pieces.html'); await tab.waitForFunction(() => window.ready, null, { timeout: 60000 });
-const out = [], failed = [];
-for (const { it, c } of take) {
-  try { const me = await tab.evaluate((j) => window.measure(j), { f: 'all/' + it.id, tpl: c.tpl, open: !!c.open, half: !!c.half }); if (c.open && !me.open) c.open = false; out.push(piece(it, c, me)); }
-  catch (e) { failed.push(`${it.id}: ${e.message.split('\n')[0]}`); }
+// ---- Names for players (RPGPP's pieces are built in normal play: build/pieces.js packDef). From each model's own name,
+// by rule: what it's made of (each RPGPP set is one material: its walls 01 logs, 02 upright logs, 03 stone, 04 cobbles,
+// 05 plaster; its roofs 01 shingle, 02 thatch; its floors 01-02 planks, 03-04 stone), what it is, and its size as the
+// pack names it (span × rise for a gable or a roof, width × height for a wall). Pieces that come out with the same name
+// are told apart by a mark, I, II, III… in the pack's own order; its light versions take their twin's name, "(light)".
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+const WALLS = { '01': 'Log', '02': 'Upright Log', '03': 'Stone', '04': 'Cobble', '05': 'Plaster' }, GABLES = { a: 'Log', b: 'Upright Log', c: 'Stone', d: 'Cobble', e: 'Plaster' };
+const half = (v) => v.replace(/-5$/, '½');
+function agName(slug, tpl, m, p) {
+  const s = slug.replace(/-optimized$/, ''), has = (re) => re.test(s);
+  const dm = s.match(/(?:^|-)(\d+(?:-5)?)x(\d+(?:-5)?)(?:x(\d+(?:-5)?))?(?=m?(?:-|$))/), dims = dm ? dm.slice(1).filter(Boolean).map(half) : [];
+  const len = s.match(/-(\d+(?:-5)?)m(?:-|$)/)?.[1], m2 = (k) => `${half(k)} m`;
+  const area = dims.length >= 2 ? `${dims[0]}×${dims[1]}` : len ? m2(len) : '';
+  const side = has(/-(left|l)(-|$)/) ? 'left' : has(/-(right|r)(-|$)/) ? 'right' : '';
+  const and = (...q) => { const [m, ...r] = q.filter(Boolean); return r.length ? `${m}§${r.join(', ')}` : m; }, wood = m === 's' ? 'Stone' : 'Wooden';
+  const roofMat = has(/^roof-01|roof-01[a-e]?-/) ? 'Shingle' : 'Thatch', roofLen = dims[2] && dims[2] !== '3' ? `${dims[2]} m long` : '';
+  let r;
+  if (has(/^basement-0(\d)/)) r = and(`${{ 1: 'Stone', 2: 'Log', 3: 'Upright Log' }[s[10]]} Foundation ${len ? m2(len) : area}`, has(/corner/) && 'corner');
+  else if (has(/^wall-0[1-5]-/)) { const M = WALLS[s.slice(5, 7)]; r = has(/corner/) ? `${M} Wall Corner ${area}` : `${M} ${has(/door/) ? 'Door Wall' : has(/window/) ? 'Window Wall' : 'Wall'} ${area}`; }
+  else if (has(/^(floor|ceiling)-0\d/)) { const M = +s.match(/-0(\d)/)[1] <= 2 ? 'Plank' : 'Stone', ext = s.match(/ext-\d+-(\w+)/)?.[1]; r = and(`${M} ${has(/^ceiling/) ? 'Ceiling' : 'Floor'} ${area}`, ext && `edge (${ext})`); }
+  else if (has(/^chimney/)) r = `Stone Chimney ${Math.round(p[1])} m`;
+  else if (has(/^roof-0\d[a-e]?-half-window|^roof-0\d-end-0\d-window|^roof-0\d[a-e]?-half-window/)) r = has(/shutter/) ? 'Roof Window Shutter' : `${roofMat} Roof Window`;
+  else if (has(/^roof-0\d-\d+x/)) r = has(/corner/) ? and(`${roofMat} Roof Corner ${area}`, has(/chimney/) && 'chimney hole') : has(/end-01/) ? and(`${roofMat} Roof Edge ${area}`, has(/half/) && 'one side') : has(/end-0\d/) ? `${roofMat} Hip End ${area}` : and(`${roofMat} ${has(/half/) ? 'Roof' : 'Ridge Roof'} ${area}`, has(/chimney/) && 'chimney hole');
+  else if (has(/^roof-0\d[a-e]-/)) r = and(`${roofMat} ${has(/half/) ? 'Roof' : 'Ridge Roof'} ${area}`, roofLen, has(/cut/) && 'cut', has(/chimney/) && 'chimney hole');
+  else if (has(/^roof-end-01/)) {
+    const k = s.match(/-(door|window)-0(\d)[a-e]/), M = k ? WALLS['0' + k[2]] : GABLES[s.slice(-1)] || 'Log';
+    r = has(/wall-beam/) ? `Gable Timbers ${area}` : has(/beam/) ? `${has(/half/) ? 'Half ' : ''}Gable Frame ${area}` : has(/half/) ? `${M} Half Gable ${area}` : and(`${M} Gable ${area}`, k && (k[1] === 'door' ? 'door' : 'window'));
+  } else if (has(/^roof-support-01/)) r = and(`${has(/half/) ? 'Rafters' : 'Roof Frame'} ${area}`, has(/corner/) && 'corner', has(/end/) && 'end', has(/chimney/) && 'chimney hole');
+  else if (has(/^door-frame/)) r = `${wood} Door Frame`;
+  else if (has(/^door-gate-closed/)) r = 'Closed Gate';
+  else if (has(/^door-gate-small/)) r = and('Small Gate', side);
+  else if (has(/^door-gate/)) r = and('Gate', side);
+  else if (has(/^door-/)) r = and(has(/-05-/) ? 'Double Door' : 'Door', has(/top/) && 'upper half', has(/bottom/) && 'lower half', side);
+  else if (has(/^window/)) r = has(/shutter/) ? and('Shutter', side) : `${wood} Window`;
+  else if (has(/^ladder-tower/)) r = `Tower Ladder ${area}`;
+  else if (has(/^ladder/)) r = `Ladder ${area || m2(String(Math.round(p[0])))}`;
+  else if (has(/handrail/)) r = and(`${has(/^wall-platform-stairs/) ? 'Rampart Stair' : has(/^stairs/) ? 'Stair' : 'Rampart'} Rail${len ? ' ' + m2(len) : ''}`, has(/corner/) && 'corner');
+  else if (has(/^stairs-entrance/)) r = 'Entrance Steps';
+  else if (has(/^stairs-interior/)) r = `${has(/^stairs-interior-01|^stairs-interior-02[b-e]/) ? 'Turning Stairs' : 'Stairs'} ${area}`;
+  else if (has(/^stockpile-01-stairs/)) r = 'Platform Stairs';
+  else if (has(/^wall-platform-stairs/)) r = `Rampart Stairs ${area}`;
+  else if (has(/^wall-platform.*support/)) r = `Rampart Trestle ${area}`;
+  else if (has(/^wall-platform/)) r = and(`Rampart Walk${area ? ' ' + area : ''}`, has(/corner/) && 'corner');
+  else if (has(/^balcony-01-support-a/)) r = 'Balcony Bracket';
+  else if (has(/^balcony-01-support/)) r = 'Balcony Beam';
+  else if (has(/^balcony.*roof/)) r = `Balcony Roof ${area}`;
+  else if (has(/^balcony/)) r = `Balcony ${area}`;
+  else if (has(/^(gate-balcony|tower-01|stockpile)/)) { const W = has(/^gate/) ? 'Gatehouse' : has(/^tower/) ? 'Tower' : 'Stockpile'; r = has(/roof-support/) ? `${W} Roof Frame` : has(/roof/) ? `${W} Roof` : has(/support/) ? `${W} Trestle` : `${W} Platform`; }
+  else if (has(/^awning-standing/)) r = 'Standing Awning';
+  else if (has(/^awning/)) r = 'Awning';
+  else if (has(/^support-beam/)) r = `Post ${area}`;
+  else if (has(/^wall-connector-between/)) r = `Wall Post ${area}`;
+  else if (has(/^wall-connector-bottom-corner/)) r = 'Sill Corner';
+  else if (has(/^wall-connector-bottom/)) r = 'Sill Beam';
+  else if (has(/^wall-connector-corner/)) r = `${m === 's' ? 'Stone ' : ''}Corner Post ${area}`;
+  else if (has(/^fence/)) r = has(/corner/) ? 'Fence Corner' : `Fence ${area}`;
+  else if (has(/^gate-small/)) r = 'Fence Gate';
+  else if (has(/^stockade/)) r = and(`Stockade${area ? ' ' + area : ''}`, has(/corner/) && 'corner', has(/end/) && 'end');
+  else r = s.replace(/-/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  return r.replace(/\s+/g, ' ').trim();   // (§: where the size ends and what's added after a comma begins, for the mark: "Rafters 6×5 II, chimney hole")
 }
-await browser.close(); server.close();
+// Names every RPGPP row (r[3]) in place; returns the ids of the models it has twice (the same mesh in the same box: the
+// second of each, which build/pieces.js keeps with Free build only), each named as its first with "(same model)"
+function nameAll(rows) {
+  const ag = rows.filter((r) => r[0].startsWith('ag.')), slug = (r) => r[0].slice(3);
+  const twin = new Map(), seen = new Map();   // (twins: by the model's binary data and its box and template)
+  for (const r of ag) { const f = path.join(ROOT, 'assets/models/pack', r[1] + '.glb'); if (/-optimized$/.test(slug(r)) || !fs.existsSync(f)) continue; const b = fs.readFileSync(f), key = createHash('md5').update(b.subarray(20 + b.readUInt32LE(12))).update(JSON.stringify([r[4], r[6], r[7]])).digest('hex'); if (seen.has(key)) twin.set(r, seen.get(key)); else seen.set(key, r); }
+  const base = new Map(ag.map((r) => [r, agName(slug(r), r[4], r[8], r[7])])), main = ag.filter((r) => !/-optimized$/.test(slug(r)) && !twin.has(r)), by = new Map();
+  for (const r of main) (by.get(base.get(r)) || by.set(base.get(r), []).get(base.get(r))).push(r);
+  for (const [nm, list] of by) list.sort((a, b) => slug(a).localeCompare(slug(b), 'en', { numeric: true })).forEach((r, i) => { const [a, b] = nm.split('§'); r[3] = `${a}${list.length > 1 ? ' ' + (ROMAN[i] ?? i + 1) : ''}${b ? ', ' + b : ''}`; r.mark = list.length > 1 ? i + 1 : 0; r.base = nm.replace('§', ', '); });
+  const of = new Map(main.map((r) => [slug(r), r]));
+  for (const r of ag) if (/-optimized$/.test(slug(r))) { const t = of.get(slug(r).replace(/-optimized$/, '')); r[3] = `${t ? t[3] : base.get(r).replace('§', ', ')} (light)`; r.base = r[3]; r.mark = 0; }
+  for (const [r, t] of twin) { r[3] = `${t[3]} (same model)`; r.base = r[3]; r.mark = 0; }
+  return [...twin.keys()].map((r) => r[0]);
+}
+
+// ---- run (--names: only names the pieces again, from the pieces as they are, without measuring them)
+const NAMES = process.argv.includes('--names');
+let out = [], left = [], failed = [];
+if (NAMES) out = (await import('../../src/build/pack-pieces.js')).PACK_PIECES.map((r) => [...r]);
+else {
+  const want = CAT.items.filter((it) => PACKS[it.id.split('/')[0]] && it.kind === 'Buildings').map((it) => ({ it, c: { pack: it.id.split('/')[0], ...(classify(it.id.split('/')[0], it.name) || { skip: true }) } }));
+  left = want.filter((w) => w.c.skip); const take = want.filter((w) => !w.c.skip);
+  const server = await serve(), browser = await launch(), tab = await browser.newPage();
+  tab.on('pageerror', (e) => console.error('page:', e.message));
+  const html = `<!doctype html><meta charset="utf-8"><script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script><script type="module">(${page})()</script>`;
+  await tab.route('**/tools/assets/__pieces.html', (rt) => rt.fulfill({ contentType: 'text/html', body: html }));
+  await tab.goto(server.url + '/tools/assets/__pieces.html'); await tab.waitForFunction(() => window.ready, null, { timeout: 60000 });
+  for (const { it, c } of take) {
+    try { const me = await tab.evaluate((j) => window.measure(j), { f: 'all/' + it.id, tpl: c.tpl, open: !!c.open, half: !!c.half }); if (c.open && !me.open) c.open = false; out.push(piece(it, c, me)); }
+    catch (e) { failed.push(`${it.id}: ${e.message.split('\n')[0]}`); }
+  }
+  await browser.close(); server.close();
+}
+const twice = nameAll(out);
 // in the menu's order: pack, then kind, then name
 const PO = Object.values(PACKS).map((p) => p.label), ko = (k) => { const [a, b] = k.split(' · '); return PO.indexOf(a) * 100 + KINDS.indexOf(b); };
-out.sort((a, b) => ko(a[2]) - ko(b[2]) || a[3].localeCompare(b[3], 'en', { numeric: true }));
+out.sort((a, b) => ko(a[2]) - ko(b[2]) || (a.base ?? a[3]).localeCompare(b.base ?? b[3], 'en', { numeric: true }) || (a.mark || 0) - (b.mark || 0));   // (I, II… in order, not as letters)
 const js = `// The building pieces of the three building packs (RPGPP_AG, Synty Vikings, Synty Ancient Empire), for the reviewer to try
 // with Free build on (build/pieces.js packDef). Made by tools/assets/pack-pieces.mjs from the pack catalogue: don't edit by
 // hand, run it again. Each: [id, model, menu category, name, template, quarter turns, box [x0, x1, y0, y1, z0, z1] the model
@@ -251,15 +333,23 @@ const js = `// The building pieces of the three building packs (RPGPP_AG, Synty 
 export const PACK_PIECES = [
 ${out.map((r) => '  ' + JSON.stringify(r).replace(/"/g, "'") + ',').join('\n')}
 ];
+// RPGPP's models it has twice under two names (the second of each: Free build only)
+export const TWICE = ${JSON.stringify(twice).replace(/"/g, "'")};
 `;
 fs.writeFileSync(path.join(ROOT, 'src/build/pack-pieces.js'), js);
-// the reviewer's list
+// the reviewer's list (measured only: --names leaves it as it is)
+if (!NAMES) {
 const byPack = {}; for (const r of out) (byPack[r[2].split(' · ')[0]] ||= []).push(r);
 const fmt = (b) => `${r2(b[1] - b[0])} × ${r2(b[3] - b[2])} × ${r2(b[5] - b[4])}`;
 const TPL = { wall: 'wall', tri: 'half gable', gable: 'gable end', trim: 'gable cap', roof: 'roof panel', ridge: 'ridge (both slopes)', rafter: 'rafters', floor: 'floor', deck: 'deck', stairs: 'stairs', post: 'post', beam: 'beam', ladder: 'ladder (no climbing)', fence: 'fence', door: 'door', block: 'block', canopy: 'on posts', deco: 'trim (on any face)' };
 let md = `# Pack building pieces: the reviewer's list
 
-Status: **for review** (26 Nov). Every building piece of RPGPP_AG, Synty Vikings and Synty Ancient Empire is in the game
+Status: **RPGPP chosen** (batch 8): every RPGPP piece is now built in normal play, learned once you have a workbench
+and placed within 20 m of one like our own pieces, in our own tabs by kind (Walls, Stone, Floors, Roofs, Gables, Beams,
+Fences, Decor), named for players by rule (\`agName\` in \`tools/assets/pack-pieces.mjs\`),
+each with a cost and hit points by its kind and size (\`packCost\` in \`src/build/pieces.js\`); its light
+versions and the few models it has twice stay with Free build. Vikings and Ancient Empire are still on trial as below
+(26 Nov). Every building piece of RPGPP_AG, Synty Vikings and Synty Ancient Empire is in the game
 as a piece the hammer can place, **only with the dev tools' Free build on** (Esc → Dev tools → Free crafting and building), each pack in tabs
 of its own in the hammer's menu ("RPGPP · Walls", "Vikings · Roofs", "Empire · Stairs"…). Tick the ones that stay
 (\`[x]\`); the rest go. Their textures become stylised texels afterwards.
@@ -305,6 +395,7 @@ for (const [pk, rows] of Object.entries(byPack)) {
 md += `## Left out (${left.length})\n\n${left.map((w) => `- \`${w.it.id}\` (${w.it.sub})`).join('\n')}\n`;
 if (failed.length) md += `\n## Couldn't be measured (${failed.length})\n\n${failed.map((f) => `- ${f}`).join('\n')}\n`;
 fs.writeFileSync(path.join(ROOT, 'docs/plans/pack-pieces.md'), md);
+}
 const counts = {}; for (const r of out) counts[r[2]] = (counts[r[2]] || 0) + 1;
 console.log(`${out.length} pieces (${left.length} left out, ${failed.length} failed) → src/build/pack-pieces.js, docs/plans/pack-pieces.md`);
 for (const [k, n] of Object.entries(counts)) console.log(`  ${k}: ${n}`);

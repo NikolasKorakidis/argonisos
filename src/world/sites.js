@@ -125,6 +125,12 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   layRiver([SITES.temple, SITES.house, SITES.labyrinth, SITES.chimera, ...SITES.olives, ...SITES.caves, SITES.town, ...SITES.spots, ...SITES.mtn].filter(Boolean).map((s) => [s.x, s.z, s.r * 1.6]));   // (Patch 24) the river, last of all, from the land as it now is: nothing above moves (river.js)
   { const b = RIVER.bridge; if (b) for (let o = -b.len / 2 - 2; o <= b.len / 2 + 2; o += 2) clears.push([b.x + Math.sin(b.rot) * o, b.z + Math.cos(b.rot) * o, 2.6]); }   // (nothing grows on its footbridge's way)
 }
+// Where a new trial wakes you (main.js; the bed's place once you have one): the reviewer, 30 Nov, "the first spawn should be
+// closer to the river". On the open grass of the meadow 34 m from the river's bank, in sight and sound of it, with its
+// footbridge straight ahead (yaw, the camera's) past the plane trees on its bank, some 15 m off, for the first branches:
+// dry, level ground (a grade of 5%), out of the woods, on the side of the water the abandoned house and the temple are
+// (some 340 and 390 m off). The river is fixed, so the place is (tests/suites/river.mjs checks it stays dry and by it).
+export const START = { x: -286, z: -380, yaw: -0.18 };
 // Nothing grows here (flora and ground pickups ask): the sites, and the path up Olympos (no boulder blocks it)
 export function siteClear(x, z, river = true) {
   if (routeAt(x, z).k > 0 || (river && riverWet(x, z))) return true;   // (nor in the river, nor on its wet margin: river.js; its own plants ask without it)

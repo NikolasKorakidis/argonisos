@@ -47,7 +47,8 @@ export class HUD {
     this.buildGrid(); this.dirtyInv = true;
   }
   // ---- toasts, pickups, banners
-  toast(msg, cls) { const t = el('div', cls ? 'toast ' + cls : 'toast', msg); $('toasts').appendChild(t); setTimeout(() => t.remove(), 3400); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); }
+  // (the same word again while it still shows, as picking the same piece twice: the one it was is taken for it, so it shows once)
+  toast(msg, cls) { const last = $('toasts').lastElementChild; if (last?.dataset.m === msg) last.remove(); const t = el('div', cls ? 'toast ' + cls : 'toast', msg); t.dataset.m = msg; $('toasts').appendChild(t); setTimeout(() => t.remove(), 3400); while ($('toasts').children.length > 4) $('toasts').firstChild.remove(); }
   pickup(id, n) {
     const box = $('pickups'), def = ITEMS[id]; if (!def) return;
     const cur = [...box.children].find((c) => c.dataset.id === id && Date.now() - c.dataset.t < 2500);

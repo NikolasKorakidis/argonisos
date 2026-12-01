@@ -7,7 +7,8 @@ import { clearGrass } from './grass.js';
 import { loadFBX } from '../assets.js';
 import { CLIPS } from '../player/hero.js';
 import { askLight } from '../render/lights.js';
-import { heightAt, PEAK, CAVE_FORM, caveShade } from './gen.js';
+import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
+import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
 import { rockGround } from './terrain.js';
 import { groundDetail, SHADOW } from '../render/core.js';
@@ -109,6 +110,7 @@ export const SMAT = {
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
+  crag: new THREE.MeshStandardMaterial({ color: 0x80725f, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the boulders' stone, a touch warmer, at the hero's grain)
   paving: new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.78, color: 0xbab3a6, envMapIntensity: 0.4 }),   // (a shade under the walls' marble: a whole plaza of it in the sun)
   // a Giant's cave: the stone dripped down from its roof (dark: it hangs in the dark), his supper, his hides and straw,
   // the roots over its mouth
@@ -124,8 +126,9 @@ export const SMAT = {
   root: new THREE.MeshStandardMaterial({ color: 0x3b2e22, roughness: 0.95 }),
   glowCap: new THREE.MeshStandardMaterial({ color: 0xbfe6d6, emissive: 0x4cc8a8, emissiveIntensity: 0.8, roughness: 0.6 }),
 };
-for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
-for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
+for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], crag: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
+for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
+stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
 for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flame: 'flame', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
@@ -142,6 +145,12 @@ const BAY = 2.5, STOREY = 3, PITCH = 0.75;
 // how far off each kind of site is drawn: the landmarks you find your way by far out under the mist, the minor sites
 // (the farmhouse, the olive markers, the caves) only a little way beyond it. On Ultra (render/quality.js) the mist lies
 // twice as far out, and so does where the minor sites go; the landmarks a little further than they already were.
+// the title's crag on the summit (summitLedge): how far its top stands over the dome behind it and how far out its middle
+// is from the top's edge (metres), its size and turn; and its shoulder's: how far to the side, its size and turn
+// the ruin on the top (summitTop): how far its middle is from the top's middle, its platform's width and depth, and how
+// far behind it the ridge of rock stands, and how far in front of it the character creator puts the hero (metres)
+const RUIN = { r: 10, w: 9, d: 5, back: 8.5, view: 4.5 };
+const LEDGE = { rise: 1.2, out: 1.6, size: 0.55, turn: 0, side: 3.2, size2: 0.5, turn2: 1.9 };
 const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 1400, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
   .map(([k, r]) => [k, ULTRA ? Math.round(r * (r < 700 ? 1.8 : 1.25)) : r]));
 // The pack's temple is converted at half the demo scene's size (tools/assets/manifest.json plTemple) and stood here TK
@@ -1315,8 +1324,11 @@ export class Structures {
     for (const [x, z, a] of [[3.3, -2.2, 0.4], [4.1, -1.1, 1.3]]) P.push([new THREE.CylinderGeometry(0.34, 0.34, 0.75, 16).rotateZ(Math.PI / 2).rotateY(a).translate(x, 0.3, z), SMAT.marble]);
     cairn(-2.6, 5.2, 9, 0.42);
     // (Patch 24) crags round the rim of the flat top, half sunk, the biggest on the side away from the path
+    // (none where the title's ledge stands, summitLedge, or the ruin and its ridge, summitTop; with the alpine pack, its
+    // shelves of rock stand in the carved crags' places: shelf. Their dice thrown all the same, so the others keep theirs)
+    const spot = this.ledgeSpot(s), plan = this.topPlan(ctx, spot), near = (x, z) => (spot && Math.hypot(x - spot.lx, z - spot.lz) < 7) || (plan && (Math.hypot(x - plan.cx, z - plan.cz) < 8 || Math.hypot(x - plan.rx, z - plan.rz) < 8));
     for (let k = 0; k < 9; k++) { const a = Math.PI / 2 + 0.75 + (k / 8) * (Math.PI * 2 - 1.5) + (lr() - 0.5) * 0.3, r = 13 + lr() * 5, x = Math.cos(a) * r, z = Math.sin(a) * r, sz = 1 + lr() * 1.2 + 0.6 * Math.max(0, -Math.sin(a));
-      rock(x, this.groundY(ctx, x, z) + sz * 0.25, z, sz, 1.2 + lr() * 0.5, 0.75 + lr() * 0.5, 1, lr() * 6); this.solid(ctx, x, z, sz * 1.1); }
+      const kx = 1.2 + lr() * 0.5, ky = 0.75 + lr() * 0.5, kr = lr() * 6; if (near(x, z)) continue; if (this.shelf(ctx, x, z, sz, kr, k)) continue; rock(x, this.groundY(ctx, x, z) + sz * 0.25, z, sz, kx, ky, 1, kr); this.solid(ctx, x, z, sz * 1.1); }
     // (Patch 24) where the path comes up into the ring, a gateway: two columns, one still whole and one broken off, and
     // the worn flagstones of an old floor round the altar, some sunk, some gone
     column(P, -1.9, this.groundY(ctx, -1.9, 7.4) - 0.1, 7.4, 4.2, 0.34); column(P, 1.9, this.groundY(ctx, 1.9, 7.4) - 0.1, 7.4, 4.2, 0.34, SMAT.marble, 0.45); this.solid(ctx, -1.9, 7.4, 0.45); this.solid(ctx, 1.9, 7.4, 0.45);
@@ -1339,7 +1351,161 @@ export class Structures {
       const [x, z] = loc(R[i].x + nx * dn * 3.3, R[i].z + nz * dn * 3.3), y = this.groundY(ctx, x, z); rock(x, y + 0.35, z, 0.32, 0.9, 2.4, 0.7, lr() * 3); this.solid(ctx, x, z, 0.3);
     }
     if (R.length) { const [x, z] = loc(R[0].x, R[0].z), y = this.groundY(ctx, x - 2.4, z); cairn(x + 2.4, z, 11, 0.5); P.push([uvBox(0.6, 1.5, 0.2).rotateZ(0.06).rotateY(rot + PEAK.a).translate(x - 2.4, y + 0.6, z), SMAT.marble]); this.solid(ctx, x - 2.4, z, 0.4); }
+    this.summitLedge(ctx, spot); this.summitTop(ctx, plan);
     this.finish(ctx, { r: 7 });
+  }
+  // ---- (1 Dec) the ledge where the hero sits on the title screen (ui/summit.js), legs over the drop, facing the sun as it
+  // sets at the title's hour (sky.js TITLE_HOUR) out over the sea: a spur of the mountain's rock standing out of the top's
+  // edge over the great north face, its top a little over the dome behind it, the mountain falling away under it. Found from
+  // the land: round the bearing of the setting sun, where the top's edge is (the ground a metre and a half under the top),
+  // the one whose fall below is steepest, nearest that bearing and clear of the path. { b, r, lx, lz }: the
+  // bearing and how far out (world), and where in the site (local)
+  ledgeSpot(s) {
+    if (this._spot !== undefined) return this._spot;
+    const at = (b, r) => heightAt(s.x + Math.cos(b) * r, s.z + Math.sin(b) * r), sun = sunAt(TITLE_HOUR), b0 = Math.atan2(sun.z, sun.x), rot = Math.PI / 2 - PEAK.a;
+    let best = null;
+    for (let k = -10; k <= 10; k++) {
+      const b = b0 + k * 0.05; let r = 11; while (r < 26 && at(b, r) > s.y - 1.5) r += 0.25; if (r >= 26) continue;
+      const clear = [-2, 0, 2, 4].every((o) => [-3, 0, 3].every((q) => routeAt(s.x + Math.cos(b) * (r + o) - Math.sin(b) * q, s.z + Math.sin(b) * (r + o) + Math.cos(b) * q).k === 0));
+      const score = Math.min(at(b, r) - at(b, r + 10), 30) - Math.abs(k) * 0.6; if (clear && (!best || score > best.score)) best = { b, r, score };
+    }
+    if (best) { const x = Math.cos(best.b) * best.r, z = Math.sin(best.b) * best.r; best.lx = x * Math.cos(rot) - z * Math.sin(rot); best.lz = x * Math.sin(rot) + z * Math.cos(rot); }
+    return (this._spot = best);
+  }
+  // The crag itself, the hero standing at its edge on the title screen: this.ledge keeps where, in the world, { x, y, z, yaw }
+  // (yaw: the way he faces, out over the drop). Of the alpine pack's cliffs in the island's stone at the hero's own grain
+  // (SMAT.crag): a prow of rock wide on top and tapering away under it, stood out over the edge LEDGE.rise over the dome
+  // behind, and a second cliff for its shoulder, going back down into the mountain; without the pack, two beds of carved
+  // rock. Its top is found by looking straight down onto it, a little square at a time, and each square is a floor at
+  // that height (so feet stand on the rock as it is drawn: hero.js FootIK asks player.groundHere); he stands near its edge
+  // where the rock under his feet is most even. Its own dice, so nothing laid out before it moves.
+  summitLedge(ctx, spot) {
+    if (!spot) return;
+    const P = ctx.P, lr = dice(78), th = spot.b - PEAK.a, ux = -Math.sin(th), uz = Math.cos(th), L = (a, q) => [ux * a + uz * q, uz * a - ux * q], gy = (a, q) => this.groundY(ctx, ...L(a, q));
+    const E = spot.r, back = Math.max(gy(E - 1.6, 0), gy(E - 1.6, -1), gy(E - 1.6, 1)), face = Math.atan2(ux, uz), yaw = face + ctx.rot;   // (yaw: the site's turn added back)
+    const AL = (k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k, put = (k, a, q, y, rot, sc) => { const [x, z] = L(a, q); return piece(AL(k), x, y, z, rot, sc).map(([g]) => [g, SMAT.crag]); };
+    const rock = [];
+    if (hasPiece(AL('04')) && hasPiece(AL('06'))) {
+      const C = LEDGE; rock.push(...put('04', E + C.out, 0, back + C.rise - 13.4 * C.size, face + C.turn, C.size), ...put('06', E - 0.8, C.side, back - 9.5, face + C.turn2, C.size2));
+    } else {
+      // (the carved beds: a squashed, squared-off ball each, cut flat at its top, its bumps depending only on where a corner is)
+      const slab = (a, q, y, w, h, d, cut) => {
+        const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(), [x, z] = L(a, q), k = lr() * 9;
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const sq = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.55), f = 0.9 + 0.12 * Math.sin(v.x * 4.1 + k) * Math.cos(v.z * 3.7 - k) + 0.05 * Math.sin(v.y * 9 + v.x * 7 + k);
+          p.setXYZ(i, sq(v.x) * f * w / 2, Math.min(sq(v.y) * f * h / 2, cut), sq(v.z) * f * d / 2); }
+        g.computeVertexNormals(); g.rotateY(face).translate(x, y, z); rock.push([g, SMAT.crag]);
+      };
+      slab(E - 0.35, 0, back + 0.42 - 0.8, 2.6, 1.7, 4.1, 0.8); slab(E - 0.6, 0.2, back + 0.42 - 2.6, 3.4, 2.6, 3.2, 1.0);
+    }
+    P.push(...rock);
+    const ray = new THREE.Raycaster(), meshes = rock.map(([g]) => new THREE.Mesh(g, SMAT.crag)), down = new THREE.Vector3(0, -1, 0);
+    const topAt = (a, q) => { const [x, z] = L(a, q); ray.set(new THREE.Vector3(x, back + 12, z), down); const y = ray.intersectObjects(meshes, false)[0]?.point.y; return y !== undefined && y > gy(a, q) + 0.05 ? y : undefined; };
+    let a = E - 1, y0 = topAt(a, 0) ?? back + 0.42; for (let o = a; o < E + 6; o += 0.1) { const y = topAt(o, 0); if (y === undefined || Math.abs(y - y0) > 0.25) break; a = o; y0 = y; }
+    for (let o = E - 3; o <= a + 0.05; o += 0.4) for (let q = -2.4; q <= 2.41; q += 0.4) { const y = topAt(o, q); if (y === undefined) continue; const [x, z] = L(o, q); this.top(ctx, x - 0.22, x + 0.22, z - 0.22, z + 0.22, y); }
+    // (where he stands: of the last two metres or so short of the edge, where the rock under his two feet is most even, so
+    // he stands straight rather than with a knee bent up onto a knob; nearer the edge where it's as even)
+    let st = a - 0.9, flat = Infinity;
+    for (let o = a - 2.4; o <= a - 0.6; o += 0.1) { const ys = [[-0.3, -0.18], [-0.3, 0.18], [0, -0.18], [0, 0.18], [0.3, -0.18], [0.3, 0.18]].map(([da, dq]) => topAt(o + da, dq)); if (ys.includes(undefined)) continue; const d = Math.max(...ys) - Math.min(...ys) - (o - a) * 0.01; if (d < flat) { flat = d; st = o; } }
+    const [sx, sz] = L(st, 0), at = this.w(ctx, sx, sz, topAt(st, 0) ?? y0); this.ledge = { x: at.x, y: at.y, z: at.z, yaw };
+    // blocks fallen at its root, on the dome behind it
+    for (let i = 0; i < 4; i++) { const a2 = E - 3.2 + lr() * 1.4, q = (lr() - 0.5) * 5, T = []; boulder(T, 0, 0, 0, 0.2 + lr() * 0.25, SMAT.crag, 1.2, 0.7, 1); const [x, z] = L(a2, q); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a2, q) + 0.05, z), SMAT.crag]); }
+  }
+  // ---- (1 Dec) the top of Olympos made solid (the player: "a little bit more solid, so the background when you're making
+  // a character is a little better looking"): shelves of the mountain's rock breaking the smooth dome round its rim, scree
+  // and boulders at their feet and a little hardy turf and moss in their lee, and on the far side a ruin, the gods' seat:
+  // a stepped marble platform, its columns standing, broken and fallen across a cracked floor, a ridge of rock rising
+  // behind it. The ruin stands where the character creator looks (ui/summit.js stand: the hero turned to the setting sun,
+  // the camera before him, the ruin and the ridge behind him): to one side of the title's crag, clear of the path.
+  // topPlan: where, in the site's frame ({ cx, cz } the platform's middle, { sx, sz } towards the sun, { ax, az } across,
+  // { rx, rz } the ridge's middle), or null
+  topPlan(ctx, spot) {
+    if (!spot) return null;
+    const onPath = (x, z, m) => [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].some(([dx, dz]) => { const p = this.w(ctx, x + dx, z + dz); return routeAt(p.x, p.z).k > 0; });
+    const fs = Math.atan2(spot.lx, spot.lz), sx = Math.sin(fs), sz = Math.cos(fs), ax = sz, az = -sx, R = RUIN;
+    for (const base of [fs - Math.PI / 2, fs + Math.PI / 2, fs + Math.PI]) for (const k of [0, 1, -1, 2, -2, 3, -3]) {
+      const f = base + k * 0.12, cx = Math.sin(f) * R.r, cz = Math.cos(f) * R.r, rx = cx - sx * R.back, rz = cz - sz * R.back;
+      const pts = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([i, j]) => [cx + ax * i * R.w / 2 + sx * j * R.d / 2, cz + az * i * R.w / 2 + sz * j * R.d / 2]).concat([[rx, rz], [rx + ax * 6, rz + az * 6], [rx - ax * 6, rz - az * 6]]);
+      if (pts.some(([x, z]) => onPath(x, z, 3)) || Math.hypot(cx - spot.lx, cz - spot.lz) < 11) continue;
+      return { cx, cz, sx, sz, ax, az, rx, rz };
+    }
+    return null;
+  }
+  // a shelf of rock from the alpine pack in a carved crag's place (k: which), sunk to near half its height in the lowest
+  // ground under it, in the island's stone at the hero's grain; false without the pack (the carved crag stays)
+  shelf(ctx, x, z, size, rot, k) {
+    const M = ['05', '02', '07', '01'][k % 4], key = 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + M; if (!hasPiece(key)) return false;
+    const sc = 0.18 + size * 0.07, list = piece(key, 0, 0, 0, rot, sc); let h = 0, w = 0; for (const [g] of list) { g.computeBoundingBox(); h = Math.max(h, g.boundingBox.max.y); w = Math.max(w, g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.z - g.boundingBox.min.z); }
+    // (none where it would come within a couple of metres of the path up: it is broader than the crag it stands for)
+    for (let i = 0; i < 8; i++) { const p = this.w(ctx, x + Math.cos(i * 0.785) * (w * 0.5 + 2), z + Math.sin(i * 0.785) * (w * 0.5 + 2)); if (routeAt(p.x, p.z).k > 0) return true; }
+    let y = Infinity; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.min(y, this.groundY(ctx, x + ox * w * 0.35, z + oz * w * 0.35));
+    ctx.P.push(...list.map(([g]) => [g.translate(x, y - h * 0.45, z), SMAT.crag])); this.solid(ctx, x, z, w * 0.38, 99, y);
+    return true;
+  }
+  summitTop(ctx, plan) {
+    if (!plan) return;
+    const P = ctx.P, lr = dice(79), { cx, cz, sx, sz, ax, az } = plan, R = RUIN, yawR = Math.atan2(sx, sz), at = (a, q) => [cx + sx * a + ax * q, cz + sz * a + az * q], gy = (a, q) => this.groundY(ctx, ...at(a, q));
+    // the platform: a foundation sunk into the dome and three steps, its top a floor
+    let lo = Infinity, hi = -Infinity; for (let a = -R.d / 2 - 0.8; a <= R.d / 2 + 0.8; a += 0.8) for (let q = -R.w / 2 - 0.8; q <= R.w / 2 + 0.8; q += 0.8) { const y = gy(a, q); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    const base = Math.max(lo, hi - 0.35), step = 0.24, [px, pz] = at(0, 0);
+    P.push([uvBox(R.w + 1.6, base - lo + 0.9, R.d + 1.6, 1 / 2).rotateY(yawR).translate(px, (base + lo) / 2 - 0.45 + step / 2, pz), SMAT.stone]);
+    for (let i = 0; i < 3; i++) { const g = 1.6 - i * 0.8; P.push([uvBox(R.w + g, step, R.d + g, 1 / 2).rotateY(yawR).translate(px, base + step * (i + 0.5), pz), SMAT.marble]); }
+    const fl = base + step * 3;
+    for (let a = -R.d / 2 - 0.7; a <= R.d / 2 + 0.71; a += 0.45) for (let q = -R.w / 2 - 0.7; q <= R.w / 2 + 0.71; q += 0.45) {
+      const out = Math.max(Math.abs(a) - R.d / 2, Math.abs(q) - R.w / 2), y = out > 0.4 ? base + step : out > 0 ? base + step * 2 : fl, [x, z] = at(a, q); this.top(ctx, x - 0.25, x + 0.25, z - 0.25, z + 0.25, y);
+    }
+    // the floor: worn slabs, some lifted at an edge, some sunk, a few gone, cracked across
+    for (let a = -R.d / 2 + 0.55; a < R.d / 2; a += 1.1) for (let q = -R.w / 2 + 0.55; q < R.w / 2; q += 1.1) {
+      if (lr() < 0.12) continue; const [x, z] = at(a, q), half = lr() < 0.25;
+      P.push([uvBox(half ? 0.5 : 1.04, 0.08, 1.04, 1 / 2).rotateY(yawR + (lr() - 0.5) * 0.08).rotateX((lr() - 0.5) * 0.05).translate(x + (half ? ax * 0.27 : 0), fl + 0.02 - lr() * 0.05, z + (half ? az * 0.27 : 0)), SMAT.paving]);
+    }
+    // the colonnade along its back: whole, whole under a lintel, broken off high, broken low, and one gone but its base;
+    // drums of the fallen lying across the floor and down the steps
+    const cols = [[4.4, 0], [4.4, 0], [2.3, 1], [0.9, 2], [0, 3], [3.1, 1]], n = cols.length;
+    cols.forEach(([h, kind], i) => {
+      const q = -R.w / 2 + 0.9 + (i / (n - 1)) * (R.w - 1.8), [x, z] = at(-R.d / 2 + 0.75, q);
+      P.push([uvBox(0.92, 0.2, 0.92, 1 / 2).rotateY(yawR).translate(x, fl + 0.1, z), SMAT.marble]);
+      if (!h) return; this.solid(ctx, x, z, 0.42, h + 0.2, fl);
+      if (!kind) { column(P, x, fl + 0.2, z, h, 0.34); return; }
+      const g = new THREE.CylinderGeometry(0.29, 0.34, h, 16, 1), pp = g.attributes.position; for (let v = 0; v < pp.count; v++) if (pp.getY(v) > h / 2 - 0.01) pp.setY(v, pp.getY(v) - (0.5 + 0.5 * Math.sin(Math.atan2(pp.getZ(v), pp.getX(v)) * 2 + i)) * 0.35);   // (snapped off unevenly)
+      g.computeVertexNormals(); P.push([g.translate(x, fl + 0.2 + h / 2, z), SMAT.marble]);
+    });
+    { const [x0, z0] = at(-R.d / 2 + 0.75, -R.w / 2 + 0.9), [x1, z1] = at(-R.d / 2 + 0.75, -R.w / 2 + 0.9 + (R.w - 1.8) / (n - 1)); P.push([uvBox(0.7, 0.55, Math.hypot(x1 - x0, z1 - z0) + 0.9, 1 / 2).rotateY(Math.atan2(x1 - x0, z1 - z0)).translate((x0 + x1) / 2, fl + 0.2 + 4.4 + 0.4, (z0 + z1) / 2), SMAT.marble]); }
+    for (const [a, q, r, y, turn] of [[0.3, 0.6, 0.31, fl, 0.9], [-0.6, 2.0, 0.3, fl, 1.4], [1.0, -1.8, 0.3, fl, 0.3], [R.d / 2 + 1.3, R.w / 2 + 1.2, 0.3, null, 2.1]]) {
+      const [x, z] = at(a, q), yy = (y ?? gy(a, q)) + r * 0.85; P.push([new THREE.CylinderGeometry(r, r, 0.9 + lr() * 0.4, 16).rotateZ(Math.PI / 2).rotateY(yawR + turn).translate(x, yy, z), SMAT.marble]);
+    }
+    // the ridge behind it: the mountain's rock rising over the ruin, a long cliff sunk into the dome, with a lower one
+    // in front of it at one end; scree, boulders and turf at their feet
+    const ridge = (M, a, q, sc, rot) => { const key = 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + M; if (!hasPiece(key)) return; const [x, z] = at(a, q), list = piece(key, 0, 0, 0, yawR + rot, sc); let h = 0; for (const [g] of list) { g.computeBoundingBox(); h = Math.max(h, g.boundingBox.max.y); }
+      let y = Infinity; for (const o of [-4, 0, 4]) y = Math.min(y, gy(a, q + o)); P.push(...list.map(([g]) => [g.translate(x, y - h * 0.3, z), SMAT.crag])); for (const o of [-4, 0, 4]) { const [xx, zz] = at(a, q + o); this.solid(ctx, xx, zz, 2.2, 99, y); } };
+    ridge('07', -R.back, 0, 0.5, Math.PI / 2); ridge('05', -R.back + 2.5, R.w / 2 + 3, 0.36, 1.1);
+    const scree = [], turf = [], moss = [];
+    for (let i = 0; i < 26; i++) { const a = -R.back + 3 + lr() * 2.5, q = (lr() - 0.5) * 16, [x, z] = at(a, q), T = []; boulder(T, 0, 0, 0, 0.12 + lr() * 0.28, SMAT.crag, 1.2, 0.6, 1); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a, q) - 0.04, z), SMAT.crag]); if (i % 3 === 0) scree.push([x, gy(a, q) - 0.05, z, 0.8 + lr() * 0.5, lr() * 6]); }
+    for (let i = 0; i < 18; i++) { const a = -R.back + 2.2 + lr() * 4, q = (lr() - 0.5) * 18, [x, z] = at(a, q), y = gy(a, q) - 0.03; (i % 2 ? turf : moss).push([x, y, z, 0.7 + lr() * 0.5, lr() * 6]); }
+    for (const [a, q] of [[R.d / 2 + 1.1, -R.w / 2 - 0.9], [R.d / 2 + 0.9, R.w / 2 + 1.3], [-R.d / 2 - 1.3, R.w / 2 + 0.8]]) { const [x, z] = at(a, q); turf.push([x, gy(a, q) - 0.03, z, 0.6 + lr() * 0.4, lr() * 6]); moss.push([x + 0.6, gy(a, q) - 0.03, z - 0.4, 0.8, lr() * 6]); }
+    this.scatter(ctx, 'pebbles', 0, scree); this.scatter(ctx, 'tallgrass', 0, turf); this.scatter(ctx, 'moss', 0, moss);
+    { const list = []; for (const [a, q, sc] of [[-R.back + 3.2, -6.5, 0.55], [-R.back + 3.6, 5.8, 0.45], [R.d / 2 + 2.2, -R.w / 2 - 2.4, 0.4]]) { const [x, z] = at(a, q); list.push([Math.floor(lr() * 3), x, z, sc, lr() * 6]); } this.boulders(ctx, list); }
+    // the bedrock breaking through the dome all round: the mountain's rock sunk all but its top, low, broad and cracked,
+    // a few pebbles and a little moss about it (clear of the path, the altar's ring, the crag and the ruin)
+    const onPath = (x, z) => { const p = this.w(ctx, x, z); return routeAt(p.x, p.z).k > 0; }, bed = [], pebbles = [];
+    for (let i = 0; i < 34; i++) {
+      const f = lr() * Math.PI * 2, r = 8.5 + lr() * 9, x = Math.sin(f) * r, z = Math.cos(f) * r, sc = 0.18 + lr() * 0.12, M = lr() < 0.5 ? '02' : '01', key = 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + M;
+      if (!hasPiece(key) || [[0, 0], [3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]].some(([dx, dz]) => onPath(x + dx, z + dz)) || Math.hypot(x - cx, z - cz) < 7.5 || Math.hypot(x - plan.rx, z - plan.rz) < 6 || (this._spot && Math.hypot(x - this._spot.lx, z - this._spot.lz) < 6) || bed.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 3.5)) continue;
+      const list = piece(key, 0, 0, 0, lr() * 6.28, [sc * 1.3, sc * 0.9, sc * 1.3]); let h = 0; for (const [g] of list) { g.computeBoundingBox(); h = Math.max(h, g.boundingBox.max.y); }
+      const y = Math.min(this.groundY(ctx, x, z), this.groundY(ctx, x + 1.2, z), this.groundY(ctx, x - 1.2, z), this.groundY(ctx, x, z + 1.2), this.groundY(ctx, x, z - 1.2));
+      P.push(...list.map(([g]) => [g.translate(x, y - h * 0.62, z), SMAT.crag])); bed.push([x, z]); this.solid(ctx, x, z, 1.2, h * 0.38 + 0.1, y - 0.1);
+      for (let j = 0; j < 3; j++) { const a2 = lr() * 6.28, d2 = 1.4 + lr() * 1.6, px2 = x + Math.cos(a2) * d2, pz2 = z + Math.sin(a2) * d2; pebbles.push([px2, this.groundY(ctx, px2, pz2) - 0.03, pz2, 0.7 + lr() * 0.6, lr() * 6]); }
+    }
+    this.scatter(ctx, 'pebbles', 1, pebbles);
+    // the way up to its steps: worn slabs laid in the dome, sunk to their tops, some cracked and some gone, moss between
+    const way = [];
+    for (let a = R.d / 2 + 1.25; a < R.d / 2 + R.view + 2.2; a += 0.95) for (let q = -1.4; q <= 1.41; q += 0.95) {
+      if (lr() < 0.2) continue; const [x, z] = at(a + (lr() - 0.5) * 0.1, q + (lr() - 0.5) * 0.1);
+      P.push([uvBox(0.88, 0.14, 0.88, 1 / 2).rotateY(yawR + (lr() - 0.5) * 0.14).translate(x, this.groundY(ctx, x, z) - 0.03 - lr() * 0.03, z), SMAT.paving]);
+      if (lr() < 0.3) way.push([x + ax * 0.5, this.groundY(ctx, x, z) - 0.02, z + az * 0.5, 0.28, lr() * 6]);
+    }
+    this.scatter(ctx, 'moss', 1, way);
+    // (where the character creator puts the hero: before the ruin's steps, on the sun's side of it, in the world)
+    const v = this.w(ctx, ...at(R.d / 2 + R.view, 0)); this.ruinView = { x: v.x, z: v.z };
   }
   // ---- (Patch 24) the places to stop on the way up Olympos (sites.js SITES.mtn), each a little site of its own; +z looks
   // out from the mountain (the spring's, from its bank onto the path)

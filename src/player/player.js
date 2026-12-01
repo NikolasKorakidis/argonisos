@@ -16,7 +16,7 @@ import { clamp, lerp, smooth } from '../util/math.js';
 import { GAIT } from '../audio/sound.js';
 
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const _lv = new THREE.Vector3(), _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
+const _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
 const SWIM_DEPTH = 1.35, RADIUS = 0.38;
 // The water's surface over (x, z): the river's or the lake's where they are (river.js), else the sea's (0). You swim where
 // it stands more than SWIM_DEPTH over the ground, and wade where it stands over your ankles: slower the deeper (WADE: the
@@ -33,9 +33,11 @@ const LEAP = 1.1;
 const DODGE = { cost: 12, safe: [0.05, 0.55], cool: 0.25, drop: 0.6, rise: 0.05 };
 // The quickest the hero turns to face the aim or the guard (radians a second): half round in about a quarter of a second
 const TURN_MAX = 12;
-// The free camera while seated (seat.look: sitting on the ground, game/acts.js): how far from the hero it may go (m), how fast WASD and Q / E move that point (m/s, Shift three times as fast), how close to the
-// ground it may come (m), the pitch it may reach either way (radians) and the wheel's range (m)
-const LOOK = { r: 30, speed: 3, low: 0.15, pitch: 1.5, near: 0.8, far: 14 };
+// Seated (sitting on the ground: game/acts.js, seat.eye), the camera stays the follow camera, Valheim's way: the mouse
+// orbits it and the wheel sets its distance as standing, but it looks at the hero square on rather than over his shoulder,
+// its pivot let down to his head as he sits (seat.eye, metres over the ground), eased there and back at SEAT_CAM a second.
+// (Patch 20's free camera for pictures wandered metres off and kept WASD from standing you up: the reviewer, 30 Nov)
+const SEAT_CAM = 4;
 // The boss camera (Patch 21): in a fight with the Chimera (bossCam, from trial.js; the Minotaur's keeps the follow camera
 // since Patch 25, TYPES bossCam) the follow camera eases back a little and up so the beast fits in the view: at least
 // dist metres back, the point it looks at lift metres higher, the view a few degrees wider (fov); and while a boss arrives
@@ -46,11 +48,10 @@ const LOOK = { r: 30, speed: 3, low: 0.15, pitch: 1.5, near: 0.8, far: 14 };
 const BOSS_CAM = { dist: 7, lift: 0.8, fov: 5, lean: 0.2, in: 0.9, out: 0.5 };
 // After a loose the aim camera stays in a moment (s), so loosing arrow after arrow doesn't pump it in and out
 const AIM_HOLD = 0.4;
-// The camera held off what's solid (Patch 25, like Valheim: occlusion.js castCamera): the sphere swept (r, m; the seated free
-// camera's smaller, low, so it may come down close over the grass and the floors), how far over the ground the line to it
-// keeps (m), how quickly it eases back out once the way clears (1/s; in, it comes at once), and how close to the hero's
+// The camera held off what's solid (Patch 25, like Valheim: occlusion.js castCamera): the sphere swept (r, m), how far
+// over the ground the line to it keeps (m), how quickly it eases back out once the way clears (1/s; in, it comes at once), and how close to the hero's
 // middle it may come before he is hidden from it, and how far it must go again before he's back (m)
-const CAM = { r: 0.25, low: 0.06, over: 0.35, out: 3.5, hide: [0.55, 0.7] }, HIDE_LAYER = 6;
+const CAM = { r: 0.25, over: 0.35, out: 3.5, hide: [0.55, 0.7] }, HIDE_LAYER = 6;
 // Stunned (a boss's roar, a guard broken): no moving, jumping or striking; the hero reels (the big stagger played slow and
 // whole) and sways dazed on his feet, and the view swims: blurred, greyed and wavering (DAZE: its blur in px, how much
 // colour goes and how far it wavers, in degrees), easing in at once and out over its last moments
@@ -62,7 +63,7 @@ export class Player {
     this.hero = new Hero(scene, SETTINGS.look || (SETTINGS.hero && { body: SETTINGS.hero })); this.root = this.hero.root;
     this.pos = this.root.position; this.vel = new THREE.Vector3(); this.hv = new THREE.Vector3();
     this.yaw = 0; this.camYaw = 0; this.camPitch = -0.25; this.camDist = 5.5; this.camT = new THREE.Vector3(); this.camInit = false;
-    this.lookK = 0; this.lookOff = new THREE.Vector3(); this.lookV = new THREE.Vector3(); this.home = null;   // (the free camera: updateCamera)
+    this.seatK = 0; this.seatEye = 0;   // (seated, the camera's pivot let down to the head: updateCamera)
     this.bossCam = false; this.bossK = 0; this.focus = null; this.bossAt = null;   // (the boss camera: BOSS_CAM)
     this.onGround = true; this.swimming = false; this.sprinting = false; this.sneaking = false; this.jumped = false; this.jumpBuf = 0;
     this.speed = 0; this.winded = false; this.swing = 0; this.swingKind = 'punch'; this.swingHit = false; this.equip = null; this.bow = null;
@@ -77,10 +78,11 @@ export class Player {
     // 'jump': stand up, stop praying...)
     this.seat = null;
     this.stats.onDeath = () => this.die();
-    // a footstep each time a foot comes down in the stride the legs are playing (hero.update), on the ground
-    this.hero.onFootfall = () => { if (this.onGround && !this.swimming) { GAIT.k = this.sneaking ? 0.5 : this.sprinting ? 1.3 : 1; this.onStep?.('step'); } };   // (louder sprinting, softer sneaking: sound.js)
+    // a footstep each time a foot comes down in the stride the legs are playing (hero.update), on the ground; side: which
+    // foot ('Left' | 'Right', for the dust it kicks up: game.js)
+    this.hero.onFootfall = (side) => { if (this.onGround && !this.swimming) { GAIT.k = this.sneaking ? 0.5 : this.sprinting ? 1.3 : 1; this.onStep?.('step', side); } };   // (louder sprinting, softer sneaking: sound.js)
   }
-  spawn(x, z) { this.seat = null; this.pos.set(x, Math.max(groundAt(x, z), waterAt(x, z) - SWIM_DEPTH), z); this.vel.set(0, 0, 0); this.hv.set(0, 0, 0); this.camInit = false; this.lookK = 0; this.lookOff.set(0, 0, 0); this.home = null; }
+  spawn(x, z) { this.seat = null; this.pos.set(x, Math.max(groundAt(x, z), waterAt(x, z) - SWIM_DEPTH), z); this.vel.set(0, 0, 0); this.hv.set(0, 0, 0); this.camInit = false; this.seatK = 0; }
   get camForward() { return new THREE.Vector3(-Math.sin(this.camYaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), -Math.cos(this.camYaw) * Math.cos(this.camPitch)); }
   // Start a strike (LMB). kind: hero.js strikeKind ('punch', 'tool' or a weapon's skill). Costs stamina; the hit lands
   // partway through the swing (onStrike), where the move's weapon meets what's in front; blows that follow each other
@@ -114,11 +116,9 @@ export class Player {
   update(dt) {
     const S = this.stats; this.daze(dt);
     // ---- camera input
-    // (seated, lookK: the free camera reaches lower, higher and further, and the wheel's steps grow with the distance)
     if (input.locked && !input.uiOpen) {
-      const L = this.lookK;
-      this.camYaw -= input.dx * 0.0022 * input.sens; this.camPitch = clamp(this.camPitch - input.dy * 0.0022 * input.sens, lerp(-1.25, -LOOK.pitch, L), lerp(1.0, LOOK.pitch, L));
-      this.camDist = clamp(this.camDist + input.wheel * (0.6 + this.camDist * 0.12 * L), lerp(1.8, LOOK.near, L), lerp(11, LOOK.far, L));
+      this.camYaw -= input.dx * 0.0022 * input.sens; this.camPitch = clamp(this.camPitch - input.dy * 0.0022 * input.sens, -1.25, 1.0);
+      this.camDist = clamp(this.camDist + input.wheel * 0.6, 1.8, 11);
     }
     const ground = groundAt(this.pos.x, this.pos.z), wl = waterAt(this.pos.x, this.pos.z); this.waterLevel = wl;
     this.swimming = ground < wl - SWIM_DEPTH && this.pos.y <= wl - SWIM_DEPTH + 0.15;
@@ -288,7 +288,7 @@ export class Player {
   // that put him there. Trying to move or jump asks the seat to let go (seat.leave)
   updateSeat(dt) {
     const s = this.seat, H = this.hero, k = Math.min(1, dt * (s.ease ?? 6)), ctl = !this.frozen && !this.stats.has('stunned');
-    const moving = ctl && !s.look && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(down), jump = ctl && hit('Space');   // (with the free camera WASD moves it)
+    const moving = ctl && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(down), jump = ctl && hit('Space');
     s.x += H.step.x; s.z += H.step.z; H.step.set(0, 0, 0);   // (the travel an action asks for: getting up)
     this.pos.x += (s.x - this.pos.x) * k; this.pos.z += (s.z - this.pos.z) * k;
     const fl = this.groundHere(this.pos.x, this.pos.z, this.pos.y + 0.3); this.pos.y += (fl - this.pos.y) * Math.min(1, dt * 12);
@@ -300,58 +300,32 @@ export class Player {
     H.update(dt, { baseY: s.liftNow, speed: 0, onGround: true, moving: moving || jump, equip: this.equip, ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y + s.liftNow, floorY: s.lift ? this.pos.y + s.liftNow : undefined });
     if ((moving || jump) && this.seat === s) s.leave?.(moving ? 'move' : 'jump');
   }
-  // ---- orbit camera over the right shoulder; pulls in close while aiming; never dips into the ground
+  // ---- orbit camera over the right shoulder (seated, square on: SEAT_CAM); pulls in close while aiming; never dips into the ground
   updateCamera(dt) {
-    // Seated (seat.look), the camera is free, for pictures: the mouse takes it anywhere round, low over the grass or high
-    // above, the wheel from close to far, and WASD (Q / E down and up) moves the point it looks at, all within LOOK.r of
-    // the hero; it eases in and out (lookK). Standing up, it comes back round behind him, as high and as far as before
-    const look = !!this.seat?.look && !this.dead, e = (r) => Math.min(1, dt * r);
-    this.lookK = lerp(this.lookK, look ? 1 : 0, e(4)); const L = this.lookK < 0.001 ? 0 : this.lookK;
-    if (look) {
-      this.home ||= { pitch: this.camPitch, dist: this.camDist };
-      const on = !this.frozen, ix = on ? (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) : 0, iz = on ? (down('KeyW') ? 1 : 0) - (down('KeyS') ? 1 : 0) : 0, iy = on ? (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0) : 0;
-      const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), sp = LOOK.speed * (down('ShiftLeft') || down('ShiftRight') ? 3 : 1), l = Math.hypot(ix, iz) || 1;
-      const o0 = this.lookOff.length(); this.lookV.lerp(_lv.set(((fx * iz - fz * ix) / l) * sp, iy * sp, ((fz * iz + fx * ix) / l) * sp), e(6)); this.lookOff.addScaledVector(this.lookV, dt);
-      // (the point no further out than leaves the camera, behind it, within LOOK.r: moving stops at that edge (eased back
-      // only, it ran on past it by up to 1.5 m at Shift's pace), and the wheel taking the camera out draws it back in eased)
-      const room = Math.max(0, LOOK.r - this.camDist - 1), cap = Math.max(room, o0); let o = this.lookOff.length(); if (o > cap) this.lookOff.setLength((o = cap));
-      if (o > room) this.lookOff.setLength(Math.max(room, o - Math.max(o - room, 1) * e(6)));
-    } else {
-      this.lookV.set(0, 0, 0); this.lookOff.multiplyScalar(1 - e(4));
-      if (this.focus && !this.dead) { const f = this.focus; this.camYaw += angDiff(Math.atan2(this.pos.x - f.x, this.pos.z - f.z), this.camYaw) * e(2.2); this.camPitch = lerp(this.camPitch, -0.12, e(1.5)); }
-      if (this.home) { const k = e(4); this.camYaw += angDiff(this.yaw + Math.PI, this.camYaw) * k; this.camPitch = lerp(this.camPitch, this.home.pitch, k); this.camDist = lerp(this.camDist, this.home.dist, k); if (L < 0.02) this.home = null; }
-    }
-    const raw = this.pos.clone(); raw.y += (this.swimming ? 1.2 : this.sneaking ? (this.hero.crouches ? 1.35 : 1.45) : 1.65) - 0.8 * L;   // (seated, the body's middle)
+    const e = (r) => Math.min(1, dt * r), eye = !this.dead && this.seat?.eye; if (eye) this.seatEye = eye;
+    this.seatK = lerp(this.seatK, eye ? 1 : 0, e(SEAT_CAM)); const L = this.seatK < 0.001 ? 0 : this.seatK;
+    if (this.focus && !this.dead) { const f = this.focus; this.camYaw += angDiff(Math.atan2(this.pos.x - f.x, this.pos.z - f.z), this.camYaw) * e(2.2); this.camPitch = lerp(this.camPitch, -0.12, e(1.5)); }
+    const raw = this.pos.clone(); raw.y += lerp(this.swimming ? 1.2 : this.sneaking ? (this.hero.crouches ? 1.35 : 1.45) : 1.65, this.seatEye, L);
     // (a jump of the hero (spawn, teleport) takes the camera along at once, not sweeping over from where it was)
     const jump = !this.camInit || this.camT.distanceTo(raw) > 8; if (jump) { this.camT.copy(raw); this.camInit = true; }
     this.camT.x += (raw.x - this.camT.x) * Math.min(1, dt * 16); this.camT.z += (raw.z - this.camT.z) * Math.min(1, dt * 16); this.camT.y += (raw.y - this.camT.y) * Math.min(1, dt * 8);
     const bw = this.bow; this.aimK = lerp(this.aimK || 0, this.aiming || (bw?.st === 'lower' && bw.shot && bw.t < AIM_HOLD) ? 1 : 0, Math.min(1, dt * 8));
-    const want0 = this.bossCam && !L ? 1 : 0; this.bossK = lerp(this.bossK, want0, e(want0 > this.bossK ? BOSS_CAM.in : BOSS_CAM.out)); const bk = this.bossK * (1 - this.aimK);
+    const want0 = this.bossCam ? 1 : 0; this.bossK = lerp(this.bossK, want0, e(want0 > this.bossK ? BOSS_CAM.in : BOSS_CAM.out)); const bk = this.bossK * (1 - this.aimK);
     const k = this.aimK, dist = lerp(lerp(this.camDist, Math.max(this.camDist, BOSS_CAM.dist), bk), 2.3, k), pitch = this.camPitch;
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
     const target = this.camT.clone().addScaledVector(right, (0.45 + 0.35 * k) * (1 - L)); target.y -= 0.15 * k; target.y += BOSS_CAM.lift * bk;
     // (the shoulder looked over is out of the wall the hero's right side is against: cast to from his head, CAM)
-    if (!L) { const free = this.cast(this.camT, target); if (free !== null) target.sub(this.camT).setLength(free).add(this.camT); }
-    if (L) {
-      // the point looked at: moved off the hero, kept over the ground and out of walls (stopped where one stands between)
-      target.add(this.lookOff); target.y = Math.max(target.y, this.groundHere(target.x, target.z, target.y) + LOOK.low);
-      const b = target.distanceTo(this.camT) > 0.05 ? this.cast(this.camT, target, { ground: false, flora: false, r: CAM.low }) : null; if (b !== null) { target.sub(this.camT).setLength(b).add(this.camT); this.lookOff.copy(target).sub(this.camT); }
-    }
+    if (L < 0.999) { const free = this.cast(this.camT, target); if (free !== null) target.sub(this.camT).setLength(free).add(this.camT); }
     const fov = lerp(60 + BOSS_CAM.fov * bk, 50, k); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const off = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(this.camYaw) * Math.cos(pitch)).multiplyScalar(dist);
-    // where the camera would be with nothing in the way: over the ground where it stands (free, it may come down close over
-    // the grass) and over the river's water, never under it
-    const want = target.clone().add(off), wc = waterAt(want.x, want.z); want.y = Math.max(want.y, groundAt(want.x, want.z) + lerp(0.5, LOOK.low, L), wc > 0.05 ? wc + 0.3 : -0.6);
-    if (L) {
-      // (free: over floors too, and never further than LOOK.r from the hero)
-      const fromHero = want.clone().sub(raw); if (fromHero.length() > LOOK.r) want.copy(raw).add(fromHero.setLength(LOOK.r));
-      want.y = Math.max(want.y, this.groundHere(want.x, want.z, want.y) + LOOK.low);
-    }
+    // where the camera would be with nothing in the way: over the ground where it stands and over the river's water, never
+    // under it
+    const want = target.clone().add(off), wc = waterAt(want.x, want.z); want.y = Math.max(want.y, groundAt(want.x, want.z) + 0.5, wc > 0.05 ? wc + 0.3 : -0.6);
     // That point followed smoothly (camW), then the camera put on the line from the shoulder to it, in front of the first
     // solid thing between (CAM: a hill, a wall, a roof, a rock, a trunk; never leaves): in at once when something comes
     // between, out again eased as it clears, so brushing past a trunk is one quick step in and a glide back, no pumping
-    if (jump || !this.camW) (this.camW ||= new THREE.Vector3()).copy(want); else this.camW.lerp(want, Math.min(1, dt * lerp(14 + k * 10, 6, L)));
-    const dir = this.camW.clone().sub(target), full = dir.length(), free = this.cast(target, this.camW, { over: lerp(CAM.over, LOOK.low, L), r: lerp(CAM.r, CAM.low, L) }) ?? full;
+    if (jump || !this.camW) (this.camW ||= new THREE.Vector3()).copy(want); else this.camW.lerp(want, Math.min(1, dt * (14 + k * 10)));
+    const dir = this.camW.clone().sub(target), full = dir.length(), free = this.cast(target, this.camW, { over: CAM.over, r: CAM.r }) ?? full;
     this.camD = jump || this.camD === undefined ? free : Math.min(free, full, this.camD + Math.max(0, full - this.camD) * e(CAM.out));
     this.camFree = free; camera.position.copy(target).addScaledVector(dir.normalize(), this.camD);
     const wf = waterAt(camera.position.x, camera.position.z); if (wf > 0.05 && camera.position.y < wf + 0.2 && target.y > wf) camera.position.y = wf + 0.2;   // (pulled in over the water, still over it)

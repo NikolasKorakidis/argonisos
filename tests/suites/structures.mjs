@@ -91,6 +91,8 @@ export default {
       const [tx, tz] = ${JSON.stringify(tile)}; const y = ${fence ? 'at(tx, tz)' : 'Math.max(...[[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 0]].map(([u, v]) => at(tx + u, tz + v))) + 0.03'};
       for (const q of [...g.colliders.near(x, z, 18)]) if (q.ref) { g.veg.remove(q.ref.cx, q.ref.cz, q.ref.i); g.colliders.removeOne(q); }   // (fell the trees and break the rocks on the site first, as a player would)
       window._H = { x, z, y, R }; return true;`);
+    // (the four sites laid out round the old start in the middle of the meadows, where they were chosen: a new trial wakes by the river since 30 Nov)
+    await t.eval(`P.spawn(6, 4); await until(() => AG.terrain.pending === 0, 60000); await frames(30); return true;`);
     await site(30, 0, 0.35, [-1.5, -1.5]);
     await t.step('a two-storey house with a terrace, outside stairs, doors on both floors, a roof and gables', `${LIB} ${BUILDER} ${HOUSE} return verdict();`);
     await t.step('…you can walk up its stairs onto the terrace', `const H = window._H, R = H.R, c = Math.cos(R), s = Math.sin(R), W = (x, y, z) => new V(H.x + x * c + z * s, H.y + y, H.z - x * s + z * c);

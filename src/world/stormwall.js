@@ -123,7 +123,7 @@ function flash(cam, forced, near) {
 // switched off altogether when it has nothing to do (updateStormWall).
 const U = {
   tDepth: { value: null }, tLin: { value: null }, tField: { value: null }, tNoise: { value: null }, tStorm: { value: null },
-  projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, fullRes: { value: new THREE.Vector2(1, 1) }, halfRes: { value: new THREE.Vector2(1, 1) }, camNF: { value: new THREE.Vector2(0.15, 6000) },
+  projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, fullRes: { value: new THREE.Vector2(1, 1) }, halfRes: { value: new THREE.Vector2(1, 1) }, camNF: { value: new THREE.Vector2(0.15, 6000) }, dCap: ATMO.dCap,   // (the atmosphere's: atmosphere.js FAR_CAP)
   bounds: { value: new THREE.Vector4() }, field: { value: new THREE.Vector3(E, FS, FN) }, centre: { value: CENTRE }, uT: { value: 0 }, uTop: { value: TOP }, scale: { value: SCALE },
   sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, ambCol: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() },
   flashCol: { value: new THREE.Color(0.55, 0.62, 1.0) }, glowCol: { value: new THREE.Color(0.35, 0.55, 1.0) }, fogV: { value: 2400 }, fogMax: { value: 0.62 }, glow: { value: 0.3 }, lift: { value: 0.4 }, floorK: { value: 0.1 }, hiK: { value: 0 },

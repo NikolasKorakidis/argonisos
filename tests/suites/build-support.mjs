@@ -11,7 +11,9 @@ const FLAT = `const flat = (x0, z0) => { for (let r = 0; r < 400; r += 7) for (l
 export default {
   name: 'Building support',
   async run(t) {
-    await t.step('find flat open ground', `${FLAT} const f = flat(60, 40); if (!f) return 'no flat ground'; clearAround(f.x, f.z, 40); P.spawn(f.x - 6, f.z - 6); window._f = f; return true;`);
+    // (there, and the trees round it streamed in before they are cleared: since 30 Nov a new trial wakes some 500 m off, by the river)
+    await t.step('find flat open ground', `${FLAT} const f = flat(60, 40); if (!f) return 'no flat ground'; P.spawn(f.x - 6, f.z - 6); window._f = f;
+      await until(() => AG.terrain.pending === 0 && [...g.colliders.near(f.x, f.z, 90)].some((q) => q.ref?.cx !== undefined), 60000); clearAround(f.x, f.z, 40); return true;`);
     const AT = `${FLAT} const { x: X, z: Z } = window._f, Y = AG.heightAt(X, Z) + 0.02;`;
 
     // ---- saves

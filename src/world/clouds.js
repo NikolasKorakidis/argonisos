@@ -18,6 +18,7 @@
 // the wind, and a cloud wraps round only where it has shrunk into the haze.
 import * as THREE from 'three';
 import { scene, camera, sun } from '../render/core.js';
+import { SKY_HORIZON } from '../render/atmosphere.js';
 import { loadPack, bake } from '../assets.js';
 import { mergeGeometries, mergeVertices } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { skyDome, lightDir, LIGHT, fogThick } from './sky.js';
@@ -250,32 +251,42 @@ shapes['clouds/cumulus-long'].then((g) => scud.swap(g)).catch(() => {});   // (r
 const CELL = 30, CELLS = 250, DECK_R = CELL * CELLS * 0.5;
 const deckGeo = new THREE.PlaneGeometry(CELL * CELLS, CELL * CELLS, CELLS, CELLS).rotateX(Math.PI / 2);   // (facing down: seen from beneath)
 const DU = { ...CU, uOrigin: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uCam: { value: new THREE.Vector3() }, uBase: { value: 220 }, uAmp: { value: 60 },
-  uCover: { value: 1 }, uR: { value: DECK_R }, uLo: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uHaze: { value: new THREE.Vector2(400, 2500) } };
+  uCover: { value: 1 }, uR: { value: DECK_R }, uLo: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uHaze: { value: new THREE.Vector2(400, 2500) },
+  hzSunDir: DOME.sunDir, hzSunCol: DOME.sunCol, hzGlow: DOME.glowCol, hzDusk: DOME.dusk, hzCover: DOME.cover, hzNight: DOME.night };   // (the sky at the horizon, which it melts into seen from above: SKY_HORIZON)
 const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({
   uniforms: DU, transparent: true, side: THREE.DoubleSide, fog: false,   // (it writes depth: what lies above it, the mountain's clouds, the sun's shafts, is hidden)
-  vertexShader: `${NOISE_GLSL} ${STORM_GLSL} uniform vec2 uOrigin, uOff; uniform vec3 uCam; uniform float uBase, uAmp, uCover, uR; varying vec3 vP, vS; varying vec2 vQ; varying float vEdge, vLump;
-    // lumps hanging from it at four scales (the smallest finer than a square, so each facet is tilted its own way)
-    float lumpAt(vec2 q) { return vn(q * 0.0055) * 0.52 + vn(q * 0.016 + 3.1) * 0.28 + vn(q * 0.043 + 7.7) * 0.14 + vn(q * 0.11 + 1.7) * 0.06; }
+  vertexShader: `${NOISE_GLSL} ${STORM_GLSL} uniform vec2 uOrigin, uOff; uniform vec3 uCam; uniform float uBase, uAmp, uCover, uR; varying vec3 vP, vS; varying vec2 vQ; varying float vEdge, vLump, vUnder, vStorm;
+    // lumps hanging from it at four scales (the smallest finer than a square, so each facet is tilted its own way); k how
+    // much of the two finer ones there is: all of it seen from beneath, a little from above (the player, 1 Dec, of the
+    // cloud sea from the summit: "a little bit weird… more smooth on the top"), where they made sharp low-poly peaks
+    float lumpAt(vec2 q, float k) { return vn(q * 0.0055) * 0.52 + vn(q * 0.016 + 3.1) * 0.28 + mix(0.5, vn(q * 0.043 + 7.7), k) * 0.14 + mix(0.5, vn(q * 0.11 + 1.7), k * k) * 0.06; }
     void main() {
       vec2 xz = uOrigin + position.xz, q = xz - uOff;
+      float under = 1.0 - smoothstep(uBase - 40.0, uBase + 160.0, uCam.y), fine = mix(0.25, 1.0, under); vUnder = under;
       // (and, unless it's a full deck, breaks where it thins and lifts)
-      float lump = lumpAt(q);
+      float lump = lumpAt(q, fine);
       float hole = vn(q * 0.0014 + 11.3) * 0.65 + vn(q * 0.0047 + 5.1) * 0.35, a = smoothstep(uCover - 0.1, uCover + 0.1, hole);
       // (and it bends down to the horizon, so little sky shows below it)
-      float d = length(xz - uCam.xz), y = uBase - pow(lump, 1.3) * uAmp * a + (1.0 - a) * 40.0 - pow(d / uR, 2.0) * 300.0;
-      vEdge = (1.0 - smoothstep(uR * 0.8, uR * 0.96, d)) * (uStormOn < 0.5 ? 1.0 : smoothstep(250.0, 600.0, stormD(xz))); vLump = lump; vQ = q;   // (and it stops short of Zeus's wall)
+      // (bending down to the horizon only seen from beneath: from above, the top of Olympos, it bent down into the sea and
+      // ended there on a line; from above it lies level out to where it thins away)
+      float d = length(xz - uCam.xz), y = uBase - pow(lump, 1.3) * uAmp * a + (1.0 - a) * 40.0 - pow(d / uR, 2.0) * 300.0 * under;
+      vEdge = (1.0 - smoothstep(uR * mix(0.4, 0.8, under), uR * mix(0.75, 0.96, under), d)) * (uStormOn < 0.5 ? 1.0 : mix(1.0, smoothstep(250.0, 600.0, stormD(xz)), under)); vLump = lump; vQ = q;   // (and seen from beneath it stops short of Zeus's wall)
+      // (seen from above it runs on into the wall's foot, taking the storm's slate grey over its last kilometre: there it
+      // stays whole, as anything thinned there still hid the wall behind it from the wall's march, which stopped at it,
+      // and so ended on a hard edge where it was thinned away to nothing; the wall fades into it instead, storm-shader.js)
+      vStorm = uStormOn < 0.5 ? 0.0 : (1.0 - smoothstep(0.0, 900.0, stormD(xz))) * (1.0 - under);
       // the big lumps' own slope, without the small ones: half of each facet's light, so the underside rolls softly
-      vec2 e = vec2(12.0, 0.0); float gx = lumpAt(q + e.xy) - lumpAt(q - e.xy), gz = lumpAt(q + e.yx) - lumpAt(q - e.yx);
+      vec2 e = vec2(12.0, 0.0); float gx = lumpAt(q + e.xy, fine) - lumpAt(q - e.xy, fine), gz = lumpAt(q + e.yx, fine) - lumpAt(q - e.yx, fine);
       vS = normalize(vec3(gx * uAmp * a / 24.0, -1.0, gz * uAmp * a / 24.0));
       vP = vec3(xz.x, y, xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
     }`,
-  fragmentShader: `${LIGHT_GLSL} ${NOISE_GLSL} uniform vec3 uLo, uHi; uniform vec2 uHaze; uniform float uCover; varying vec3 vP, vS; varying vec2 vQ; varying float vEdge, vLump;
+  fragmentShader: `${LIGHT_GLSL} ${NOISE_GLSL} ${SKY_HORIZON} uniform vec3 uLo, uHi, hzSunDir, hzSunCol, hzGlow; uniform vec2 uHaze; uniform float uCover, hzDusk, hzCover, hzNight; varying vec3 vP, vS; varying vec2 vQ; varying float vEdge, vLump, vUnder, vStorm;
     void main() {
       // the breaks drawn per pixel, so their edges are soft rather than cut along the squares
-      float hole = vn(vQ * 0.0014 + 11.3) * 0.65 + vn(vQ * 0.0047 + 5.1) * 0.35 + vn(vQ * 0.02) * 0.06 - 0.03, a = smoothstep(uCover - 0.07, uCover + 0.07, hole) * vEdge;
+      float hole = vn(vQ * 0.0014 + 11.3) * 0.65 + vn(vQ * 0.0047 + 5.1) * 0.35 + vn(vQ * 0.02) * 0.06 - 0.03, w = mix(0.16, 0.07, vUnder), a = smoothstep(uCover - w, uCover + w, hole) * vEdge;   // (from above, feathered more widely)
       if (a < 0.01) discard;
       vec3 f = normalize(cross(dFdx(vP), dFdy(vP))); if (f.y > 0.0) f = -f;   // (the facet's own normal, turned down: low poly)
-      vec3 n = normalize(mix(f, normalize(vS), 0.5));
+      vec3 n = normalize(mix(f, normalize(vS), mix(0.9, 0.5, vUnder)));   // (from above mostly the lumps' own smooth slope: the billows' tops round, not faceted)
       vec3 c; float dist = distance(vP, cameraPosition);
       if (cameraPosition.y < vP.y) {
         // beneath: the hanging lumps darkest and heaviest, the hollows between paler, thin cloud by a break palest; each
@@ -286,7 +297,9 @@ const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({
         c = mix(uLo, uHi, clamp(t, 0.0, 1.0));
         c += flashAt(vP + vec3(0.0, 60.0, 0.0), 2.4) * 0.7;   // (the flash inside the cloud, lighting it from above the base)
       } else c = cloudLight(-n, vP, 1.0, 1.0);   // (from above, on Olympos: its top, in the sun)
-      c = mix(c, uFog, max(smoothstep(uHaze.x, uHaze.y, dist), uHide));
+      // (far off it melts into the fog; seen from above, into the sky right at the horizon, as the sea beyond it does)
+      c = mix(c, cameraPosition.y < vP.y ? uFog : skyHorizon(vP - cameraPosition, uHor, hzSunDir, hzSunCol, hzGlow, hzDusk, hzCover, hzNight), max(smoothstep(uHaze.x, uHaze.y, dist), uHide));
+      c = mix(c, mix(uFog * 0.6, c, 0.25 + 0.2 * n.y * n.y), vStorm * 0.85);   // (by the storm, seen from above, in its shade and its hazed slate: it runs on into the wall's foot)
       gl_FragColor = vec4(c, a * (1.0 - uHide));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -374,6 +387,10 @@ function cloudAt(p) {
   return k;
 }
 const DECK = { k: 0, base: 230, amp: 60 };
+// Clouds held as they are, whatever the weather (the title on the summit of Olympos, ui/summit.js): mtn, the mountain's
+// own ({ k, cap, capK, mistK }: MTN); deck, the deck ({ k, base, amp, haze: [from, to] metres it melts into the air over});
+// cumulus, how many of the fair-weather cumulus there are (0 to 1)
+const HOLD = { mtn: null, deck: null, cumulus: null };
 
 // ---- Per frame, after the weather, the storm wall and the lightning, before fogSky (main.js). time: the clock (held
 // in screenshot tests), still: the screenshot tests (nothing drifts), dayT: the hour (0..1), dayN: the day.
@@ -382,8 +399,8 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   const W = WEATHER.k, ov = clamp(Math.max(W.overcast, W.rain * 0.9), 0, 1), storm = WEATHER.storm, wd = WIND_U.uWindDir.value, cam = camera.position;
   // how much cloud: a few cumulus on a fair day, crowding in as it clouds over; the deck from a cloudy sky on, whole in
   // heavy rain and storms, and lower the worse it is; scud with the rain
-  const cover = 0.4 + ov * 0.7, deckK = smooth(0.45, 0.88, ov), scudK = smooth(0.7, 1.0, ov) * (0.45 + 0.55 * Math.max(storm, W.rain));
-  DECK.k = deckK; DECK.base = lerp(330, 215, smooth(0.5, 1, ov)); DECK.amp = lerp(60, 95, Math.max(storm, smooth(0.8, 1, ov) * 0.6));
+  const cover = HOLD.cumulus ?? 0.4 + ov * 0.7, deckK = HOLD.deck?.k ?? smooth(0.45, 0.88, ov), scudK = smooth(0.7, 1.0, ov) * (0.45 + 0.55 * Math.max(storm, W.rain));
+  DECK.k = deckK; DECK.base = lerp(330, 215, smooth(0.5, 1, ov)); DECK.amp = lerp(60, 95, Math.max(storm, smooth(0.8, 1, ov) * 0.6)); if (HOLD.deck) Object.assign(DECK, HOLD.deck);
   // the wind carries them: the deck faster than the fair-weather cumulus, the scud fastest of all
   if (still) { cuOff.set(0, 0); deckOff.set(0, 0); scudOff.set(0, 0); }
   else { const s = Math.max(0.3, WIND_U.uWindStr.value); cuOff.addScaledVector(wd, dt * (5 + ov * 8)); deckOff.addScaledVector(wd, dt * (7 + s * 9)); scudOff.addScaledVector(wd, dt * (16 + s * 22));
@@ -402,7 +419,7 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   DU.uLo.value.copy(scene.fog.color).multiplyScalar(0.22);
   DU.uHi.value.copy(scene.fog.color).multiplyScalar(1.25).lerp(_c2.copy(CU.uLit.value).multiplyScalar(0.6), 0.1 + (1 - deckK) * 0.3);
   // where it melts into the air: in a storm's low fog the deck shows only overhead and fades towards the horizon
-  DU.uHaze.value.set(Math.max(500, scene.fog.far * 0.6), Math.max(2600, scene.fog.far * 3.2));
+  DU.uHaze.value.set(Math.max(500, scene.fog.far * 0.6), Math.max(2600, scene.fog.far * 3.2)); if (HOLD.deck?.haze) DU.uHaze.value.fromArray(HOLD.deck.haze);
   DU.uOrigin.value.set(deckOff.x + Math.round((cam.x - deckOff.x) / CELL) * CELL, deckOff.y + Math.round((cam.z - deckOff.y) / CELL) * CELL);
   DU.uOff.value.copy(deckOff); DU.uCam.value.copy(cam); DU.uBase.value = DECK.base; DU.uAmp.value = DECK.amp; DU.uCover.value = lerp(1.05, -0.2, deckK);
   deck.visible = deckK > 0.01;
@@ -420,6 +437,7 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
     MTN.k = clamp(0.12 + ov * 0.75 + morning * 0.4 + drift * 0.35, 0, 1); MTN.cap = clamp(MTN.k + 0.12 + W.fog * 0.2, 0, 1);
     MTN.capK = smooth(0.82, 0.97, 0.5 + 0.5 * Math.sin((dayN * 0.83 + dayT * 1.9) * Math.PI * 2)) * (1 - smooth(0.3, 0.6, ov));
     MTN.mistK = clamp(LIGHT.mist * 0.85 + W.fog * 0.5 + W.rain * 0.25, 0, 1);
+    if (HOLD.mtn) Object.assign(MTN, HOLD.mtn);
     placeMountain(time, wd);
   }
   // walking into a cloud: the fog closes in, pale by day and dark by night (folded into the scene's fog after the
@@ -438,4 +456,4 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   return k;
 }
 // (for the tests and the dev menu: what is drawn)
-export const CLOUDS = { deck, cumulus, heroes, scud, MTN, DECK, DU, CU, cloudAt };
+export const CLOUDS = { deck, cumulus, heroes, scud, MTN, DECK, DU, CU, cloudAt, HOLD };

@@ -7,9 +7,13 @@
 // When the sites are meant to change: run `node tests/run.mjs sites --update` and paste the new fingerprint below.
 // (recorded on 21 November 2026 after commit a64dce0, the stone material in, with Olympos's new summit, cairns and places
 // on the way up (Patch 24); again on 25 November for the Labyrinth's new fall, nearly all of its maze, and the seven
-// boulders round its arena: solids, colliders and groups changed, the rest as before)
+// boulders round its arena: solids, colliders and groups changed, the rest as before; again on 1 December for the
+// summit's crag, where the hero stands on the title screen at the top's edge facing the sunset, its top a floor where
+// the rock is, and the two crags of the rim that stood in its place left out; and again for the top made solid, the
+// alpine pack's shelves in the rim's crags' places, the bedrock breaking through, the ruin and its ridge: solids, tops,
+// colliders and groups changed, the rest as before)
 const FINGERPRINT = {
-  solids: 'e8fe23f6', tops: 'f26a546f', uses: '67a640ce', colliders: '90756111', plants: 'a0d2be97', groups: '89f5e293',
+  solids: 'aa447007', tops: '116f119c', uses: '67a640ce', colliders: '7a1b6b90', plants: 'a0d2be97', groups: '2b73f535',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh

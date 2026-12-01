@@ -16,8 +16,9 @@ import { smooth } from '../util/math.js';
 const EAT = { time: 2.4, from: 2.0, to: 5.6, lock: 0.5, hurt: 8 };
 // Praying at the altar: kneeling this long before Zeus answers (then a moment more before getting up)
 const PRAY = { time: 3.6, after: 0.9 };
-// Sitting: this long by a burning fire rests you (Rested for rest seconds, half a night in bed)
-const SIT = { rest: 20, rested: 600 };
+// Sitting: this long by a burning fire rests you (Rested for rest seconds, half a night in bed); where the camera's pivot
+// comes down to (eye: the seated head's height, m, player.js SEAT_CAM)
+const SIT = { rest: 20, rested: 600, eye: 0.9 };
 // Sitting cross-legged. The library's sitting clip (Mixamo "Sitting Idle") sits with the knees drawn up and the arms
 // round them; over it (crossLegs) the legs are laid down and crossed, each knee out to its side and each shin across in
 // front, the foot tucked under the other knee (the right shin in front of the left), and the hands come down to rest
@@ -48,18 +49,22 @@ function crossLegs(H, w) {
     // the foot on its outer edge under the other knee, the toes ahead along the shin
     turn(bone(side + 'Foot'), _q.setFromUnitVectors(dirOf(bone(side + 'Foot'), bone(side + 'ToeBase'), _a), _b.copy(shin).add(bodyDir(0, -0.3, CROSS.toes, _c)).normalize()), w);
   }
-  // the hands on the knees: shoulder, elbow and hand as two bones reaching for it, the elbow out to the side and back
+  // the hands on the knees, the elbow out to the side and back
   const mid = bone('Hips').getWorldPosition(_f).clone();
   for (const [side, k] of [['Left', 1], ['Right', -1]]) {
-    const S = bone(side + 'Arm').getWorldPosition(new THREE.Vector3()), E = bone(side + 'ForeArm').getWorldPosition(new THREE.Vector3()), Hd = bone(side + 'Hand').getWorldPosition(new THREE.Vector3());
-    const la = S.distanceTo(E), lb = E.distanceTo(Hd), T = bone(side + 'Leg').getWorldPosition(new THREE.Vector3());
+    const T = bone(side + 'Leg').getWorldPosition(new THREE.Vector3());
     T.lerp(mid.clone().setY(T.y), CROSS.hand[0]); T.y += CROSS.hand[1];
-    const n = T.clone().sub(S), d = Math.min(n.length(), (la + lb) * 0.999); n.normalize();
-    const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x)), pole = bodyDir(k, -0.6, -0.4, new THREE.Vector3());
-    pole.addScaledVector(n, -pole.dot(n)).normalize();
-    const elbow = S.clone().addScaledVector(n, x).addScaledVector(pole, h), hand = S.clone().addScaledVector(n, d);
-    limb(bone(side + 'Arm'), bone(side + 'ForeArm'), bone(side + 'Hand'), elbow.clone().sub(S).normalize(), hand.sub(elbow).normalize(), w);
+    armTo(B, side, T, bodyDir(k, -0.6, -0.4, new THREE.Vector3()), w);
   }
+}
+// An arm reaching for T (world): shoulder, elbow and hand as two bones, the elbow bent out towards pole
+function armTo(B, side, T, pole, w) {
+  const bone = (n) => B['mixamorig' + n], S = bone(side + 'Arm').getWorldPosition(new THREE.Vector3()), E = bone(side + 'ForeArm').getWorldPosition(new THREE.Vector3()), Hd = bone(side + 'Hand').getWorldPosition(new THREE.Vector3());
+  const la = S.distanceTo(E), lb = E.distanceTo(Hd), n = T.clone().sub(S), d = Math.min(n.length(), (la + lb) * 0.999); n.normalize();
+  const x = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(0, la * la - x * x));
+  pole.addScaledVector(n, -pole.dot(n)).normalize();
+  const elbow = S.clone().addScaledVector(n, x).addScaledVector(pole, h), hand = S.clone().addScaledVector(n, d);
+  limb(bone(side + 'Arm'), bone(side + 'ForeArm'), bone(side + 'Hand'), elbow.clone().sub(S).normalize(), hand.sub(elbow).normalize(), w);
 }
 // The kick: stamina, the clip's speed, when in it the foot lands (s), how far it reaches, the blow, how far a small
 // creature is shoved back (m) and over how long (s)
@@ -165,18 +170,18 @@ export class Acts {
     this.g.hud.progress(null); p.kind = 'kneel'; p.end = p.t + PRAY.after; p.onDone?.();
   }
 
-  // ---- sitting cross-legged on the ground (X), facing a fire if one burns close by. Seated, the camera is free
-  // (seat.look: player.js updateCamera), for pictures: the mouse goes round, WASD and Q / E move what it looks at, F10
-  // hides the HUD. X again or Space stands you up
+  // ---- sitting cross-legged on the ground (X), facing a fire if one burns close by. Seated, the camera orbits the hero
+  // as it does standing, square on and let down to his head (seat.eye: player.js updateCamera), and F10 hides the HUD for
+  // a picture. X again, Space or a move stands you up (Valheim's way)
   sit() {
     const g = this.g, P = this.P; if (!this.free() || P.speed > 3 || !this.H.has('sit')) return;
     const f = g.build.nearFire(P.pos, 4), yaw = f ? Math.atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z) : P.yaw;
-    const p = this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.6, fade: 0.3, pose: crossLegs }, { yaw, look: true }); p.rest = 0;
+    const p = this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.6, fade: 0.3, pose: crossLegs }, { yaw, eye: SIT.eye }); p.rest = 0;
   }
   // from sitting to your feet: the second half of getting up off the ground, carried along by its own travel
   stand() {
     const p = this.pose; if (p?.kind !== 'sit') return;
-    p.kind = 'stand'; p.seat.ease = 20; p.seat.look = false; this.bare(false); p.h.stop(0.3);
+    p.kind = 'stand'; p.seat.ease = 20; p.seat.eye = 0; this.bare(false); p.h.stop(0.3);
     p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: 7.0, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: 0.35 });
   }
   // sitting by a burning fire a while rests you, as a night in bed does (for less long)
@@ -284,11 +289,11 @@ export class Acts {
     }
     this.eatStep(dt);
     // the keys: X sit or stand (with the hammer in hand X takes down what it's aimed at: build.js), G wave, H cheer,
-    // Q kick. Seated, X, Q and E are the sitting's own (stand up, the camera down and up): nothing else takes them
+    // Q kick. Seated, X is the sitting's own (stand up): nothing else takes it
     if (input.uiOpen || g.owl?.open) return;
     const sat = this.pose?.kind === 'sit';
     if (hit('KeyX')) { if (sat) this.stand(); else if (!this.pose && !g.equippedTool?.('build')) this.sit(); }
-    if (sat) { if (hit('F10')) this.bare(!this.hudOff); for (const k of ['KeyX', 'KeyQ', 'KeyE']) input.pressed.delete(k); }
+    if (sat) { if (hit('F10')) this.bare(!this.hudOff); input.pressed.delete('KeyX'); }
     if (hit('KeyG')) this.wave();
     if (hit('KeyH')) this.cheer();
     if (hit('KeyQ')) this.kick();

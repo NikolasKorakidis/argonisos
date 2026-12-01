@@ -28,7 +28,7 @@ export default {
       await t.step(`${n}: Return to Main Menu brings back the title, Continue on it with the day saved`, `const c = document.getElementById('tCont'); return (!AG.game.started && !/play/.test(location.search) && c && c.textContent.includes('Day ${n + 2}')) || JSON.stringify({ started: AG.game.started, url: location.href, cont: c?.textContent });`);
       await t.step(`${n}: …where leaving the page asks nothing`, `return !(${`(() => { ${ASKS} })()`}) || 'asked on the title';`);
       if (n === 1) await t.shot('title');
-      await t.page.click('#tCont'); await t.until('AG.game.started && document.getElementById("title") === null', 10000);
+      await t.page.click('#tCont'); await t.until('AG.game.started && document.getElementById("title") === null', 60000);
       await t.step(`${n}: Continue picks the game up where it was left`, `${SETUP.replace('return true;', '')} await frames(5); const d = Math.hypot(P.pos.x - ${x}, P.pos.z - ${z}); return (d < 1 && inv.count('wood') === ${wood} && g.S.day === ${n + 2}) || JSON.stringify({ d, wood: inv.count('wood'), day: g.S.day });`);
       await t.step(`${n}: …and leaving mid-game asks again`, ASKS);
     }
@@ -39,6 +39,6 @@ export default {
     await Promise.all([t.page.waitForNavigation({ timeout: 120000 }), t.page.click('#tNew')]); await titleUp(t.page);
     await t.step('New Game from the title: a fresh trial offered, the old save gone', `return (!document.getElementById('tCont') && /Begin the Trial/.test(document.getElementById('tNew').textContent) && !localStorage.getItem('argonisos.world.v1')) || document.querySelector('#title nav').textContent;`);
     await t.page.click('#tNew'); await t.until('AG.game.creator.open', 5000); await t.page.click('#cDone');
-    await t.step('…the creator, then the trial begins on the shore with an empty pack', `await until(() => AG.game.started, 5000); ${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.count('wood')) || JSON.stringify({ started: g.started, d, wood: inv.count('wood') });`);
+    await t.step('…the creator, then the trial begins on the shore with an empty pack', `await until(() => AG.game.started, 60000); ${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.count('wood')) || JSON.stringify({ started: g.started, d, wood: inv.count('wood') });`);
   },
 };

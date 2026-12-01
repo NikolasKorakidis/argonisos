@@ -171,6 +171,11 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
 - **Building pieces need support.** One not held up from the ground collapses on the next recompute; tests that need a
   roof build walls under it.
+- **And a workbench**, Valheim's way (`needs` and `BENCH_R` in `pieces.js`, `inReach` in `build.js`): every piece but the
+  workbench, the campfire and the cooking stand is learned only once a bench has been built or stood by, and is placed,
+  taken down and mended only within 20 m of one. `S.freeBuild` skips all of it (`B.place` never asks); a test that builds
+  by aiming without it puts a bench down first (`tests/suites/workbench.mjs`). RPGPP's pieces are in normal play (only
+  where its models are: `build.packOn`); Vikings' and Ancient Empire's are `trial`, Free build only.
 - Vertex-coloured site models come out several times brighter under the lighting than their palette suggests: keep
   palettes dark (see `MARBLE` in `vegetation.js`).
 - The GPU timer is unreliable on ANGLE/Metal; resolution scaling decides on frame time only.
@@ -224,7 +229,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu,
-  `buildmenu.js` the hammer's menu, `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
+  `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world
   loads): effects, ambience and music each on a bus (the settings' sliders); `play()` picks a variant (never the last),

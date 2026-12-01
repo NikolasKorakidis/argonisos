@@ -5,7 +5,8 @@
 //   after round of its track, each crossfaded into the next a moment before it ends, so it never stops; crossing into
 //   another land crossfades into that one's. By night Pedias has the title's theme (Main-Menu) instead, crossfaded in at
 //   dusk and out at dawn; another land come into by night opens with Erebos (unless it was just heard), then its own
-//   track. The land tracks play 30% under the others (LAND_VOL), so they sit behind the world.
+//   track. The land tracks play at about half the others' level (LAND_VOL: 30% under them, then 30% lower again, the
+//   reviewer's ask, 30 Nov), so they sit behind the world.
 //   The places keep Valheim's way: the climb up Olympos (Oros) and the Giants' caves (Erebos) play their track once
 //   you've been in them a little while after coming in, and at dawn and dusk, then leave a few minutes (QUIET) to the
 //   world's own sounds; the land's music fades out as you go into them. The shore at dawn and dusk (Nisia and Siren Reef
@@ -33,8 +34,8 @@ import { WEATHER } from '../world/weather.js';
 
 const DIR = new URL('../../assets/sounds/pack/music/', import.meta.url);
 // (QUIET: the places' rest after their track; SETTLE: how long in a place before its track; ARRIVE: in a land before its
-// music, so a few steps over its edge and back don't swap it; LAND_VOL: the lands' music under the others, -3 dB)
-const QUIET = [180, 360], SETTLE = 20, HOME = 8, FADE = 3, ARRIVE = 4, LAND_VOL = 0.7;
+// music, so a few steps over its edge and back don't swap it; LAND_VOL: the lands' music under the others, 0.7 × 0.7, -6 dB)
+const QUIET = [180, 360], SETTLE = 20, HOME = 8, FADE = 3, ARRIVE = 4, LAND_VOL = 0.49;
 const LAND = ['pedias', 'yleos', 'swamp'], SHORE = ['nisia', 'sirenReef'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 // what plays and what has: the tracks sounding now (the last one is the current one, the others fading out), when each

@@ -4,10 +4,13 @@
 import * as THREE from 'three';
 import { scene, waterNormals } from '../render/core.js';
 import { WET_U, RIPPLES } from './wetness.js';
-import { ATMO } from '../render/atmosphere.js';
+import { ATMO, SKY_HORIZON } from '../render/atmosphere.js';
 
 export const WATER_U = { uRainK: WET_U.uRainK, uRainT: WET_U.uRainT, uTime: { value: 0 }, uH: { value: null }, uHExt: { value: 4096 }, uNorm: { value: waterNormals }, uSky: { value: new THREE.Color(0x3a78c8) },
-  uHor: { value: new THREE.Color(0xb8dcf0) }, uDay: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0xfff1d6) } };
+  uHor: { value: new THREE.Color(0xb8dcf0) }, uDay: { value: 1 },
+  // the sky right at the horizon (sky.js's dome: its sun, glow, dusk, cover and night), and from how far to how far the
+  // sea melts into it (the atmosphere's: towards the far plane)
+  hzSunDir: { value: new THREE.Vector3(0, 1, 0) }, hzSunCol: { value: new THREE.Color() }, hzGlow: { value: new THREE.Color() }, hz: { value: new THREE.Vector3() }, uFar: ATMO.farFade, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0xfff1d6) } };
 export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, clarity = 1, weed = 0, ripple = 1 }) {
   const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), WATER_U,
     { uLevel: { value: level }, uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) }, uFoam: { value: foam }, uDS: { value: depthScale }, uClar: { value: clarity },
@@ -16,7 +19,7 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
     uniforms: u, transparent: true, fog: true, depthWrite: false,
     vertexShader: `varying vec3 vW; #include <fog_pars_vertex>
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition; #include <fog_vertex> }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n'),
-    fragmentShader: `${RIPPLES}uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
+    fragmentShader: `${RIPPLES}${SKY_HORIZON} uniform vec3 hzSunDir, hzSunCol, hzGlow, hz; uniform vec2 uFar; uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
       #include <fog_pars_fragment>
       vec3 nrm(vec2 uv){ vec3 t = texture2D(uNorm, uv).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -28,6 +31,7 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         float ground = hs.r, marsh = smoothstep(0.35, 0.75, hs.g);
         float depth = max(uLevel - ground, 0.0);
         vec3 V = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW);
+        float fw = length(fwidth(vW.xz));   // (how many metres of water one pixel spans here: see the duckweed below)
         // three ripple scales; far away the small ones fade so the surface doesn't sparkle into noise
         float nk = mix(1.0, 0.3, smoothstep(40.0, 280.0, dist));
         vec3 n1 = nrm(vW.xz * 0.035 * uRip + vec2(t * 0.02, t * 0.013)), n2 = nrm(vW.xz * 0.11 * uRip - vec2(t * 0.03, -t * 0.021)), n3 = nrm(vW.xz * 0.008 + vec2(-t * 0.004, t * 0.006));
@@ -60,24 +64,43 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         float lap = smoothstep(0.6, 0.95, sin(depth * 8.0 - t * 1.5 + nz * 5.0) * 0.5 + 0.5) * surge;
         float foam = clamp(pow(edge, 3.0) * (0.35 + 0.95 * smoothstep(0.3, 0.7, along)) + lap * edge * 0.9, 0.0, 1.0) * smoothstep(0.3, 0.62, nz + edge * 0.45) * uFoam * (1.0 - marsh);   // still marsh pools don't foam
         col = mix(col, vec3(0.96, 0.98, 1.0) * mix(0.25, 1.0, uDay), foam * 0.85);
-        // marsh: floating duckweed rafts
+        // marsh: floating duckweed rafts. Each of its patterns gives way to its average once it is finer than a couple of
+        // pixels (fw), the rafts to the share of the water they cover (0.36): seen from far off, from the top of Olympos,
+        // they were a speckle of pixels each landing on raft or water by chance, which changed with every sliver the view turned
         float wk = 0.0;
         float weedK = max(uWeed, marsh);
-        if (weedK > 0.0) { float w = vn(vW.xz * 0.11) * 0.6 + vn(vW.xz * 0.45) * 0.4; wk = smoothstep(0.52, 0.6, w) * weedK;
-          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * vn(vW.xz * 3.0)), wk); }
+        if (weedK > 0.0) { float k1 = 1.0 - smoothstep(0.2, 0.5, fw * 0.11), k2 = 1.0 - smoothstep(0.2, 0.5, fw * 0.45), k3 = 1.0 - smoothstep(0.2, 0.5, fw * 3.0);
+          float w = mix(0.5, vn(vW.xz * 0.11), k1) * 0.6 + mix(0.5, vn(vW.xz * 0.45), k2) * 0.4; wk = mix(0.36, smoothstep(0.52, 0.6, w), k1) * weedK;
+          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * mix(0.5, vn(vW.xz * 3.0), k3)), wk); }
         float alpha = mix(0.4, 0.97, smoothstep(0.0, 1.6 / uClar, depth));
         alpha = max(alpha, max(foam, wk)) * smoothstep(0.0, 0.05, depth + foam * 0.05);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
+        // far off it melts into the sky right at the horizon on its bearing, all of it before the far plane cuts it off,
+        // where the dome under the horizon (sky.js) goes on in that same colour: the sea runs out into the sky on one line,
+        // the true horizon, from any height (it ended on a line of its own a few degrees under it, seen from up high)
+        float hk = smoothstep(uFar.x, uFar.y, dist);
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, skyHorizon(-V, uHor, hzSunDir, hzSunCol, hzGlow, hz.x, hz.y, hz.z), hk), mix(gl_FragColor.a, 1.0, hk));
       }`,
   });
 }
 
-// The sea: a large plane at sea level that follows the camera in steps (its pattern is world-space, so it never swims)
-export const sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1).rotateX(-Math.PI / 2), makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
+// The sea: a large plane at sea level that follows the camera in steps (its pattern is world-space, so it never swims).
+// It and its floor (below) are one grid of 64 × 64 squares, not a single square: the card works out a triangle's depth
+// across the screen from its corners, and a triangle kilometres wide, its corners far off the screen's edges and behind
+// the camera, came out tens of metres wrong far away; from high up (the top of Olympos, the title) the floor, 6.5 m under
+// the sea, showed through it in ragged bands that flickered with every sliver the view moved (the player, 1 Dec)
+const SEA_GEO = new THREE.PlaneGeometry(14000, 14000, 64, 64).rotateX(-Math.PI / 2);
+export const sea = new THREE.Mesh(SEA_GEO, makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
 sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
+// and under it, out where the ground's patches stop (the land's square, and the open sea's patches that aren't drawn), a
+// floor for it a little under the deepest the patches show: from high up (the top of Olympos, the title) the air was
+// laid over the sea by its depth, the sky's where nothing was under the water and the land's where its square was, so
+// that square showed through the sea as a darker step out to the horizon
+export const seabed = new THREE.Mesh(SEA_GEO, new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
+seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
 export function setHeightTexture({ data, N, extent }) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   WATER_U.uH.value = t; WATER_U.uHExt.value = extent; return t;
@@ -85,7 +108,10 @@ export function setHeightTexture({ data, N, extent }) {
 export function updateWater(time, camPos, light, skyDome, sunDir, moonDir) {
   WATER_U.uTime.value = time; ATMO.wT.value = time; ATMO.seaK.value = 1 - 0.7 * WET_U.uRainK.value; WATER_U.uDay.value = Math.min(1, light.day + light.dusk * 0.3);
   WATER_U.uSky.value.copy(skyDome.material.uniforms.top.value); WATER_U.uHor.value.copy(skyDome.material.uniforms.hor.value);
+  const D = skyDome.material.uniforms; WATER_U.hzSunDir.value.copy(D.sunDir.value); WATER_U.hzSunCol.value.copy(D.sunCol.value); WATER_U.hzGlow.value.copy(D.glowCol.value); WATER_U.hz.value.set(D.dusk.value, D.cover.value, D.night.value);
   WATER_U.uSunDir.value.copy(sunDir.y > 0 ? sunDir : moonDir);
   WATER_U.uSunCol.value.setHex(light.day > 0.1 ? (light.dusk > 0.4 ? 0xffb070 : 0xfff1d6) : 0x7088b8).multiplyScalar(0.3 + light.day * 0.7);
-  sea.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
+  sea.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100); seabed.position.set(sea.position.x, -6.5, sea.position.z);
+  // (high up, out to where the fog has it all: from the top of Olympos its edge, 7 km off, showed as a step under the horizon)
+  const k = 1 + 3 * Math.min(1, Math.max(0, (camPos.y - 80) / 200)); sea.scale.setScalar(k); seabed.scale.setScalar(k);
 }

@@ -211,6 +211,15 @@ export const GRIP = { at: [0, 10.6, 4.1], tilt: -1.8, curl: 1.0 };
 // A shield is strapped to the left forearm (bone space: +y elbow to wrist, the body's side +z): its middle this far down
 // the forearm, its back this far out from the bone, on the outside of the arm, so the arm never passes through it
 export const STRAP = { along: 15, out: 5 };
+// A shield taken off hangs on the upper back (hero.slingShield, Valheim's way): its middle at the chest bone's height, or
+// lower for a tall one so its top comes no higher than top metres over that bone (about the crown of the head); its inside
+// gap metres off the back, or off the cape (cape.depth more, the cloth's own depth) when one is worn; a round one leant
+// tilt radians
+const BACK = { top: 0.45, gap: 0.02, tilt: 0.12, hem: 0.05 };
+// The tower shield carried (hero.carry): its inside at least front metres ahead of the hero's middle and ahead metres in
+// front of the forearm; in the block drawn across his body by across of the way to his middle, its grip blockY metres up
+// (the raised arm would lift it clear of his legs: so it covers him from the shins to over the head)
+const CARRY = { front: 0.32, ahead: 0.06, across: 0.6, blockY: 0.9 }, _cm = new THREE.Matrix4(), _cm2 = new THREE.Matrix4();
 // The run and sprint clips put each foot down across the line under the body (the run's right foot most, the sprint's
 // left), a catwalk stride on our long-legged heroes, each planted shin leaning in over a flat foot (the ankle seen to
 // buckle): in motion each thigh turns out this far (radians, [left, right] at full stride, the run's and the sprint's),
@@ -223,9 +232,12 @@ const AIM_REACH = [0.9, 1.6];
 const RELEASE = 0.16, _rk = [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), _rq = [0, 1, 2].map(() => new THREE.Quaternion());
 // How the hips' turn follows the cycles' (easeHips): eased at k a second, never faster than max (radians a second)
 const HIPS_EASE = { k: 10, max: 8 };
-// The swimming clip is a crawl under the water, the body flat: tipped this far head up (radians), the head kept this far
-// over the surface (its bone sits at the base of the skull: the face clears it)
-const SWIM_TILT = 0.45, SWIM_HEAD = 0.16;
+// In the water, Valheim's way: swimming, the body laid out near level, chest and head up (pitch: radians head up, of the
+// line from the hips to the neck; Mixamo's crawl is made a little head down, and its head bowed into the water: the neck
+// lifted by neck radians, so the face looks ahead); treading water, upright, as its clip is. Either way the body is
+// lifted or let down so the shoulders are at the surface (shoulder: m over it) and the head clear of it (head: its bone,
+// at the base of the skull, at least this far over: the face clears it)
+const SWIM = { pitch: 0.3, neck: 0.55, shoulder: 0.0, head: 0.14 };
 
 // A clip from an animation-only FBX, with its root motion taken out (we move the player ourselves): only the hips' steady
 // travel, start to end, so their sway stays and planted feet stay planted; the travel kept as the clip's root (as
@@ -374,7 +386,7 @@ export class Hero {
     // how freely the player may move (1 free, 0 held still), how long the hero has stood idle (for a look around)
     this.actions = []; this.step = new THREE.Vector3(); this.moveK = 1; this.stillT = 0; this.fidgetAt = 9; this.calm = false; this.sneak = false;
     // attachment points, filled once the rig loads: right hand (tools and weapons), left hand (bow, shield), back
-    this.handR = new THREE.Group(); this.handL = new THREE.Group(); this.armL = new THREE.Group(); this.back = new THREE.Group(); this.backBow = new THREE.Group();
+    this.handR = new THREE.Group(); this.handL = new THREE.Group(); this.armL = new THREE.Group(); this.back = new THREE.Group(); this.backBow = new THREE.Group(); this.backShield = new THREE.Group();
     this.placeholder = this.makePlaceholder(); this.wrap.add(this.placeholder);
     this.look = normLook(look);
     this.ready = this.load();
@@ -421,7 +433,7 @@ export class Hero {
     this.s = (gl ? kind.height : 1.95) / size.y; obj.scale.multiplyScalar(this.s);
     obj.animations = [];
     // (a body swapped in the settings: the old one goes, with what it held, the clips bound to it and its feet)
-    const held = [this.handR, this.handL, this.armL, this.back, this.backBow];
+    const held = [this.handR, this.handL, this.armL, this.back, this.backBow, this.backShield];
     if (this.model) { this.wrap.remove(this.model); this.mixer.stopAllAction(); this.acts = {}; this.samplers = {}; this.ik = null; }
     this.bones = bones; this.parts = {}; obj.traverse((m) => { if (m.isMesh) this.parts[m.name] = m; }); this.show();
     this.wrap.remove(this.placeholder); this.wrap.add(obj); this.model = obj;
@@ -434,7 +446,10 @@ export class Hero {
     // Bones are in centimetres: attachment points sit in bone space, the objects on them undo the model scale
     const B = this.bones;
     B.mixamorigRightHand.add(this.handR); B.mixamorigLeftHand.add(this.handL); B.mixamorigLeftForeArm.add(this.armL);
-    for (const g of [this.back, this.backBow]) B.mixamorigSpine2.add(g);
+    for (const g of [this.back, this.backBow, this.backShield]) B.mixamorigSpine2.add(g);
+    // (the chest bone as it rests, in the hero's own frame: what's hung on the back is placed from it, slingShield)
+    this.root.updateMatrixWorld(true); this.chestRest = new THREE.Matrix4().copy(this.root.matrixWorld).invert().multiply(B.mixamorigSpine2.matrixWorld);
+    this.placeBack();
     for (const g of held) for (const o of g.children) o.scale.setScalar(1 / this.s);
     this.back.position.set(2, 8, -16); this.backBow.position.set(-2, 2, -17); this.backBow.rotation.set(0, 0, 0.6);
     return this;
@@ -493,7 +508,7 @@ export class Hero {
     const hides = (slot) => on(slot) && !P['wear_' + ids[slot]].userData.shell;
     if (P.base_body) P.base_body.visible = !hides('body'); if (P.base_legs) P.base_legs.visible = !hides('legs');
     for (const n of ['base_head', 'base_body', 'base_legs']) P[n]?.userData.under?.forEach((w, k) => { P[n].morphTargetInfluences[k] = P[w].visible ? 1 : 0; });   // (the body drawn in under the shells worn: overBody)
-    this.cape?.show(!!ids.cape, on('body'));
+    this.cape?.show(!!ids.cape, on('body')); this.placeBack();   // (the shield on the back stands off the armour and the cape)
     const want = [part(BEARDS, L.beard), ...(on('head') ? [] : [part(HAIRS, L.hair), part(WREATHS, L.wreath)])].flat();
     for (const n of want) if (n && P[n]) P[n].visible = true;
     const U = this.mat?.userData.look; if (!U) return;
@@ -508,15 +523,42 @@ export class Hero {
   // blade, a hammer's face, a dagger's edge; held.js turns each so) faces the way the knuckles do, the way the hand
   // strikes, so a blade cuts edge first instead of lying flat across the swing
   holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(1 / this.s); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; }
+  // Hang a shield on the upper back (BACK), or take it off (null): flat against the back, its painted face out, standing
+  // up, outside the armour and the cape; the cape is kept between it and the back (cape.js shield)
+  slingShield(obj) { this.backShield.clear(); this.slung = obj || null; if (obj) this.backShield.add(obj); this.placeBack(); }
+  placeBack() {
+    const o = this.slung; if (this.cape) this.cape.shield = null; if (!o || !this.chestRest) return;
+    const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); o.updateMatrixWorld(true);   // (measured in its own frame)
+    const box = new THREE.Box3().setFromObject(o); par?.add(o); const h = box.max.y - box.min.y, tall = h > 1.2, cape = this.cape?.group.visible;
+    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), armour = this.cape && this.wearing?.body && this.parts?.['wear_' + this.wearing.body];
+    const back = (armour ? this.cape.backArmour : this.cape?.backBare ?? -0.13) - BACK.gap - (cape ? this.cape.depth + (tall ? BACK.hem : 0) : 0);   // (a tall one reaches down past the hem, which hangs out further)
+    const at = new THREE.Vector3(0, Math.min(chest.y, chest.y + BACK.top - h / 2) - (box.max.y + box.min.y) / 2, chest.z + back - box.max.z);   // (its inside, +z, against the back)
+    const want = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tall ? 0 : BACK.tilt), new THREE.Vector3(1, 1, 1));
+    new THREE.Matrix4().copy(this.chestRest).invert().multiply(want).decompose(o.position, o.quaternion, o.scale);
+    if (this.cape) this.cape.shield = { o, h: h / 2, mid: (box.max.y + box.min.y) / 2, inner: box.max.z };
+  }
   // Sling something across the back (scaled out of bone space like the hand items)
   sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
   // Hold something in the left hand (the bow), or strap it on the forearm (a shield: userData.strap, its face along -z)
+  // (a strap of its own, userData.strap { along, out, upright }: upright, a tall shield carried square to the front
+  // whatever the forearm does, carry)
   holdLeft(obj) {
-    this.handL.clear(); this.armL.clear(); this.gripL = !!obj; if (!obj) return;
+    this.handL.clear(); this.armL.clear(); this.gripL = !!obj; this.upright = null; if (!obj) return;
     obj.scale.setScalar(1 / this.s);
     if (!obj.userData.strap) { this.handL.add(obj); obj.position.fromArray(GRIP.at); obj.rotation.set(0, 0, Math.PI / 2); return; }   // (the bow, by its grip, in the fist)
+    const S = obj.userData.strap === true ? STRAP : obj.userData.strap;
     obj.rotation.set(0, 0, Math.PI); const back = new THREE.Box3().setFromObject(obj).max.z;   // (turned upright as the arm hangs; how deep its back is, in bone units)
-    this.armL.add(obj); obj.position.set(0, STRAP.along, -STRAP.out - back);
+    this.armL.add(obj); obj.position.set(0, S.along, -S.out - back); if (S.upright) { this.upright = obj; obj.userData.carry = { along: S.along, inner: back * this.s }; }
+  }
+  // The tower shield carried, Valheim's way: upright and square to the front whatever the arm does (idle, the guard, the
+  // block, a swing, a run), its painted face the way the hero faces; where the forearm holds it, but never back in the
+  // body: its inside at least CARRY.front ahead of the hero's middle and CARRY.ahead in front of the forearm, and in the
+  // block drawn in across him (CARRY.across of the way to his middle), so it covers him from the shins to the head
+  carry(o) {
+    this.armL.updateWorldMatrix(true, false); const c = o.userData.carry, p = _ab[0].set(0, c.along, 0).applyMatrix4(this.armL.matrixWorld).applyMatrix4(_cm.copy(this.root.matrixWorld).invert());
+    p.x *= 1 - CARRY.across * this.blockK; p.y = lerp(p.y, CARRY.blockY, this.blockK); p.z = Math.max(p.z + CARRY.ahead, CARRY.front) + c.inner;
+    _cm.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI), _ab[1].set(1, 1, 1)).premultiply(this.root.matrixWorld).premultiply(_cm2.copy(this.armL.matrixWorld).invert());
+    _cm.decompose(o.position, o.quaternion, o.scale);
   }
   // A base-layer action on the mixer (made the first time its clip is in). idleAt: a held frame of it (the old idle);
   // synced: its time set by the shared step (the cycles), not by the mixer
@@ -796,13 +838,21 @@ export class Hero {
     }
     // a closed fist round a held handle, the bow or the shield's grip (the clips leave the hands open)
     for (const [side, on] of [['Right', this.gripR], ['Left', this.gripL]]) if (on) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let k = 1; k <= 3; k++) { const b = B[`mixamorig${side}Hand${f}${k}`]; if (b) b.rotation.x += GRIP.curl; }
-    // in the water: the head kept just over the surface (the swimming clip is made under it, the body flat: tipped head
-    // up a little), the body lifted or let down to put it there
-    if (this.swimK > 0.01 && B.mixamorigHead) {
-      if (B.mixamorigHips) B.mixamorigHips.rotateOnWorldAxis(_sv.set(1, 0, 0).applyQuaternion(this.root.quaternion), -SWIM_TILT * this.swimK * (W.w.swim || 0));
-      this.root.updateMatrixWorld(true); const y = B.mixamorigHead.getWorldPosition(_ab[0]).y;   // (before the lift is added)
-      this.lift = lerp(this.lift, clamp((st.water ?? 0) + SWIM_HEAD - y, -0.9, 0.9) * this.swimK, e(6));
-    } else this.lift = lerp(this.lift, 0, e(6));
+    // in the water (SWIM): the swimming body turned about its hips to lie near level (by what the pose has, eased, so the
+    // stroke's own rise and fall stay), the neck lifted; then the shoulders put at the surface, the head over it. (Patch 29
+    // and before tipped the hips about an axis taken in their parent's frame, which is turned: the body went head down,
+    // its seat out of the water, and the lift that should have raised the head ran into its limit)
+    if (this.swimK > 0.01 && B.mixamorigHead && B.mixamorigHips && B.mixamorigNeck) {
+      const sw = (W.w.swim || 0) * this.swimK, side = _sv.set(1, 0, 0).applyQuaternion(this.root.quaternion), fx = Math.sin(this.root.rotation.y), fz = Math.cos(this.root.rotation.y);
+      this.root.updateMatrixWorld(true); const hp = B.mixamorigHips.getWorldPosition(_ab[0]), nk = B.mixamorigNeck.getWorldPosition(_ab[1]).sub(hp);
+      this.swimPitch = Math.atan2(nk.y, nk.x * fx + nk.z * fz);   // (as the clip has it)
+      this.swimFix = lerp(this.swimFix || 0, sw > 0.01 ? (SWIM.pitch - this.swimPitch) * sw : 0, e(4));
+      if (Math.abs(this.swimFix) > 1e-3) turnWorld(B.mixamorigHips, _sq.setFromAxisAngle(side, -this.swimFix));
+      if (sw > 0.01) turnWorld(B.mixamorigNeck, _sq.setFromAxisAngle(side, -SWIM.neck * sw));
+      this.root.updateMatrixWorld(true);   // (before the lift is added)
+      const w = st.water ?? 0, sh = (B.mixamorigLeftArm.getWorldPosition(_ab[0]).y + B.mixamorigRightArm.getWorldPosition(_ab[1]).y) / 2, hd = B.mixamorigHead.getWorldPosition(_ab[2]).y;
+      this.lift = lerp(this.lift, clamp(Math.max(w + SWIM.shoulder - sh, w + SWIM.head - hd), -1.6, 1.6) * this.swimK, e(6));
+    } else { this.lift = lerp(this.lift, 0, e(6)); this.swimFix = 0; }
     this.wrap.position.y += this.lift;
     // feet on the real ground: the hips drop for the lower foot, the legs bend, planted feet follow the slope
     if (st.ground) {
@@ -810,6 +860,7 @@ export class Hero {
       this.wrap.position.y += this.ik.plan(dt, st.rootY, st.onGround && !st.swimming && jumpT === 0 && this.noFeet < 0.5 && this.fallK < 0.5);
       this.root.updateMatrixWorld(true); this.ik.solve(st.rootY);
     }
+    if (this.upright) this.carry(this.upright);
     this.cape?.update(dt); this.lastY = this.root.rotation.y;
   }
   // The points watched for the floor: every so many of the vertices of what shows (the body, its hair, what it wears:

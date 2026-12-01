@@ -7,25 +7,61 @@ import { loadPack, bake } from '../assets.js';
 import { pixelate } from './pixel.js';
 import { spawn } from './emit.js';
 import { askLight } from './lights.js';
+import { lerp } from '../util/math.js';
+import { LIGHT } from '../world/sky.js';
 
 const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips and the dust in texels, render/pixel.js)
 const make = (mt = mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mt, N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; };
 const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), MESHES = [chips, puffs, glints];
 // (a model's shape, a unit across, in place of the cube)
 for (const [m, f] of [[chips, 'fxShard'], [puffs, 'fxPuff']]) loadPack(f).then((gl) => { const g = bake(gl.scene); g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z).scale(s, s, s); m.geometry.dispose(); m.geometry = g; }).catch(() => {});
-const P = [];   // { p, v, s, life, t, c }
+const P = [], SPARE = [];   // { p, v, s, life, t, c, rot, grav, glow }: the bits flying, and those spent, kept to be used again (nothing made per bit)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _c = new THREE.Color();
 // A burst of n bits at pos: colour, speed, size, how long they last, gravity (dust floats, chips fall)
 // (glow: a spark, drawn unlit at several times its colour)
 export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, life = 0.9, grav = 14, up = 2.5, spread = 1, glow = false } = {}) {
   for (let i = 0; i < n; i++) {
-    if (P.length >= N) P.shift();
     const a = Math.random() * 6.283, sp = speed * (0.4 + Math.random() * 0.8);
-    P.push({ p: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3 * spread, Math.random() * 0.3, (Math.random() - 0.5) * 0.3 * spread)),
-      v: new THREE.Vector3(Math.cos(a) * sp * spread, up * (0.5 + Math.random()), Math.sin(a) * sp * spread), s: size * (0.6 + Math.random() * 0.8), life: life * (0.7 + Math.random() * 0.6), t: 0,
-      c: _c.set(color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12).getHex(), rot: Math.random() * 6, grav, glow });
+    bit(pos.x + (Math.random() - 0.5) * 0.3 * spread, pos.y + Math.random() * 0.3, pos.z + (Math.random() - 0.5) * 0.3 * spread, Math.cos(a) * sp * spread, up * (0.5 + Math.random()), Math.sin(a) * sp * spread,
+      size * (0.6 + Math.random() * 0.8), life * (0.7 + Math.random() * 0.6), _c.set(color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12).getHex(), grav, glow);
   }
 }
+// one bit: where, how fast, how big, how long, its colour (hex), gravity (below zero it floats: a puff), a spark or not
+function bit(x, y, z, vx, vy, vz, s, life, c, grav, glow = false) {
+  if (P.length >= N) SPARE.push(P.shift());
+  const b = SPARE.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3() }; b.p.set(x, y, z); b.v.set(vx, vy, vz);
+  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.grav = grav; b.glow = glow; P.push(b);
+}
+// ---- The dust the feet kick up (game.js, from the footfalls and landings, Valheim's way: by what's underfoot, its colour
+// col), soft puffs in the GPU pool (emit.js: drawn and compiled with the rest, nothing made per puff), a little lighter
+// than the ground and dimmed with the daylight (they are unlit). step: a running stride's puff, a couple of soft bits low
+// over the heel drifting back the way the foot pushed (dx, dz: the way the hero runs), swelling and gone in well under a
+// second; k 1 a run, more a sprint. land: a ring of them thrown out along the ground round the feet, more, bigger and
+// further the harder the landing (k 0 a jump's, 1 a long drop's). FX.dust counts them (for the tests)
+export const FX = { dust: 0 };
+const DUST = { step: { n: 2, size: 0.26, life: 0.7, out: 0.6, up: 0.35, a: 0.55 }, land: { n: [8, 18], size: [0.3, 0.5], life: 1.0, out: [1.6, 3.6], up: 0.45, a: 0.6 } };
+const _dv = new THREE.Vector3(), _dp = new THREE.Vector3(), _dc = new THREE.Color();
+function puff(x, y, z, vx, vy, vz, size, life, col, a, drag) {
+  _dc.set(col).offsetHSL(0, -0.05, 0.06 + (Math.random() - 0.5) * 0.06).multiplyScalar((0.3 + 0.7 * LIGHT.day) * a); FX.dust++;
+  spawn(_dp.set(x, y, z), _dv.set(vx, vy, vz), { life, size, col: _dc, cover: a, soft: 1, near: true, drag, grow: 1.6, grav: -0.25, turb: 0.15, wind: 0.2, fade: 0.12 });
+}
+export function stepDust(at, col, dx, dz, k = 1) {
+  const D = DUST.step, n = D.n + (k > 1.1 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, o = D.out * (0.4 + Math.random() * 0.6) * k;
+    puff(at.x + (Math.random() - 0.5) * 0.12, at.y + 0.06, at.z + (Math.random() - 0.5) * 0.12, -dx * o + Math.cos(a) * 0.3, D.up * (0.5 + Math.random()), -dz * o + Math.sin(a) * 0.3,
+      D.size * (0.7 + Math.random() * 0.6) * Math.sqrt(k), D.life * (0.8 + Math.random() * 0.4), col, D.a, 3);
+  }
+}
+export function landDust(at, col, k = 0.5) {
+  const D = DUST.land, n = Math.round(lerp(D.n[0], D.n[1], k)), a0 = Math.random() * 6.283;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * 6.283 + (Math.random() - 0.5) * 0.4, sp = lerp(D.out[0], D.out[1], k) * (0.75 + Math.random() * 0.5), r = 0.15 + Math.random() * 0.1;
+    puff(at.x + Math.cos(a) * r, at.y + 0.08, at.z + Math.sin(a) * r, Math.cos(a) * sp, D.up * (0.4 + Math.random()), Math.sin(a) * sp,
+      lerp(D.size[0], D.size[1], k) * (0.7 + Math.random() * 0.6), D.life * (0.8 + Math.random() * 0.5), col, D.a, 2.5);
+  }
+}
+
 export function dust(pos, n = 14, color = 0xb8a684, size = 0.35) { burst(pos, { color, n, speed: 1.6, size, life: 1.4, grav: -0.6, up: 0.7, spread: 1.6 }); }
 // ---- The camera's shake (tester, 14 Nov: "like Valheim"; the player, 29 Nov: "a lot more shaking", Patch 29). Two kinds,
 // both moving the camera a little after it has been placed (player.js), so nothing carries over into the next frame's
@@ -207,7 +243,7 @@ export function updateFx(dt, camera) {
   updateArrival(dt); updateMarks(dt); updateLit(TIME.raw || dt);
   const n = [0, 0, 0];
   for (let i = P.length - 1; i >= 0; i--) {
-    const b = P[i]; b.t += dt; if (b.t >= b.life) { P.splice(i, 1); continue; }
+    const b = P[i]; b.t += dt; if (b.t >= b.life) { P[i] = P[P.length - 1]; P.pop(); SPARE.push(b); continue; }   // (the last, already moved this frame, in its place)
     b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * 6;
     const k = 1 - Math.max(0, (b.t - b.life * 0.6) / (b.life * 0.4));
     _e.set(b.rot, b.rot * 0.7, 0); _q.setFromEuler(_e); _s.setScalar(b.s * k);

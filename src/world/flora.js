@@ -273,14 +273,32 @@ function layoutRaw(cx, cz) {
 }
 // The ground between (Patch 12, made to fit each place in Patch 13), laid out after everything else in the cell with dice
 // of its own (k from 1000), so nothing laid out before it moves. Each thing goes by the land where it stands (its own
-// biome, how deep in a wood), not its cell's, and each land has its own: the meadows' wildflowers in drifts of one kind,
+// biome, how deep in a wood), not its cell's, and each land has its own: the meadows' wildflowers in patches (flowerPatch),
 // a stretch of a few hundred metres having its own (poppies here, lavender or anemones there), with tussocks of tall grass
 // and round bushes along the woods' edges, and now and then a tomato bush; the forest's leafy undergrowth, stumps, fallen
 // logs, branches, roots and moss at the feet of the trees (the mushrooms that grew there went in Patch 20); the marsh's
 // water lilies on the pools, moss on the banks and drowned logs; driftwood on the shore; pebbles everywhere, and scree on
 // bare rock (only stones lie on rock). Big pieces keep clear of the rocks and trunks laid out before them.
 const FLOWER_KINDS = [[0, 1], [2, 3], [4, 5], [6], [7]];   // (flowers' looks by kind: red and gold, anemones, lavender, crown daisies, poppies)
-const BUSH = { meadow: [0, 1, 0, 1, 2, 3], forest: [2, 3] };
+export const FLOWER_CARPET = [1, 3, 4, 0, 2];   // (and each kind's own among the grass carpet's little flowers, grass.js: buttercups, cornflowers, lavender, daisies, poppies)
+// which flowers a stretch of meadow is full of: one die per ragged stretch of ~150 m for the kind most of each patch there
+// is, and a second for the one among it (indices into FLOWER_KINDS; the two may be the same)
+const _fk = [0, 0];
+export function flowerKinds(x, z, out = _fk) {
+  const i = Math.floor((x + (fbm(x * 0.006, z * 0.006 + 9, 2) - 0.5) * 120) / 150), j = Math.floor((z + (fbm(x * 0.006 - 4, z * 0.006, 2) - 0.5) * 120) / 150) - 307, n = FLOWER_KINDS.length;
+  out[0] = Math.min(n - 1, Math.floor(hash2(i + 811, j) * n)); out[1] = Math.min(n - 1, Math.floor(hash2(i + 864, j) * n)); return out;
+}
+// Where the meadows' flowers grow (the reviewer, 30 Nov: two thirds of them gone, and the rest gathered "like the trees"):
+// in patches, as the meadows' trees grow only in woods, thick inside and none between, Valheim's way. Big patches some
+// 30 to 80 m across and small ones of 8 to 20 m, from two noises at their own scales, their coordinates warped by a third
+// so no patch is round, and a fine noise on top for a ragged rim: 0 outside a patch, 1 inside, a few metres between.
+// About a tenth of the open meadow lies in one. grow widens every patch (the grass carpet's little flowers fringe the
+// big ones, terrain-worker.js grassTex: 0.04, a fifth of the meadow).
+export function flowerPatch(x, z, grow = 0) {
+  const wx = x + (fbm(x * 0.017 + 31, z * 0.017 - 17, 2) - 0.5) * 40, wz = z + (fbm(x * 0.017 - 5, z * 0.017 + 29, 2) - 0.5) * 40, rim = (fbm(x * 0.16 + 3, z * 0.16 - 8, 2) - 0.5) * 0.05 + grow;
+  return Math.max(smooth(0.64, 0.665, fbm(wx * 0.0085 + 71, wz * 0.0085 - 13, 3) + rim), smooth(0.695, 0.715, fbm(wx * 0.03 - 3, wz * 0.03 + 47, 2) + rim));
+}
+const BUSH = { meadow: [0, 1, 0, 1, 2, 3], forest: [2, 3] }, FLOWER_SPOTS = 53;   // (spots thrown for flower clumps in a cell of open meadow)
 function groundCover(out, x0, z0, cw, bc, h2) {
   const lay = (sp, k, x, y, z, v) => { const S = SPECIES[sp].s; out.push(sp, v ?? Math.floor(h2(k + 0.11) * SPECIES[sp].n), x, y, z, h2(k + 0.37) * 6.283, S[0] + (S[1] - S[0]) * h2(k + 0.53)); };
   const at = (k, R, cx, cz) => { const a = h2(k) * 6.283, d = R * Math.sqrt(h2(k + 0.5)); return [cx + Math.cos(a) * d, cz + Math.sin(a) * d]; };   // (somewhere within R of a point)
@@ -291,14 +309,16 @@ function groundCover(out, x0, z0, cw, bc, h2) {
   const meadow = (x, z, h) => h < 120 && land(x, z).p > 0.6 && bw.v < 0.2, forest = (x, z) => land(x, z).y > 0.45 && bw.v < 0.3;
   const one = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
   if (cw.p > 0.2 && cw.v < 0.4) {
-    // which flower a stretch of meadow is full of: one die per ragged patch of ~150 m
-    const kindAt = (x, z) => FLOWER_KINDS[Math.floor(hash2(Math.floor((x + (fbm(x * 0.006, z * 0.006 + 9, 2) - 0.5) * 120) / 150) + 811, Math.floor((z + (fbm(x * 0.006 - 4, z * 0.006, 2) - 0.5) * 120) / 150) - 307) * FLOWER_KINDS.length)];
-    for (let d = 0; d < Math.round(cw.p * 5); d++) {   // flower drifts: out in the open, or in a clearing
-      const k = 1000 + d * 40, [cx, cz] = spot(k), kind = kindAt(cx, cz), h0 = dry(cx, cz);
-      if (h0 === null || !meadow(cx, cz, h0) || wood(cx, cz) > 0.5) continue;
-      for (let f = 0; f < 10 + Math.floor(h2(k + 2) * 14); f++) { const [x, z] = at(k + 3 + f * 0.7, 8, cx, cz), h = dry(x, z); if (h !== null && meadow(x, z, h)) lay(SP.flowers, k + 3 + f * 0.7 + 0.2, x, h - 0.04, z, h2(k + 3.45 + f * 0.7) < 0.8 ? one(kind, h2(k + 3.9 + f * 0.7)) : undefined); }
+    // the flowers in their patches (dice from 6000, their own since the reviewer's patches, 30 Nov): spots thrown over the
+    // cell, each kept as often as the patch is thick there, and at each a clump of three to eight, any that falls outside
+    // the patch's rim left out
+    for (let d = 0; d < Math.round(cw.p * FLOWER_SPOTS); d++) {
+      const k = 6000 + d * 10, [cx, cz] = spot(k), p = flowerPatch(cx, cz); if (p < 0.02 || h2(k + 1) > p) continue;
+      const h0 = dry(cx, cz); if (h0 === null || !meadow(cx, cz, h0) || wood(cx, cz) > 0.5) continue;
+      const [a, b] = flowerKinds(cx, cz).map((i) => FLOWER_KINDS[i]);
+      for (let f = 0; f < 3 + Math.floor(h2(k + 2) * 6); f++) { const q = k + 3 + f * 0.9, [x, z] = at(q, 2.6, cx, cz), h = dry(x, z);
+        if (h !== null && flowerPatch(x, z) > h2(q + 0.3) * 0.7 && meadow(x, z, h)) lay(SP.flowers, q + 0.2, x, h - 0.04, z, one(h2(q + 0.45) < 0.75 ? a : b, h2(q + 0.6))); }
     }
-    for (let f = 0; f < Math.round(cw.p * 14); f++) { const k = 1260 + f, [x, z] = spot(k), h = dry(x, z); if (h !== null && meadow(x, z, h) && wood(x, z) < 0.6) lay(SP.flowers, k, x, h - 0.04, z, h2(k + 0.7) < 0.7 ? one(kindAt(x, z), h2(k + 0.8)) : undefined); }   // and here and there one on its own
     for (let g = 0; g < Math.round(cw.p * 5); g++) {   // tussocks of tall grass, thicker towards the woods
       const k = 1200 + g * 10, [cx, cz] = spot(k), h0 = dry(cx, cz); if (h0 === null || !meadow(cx, cz, h0) || wood(cx, cz) > 0.85) continue;
       for (let t = 0; t < 3 + Math.floor(h2(k + 1) * 5 + wood(cx, cz) * 3); t++) { const [x, z] = at(k + 2 + t * 0.9, 2.6, cx, cz), h = dry(x, z); if (h !== null) lay(SP.tallgrass, k + 2.3 + t * 0.9, x, h - 0.04, z); }

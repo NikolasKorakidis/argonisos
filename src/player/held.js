@@ -73,13 +73,13 @@ const CARVED = {
     M(new THREE.CylinderGeometry(0.02, 0.035, 0.52, 4).scale(1, 1, 0.3).translate(0, 0.36, 0), LIGHTSTONE), M(new THREE.ConeGeometry(0.02, 0.1, 4).scale(1, 1, 0.3).translate(0, 0.67, 0), LIGHTSTONE)),
   pelta: () => { const g = new THREE.Group(), r = 0.32, s = new THREE.Shape(); s.absarc(0, 0, r, 0.75, Math.PI * 2 - 0.75, false); s.absarc(r * 1.05, 0, r * 0.5, Math.PI + 1.1, Math.PI - 1.1, true);
     g.add(M(new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }).rotateZ(Math.PI / 2).translate(0, 0, -0.02), leather)); g.add(M(new THREE.TorusGeometry(r, 0.014, 4, 20, Math.PI * 2 - 1.5).rotateZ(Math.PI / 2 + 0.75), LIGHTSTONE)); return outward(g); },
-  shield: (big) => { const g = new THREE.Group(); if (big) g.add(M(new THREE.BoxGeometry(0.6, 1.1, 0.05), wood)); else g.add(M(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14).rotateX(Math.PI / 2), wood));
-    g.add(M(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10).rotateX(Math.PI / 2).translate(0, 0, 0.03), stone)); g.add(M(new THREE.TorusGeometry(big ? 0.45 : 0.33, 0.012, 4, 20), leather)); return outward(g); },
+  shield: (big) => { const g = new THREE.Group(); if (big) g.add(M(new THREE.BoxGeometry(0.75, TOWER.h, 0.05).translate(0, TOWER.grip, 0), wood)); else g.add(M(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14).rotateX(Math.PI / 2), wood));
+    g.add(M(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10).rotateX(Math.PI / 2).translate(0, 0, 0.03), stone)); if (!big) g.add(M(new THREE.TorusGeometry(0.33, 0.012, 4, 20), leather)); const o = outward(g); if (big) o.userData.strap = TOWER.strap; return o; },
 };
 // What each item looks like held
 const LOOK = {
   crudeAxe: 'axe', lightstoneAxe: 'axeLight', crudeClub: 'club', crudeDagger: 'dagger', lightstoneDagger: 'daggerLight', hammer: 'hammer', pickaxe: 'pickaxe', hoe: 'hoe',
-  crudeSpear: 'spear', lightstoneSpear: 'spearDoru', torch: 'torch', crudeBow: 'bow', cretanBow: 'cretanBow', crudeShield: 'shieldCretan', crudeTowerShield: 'shieldHoplon',
+  crudeSpear: 'spear', lightstoneSpear: 'spearDoru', torch: 'torch', crudeBow: 'bow', cretanBow: 'cretanBow', crudeShield: 'shieldCretan', crudeTowerShield: 'shieldTower',
   peltaShield: 'pelta', lightstoneSword: 'swordLight', lightstoneArrow: 'arrowLight',   // (an arrow is never held: its model is for its icon, tools/assets/icons.mjs)
 };
 let axeP = null, bowP = null; const props = {};
@@ -90,6 +90,51 @@ const bowModel = () => (bowP ||= loadFBX('bow').then((o) => { const tex = loadTe
   const b2 = new THREE.Box3().setFromObject(o), c = b2.getCenter(new THREE.Vector3()); o.position.set(-c.x, -c.y, -c.z); return grp(o); }));
 // A model from the pack, sized and turned by fit(model) the first time; null if it can't be had (the carved one stands in)
 const prop = (name, fit) => (props[name] ||= loadPack(name).then((gl) => { gl.scene.traverse((m) => { if (m.isMesh) m.castShadow = true; }); return fit(gl.scene); }).catch(() => null));
+// The tower shield: how tall (m), how far below its middle it's gripped (m: so it stands from about the knee to over the
+// head), and how it's strapped on (hero.holdLeft: on the forearm as a round one, but carried square to the front
+// whatever the arm does, hero.carry)
+export const TOWER = { h: 1.7, grip: 0.25, strap: { along: 15, out: 5, upright: true } };
+// Its looks: planks (PLANKS: so many boards across, each its own weathered tone, grain and seams), the inside darker,
+// the rim, the spine down the middle and the boss in bronze, the grip leather. Sorted by the pack palette's colours
+// (green the face, tan the rim and the inside, orange the spine and boss, brown the grip) and which way each face looks
+const PLANKS = { n: 5, w: 64, h: 192 };
+function plankTex() {
+  const c = document.createElement('canvas'); c.width = PLANKS.w; c.height = PLANKS.h; const x = c.getContext('2d'), bw = PLANKS.w / PLANKS.n;
+  const rnd = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(7);
+  for (let i = 0; i < PLANKS.n; i++) {
+    const t = 0.75 + rnd() * 0.35, r = Math.round(96 * t), g = Math.round(80 * t), b = Math.round(62 * t);   // (weathered: grey-brown, each board its own)
+    x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(i * bw, 0, bw, PLANKS.h);
+    for (let k = 0; k < 7; k++) { const gx = i * bw + 1 + rnd() * (bw - 2), d = 0.75 + rnd() * 0.15; x.fillStyle = `rgba(${Math.round(r * d)},${Math.round(g * d)},${Math.round(b * d)},0.9)`; x.fillRect(gx, rnd() * 40, 1, PLANKS.h); }   // (grain)
+    for (let k = 0; k < 2; k++) { const ky = rnd() * PLANKS.h, kx = i * bw + 2 + rnd() * (bw - 5); x.fillStyle = 'rgba(52,38,26,0.85)'; x.fillRect(kx, ky, 3, 4); }   // (knots)
+    x.fillStyle = 'rgba(205,190,160,0.25)'; x.fillRect(i * bw + bw - 3, 0, 1, PLANKS.h);   // (an edge worn pale)
+    x.fillStyle = 'rgb(38,28,20)'; x.fillRect(i * bw, 0, 1, PLANKS.h);   // (the seam)
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let TOWER_MATS = null;
+const towerMats = () => (TOWER_MATS ||= (() => { const map = plankTex(); return { face: new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), inside: new THREE.MeshStandardMaterial({ map, color: 0x9a9088, roughness: 0.95 }),
+  bronze: new THREE.MeshStandardMaterial({ color: 0x7a5a30, roughness: 0.45, metalness: 0.6, flatShading: true }), grip: leather }; })());
+async function towerLook(o) {
+  // (sorted by its palette's colours, so not before the pack's texture is in: it streams in after the model)
+  const maps = []; o.traverse((m) => { if (m.isMesh && m.material.map) maps.push(m.material.map); });
+  for (let t = 0; t < 400 && maps.some((m) => !(m.image?.width > 0) || m.image.complete === false); t++) await new Promise((r) => setTimeout(r, 25));
+  o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o), M = towerMats(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  o.traverse((m) => {
+    if (!m.isMesh || Array.isArray(m.material)) return; const T = texels0(m.material.map), g0 = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), P = g0.attributes.position, UV = g0.attributes.uv, kinds = { face: [], inside: [], bronze: [], grip: [] };
+    for (let i = 0; i < P.count; i += 3) {
+      a.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(P, i + 1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(P, i + 2).applyMatrix4(m.matrixWorld);
+      n.subVectors(c, b).cross(a.clone().sub(b)).normalize(); let rgb = [0, 0, 0];
+      if (T && UV) { const u = (UV.getX(i) + UV.getX(i + 1) + UV.getX(i + 2)) / 3, v = (UV.getY(i) + UV.getY(i + 1) + UV.getY(i + 2)) / 3, q = (Math.min(T.H - 1, Math.floor((((v % 1) + 1) % 1) * T.H)) * T.W + Math.min(T.W - 1, Math.floor((((u % 1) + 1) % 1) * T.W))) * 4; rgb = [T.px[q], T.px[q + 1], T.px[q + 2]]; }
+      const [r, g, bl] = rgb, k = g > r && g > bl ? 'face' : r - bl > 110 ? 'bronze' : r - bl < 70 && r < 170 ? 'grip' : Math.abs(n.z) > 0.6 && n.z > 0 ? 'inside' : 'bronze';
+      kinds[k].push(i);
+      for (const [j, v] of [[i, a], [i + 1, b], [i + 2, c]]) UV.setXY(j, (v.x - box.min.x) / (box.max.x - box.min.x), (v.y - box.min.y) / (box.max.y - box.min.y));   // (the boards upright across the face)
+    }
+    const order = ['face', 'inside', 'bronze', 'grip'], idx = []; g0.clearGroups(); let at = 0;
+    order.forEach((k, mi) => { for (const i of kinds[k]) idx.push(i, i + 1, i + 2); g0.addGroup(at, kinds[k].length * 3, mi); at += kinds[k].length * 3; });
+    g0.setIndex(idx); UV.needsUpdate = true; m.geometry = g0; m.material = order.map((k) => M[k]);
+  });
+  return o;
+}
 const outward = (o) => { o.rotation.y = Math.PI; const g = grp(o); g.userData.strap = true; return g; };   // (and strapped on the forearm: hero.holdLeft)
 // A bow put with its grip (the middle of the riser, where the most of its middle slice lies: not the string) at the origin
 const byGrip = (o) => {
@@ -102,7 +147,10 @@ const PACKED = {
   cretanBow: () => prop('cretanBow', (o) => byGrip(centred(o, 1.25))),   // (its limbs bow out along +x, its tips and string side to -x: as held, towards the archer)
   // shields: painted face out (the model's +z is the palm's side as held)
   shieldCretan: () => prop('shieldCretan', (o) => outward(centred(o, 0.7))),
-  shieldHoplon: () => prop('shieldHoplon', (o) => outward(centred(o, 0.9))),
+  // the tower shield, Valheim's (its wood tower shield is a door of upright planks in an iron rim, knees to over the
+  // head): the RPG pack's tall thureos, TOWER.h tall, made over in the island's way (towerLook: weathered planks, a
+  // bronze rim, spine and boss). It lies flat in its pack, the spine up: stood up, the spine to +z
+  shieldTower: () => prop('all/rpgpp-ag/rpgpp-ag-shield-10', async (o) => { o.rotation.x = Math.PI / 2; const g = await towerLook(outward(centred(o, TOWER.h))); g.children[0].position.y += TOWER.grip; g.userData.strap = TOWER.strap; return g; }),
   spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -0.35; return h; }),
   // the Greek warfare pack's peltast shield, the crescent cut away at the top as carried, its bronze rim and bands lightstone
   pelta: () => prop('pelta', (o) => { o.rotation.z = -Math.PI / 2; return outward(inStone(centred(o, 0.75), bronze)); }),
@@ -144,7 +192,7 @@ async function heldModel0(id) {
   if (k === 'axe' || k === 'axeLight') { const m = (await axeModel()).clone(); if (k === 'axeLight') m.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(0xf4efe0); } }); return m; }
   if (k === 'bow' || k === 'cretanBow') { const b = (await bowModel()).clone(); b.rotation.y = Math.PI; return byGrip(b); }   // turned so the string faces the archer and the limbs curve away
   if (k === 'daggerLight') return CARVED.dagger(light);
-  if (k === 'towerShield' || k === 'shieldHoplon') return CARVED.shield(true); if (k === 'shieldCretan') return CARVED.shield();
+  if (k === 'shieldTower') return CARVED.shield(true); if (k === 'shieldCretan') return CARVED.shield();
   if (k === 'spearDoru') return CARVED.spear(light);
   if (k === 'swordLight') return CARVED.sword(); if (k === 'pelta') return CARVED.pelta();
   return CARVED[k]?.() ?? null;

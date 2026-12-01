@@ -239,7 +239,7 @@ export function strike({ at, r = 200, ground = null, light = 1, big = 1, hear = 
     if (ground) S.lightP.copy(ground).setY(ground.y + 6);
     BOLT_U.boltB.value[slot].set(K2.core, K2.glow, K2.px, 0);
   }
-  LIGHTNING.strikes++; LIGHTNING.last = { at: at.clone(), ground: ground?.clone() || null, dist, time: performance.now(), hit: T.hit, delay: T.hit + dist / 343 };
+  LIGHTNING.strikes++; LIGHTNING.last = { at: at.clone(), ground: ground?.clone() || null, dist, time: performance.now(), hit: T.hit, delay: T.hit + dist / 343, strokes: T.strokes.length };
   // the thunder: how far (sound at 343 m/s, from the return stroke), from which side, and how big
   _r.subVectors(near, cam).normalize(); camera.getWorldDirection(_s); const pan = Math.max(-1, Math.min(1, _r.x * -_s.z + _r.z * _s.x));
   if (hear > 0.005) sound('stormThunder', { dist, pan, big: (ground ? big : big * 0.7) * hear, lead: T.hit });   // (hear: how loud it may be where you are, 0 for none)

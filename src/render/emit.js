@@ -31,8 +31,10 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
       col *= 1.0 - aD.z * (0.5 + 0.5 * sin(uNow * (18.0 + 14.0 * s) + s * 60.0));
       float a = smoothstep(0.0, max(aD.w, 0.001), u) * (1.0 - smoothstep(0.5, 1.0, u));
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
-      // (gone before it reaches the lens, as the aura is: a glowing fleck a metre or two away blooms into a disc)
-      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * smoothstep(2.0, 6.0, d)); vSoft = aD.x; vCover = aC.a;
+      // (gone before it reaches the lens, as the aura is: a glowing fleck a metre or two away blooms into a disc; a puff
+      // asked to be seen near (its soft given below zero: the dust at the hero's feet) only as it all but touches it)
+      float lens = aD.x < 0.0 ? smoothstep(0.4, 1.2, d) : smoothstep(2.0, 6.0, d);
+      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * lens); vSoft = abs(aD.x); vCover = aC.a;
       gl_PointSize = clamp(aA.z * (1.0 + aB.y * u) * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `varying vec4 vC; varying float vSoft, vCover;
@@ -46,14 +48,15 @@ const _c = new THREE.Color();
 // One particle: p where (a Vector3), v its velocity, life seconds, size metres across, grav (m/s², below zero: rising),
 // col a colour (hex or Color) times k (above 1 for the bloom), cover (1 covers, 0 adds light), drag (per second),
 // grow (its size at the end, times), heat (how much it cools to red and dark), turb (eddies, m/s), soft (a puff, not a
-// disc), wind (how much the wind carries it), flick (flickering), fade (the share of its life it takes to come in)
-export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0 } = {}) {
+// disc), wind (how much the wind carries it), flick (flickering), fade (the share of its life it takes to come in), near
+// (seen close to the camera: dust at the hero's feet, a few metres off, where the glowing bits are faded out)
+export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0, near = false } = {}) {
   const i = head; head = (head + 1) % N; if (head === 0) wrapped = true; lo = Math.min(lo, i); hi = Math.max(hi, i); EMIT.born++;
   A.p[i * 3] = p.x; A.p[i * 3 + 1] = p.y; A.p[i * 3 + 2] = p.z; A.v[i * 3] = v.x; A.v[i * 3 + 1] = v.y; A.v[i * 3 + 2] = v.z;
   A.a[i * 4] = EMIT.now + delay; A.a[i * 4 + 1] = life; A.a[i * 4 + 2] = size; A.a[i * 4 + 3] = grav;
   _c.set(col).multiplyScalar(k); A.c[i * 4] = _c.r; A.c[i * 4 + 1] = _c.g; A.c[i * 4 + 2] = _c.b; A.c[i * 4 + 3] = cover;
   A.b[i * 4] = drag; A.b[i * 4 + 1] = grow; A.b[i * 4 + 2] = heat; A.b[i * 4 + 3] = turb;
-  A.d[i * 4] = soft; A.d[i * 4 + 1] = wind; A.d[i * 4 + 2] = flick; A.d[i * 4 + 3] = fade;
+  A.d[i * 4] = near ? -Math.max(soft, 1e-3) : soft; A.d[i * 4 + 1] = wind; A.d[i * 4 + 2] = flick; A.d[i * 4 + 3] = fade;
 }
 // per frame: the clock, the wind, and what was written since the last frame sent to the card
 export function updateEmit(dt) {
