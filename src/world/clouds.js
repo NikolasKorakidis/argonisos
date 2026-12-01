@@ -301,7 +301,7 @@ const deckOff = new THREE.Vector2(), cuOff = new THREE.Vector2(), scudOff = new 
 // wrapped round the summit itself (the halo's shape drawn tight); mist lies in the valleys at its foot. Each: its shape,
 // its height (a share of the mountain's), its tube's half-width and its height in metres, its dice and which way it turns
 const RINGS = [['clouds/olympos-band', 0.5, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.68, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.86, 30, 36, 0.02, 1], ['clouds/olympos-halo', 0.97, 34, 34, 0.3, -1]];
-const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0, hold: null };   // (hold: { k, cap, capK, mistK } kept so, the title's summit: ui/summit.js)
+const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0 };
 const mistMat = cloudMat({ soft: true, mist: true, land: true, tint: 1.05, haze: [900, 3200] });
 // (without the pack files: a plain low-poly ring)
 const ringGeo = () => { const g = new THREE.TorusGeometry(0.42, 0.05, 6, 48).rotateX(Math.PI / 2).toNonIndexed(); g.deleteAttribute('uv'); g.computeVertexNormals(); return norm(g); };
@@ -374,6 +374,10 @@ function cloudAt(p) {
   return k;
 }
 const DECK = { k: 0, base: 230, amp: 60 };
+// Clouds held as they are, whatever the weather (the title on the summit of Olympos, ui/summit.js): mtn, the mountain's
+// own ({ k, cap, capK, mistK }: MTN); deck, the deck ({ k, base, amp, haze: [from, to] metres it melts into the air over});
+// cumulus, how many of the fair-weather cumulus there are (0 to 1)
+const HOLD = { mtn: null, deck: null, cumulus: null };
 
 // ---- Per frame, after the weather, the storm wall and the lightning, before fogSky (main.js). time: the clock (held
 // in screenshot tests), still: the screenshot tests (nothing drifts), dayT: the hour (0..1), dayN: the day.
@@ -382,8 +386,8 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   const W = WEATHER.k, ov = clamp(Math.max(W.overcast, W.rain * 0.9), 0, 1), storm = WEATHER.storm, wd = WIND_U.uWindDir.value, cam = camera.position;
   // how much cloud: a few cumulus on a fair day, crowding in as it clouds over; the deck from a cloudy sky on, whole in
   // heavy rain and storms, and lower the worse it is; scud with the rain
-  const cover = 0.4 + ov * 0.7, deckK = smooth(0.45, 0.88, ov), scudK = smooth(0.7, 1.0, ov) * (0.45 + 0.55 * Math.max(storm, W.rain));
-  DECK.k = deckK; DECK.base = lerp(330, 215, smooth(0.5, 1, ov)); DECK.amp = lerp(60, 95, Math.max(storm, smooth(0.8, 1, ov) * 0.6));
+  const cover = HOLD.cumulus ?? 0.4 + ov * 0.7, deckK = HOLD.deck?.k ?? smooth(0.45, 0.88, ov), scudK = smooth(0.7, 1.0, ov) * (0.45 + 0.55 * Math.max(storm, W.rain));
+  DECK.k = deckK; DECK.base = lerp(330, 215, smooth(0.5, 1, ov)); DECK.amp = lerp(60, 95, Math.max(storm, smooth(0.8, 1, ov) * 0.6)); if (HOLD.deck) Object.assign(DECK, HOLD.deck);
   // the wind carries them: the deck faster than the fair-weather cumulus, the scud fastest of all
   if (still) { cuOff.set(0, 0); deckOff.set(0, 0); scudOff.set(0, 0); }
   else { const s = Math.max(0.3, WIND_U.uWindStr.value); cuOff.addScaledVector(wd, dt * (5 + ov * 8)); deckOff.addScaledVector(wd, dt * (7 + s * 9)); scudOff.addScaledVector(wd, dt * (16 + s * 22));
@@ -402,7 +406,7 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   DU.uLo.value.copy(scene.fog.color).multiplyScalar(0.22);
   DU.uHi.value.copy(scene.fog.color).multiplyScalar(1.25).lerp(_c2.copy(CU.uLit.value).multiplyScalar(0.6), 0.1 + (1 - deckK) * 0.3);
   // where it melts into the air: in a storm's low fog the deck shows only overhead and fades towards the horizon
-  DU.uHaze.value.set(Math.max(500, scene.fog.far * 0.6), Math.max(2600, scene.fog.far * 3.2));
+  DU.uHaze.value.set(Math.max(500, scene.fog.far * 0.6), Math.max(2600, scene.fog.far * 3.2)); if (HOLD.deck?.haze) DU.uHaze.value.fromArray(HOLD.deck.haze);
   DU.uOrigin.value.set(deckOff.x + Math.round((cam.x - deckOff.x) / CELL) * CELL, deckOff.y + Math.round((cam.z - deckOff.y) / CELL) * CELL);
   DU.uOff.value.copy(deckOff); DU.uCam.value.copy(cam); DU.uBase.value = DECK.base; DU.uAmp.value = DECK.amp; DU.uCover.value = lerp(1.05, -0.2, deckK);
   deck.visible = deckK > 0.01;
@@ -420,7 +424,7 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
     MTN.k = clamp(0.12 + ov * 0.75 + morning * 0.4 + drift * 0.35, 0, 1); MTN.cap = clamp(MTN.k + 0.12 + W.fog * 0.2, 0, 1);
     MTN.capK = smooth(0.82, 0.97, 0.5 + 0.5 * Math.sin((dayN * 0.83 + dayT * 1.9) * Math.PI * 2)) * (1 - smooth(0.3, 0.6, ov));
     MTN.mistK = clamp(LIGHT.mist * 0.85 + W.fog * 0.5 + W.rain * 0.25, 0, 1);
-    if (MTN.hold) Object.assign(MTN, MTN.hold);
+    if (HOLD.mtn) Object.assign(MTN, HOLD.mtn);
     placeMountain(time, wd);
   }
   // walking into a cloud: the fog closes in, pale by day and dark by night (folded into the scene's fog after the
@@ -439,4 +443,4 @@ export function updateClouds(dt, { time = 0, still = false, dayT = 0.3, dayN = 1
   return k;
 }
 // (for the tests and the dev menu: what is drawn)
-export const CLOUDS = { deck, cumulus, heroes, scud, MTN, DECK, DU, CU, cloudAt };
+export const CLOUDS = { deck, cumulus, heroes, scud, MTN, DECK, DU, CU, cloudAt, HOLD };

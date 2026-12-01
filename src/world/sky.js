@@ -78,7 +78,7 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
           c += ac * curtain * fade * aurora * sn * 0.55;
         }
       }
-      if (vDir.y < 0.0) c = hor;
+      if (vDir.y < 0.0) c = mix(c, hor, smoothstep(0.0, -0.12, vDir.y));   // (below the horizon, which only shows from high up, the horizon's own colour fading out: cut off at once, it drew a line along the horizon seen from the top of Olympos)
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -142,6 +142,25 @@ export function isNight(t) { return t >= DAY_FRACTION; }
 function sunElevation(t) { return t < DAY_FRACTION ? Math.sin(Math.PI * t / DAY_FRACTION) : -0.42 * Math.sin(Math.PI * (t - DAY_FRACTION) / (1 - DAY_FRACTION)); }
 const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 export const lightDir = new THREE.Vector3(0, 1, 0);   // where the shadows come from: the sun, handing over smoothly to the moon
+// where the sun stands at the hour t (0..1), as updateSky puts it (structures.js lays the summit's ledge facing where it is
+// at TITLE_HOUR)
+export function sunAt(t, out = new THREE.Vector3()) {
+  const e = sunElevation(t), az = (t < DAY_FRACTION ? t / DAY_FRACTION : 1 + (t - DAY_FRACTION) / (1 - DAY_FRACTION)) * Math.PI;
+  return out.set(SUN_RISE.x * Math.cos(az) + SUN_LEAN.x * 0.2, Math.max(e, -0.3), SUN_RISE.y * Math.cos(az) + SUN_LEAN.y * 0.2).normalize();
+}
+// The sky's colour at the horizon looking along dir, as the dome paints it (its blue, the sun's glow and dusk's; no stars
+// or moon): so a fog can melt into the sky where you look (the title on the summit, main.js)
+export function horizonAt(dir, out) {
+  const U = skyDome.material.uniforms, sd = U.sunDir.value, l = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / l, dz = dir.z / l, sl = Math.hypot(sd.x, sd.z) || 1;
+  const s = Math.max(0, (dx * sd.x + dz * sd.z) / sd.length()), toward = (dx * sd.x + dz * sd.z) / sl, dusk = U.dusk.value, cover = U.cover.value, night = U.night.value;
+  out.copy(U.hor.value).add(_c2.copy(U.sunCol.value).multiplyScalar((Math.pow(s, 600) * 3 * (1 - cover) + Math.pow(s, 12) * 0.25 * (1 - cover * 0.7)) * (1 - night)));
+  if (dusk > 0.01) { out.add(_c2.copy(U.glowCol.value).multiplyScalar(dusk * (0.22 + Math.pow(Math.max(toward, 0), 3) * 1.1 + Math.pow(s, 8) * 0.5))); const away = Math.pow(Math.max(-toward, 0), 2); out.lerp(_c2.copy(out).multiply(_c3.setRGB(0.55, 0.62, 0.86)), dusk * away * 0.5); }
+  return out;
+}
+const _c3 = new THREE.Color();
+// The hour the title holds on the summit of Olympos (ui/summit.js): late, the sun low and gold over the sea, the hero on
+// his ledge facing it (structures.js summitLedge)
+export const TITLE_HOUR = 0.7;
 export function updateSky(t, dt, time, overcast = 0, dark = 0) {
   const e = sunElevation(t), dayArc = t < DAY_FRACTION ? t / DAY_FRACTION : 1 + (t - DAY_FRACTION) / (1 - DAY_FRACTION);   // 0..1 across the day, 1..2 across the night
   const day = sstep(-0.14, 0.4, e), dusk = sstep(0.42, 0.04, Math.abs(e - 0.04)) * (t < DAY_FRACTION ? 1 : 0.75), night = sstep(0.02, -0.34, e);
@@ -149,8 +168,7 @@ export function updateSky(t, dt, time, overcast = 0, dark = 0) {
   // The sun crosses square to the line from Olympos to Zeus's storm (SUN_RISE), so it never sinks behind either: facing the
   // storm with the mountain at your back it rises on your left and sets on your right, leaning a little towards Olympos at
   // noon (SUN_LEAN); the moon goes the same way round, leaning towards the storm
-  const az = dayArc * Math.PI, mz = Math.cos((dayArc - 1) * Math.PI), y = Math.max(e, -0.3);
-  sunDir.set(SUN_RISE.x * Math.cos(az) + SUN_LEAN.x * 0.2, y, SUN_RISE.y * Math.cos(az) + SUN_LEAN.y * 0.2).normalize();
+  const mz = Math.cos((dayArc - 1) * Math.PI); sunAt(t, sunDir);
   moonDir.set(-SUN_RISE.x * mz - SUN_LEAN.x * 0.4, Math.max(0.3, night * 0.75 + 0.15), -SUN_RISE.y * mz - SUN_LEAN.y * 0.4).normalize();
   const swap = sstep(0.06, -0.12, e); LIGHT.moon = swap > 0.5; lightDir.copy(sunDir).lerp(moonDir, swap).normalize(); if (lightDir.y < 0.08) { lightDir.y = 0.08; lightDir.normalize(); }
   skyNight.setHex(MOON.air); const skyCol = _c1.copy(skyNight).lerp(skyDay, day).lerp(skyDusk, dusk * 0.55);

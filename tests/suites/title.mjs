@@ -34,7 +34,7 @@ export default {
     await t.until('!document.getElementById("loading")', 5000);
     await t.step('Continue lets the summit go: its light, weather, clouds and air, and its trees no longer streamed', `const M = (await import('/src/ui/summit.js')).SUMMIT, CL = (await import('/src/world/clouds.js')).CLOUDS, { CELL } = await import('/src/world/flora.js'), s = g.SITES.peak;
       const far = [...AG.veg.near.keys()].filter((k) => { const [cx, cz] = k.split(',').map(Number); return Math.hypot((cx + 0.5) * CELL - s.x, (cz + 0.5) * CELL - s.z) < 300; }).length;
-      return (!M.on && !AG.WEATHER.forced && !CL.MTN.hold && far === 0 && !Object.hasOwn(P, 'updateCamera') && g.S.timeScale === 1) || JSON.stringify({ on: M.on, forced: AG.WEATHER.forced, hold: CL.MTN.hold, far, cam: Object.hasOwn(P, 'updateCamera'), scale: g.S.timeScale });`);
+      return (!M.on && !AG.WEATHER.forced && !CL.HOLD.mtn && !CL.HOLD.deck && far === 0 && !Object.hasOwn(P, 'updateCamera') && g.S.timeScale === 1) || JSON.stringify({ on: M.on, forced: AG.WEATHER.forced, hold: CL.HOLD, far, cam: Object.hasOwn(P, 'updateCamera'), scale: g.S.timeScale });`);
     await t.step('…and lands where the save left him, facing as he was, with his pack, the day and the hour', `const d = Math.hypot(P.pos.x - ${at.x}, P.pos.z - ${at.z});
       return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && g.S.day === 5 && Math.abs(g.S.time - 0.21) < 0.01 && !g.acts.pose && !P.seat)
         || JSON.stringify({ d, dy: P.pos.y - ${at.y}, yaw: P.yaw, cam: P.camYaw, wood: inv.count('wood'), stone: inv.count('stone'), day: g.S.day, time: g.S.time, pose: g.acts.pose?.kind });`);
