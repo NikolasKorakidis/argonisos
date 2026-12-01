@@ -9,7 +9,7 @@
 // started), so up here the hero is only a picture.
 import * as THREE from 'three';
 import { camera } from '../render/core.js';
-import { ATMO, GRADE } from '../render/atmosphere.js';
+import { ATMO, GRADE, BLUR } from '../render/atmosphere.js';
 import { heightAt } from '../world/gen.js';
 import { setWeather, snapWeather } from '../world/weather.js';
 import { CLOUDS } from '../world/clouds.js';
@@ -34,6 +34,7 @@ export const SUMMIT = {
   view: { swing: 0.3, centre: 0.6, turn: 150, r: 6.8, rk: 0.5, h: 1.35, hk: 0.25, fov: 46, side: 0.25, tilt: 0.02, ease: 6 },
   gaze: { chest: 0.06, shoulders: 0.14, neck: 0.2, head: 0.24, turn: 0.15 },
   birds: { out: 200, down: 14, r: 40, round: 44, size: 2.4 }, motes: 0.8, rays: 1.6,
+  blur: { near: 30, far: 520, amt: 1.5 },   // (the player, 1 Dec: the deep views, the sea and all down there, slightly blurred; the hero and his crag sharp)
 };
 // standing tall and looking down on the world: over the breathing idle (which hunches a little) the back straightened and
 // the chest lifted, each part of the spine turned back about the body's left-right axis, the shoulders drawn back, and
@@ -115,7 +116,7 @@ export function summitScene(g) {
       seat = g.structures.ledge; if (!seat || SUMMIT.on) return false;
       home = { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw, pitch: P.camPitch, dist: P.camDist, time: S.time, scale: S.timeScale };
       SUMMIT.on = true; S.time = SUMMIT.time; S.timeScale = 0; setWeather('clear'); snapWeather(); Object.assign(CLOUDS.HOLD, SUMMIT.clouds);
-      focus0 = ATMO.focus.value; ATMO.focus.value = 0; GRADE.hold = SUMMIT.grade;
+      focus0 = ATMO.focus.value; ATMO.focus.value = 0; GRADE.hold = SUMMIT.grade; BLUR.hold = SUMMIT.blur;
       save0 = g.save; g.save = noSave;   // (the hero is up here only for the picture: nothing of it saved; the game's own saving comes back with end)
       C.set(seat.x, seat.y + 1.0, seat.z); lay(); t = 0; hold = 0;
       this.down(); return true;
@@ -131,7 +132,7 @@ export function summitScene(g) {
       if (!SUMMIT.on) return; SUMMIT.on = false;
       H.stopActions(0); standing = null; H.calm = false; delete P.updateCamera; if (birds) { g.scene.remove(birds); birds = null; } hands(true);
       P.spawn(home.x, home.z); P.pos.y = home.y; P.yaw = home.yaw; P.root.rotation.y = home.yaw; P.camYaw = home.cam; P.camPitch = home.pitch; P.camDist = home.dist;
-      S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); ATMO.focus.value = focus0; GRADE.hold = null;
+      S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); ATMO.focus.value = focus0; GRADE.hold = null; BLUR.hold = null;
       if (g.save === noSave) g.save = save0;   // (unless something has taken saving away meanwhile: a new trial begun over the old)
     },
   };

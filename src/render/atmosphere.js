@@ -460,6 +460,8 @@ function grade(o) {
 // A look held whatever the place and the hour (the title on the summit, ui/summit.js): { tint: [r, g, b], sat, shadow:
 // [r, g, b] added in the shade, contrast }
 export const GRADE = { hold: null };
+// the distance blur held to a range of one's own (near, far in metres, amt its strength; the title's summit), else the fog's
+export const BLUR = { hold: null };
 // How strong the light in the air is (kept together here, so they can be weighed against each other): the woods' air,
 // per metre at the ground in a full wood, by day and by night; how much sun and moonlight it scatters; how much of the
 // sky's light round it (by night a moonlit blue haze among the trunks, so a wood reads by night as Valheim's do, gone
@@ -480,7 +482,9 @@ export function updateAtmosphere(camera, o) {
   ATMO.sunDir.value.copy(o.sunDir).normalize();
   ATMO.sunCol.value.copy(o.sunCol).multiplyScalar(o.sunK);
   ATMO.mistCol.value.copy(o.fogCol).lerp(o.sunCol, 0.15 * o.day).multiplyScalar(0.9 + 0.3 * o.day);
-  if (o.fogFar) { ATMO.blurFar.value = o.fogFar * 0.85; ATMO.blurNear.value = o.fogFar * 0.4; }   // (with the fog: high up, where it clears, the blur moves out too)
+  const B = BLUR.hold; ATMO.blurAmt.value = B ? B.amt : 1;
+  if (B) { ATMO.blurNear.value = B.near; ATMO.blurFar.value = B.far; }   // (the title's depth of field: all past the hero's crag a little soft)
+  else if (o.fogFar) { ATMO.blurFar.value = o.fogFar * 0.85; ATMO.blurNear.value = o.fogFar * 0.4; }   // (with the fog: high up, where it clears, the blur moves out too)
   // (a fog you see a few tens of metres in hides the land past it from the cloud shadows, the shade and the mist too)
   if (o.fogNear !== undefined) ATMO.fogHide.value.set(o.fogNear, o.fogFar, 1 - sstep(60, 200, o.fogFar));
   if (o.player) ATMO.mzC.value.set(o.player.x, o.player.z);
