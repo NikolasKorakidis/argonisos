@@ -24,24 +24,29 @@ import { SMAT } from '../world/structures.js';
 // on the meadows. view: the camera sways slowly to and fro behind the hero, swing radians either side of centre, a swing in turn
 // seconds, r metres off him (breathing rk) and h over his feet (hk), looking out past him at the view: the hero aside
 // of the middle (side, radians: the menu takes the left), the view tilted down tilt radians. gaze: how far his spine, neck
-// and head bow (radians) to look down on the world, and turn it. birds: the eagles' wheel (how far out ahead of him, how
+// and head bow (radians) to look down on the world, and turn it: gaze, how far the spine straightens and lifts the chest
+// (each of its three parts), the shoulders draw back, the neck and the head bow, and the head turns aside. birds: the eagles' wheel (how far out ahead of him, how
 // low under the top, how wide, how long a round takes in seconds, their size); motes: how many motes drift in the light
 // (main.js: the ambient pollen); rays: the sun's shafts, how strong
 export const SUMMIT = {
   on: false, time: TITLE_HOUR, mist: 150, fog: [1200, 4600], grade: { tint: [1.06, 1.0, 0.93], sat: 1.12, shadow: [-0.01, 0.0, 0.03], contrast: 0.4 },
   clouds: { mtn: { k: 0.55, cap: 0.75, capK: 0, mistK: 0 }, deck: { k: 0.6, base: 215, amp: 150, haze: [1100, 4300] }, cumulus: 0 },
   view: { swing: 0.3, centre: 0.6, turn: 150, r: 6.8, rk: 0.5, h: 1.35, hk: 0.25, fov: 46, side: 0.25, tilt: 0.02, ease: 6 },
-  gaze: { spine: 0.08, neck: 0.22, head: 0.3, turn: 0.18 },
+  gaze: { chest: 0.06, shoulders: 0.14, neck: 0.2, head: 0.24, turn: 0.15 },
   birds: { out: 200, down: 14, r: 40, round: 44, size: 2.4 }, motes: 0.8, rays: 1.6,
 };
-// bowed to look down on the world: the spine, the neck and the head each turned forward about the body's left-right axis,
-// and the head a little aside, over the breathing idle (an action's pose: hero.js)
+// standing tall and looking down on the world: over the breathing idle (which hunches a little) the back straightened and
+// the chest lifted, each part of the spine turned back about the body's left-right axis, the shoulders drawn back, and
+// only the neck and the head bowed (some 20° in all) to look out over the cloud sea, the head turned a little aside
+// (an action's pose: hero.js)
 const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _r = new THREE.Quaternion(), _b = new THREE.Quaternion(), _x = new THREE.Vector3(), _y = new THREE.Vector3();
 function bend(bone, axis, a, w) { if (!bone) return; _q.setFromAxisAngle(axis, a * w); bone.parent.getWorldQuaternion(_p); bone.getWorldQuaternion(_r); bone.quaternion.copy(_p.invert().multiply(_r.premultiply(_q))); bone.updateMatrixWorld(true); }
 function gazeAt(H, w) {
   const B = H.bones, G = SUMMIT.gaze; H.root.updateMatrixWorld(true); H.root.getWorldQuaternion(_b);
   _x.set(1, 0, 0).applyQuaternion(_b); _y.set(0, 1, 0);
-  bend(B.mixamorigSpine2, _x, G.spine, w); bend(B.mixamorigNeck, _x, G.neck, w); bend(B.mixamorigHead, _x, G.head, w); bend(B.mixamorigHead, _y, G.turn, w);
+  for (const n of ['Spine', 'Spine1', 'Spine2']) bend(B['mixamorig' + n], _x, -G.chest, w);
+  bend(B.mixamorigLeftShoulder, _y, G.shoulders, w); bend(B.mixamorigRightShoulder, _y, -G.shoulders, w);
+  bend(B.mixamorigNeck, _x, G.neck, w); bend(B.mixamorigHead, _x, G.head, w); bend(B.mixamorigHead, _y, G.turn, w);
 }
 // a bird far off: its two wings, a little swept back and raised in a shallow V, span metres across, flying along +z
 function birdGeo(span) {
@@ -86,6 +91,9 @@ export function summitScene(g) {
     if (Math.abs(camera.fov - O.fov) > 0.01) { camera.fov = O.fov; camera.updateProjectionMatrix(); }
     camera.lookAt(look);
   };
+  // empty-handed up here: what he holds (a tool, a weapon, a bow, a shield on the arm) out of sight, what he wears and
+  // carries slung on his back as it is; all of it back as it was when the game starts
+  const hands = (on) => { for (const k of ['handR', 'handL', 'armL']) if (H[k]) H[k].visible = on; };
   // standing at the crag's edge in the breathing idle, held there (a seat with no seat: player.js updateSeat keeps him on
   // the rock's floor and his feet set on it), bowed to look down on the world (gazeAt)
   const stand = () => { P.seat = { x: seat.x, z: seat.z, yaw: seat.yaw, ease: 60 }; standing = H.action('breathe', { loop: true, upper: false, quiet: true, blend: 0.01, fade: 0.2, pose: gazeAt }); };
@@ -113,15 +121,15 @@ export function summitScene(g) {
       this.down(); return true;
     },
     // the hero on his crag, the camera swaying behind him (again, after the character creator has had them)
-    down() { P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; standing = null; H.calm = true; if (birds) birds.visible = true; P.updateCamera = view; },
+    down() { P.spawn(seat.x, seat.z); P.pos.y = seat.y; P.yaw = seat.yaw; P.root.rotation.y = seat.yaw; standing = null; H.calm = true; if (birds) birds.visible = true; hands(false); P.updateCamera = view; },
     // on the top behind the crag, for the character creator (which turns him to the light)
-    stand() { H.stopActions(0); standing = null; H.calm = false; if (birds) birds.visible = false; delete P.updateCamera; P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; },
+    stand() { H.stopActions(0); standing = null; H.calm = false; if (birds) birds.visible = false; hands(true); delete P.updateCamera; P.spawn(seat.x - Math.sin(seat.yaw) * 4.4, seat.z - Math.cos(seat.yaw) * 4.4); P.yaw = seat.yaw; },
     // standing in his pose: what the title waits for before its menu shows
     get ready() { return !SUMMIT.on || (H.model && standing?.playing); },
     // back to the game: the hero set down where it was kept, as it was, and the light, the weather and the air let go
     end() {
       if (!SUMMIT.on) return; SUMMIT.on = false;
-      H.stopActions(0); standing = null; H.calm = false; delete P.updateCamera; if (birds) { g.scene.remove(birds); birds = null; }
+      H.stopActions(0); standing = null; H.calm = false; delete P.updateCamera; if (birds) { g.scene.remove(birds); birds = null; } hands(true);
       P.spawn(home.x, home.z); P.pos.y = home.y; P.yaw = home.yaw; P.root.rotation.y = home.yaw; P.camYaw = home.cam; P.camPitch = home.pitch; P.camDist = home.dist;
       S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); ATMO.focus.value = focus0; GRADE.hold = null;
       if (g.save === noSave) g.save = save0;   // (unless something has taken saving away meanwhile: a new trial begun over the old)

@@ -1373,8 +1373,8 @@ export class Structures {
   // (SMAT.crag): a prow of rock wide on top and tapering away under it, stood out over the edge LEDGE.rise over the dome
   // behind, and a second cliff for its shoulder, going back down into the mountain; without the pack, two beds of carved
   // rock. Its top is found by looking straight down onto it, a little square at a time, and each square is a floor at
-  // that height (so feet stand on the rock as it is drawn: hero.js FootIK asks player.groundHere); he stands as far out
-  // on it as it goes on without a step, a long stride short of its edge. Its own dice, so nothing laid out before it moves.
+  // that height (so feet stand on the rock as it is drawn: hero.js FootIK asks player.groundHere); he stands near its edge
+  // where the rock under his feet is most even. Its own dice, so nothing laid out before it moves.
   summitLedge(ctx, spot) {
     if (!spot) return;
     const P = ctx.P, lr = dice(78), th = spot.b - PEAK.a, ux = -Math.sin(th), uz = Math.cos(th), L = (a, q) => [ux * a + uz * q, uz * a - ux * q], gy = (a, q) => this.groundY(ctx, ...L(a, q));
@@ -1398,7 +1398,11 @@ export class Structures {
     const topAt = (a, q) => { const [x, z] = L(a, q); ray.set(new THREE.Vector3(x, back + 12, z), down); const y = ray.intersectObjects(meshes, false)[0]?.point.y; return y !== undefined && y > gy(a, q) + 0.05 ? y : undefined; };
     let a = E - 1, y0 = topAt(a, 0) ?? back + 0.42; for (let o = a; o < E + 6; o += 0.1) { const y = topAt(o, 0); if (y === undefined || Math.abs(y - y0) > 0.25) break; a = o; y0 = y; }
     for (let o = E - 3; o <= a + 0.05; o += 0.4) for (let q = -2.4; q <= 2.41; q += 0.4) { const y = topAt(o, q); if (y === undefined) continue; const [x, z] = L(o, q); this.top(ctx, x - 0.22, x + 0.22, z - 0.22, z + 0.22, y); }
-    const st = a - 0.9, [sx, sz] = L(st, 0), at = this.w(ctx, sx, sz, topAt(st, 0) ?? y0); this.ledge = { x: at.x, y: at.y, z: at.z, yaw };
+    // (where he stands: of the last two metres or so short of the edge, where the rock under his two feet is most even, so
+    // he stands straight rather than with a knee bent up onto a knob; nearer the edge where it's as even)
+    let st = a - 0.9, flat = Infinity;
+    for (let o = a - 2.4; o <= a - 0.6; o += 0.1) { const ys = [[-0.3, -0.18], [-0.3, 0.18], [0, -0.18], [0, 0.18], [0.3, -0.18], [0.3, 0.18]].map(([da, dq]) => topAt(o + da, dq)); if (ys.includes(undefined)) continue; const d = Math.max(...ys) - Math.min(...ys) - (o - a) * 0.01; if (d < flat) { flat = d; st = o; } }
+    const [sx, sz] = L(st, 0), at = this.w(ctx, sx, sz, topAt(st, 0) ?? y0); this.ledge = { x: at.x, y: at.y, z: at.z, yaw };
     // blocks fallen at its root, on the dome behind it
     for (let i = 0; i < 4; i++) { const a2 = E - 3.2 + lr() * 1.4, q = (lr() - 0.5) * 5, T = []; boulder(T, 0, 0, 0, 0.2 + lr() * 0.25, SMAT.crag, 1.2, 0.7, 1); const [x, z] = L(a2, q); P.push([T[0][0].rotateY(lr() * 6).translate(x, gy(a2, q) + 0.05, z), SMAT.crag]); }
   }

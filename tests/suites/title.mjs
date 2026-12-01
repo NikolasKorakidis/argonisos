@@ -19,13 +19,14 @@ export default {
   viewport: { w: 1280, h: 720, setup: false },
   async run(t, { base }) {
     // a game somewhere known, saved: in the meadows, day 5, a few things in the pack, mid-morning
-    await t.eval(`${SETUP.replace('return true;', '')} AG.teleport(30, 20); await until(() => P.onGround, 5000); P.yaw = 1.1; P.camYaw = 2.2; g.S.day = 5; g.S.time = 0.21; inv.slots.fill(null); g.give('wood', 7); g.give('stone', 3); return g.save();`);
+    await t.eval(`${SETUP.replace('return true;', '')} AG.teleport(30, 20); await until(() => P.onGround, 5000); P.yaw = 1.1; P.camYaw = 2.2; g.S.day = 5; g.S.time = 0.21; inv.slots.fill(null); g.give('wood', 7); g.give('stone', 3); g.give('crudeAxe', 1); g.equip(inv.slots.findIndex((q) => q?.id === 'crudeAxe')); P.equip = null; await frames(5); return g.save();`);
     const at = await t.eval(`return { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw };`);
     await t.page.goto(`${base}/`); await titleUp(t.page);
     await t.step('the title opens on the summit: the hero standing at the edge of his crag, the camera swaying behind him', `${ON_TOP}`);
     await t.step('…the light and the air held for it: late in the day, clear, no rain', `const M = (await import('/src/ui/summit.js')).SUMMIT; return (Math.abs(g.S.time - M.time) < 1e-6 && AG.WEATHER.forced === 'clear' && AG.WEATHER.k.rain < 0.01) || JSON.stringify({ time: g.S.time, forced: AG.WEATHER.forced, rain: AG.WEATHER.k.rain });`);
     const p0 = await t.eval(`return AG.camera.position.toArray();`); await t.wait(2500);
     await t.step('…and it does sway, slowly', `const a = ${JSON.stringify(p0)}, b = AG.camera.position, d = Math.hypot(b.x - a[0], b.z - a[2]); return (d > 0.05 && d < 4) || 'moved ' + d.toFixed(2) + ' m in 2.5 s';`);
+    await t.step('…empty-handed: the axe he holds in the save is out of sight up here', `const H = P.hero; return (inv.slots.some((q) => q?.id === 'crudeAxe' && q.worn) && H.handR.children.length > 0 && !H.handR.visible && !H.handL.visible && !H.armL.visible) || JSON.stringify({ worn: inv.slots.find((q) => q?.id === 'crudeAxe')?.worn, held: H.handR.children.length, vis: [H.handR.visible, H.handL.visible, H.armL.visible] });`);
     await t.step('…and nothing is saved meanwhile (the save still has the game where it was left)', `const r = g.save(), sv = JSON.parse(localStorage.getItem('argonisos.world.v1')); return (r === false && Math.hypot(sv.player.x - ${at.x}, sv.player.z - ${at.z}) < 0.5) || JSON.stringify({ r, x: sv?.player.x, z: sv?.player.z });`);
     await t.shot('title');
     // Continue: the loading screen over the summit, then the game where it was left
@@ -37,8 +38,9 @@ export default {
       const far = [...AG.veg.near.keys()].filter((k) => { const [cx, cz] = k.split(',').map(Number); return Math.hypot((cx + 0.5) * CELL - s.x, (cz + 0.5) * CELL - s.z) < 300; }).length;
       return (!M.on && !AG.WEATHER.forced && !CL.HOLD.mtn && !CL.HOLD.deck && far === 0 && !Object.hasOwn(P, 'updateCamera') && g.S.timeScale === 1) || JSON.stringify({ on: M.on, forced: AG.WEATHER.forced, hold: CL.HOLD, far, cam: Object.hasOwn(P, 'updateCamera'), scale: g.S.timeScale });`);
     await t.step('…and lands where the save left him, facing as he was, with his pack, the day and the hour', `const d = Math.hypot(P.pos.x - ${at.x}, P.pos.z - ${at.z});
-      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && g.S.day === 5 && Math.abs(g.S.time - 0.21) < 0.01 && !g.acts.pose && !P.seat)
+      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && inv.count('crudeAxe') === 1 && g.S.day === 5 && Math.abs(g.S.time - 0.21) < 0.01 && !g.acts.pose && !P.seat)
         || JSON.stringify({ d, dy: P.pos.y - ${at.y}, yaw: P.yaw, cam: P.camYaw, wood: inv.count('wood'), stone: inv.count('stone'), day: g.S.day, time: g.S.time, pose: g.acts.pose?.kind });`);
+    await t.step('…the axe back in his hand', `const H = P.hero; return (H.handR.visible && H.handL.visible && H.armL.visible && H.handR.children.length > 0) || JSON.stringify({ vis: [H.handR.visible, H.handL.visible, H.armL.visible], held: H.handR.children.length });`);
     await t.step('…and the game saves again', `${SETUP.replace('return true;', '')} return g.save() === true || 'save refused';`);
     // Return to Main Menu: back on the summit
     await t.eval(`g.pause(true); return true;`);
