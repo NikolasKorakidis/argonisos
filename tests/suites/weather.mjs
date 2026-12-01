@@ -32,11 +32,11 @@ export default {
       const run = async (soft) => { Lg.LIGHTNING.soft = soft; const x = P.pos.x + 200, z = P.pos.z, gy = AG.heightAt(x, z); Lg.strike({ at: new V(x + 20, gy + 230, z), ground: new V(x, gy, z), impact: false });   // (no scorch and smoke left about for the pictures below)
         const r = { strokes: 0, lead: false, first: 0, k: 0, after: 0 }; let last = 0;
         const gone = await until(() => { const A = Lg.BOLT_U.boltA.value, B = Lg.BOLT_U.boltB.value, y = Math.max(...A.map((a) => a.y));
-          if (y > last + 0.15) r.strokes++; last = y; if (!r.first && y > 0.05) { r.first = y; r.k = Lg.LIGHTNING.glow / y; } r.after = Math.max(r.after, ...A.map((a) => a.w));   // (the first stroke's light on the world for its brightness, in the same frame)
+          if (y > last + 0.15) r.strokes++; last = y; if (!r.first && y > 0.05) r.first = y; if (r.first) r.k = Math.max(r.k, Lg.LIGHTNING.glow / r.first); r.after = Math.max(r.after, ...A.map((a) => a.w));   // (the brightest light on the world for the first stroke's brightness: the world's light can trail the bolt by a frame)
           if (A.some((a, i) => a.x > 0 && a.y === 0 && B[i].w > 0)) r.lead = true; return !Lg.boltsLit(); }, 6000);
-        return { ...r, gone: !!gone }; };
+        return { ...r, made: Lg.LIGHTNING.last.strokes, gone: !!gone }; };   // (made: the strokes its timeline holds; strokes, those seen blaze in the frames, which a slow frame can split or merge)
       const n = await run(false), s = await run(true); Lg.LIGHTNING.soft = false; AG.STORM_WALL.quiet = false; const made = AG.renderer.info.programs.length - p0;
-      return (n.lead && n.strokes >= 2 && n.strokes <= 4 && n.after > 0.05 && n.gone && s.gone && s.strokes <= 2 && s.k < n.k * 0.75 && s.first > n.first * 0.5 && made === 0) || JSON.stringify({ n, s, made });`);
+      return (n.lead && n.strokes >= 2 && n.made >= 2 && n.made <= 4 && n.after > 0.05 && n.gone && s.gone && s.made <= 2 && s.k < n.k * 0.75 && s.first > n.first * 0.5 && made === 0) || JSON.stringify({ n, s, made });`);
     await visit(t, 'meadow');
     await t.eval(`for (const e of document.querySelectorAll('body > *')) if (e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; P.camPitch = -0.6; P.camDist = 5; return true;`); await t.wait(800);
     const shot = async () => shrink(read(await t.page.screenshot()), 4);
