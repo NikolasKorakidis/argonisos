@@ -92,7 +92,12 @@ export const MARCH_FRAG = `${COMMON}
   }
   void main() {
     vec2 uv = ((gl_FragCoord.xy - 0.5) * scale + 0.5) / fullRes; float d = texture2D(tDepth, uv).x;   // (the depth at one pixel of the patch this texel stands for)
-    vec3 P = worldAt(uv, min(d, dCap)), rd = normalize(P - camPos); float tEnd = d < 0.99999 ? length(P - camPos) : 9000.0;
+    // (marched to what the depth holds, however far: taken at the atmosphere's capped distance, dCap, the march stopped
+    // some 1200 m out, so the wall seen from across the island was cut off along wherever the land or the sea's floor lay
+    // further than that, the foot gone under a straight edge; and no further than the sea's surface, which is drawn
+    // without depth: its foot stands on the water, not on the floor under it)
+    vec3 P = worldAt(uv, min(d, dCap)), rd = normalize(P - camPos); float tEnd = d < 0.99999 ? length(worldAt(uv, d) - camPos) : 9000.0;
+    if (rd.y < 0.0 && camPos.y > 0.0) tEnd = min(tEnd, camPos.y / -rd.y);
     float t0, t1; gl_FragColor = vec4(0.0);
     if (!box(camPos, rd, vec3(bounds.x, -40.0, bounds.y), vec3(bounds.z, uTop + 260.0, bounds.w), t0, t1)) return;
     t0 = max(t0, 0.0); t1 = min(t1, tEnd); if (t0 >= t1) return;
@@ -108,7 +113,10 @@ export const MARCH_FRAG = `${COMMON}
       // gives the distance), or straight on past its top
       if (h > uTop + 250.0) { if (rd.y >= 0.0) break; t += max((h - uTop - 250.0) / -rd.y, 0.0) + 3.0; continue; }   // (above it all: down to its top, or away)
       if (r > 2650.0) { t += 100.0; continue; }   // (past where its arms end, out at sea)
-      if (edge < 0.0) { t += clamp(-edge * 0.8, 3.0, 250.0); continue; }
+      // (striding at least as far as a step through the cloud would, there: a ray just grazing the bound, crept along it
+      // three metres at a time, ran out of steps before it reached the cloud, and left a thin seam of sky down the wall,
+      // wherever its border ran away from the eye)
+      if (edge < 0.0) { t += clamp(-edge * 0.8, max(3.0, t * 0.02), 250.0); continue; }
       float dt = clamp(t * 0.022, 2.0, 60.0);   // (longer strides further off, where a pixel spans more)
       if (first) { first = false; t += dt * jit; p = camPos + rd * t; }
       float lo, mid, env = envAt(p, h, lo, mid);
@@ -122,11 +130,19 @@ export const MARCH_FRAG = `${COMMON}
       // rain hanging in sheets under the shelf, from its underside to the ground, streaked and falling
       float rain = 0.0;
       if (h < 75.0 && fg.x > -135.0 && fg.x < 10.0 && t < 1200.0) { float s = texture(tNoise, vec3(turn(p, uT * 0.003).xz / mix(60.0, 260.0, smoothstep(150.0, 1500.0, t)), (p.y + uT * 26.0) / 900.0).xzy).g; rain = 0.15 * smoothstep(0.45, 0.8, s) * smoothstep(-135.0, -70.0, fg.x) * (1.0 - smoothstep(50.0, 70.0, h)); }
-      float near = smoothstep(1.0, 14.0, t); dens *= near; rain *= near;   // (up close it parts like mist rather than meeting you as a sheet)
+      // its foot on the sea (the ground under it is the sea's level): the cloud thins down onto the water into a pale skirt
+      // of spray and mist some tens of metres deep, rather than ending on the water in a dark, flat cut
+      float spray = 0.0;
+      if (fg.y < 0.5 && h < 90.0) { spray = 0.3 * (1.0 - smoothstep(0.0, 90.0, h)) * smoothstep(-70.0, 10.0, env) * fade; dens *= smoothstep(-5.0, 40.0, h); }
+      float near = smoothstep(1.0, 14.0, t); dens *= near; rain *= near; spray *= near;   // (up close it parts like mist rather than meeting you as a sheet)
+      // and it thins away over the last stretch before whatever stands in it (the land, the sea, the cloud sea seen from the
+      // summit), a softer edge the further off, so where they meet it fades into them rather than ending on them, a
+      // quarter-sized pixel at a time (the player, 1 Dec: "that exact spot when they're touching… very pixelated")
+      if (tEnd < 8999.0) { float soft = smoothstep(0.0, 20.0 + 0.05 * t, tEnd - t); dens *= soft; rain *= soft; spray *= soft; }
       // none in the Giants' caves by the border: their chambers are hollowed out of hills (the land's height there is the
       // cave's floor), so there is air under the rock that the cloud would otherwise fill
       for (int k = 0; k < 4; k++) { vec4 c = caves[k]; if (c.w > 0.0 && p.y < c.y + 30.0 && length(p.xz - c.xz) < c.w) { dens = 0.0; rain = 0.0; } }
-      float a = 1.0 - exp(-(dens * 0.065 + rain * 0.02) * dt);
+      float a = 1.0 - exp(-(dens * 0.065 + rain * 0.02 + spray * 0.02) * dt);
       // the electric glow on the boundary, low down: Zeus's ward, crackling where the cloud's skin meets the land
       float zap = glow * exp(-abs(env - 6.0) / 9.0) * (1.0 - smoothstep(0.0, 260.0, h)) * pow(mid, 5.0) * 6.0;
       if (a > 0.0005 || zap > 0.0005) {
@@ -145,7 +161,8 @@ export const MARCH_FRAG = `${COMMON}
         // and within that, each billow lit on its upper side and in shade below, darker the deeper in
         float skin = exp(-max(env, 0.0) / 45.0), bump = 0.55 + (mid - 0.5) * 1.4 + (lo - 0.5) * 0.6;
         vec3 c = (lit0 ? surf : ambCol * floorK) * max(bump, 0.05) * max(bump, 0.05) * 1.6 * (0.2 + 0.8 * skin) * lift;   // (lift: brighter by day, stormwall.js)
-        c = mix(c, ambCol * 0.35, rain / max(rain + dens, 1e-3) * 0.7);
+        c = mix(c, ambCol * 0.35, rain / max(rain + dens + spray, 1e-3) * 0.7);
+        c = mix(c, hazeC * 1.15 + sunCol * 0.08, spray / max(rain + dens + spray, 1e-3) * 0.85);   // (the spray: pale, in the air's own colour, a little sunlit)
         // lightning inside the cloud, lighting it from within
         float fl = 0.0; for (int k = 0; k < 4; k++) if (flashI[k] > 0.0) fl += flashI[k] * exp(-length(p - flashP[k].xyz) / flashP[k].w);
         float fk = stormFog(t);

@@ -75,6 +75,8 @@ export const ATMO = {
   // the depth that the sky's pixels and what lies past FAR_CAP are taken at, for where along its line of sight a pixel
   // lies (worldAt): the same distance whatever the near plane (the title's summit draws with a farther one: core.js NEAR)
   dCap: { value: 0.9999 },
+  // from how far to how far the sea melts into the sky at the horizon (water.js uFar, the same): towards the far plane
+  farFade: { value: new THREE.Vector2(2700, 5400) },
   prevVP: { value: new THREE.Matrix4() }, tHazeNew: { value: null }, tHazeOld: { value: null }, histOK: { value: 0 }, frame: { value: 0 },
   // the low fog (weather.js sets it): how much, how thick at the ground (per metre), the height over which it thins to
   // a third, its colour, and how much of the sky (and of what lies far off) it veils: a deep fog's, so the crowns stand
@@ -105,6 +107,16 @@ export const SKY_COL = { top: new THREE.Color(0x3a78c8), hor: new THREE.Color(0x
 export const MIST_TONE = `uniform vec3 mzCol, mzColUp, mzSun, mzSunDir;
   vec3 mistTone(vec3 rd) { return mix(mzCol, mzColUp, pow(clamp(rd.y, 0.0, 1.0), 0.55)) + mzSun * pow(max(dot(rd, mzSunDir), 0.0), 6.0); }
   float mistUp(float h) { float k = clamp((mzTop + 4.0 - h) / mzSoft, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }`;
+// The sky's colour right at the horizon looking along d (only its bearing counts), as the dome paints it there (sky.js),
+// without the sun's disc, the stars or the moon: what the sea far off melts into (water.js), and what the dome shows under
+// the horizon, seen from high up, so the sea runs out into the sky with no line where it ends (the player, 1 Dec: "make
+// the horizon aligned"). The dome's own uniforms are handed in, as each shader names them.
+export const SKY_HORIZON = `vec3 skyHorizon(vec3 d, vec3 hor, vec3 sunDir, vec3 sunCol, vec3 glowCol, float dusk, float cover, float night) {
+    vec2 hz = normalize(d.xz + 1e-5); vec3 sd = normalize(sunDir); float s = max(dot(vec3(hz.x, 0.0, hz.y), sd), 0.0);
+    vec3 c = hor + sunCol * pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7) * (1.0 - night);
+    if (dusk > 0.01) { float toward = dot(hz, normalize(sd.xz + 1e-5)), away = pow(max(-toward, 0.0), 2.0);
+      c += glowCol * dusk * (0.22 + pow(max(toward, 0.0), 3.0) * 1.1 + pow(s, 8.0) * 0.5); c = mix(c, c * vec3(0.55, 0.62, 0.86), dusk * away * 0.5); }
+    return c; }`;
 // The woods texture, baked once by the worker pool (terrain-worker.js woodsTexture)
 export function setWoodsTexture({ data, N, extent }) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -257,7 +269,7 @@ export class AtmospherePass extends Pass {
     const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader }));
     this.material = new THREE.ShaderMaterial({
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
-      fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF; uniform float lowAmt, lowDen, lowH, lowSky;
+      fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes;
@@ -297,6 +309,13 @@ export class AtmospherePass extends Pass {
           float bk = d < 0.99999 ? focus * smoothstep(0.15, 0.85, length((vUv - 0.5) * vec2(aspect, 1.0))) : 0.0;
           vec3 P = worldAt(vUv, min(d, dCap)); float dist = length(P - camPos);
           if (d < 0.99999) bk = max(bk, 2.4 * blurAmt * smoothstep(blurNear, blurFar, dist));
+          // the sea far off, where it melts into the sky at the horizon (water.js; the dome under the horizon is that sky,
+          // sky.js): what the air does to the land and not to the sky (cloud shadows, the shade in corners, the valley mist,
+          // the haze, the shafts, the grade's contrast) eases off with it, so that it ends as the sky goes on, with no line
+          // where the far plane cuts it off (seaFar: 1 there and for the sky under the horizon; none where the land stands up
+          // out of the sea, or for anything above it)
+          vec3 rdv = normalize(P - camPos); float sTrue = d < 0.99999 ? length(worldAt(vUv, d) - camPos) : 1e9, tSea = rdv.y < -1e-4 && camPos.y > 0.0 ? camPos.y / -rdv.y : 1e9;
+          float seaFar = tSea < sTrue + 1.0 ? smoothstep(farFade.x, farFade.y, tSea) : 0.0;
           if (bk > 0.05) { vec3 acc = col.rgb; float n = 1.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39; acc += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * texel * bk).rgb; n += 1.0; }
             if (bk > 1.5) for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472; acc += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * texel * bk * 0.5).rgb; n += 1.0; }   // (an inner ring for the wider blur, so it stays smooth)
             col.rgb = acc / n; }
@@ -305,8 +324,9 @@ export class AtmospherePass extends Pass {
           // shallows at the water's edge, where the water is clear and the foam laps
           if (camPos.y > 0.3 && seaK > 0.01) { vec3 rs = normalize(worldAt(vUv, min(d, dCap)) - camPos); float ts = camPos.y / max(-rs.y, 1e-4), floorY = d < 0.99999 ? worldAt(vUv, d).y : -100.0;
             if (rs.y < -0.002 && floorY < -0.05 && (d >= 0.99999 || ts < length(worldAt(vUv, d) - camPos) - 0.05)) { vec4 r = seaReflect(camPos + rs * ts, rs);
-              col.rgb = mix(col.rgb, r.rgb * 0.88, r.a * seaK * smoothstep(0.1, 0.9, -floorY) * min(0.92, 0.04 + 0.96 * pow(1.0 + rs.y, 5.0))); } }
+              col.rgb = mix(col.rgb, r.rgb * 0.88, r.a * seaK * (1.0 - seaFar) * smoothstep(0.1, 0.9, -floorY) * min(0.92, 0.04 + 0.96 * pow(1.0 + rs.y, 5.0))); } }
           #endif
+          vec3 pre = col.rgb;
           if (d < 0.99999) {
             vec3 V = P - camPos; vec3 vd = V / max(dist, 1e-3);
             float toSun = max(dot(vd, sunDir), 0.0); vec3 drawn = col.rgb;   // (as the scene drew it, in its fog: see fogHide below)
@@ -340,6 +360,7 @@ export class AtmospherePass extends Pass {
             // in a thick fog what the fog has hidden stays hidden: none of the above may show the land through it
             if (fogHide.z > 0.0) col.rgb = mix(col.rgb, drawn, fogHide.z * smoothstep(fogHide.x, fogHide.y, linD(d)));
           }
+          col.rgb = mix(col.rgb, pre, seaFar);
           // the low fog: as the mist above, but its foot the ground under the point seen (so a trunk's foot is lost in it
           // while its crown, twenty metres up, stands out darker), lit a little towards the sun. The sky too, as seen up
           // through the whole of it (the line of sight to the far plane): pale low down, clearer overhead
@@ -365,7 +386,7 @@ export class AtmospherePass extends Pass {
           // shafts of sun (blurred outward from the sun at a quarter of the resolution: see MASK_FRAG and BLUR_FRAG); light
           // scattered by the air between you and what you see, so the hero and the trunk beside you take little of it, and
           // the open sky (which has the sun's own glow) only a little
-          if (shaftK > 0.001) col.rgb += sunCol * texture2D(tShafts, vUv).r * shaftK * (d < 0.99999 ? 1.0 - exp(-dist / 18.0) : 0.3);
+          if (shaftK > 0.001) col.rgb += sunCol * texture2D(tShafts, vUv).r * shaftK * mix(d < 0.99999 ? 1.0 - exp(-dist / 18.0) : 0.3, 0.3, seaFar);
           // the grade: white balance and saturation for the place and the hour, a cool or warm cast in the shadows; and the
           // world's colour drained to the player's setting, as Valheim's is, but before the bloom and not all of it from
           // what glows (the sun, fire, embers, magic: brighter in some colour than any lit surface comes) nor from the sky
@@ -377,11 +398,11 @@ export class AtmospherePass extends Pass {
           // is a fire's, a torch's or an ember's)
           float l0 = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)), glow = max(smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b))), night * smoothstep(0.004, 0.04, col.r - col.b));
           col.rgb *= gTint; float l = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
-          col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * mix(colour, 1.0, max(glow, (d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0) * colourSky))), 0.0);
+          col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * mix(colour, 1.0, max(glow, mix(d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0, 1.0, seaFar) * colourSky))), 0.0);
           // (and with the colour gone, more contrast in its place, the more the less colour: the shade and the midtones
           // deeper, the brightly sunlit about as it was, so the muted world reads by its light and shade as Valheim's does,
           // not pale and washed out like an old photograph; by day: the night is as dark as the moon makes it)
-          if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK)) * (1.0 - glow) + glow;
+          if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK) * (1.0 - seaFar)) * (1.0 - glow) + glow;
           col.rgb += gShadow * (1.0 - smoothstep(0.0, 0.35, l)) * 0.06;
           vec2 vu = (vUv - 0.5) * vigOffset; col.rgb = mix(col.rgb, vec3(1.0 - vigDark), dot(vu, vu));   // the vignette
           gl_FragColor = col;
@@ -473,7 +494,7 @@ export function updateAtmosphere(camera, o) {
   ATMO.cloudOff.value.x += o.dt * (3 + o.overcast * 9); ATMO.cloudOff.value.y += o.dt * 1.2;
   ATMO.cloudCover.value = 0.5 - o.overcast * 0.25; ATMO.cloudK.value = 0.28 * o.day * clamp01((o.sunDir.y - 0.05) / 0.2) * (1 - o.overcast * 0.7);
   ATMO.camNF.value.set(camera.near, camera.far);
-  ATMO.dCap.value = depthAt(camera, FAR_CAP(camera.far));
+  ATMO.dCap.value = depthAt(camera, FAR_CAP(camera.far)); ATMO.farFade.value.set(camera.far * 0.45, camera.far * 0.9);
   // (the camera as it will be drawn this frame: its world matrix is otherwise only brought up to date as the scene renders)
   camera.updateMatrixWorld();
   ATMO.prevVP.value.copy(_vp); _vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); ATMO.viewProj.value.copy(_vp);

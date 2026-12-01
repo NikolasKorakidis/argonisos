@@ -7,7 +7,7 @@ import { Sky } from '../../vendor/three/jsm/objects/Sky.js';
 import { FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
 import { scene, camera, renderer, sun, hemi, CONTEXT } from '../render/core.js';
 import { clamp, lerp } from '../util/math.js';
-import { SKY_COL } from '../render/atmosphere.js';
+import { SKY_COL, SKY_HORIZON } from '../render/atmosphere.js';
 
 export const DAY_SECONDS = 32 * 60, DAY_FRACTION = 24 / 32;
 // The night's light (the reviewer, 16 Nov; Valheim's nights: deep blue-black, a silver moon, the land read by its cool
@@ -29,6 +29,7 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
     night: { value: 0 }, uT: { value: 0 }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, aurora: { value: 0 }, dusk: { value: 0 }, glowCol: { value: new THREE.Color(0xff8a40) }, cover: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform vec3 top, hor, sunDir, sunCol, moonDir, glowCol; uniform float night, uT, aurora, dusk, cover; varying vec3 vDir;
+    ${SKY_HORIZON}
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     float stars(vec3 d, float scale, float thr){ vec2 uv = vec2(atan(d.z, d.x) * scale, asin(clamp(d.y, -1.0, 1.0)) * scale); vec2 id = floor(uv), f = fract(uv) - 0.5;
@@ -36,6 +37,13 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
       float tw = 0.65 + 0.35 * sin(uT * (1.5 + h * 4.0) + h * 60.0); return smoothstep(0.09, 0.0, r) * tw * (h - thr) / (1.0 - thr); }
     void main(){
       vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
+      // (below the horizon, which only shows from high up, the sky as it is right at the horizon on that bearing: the sea
+      // far off melts into the very same colour, water.js, so where it ends, at the far plane, no line shows. It was the
+      // horizon's one flat colour fading in, and the sea's far edge showed as a band against it from the top of Olympos)
+      if (d.y < 0.0) { gl_FragColor = vec4(skyHorizon(d, hor, sunDir, sunCol, glowCol, dusk, cover, night), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        return; }
       vec3 c = mix(hor, top, pow(h, 0.55));
       float s = max(dot(d, normalize(sunDir)), 0.0);
       // (under a heavy sky (cover) no disc, only a faint brightening where the sun is; the stars and the moon go too)
@@ -78,7 +86,6 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
           c += ac * curtain * fade * aurora * sn * 0.55;
         }
       }
-      if (vDir.y < 0.0) c = mix(c, hor, smoothstep(0.0, -0.12, vDir.y));   // (below the horizon, which only shows from high up, the horizon's own colour fading out: cut off at once, it drew a line along the horizon seen from the top of Olympos)
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

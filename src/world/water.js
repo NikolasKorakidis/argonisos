@@ -4,10 +4,13 @@
 import * as THREE from 'three';
 import { scene, waterNormals } from '../render/core.js';
 import { WET_U, RIPPLES } from './wetness.js';
-import { ATMO } from '../render/atmosphere.js';
+import { ATMO, SKY_HORIZON } from '../render/atmosphere.js';
 
 export const WATER_U = { uRainK: WET_U.uRainK, uRainT: WET_U.uRainT, uTime: { value: 0 }, uH: { value: null }, uHExt: { value: 4096 }, uNorm: { value: waterNormals }, uSky: { value: new THREE.Color(0x3a78c8) },
-  uHor: { value: new THREE.Color(0xb8dcf0) }, uDay: { value: 1 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0xfff1d6) } };
+  uHor: { value: new THREE.Color(0xb8dcf0) }, uDay: { value: 1 },
+  // the sky right at the horizon (sky.js's dome: its sun, glow, dusk, cover and night), and from how far to how far the
+  // sea melts into it (the atmosphere's: towards the far plane)
+  hzSunDir: { value: new THREE.Vector3(0, 1, 0) }, hzSunCol: { value: new THREE.Color() }, hzGlow: { value: new THREE.Color() }, hz: { value: new THREE.Vector3() }, uFar: ATMO.farFade, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(0xfff1d6) } };
 export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, clarity = 1, weed = 0, ripple = 1 }) {
   const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), WATER_U,
     { uLevel: { value: level }, uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) }, uFoam: { value: foam }, uDS: { value: depthScale }, uClar: { value: clarity },
@@ -16,7 +19,7 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
     uniforms: u, transparent: true, fog: true, depthWrite: false,
     vertexShader: `varying vec3 vW; #include <fog_pars_vertex>
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition; #include <fog_vertex> }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n'),
-    fragmentShader: `${RIPPLES}uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
+    fragmentShader: `${RIPPLES}${SKY_HORIZON} uniform vec3 hzSunDir, hzSunCol, hzGlow, hz; uniform vec2 uFar; uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
       #include <fog_pars_fragment>
       vec3 nrm(vec2 uv){ vec3 t = texture2D(uNorm, uv).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -75,6 +78,11 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
+        // far off it melts into the sky right at the horizon on its bearing, all of it before the far plane cuts it off,
+        // where the dome under the horizon (sky.js) goes on in that same colour: the sea runs out into the sky on one line,
+        // the true horizon, from any height (it ended on a line of its own a few degrees under it, seen from up high)
+        float hk = smoothstep(uFar.x, uFar.y, dist);
+        gl_FragColor = vec4(mix(gl_FragColor.rgb, skyHorizon(-V, uHor, hzSunDir, hzSunCol, hzGlow, hz.x, hz.y, hz.z), hk), mix(gl_FragColor.a, 1.0, hk));
       }`,
   });
 }
@@ -100,6 +108,7 @@ export function setHeightTexture({ data, N, extent }) {
 export function updateWater(time, camPos, light, skyDome, sunDir, moonDir) {
   WATER_U.uTime.value = time; ATMO.wT.value = time; ATMO.seaK.value = 1 - 0.7 * WET_U.uRainK.value; WATER_U.uDay.value = Math.min(1, light.day + light.dusk * 0.3);
   WATER_U.uSky.value.copy(skyDome.material.uniforms.top.value); WATER_U.uHor.value.copy(skyDome.material.uniforms.hor.value);
+  const D = skyDome.material.uniforms; WATER_U.hzSunDir.value.copy(D.sunDir.value); WATER_U.hzSunCol.value.copy(D.sunCol.value); WATER_U.hzGlow.value.copy(D.glowCol.value); WATER_U.hz.value.set(D.dusk.value, D.cover.value, D.night.value);
   WATER_U.uSunDir.value.copy(sunDir.y > 0 ? sunDir : moonDir);
   WATER_U.uSunCol.value.setHex(light.day > 0.1 ? (light.dusk > 0.4 ? 0xffb070 : 0xfff1d6) : 0x7088b8).multiplyScalar(0.3 + light.day * 0.7);
   sea.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100); seabed.position.set(sea.position.x, -6.5, sea.position.z);
