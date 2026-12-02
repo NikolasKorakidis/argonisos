@@ -24,6 +24,7 @@ import { daze } from '../audio/sound.js';
 import { hit } from '../input.js';
 import { clamp, rr } from '../util/math.js';
 import { loadGLB } from '../assets.js';
+import { LAB_R } from '../world/maze.js';
 
 // what stops a giant boss (creatures.js BIG): not rubble (low), not trees and rocks
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;
@@ -45,7 +46,7 @@ const landed = (r) => typeof r === 'number' && r > 0;
 // (Patch 22: he walks you down at a giant's pace, 4.5 m/s, gaining on you running and losing you sprinting, turning his
 // weight slowly round (turn, acc: creatures.js GIANT); moves: he makes his own, MOVE, rather than the common strike)
 TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 4500], block: 30, speed: [6 * FT, 6], turn: [0.65, 0.85], acc: [2, 5], sight: 90, dmg: [24, 30, 'slash'], reach: 5, r: 2.4, h: 10.5, size: 3.3, pace: 0.88, mob: [1, 1], heavy: true,
-  weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, bolt: 175 };
+  weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, bolt: 175, leash: LAB_R + 4 };
 TYPES.chimera = { name: 'The Chimera', boss: true, hp: [3300, 3300], block: 40, speed: [8 * FT, 9.6], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.5, r: 4, h: 8.9, size: 3.8, pace: 0.9, body: [-11, 4], mob: [1, 1], heavy: true,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
@@ -87,6 +88,11 @@ const END = { lie: 2.9, glow: 0.35, lead: 0.3 };   // (lead: how long before the
 // the block of stone in the Minotaur's hand as he winds up a throw
 const ROCK_GEO = new THREE.DodecahedronGeometry(1.3, 0), ROCK_MAT = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true });
 const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3, pomegranate: 10 } };
+// The Labyrinth's guards (labGuards): ten of its dead, one at each of its posts (world/labyrinth.js), there whenever you
+// come within NEAR metres of a post while the maze stands, but never rising within SEEN metres of you; their levels (★)
+// by post. One you destroy stays down until the next day dawns, then keeps its post again (Valheim's way: a place's guards
+// come back in time); once the Minotaur's coming has brought the maze down none keeps a post (his own dead rise for him)
+const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 0, 1, 0, 2, 0, 1, 0] };
 const BOSS_NAME = { minotaur: 'the Minotaur', chimera: 'the Chimera' }, BOSS_HIS = { minotaur: 'his', chimera: 'its' }, BOSS_HEAD = { minotaur: 'Head', chimera: 'head' };
 const big = (s) => s[0].toUpperCase() + s.slice(1);
 export const POWERS = {
@@ -263,6 +269,7 @@ export class Trial {
     g.hud.toast(c.T.helpers === 'skeleton' ? 'The dead of the Labyrinth rise to fight for their master' : 'Dryads answer the Chimera\'s call');
   }
   onKill(c) {
+    if (c.labPost !== undefined) (this.st.labDead ||= {})[c.labPost] = this.g.S.day;   // (a guard down: back at its post tomorrow)
     if (c !== this.boss) return;
     // (and the storm breaks: the clouds part and the sun comes through, weather.js)
     const g = this.g, P = g.player; this.st.down[this.bossKind] = true; delete this.st.fight; this.healBar(false); this.unspend(c); this.calm(); this.boss = null; this.away = false; this.bar.classList.add('hidden'); breakStorm();
@@ -332,8 +339,9 @@ export class Trial {
     if (this.away && c.arena) { this.unspend(c); c.move?.mark?.done(); c.move = null; c.state = 'idle'; const dx = c.arena.x - c.pos.x, dz = c.arena.z - c.pos.z;
       const dd = Math.hypot(dx, dz), face = dd > FLEE.home ? g.creatures.steer(c, Math.atan2(dx, dz), dd, dt) : c.yaw;   // (round what still stands, as it chases: creatures.js)
       c.ctl = dd > FLEE.home ? { want: Math.abs(angDiff(face, c.yaw)) > 0.7 ? 0 : T.speed[1] * 0.5, face } : { want: 0 }; return null; }   // (turning round where it stands first)
-    // leash: a boss doesn't wander off its arena; if you run, it goes back and heals
-    if (c.arena && c.pos.distanceTo(c.arena) > 45) { this.unspend(c); c.move = null; c.state = 'idle'; c.yaw = Math.atan2(c.arena.x - c.pos.x, c.arena.z - c.pos.z); c.hp = Math.min(c.max, c.hp + c.max * 0.05 * dt); return null; }
+    // leash: a boss doesn't wander off its arena (T.leash metres from its middle: the Minotaur's the whole of the maze's ruin);
+    // if you run, it goes back and heals
+    if (c.arena && c.pos.distanceTo(c.arena) > (T.leash ?? 45)) { this.unspend(c); c.move = null; c.state = 'idle'; c.yaw = Math.atan2(c.arena.x - c.pos.x, c.arena.z - c.pos.z); c.hp = Math.min(c.max, c.hp + c.max * 0.05 * dt); return null; }
     if (!c.enraged && c.hp < c.max * 0.5) {
       c.enraged = true; c.dmgK *= 1.15; if (!T.helpAt) this.helperT = Math.min(this.helperT, 1.5);   // (the Minotaur's dead keep their own time: help)
       if (c.move?.k !== 'tired') c.move = { k: 'roar', ph: 0, enrage: true, ...this.timed(c, 'roar', 1.3) };
@@ -577,6 +585,18 @@ export class Trial {
     // (a thrown rock's shadow, growing as it comes down, gone when it lands; its trail of grit, and the burst where it lands)
     for (let i = this.marks.length - 1; i >= 0; i--) { const q = this.marks[i]; if (!g.combat.thorns.includes(q.t)) { FX.rockLandFx(q.h.m.position.clone()); q.h.done(); this.marks.splice(i, 1); continue; } FX.rockTrail(q.t.m.position); q.h.set(0.9, 0.6 + 2.2 * Math.max(0, 1 - q.t.m.position.distanceTo(q.h.m.position) / q.from)); }
   }
+  // the Labyrinth's dead at their posts (GUARDS): each spawned once you're within reach of its post (creatures.js lets one
+  // far off go, and it comes back when you do), standing watch or walking its round (creatures.js: o.post)
+  labGuards(dt) {
+    const g = this.g, L = g.structures?.lab; if (!L || (this.labT = (this.labT || 0) - dt) > 0) return; this.labT = 1;
+    if (L.broken || g.S.peaceful || g.arena || this.fighting) return;
+    const P = g.player.pos, live = (this.labLive ||= []), dead = (this.st.labDead ||= {}); if (Math.hypot(P.x - L.c.x, P.z - L.c.z) > LAB_R + GUARDS.near - 40) return;
+    L.posts.forEach((p, i) => {
+      if ((live[i] && !live[i].gone) || (dead[i] !== undefined && g.S.day <= dead[i])) return;
+      const d = Math.hypot(P.x - p.x, P.z - p.z); if (d > GUARDS.near || d < GUARDS.seen) return;
+      const c = g.creatures.spawn('skeleton', p.x, p.z, { level: GUARDS.lv[i % GUARDS.lv.length], post: { yaw: p.yaw, patrol: p.patrol, wait: [3, 7] } }); c.labPost = i; c.yaw = p.yaw; live[i] = c;
+    });
+  }
   // the fight over: no more bolts or marks waiting
   calm() { for (const b of this.bolts) b.h?.done(); for (const q of this.marks) q.h.done(); this.bolts = []; this.marks = []; this.stormT = 3; }
   update(dt) {
@@ -612,6 +632,7 @@ export class Trial {
         g.hud.toast(`Lay ${BOSS_NAME[want.boss]}'s head on its stand before <b>Zeus's temple</b>, the one with the light over it. It's on your compass and map.`); }
       if (g.map && !g.guide?.on) { if (want) { g.map.guideTarget = { x: want.at.x, z: want.at.z, label: 'Offering stand' }; this.marked = true; } else if (this.marked) { g.map.guideTarget = null; this.marked = false; } }
     }
+    this.labGuards(dt);
     // a giant guards each cave whose carving hasn't been taken
     SITES.caves.forEach((cv, i) => {
       if (st.carvings.includes('cave' + i)) return; const d = Math.hypot(cv.x - g.player.pos.x, cv.z - g.player.pos.z), day = g.S.day;

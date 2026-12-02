@@ -21,6 +21,7 @@ import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
+import { buildLabyrinth, labNav } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
@@ -134,7 +135,7 @@ for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone:
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
 // the water of Olympos's spring (mtnSpot): clear, dark and glossy over the basin's stone
 const SPRING = new THREE.MeshStandardMaterial({ color: 0x2c4a52, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82, envMapIntensity: 0.9 });
-const _nav = new THREE.Vector3(), _tip = new THREE.Vector3();
+const _tip = new THREE.Vector3();
 // the bones of the beasts' meals (other packs' models, site-pack.js), and the pack's pieces grown over with moss (the shrine's)
 const BONES = ['all/pnb-swamp-marshland/sm-prop-bone-pile-01', 'all/pnb-swamp-marshland/sm-prop-bone-ribcage-01', 'all/pnb-swamp-marshland/sm-prop-bone-pile-02', 'all/pnb-swamp-marshland/sm-prop-bone-skull-01'];
 // the pieces a Giant's cave takes from the packs (site-pack.js loads them): his fire, the bones of big beasts, skulls
@@ -234,11 +235,12 @@ const plainMat = (m) => m.onBeforeCompile === THREE.Material.prototype.onBeforeC
 const matKey = (m) => (plainMat(m) ? [pxPlain(m), m.type, m.map?.uuid, m.normalMap?.uuid, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.side, m.alphaTest, m.flatShading, m.fog].join('|') : m.uuid);
 function farVersion(grp) {
   grp.updateMatrixWorld(true);   // (before its inverse is taken: a site made in the same frame hasn't been placed yet)
-  const by = new Map(), from = [], todo = [], inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), seen = (o) => { for (let p = o; p && p !== grp; p = p.parent) if (!p.visible) return false; return true; };
+  const by = new Map(), from = [], todo = [], extra = [], inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), seen = (o) => { for (let p = o; p && p !== grp; p = p.parent) if (!p.visible) return false; return true; };
   // (first what goes in and how it groups: a site whose every piece has a look of its own, the temple's each with its own
   // picture, would gain nothing for the copy, and is left as it is)
   grp.traverse((m) => {
     if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !seen(m) || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+    if ('farAs' in m.userData) { from.push(m); if (m.userData.farAs) extra.push(m.userData.farAs); return; }   // (a site with a far version of its own for this: the Labyrinth's walls, labyrinth.js)
     const mats = [].concat(m.material), geo = m.geometry; if (mats.some((x) => x.transparent || x.userData.decal)) return;
     geo.boundingSphere || geo.computeBoundingSphere(); if (geo.boundingSphere.radius * m.matrixWorld.getMaxScaleOnAxis() < PX_R) { from.push(m); return; }   // (too small to see there: just hidden)
     // (one part for each material it has: one with several is taken apart by its groups)
@@ -262,7 +264,7 @@ function farVersion(grp) {
       (by.get(key) || by.set(key, { mt, cast: m.castShadow, recv: m.receiveShadow, gs: [] }).get(key)).gs.push(g);
     }
   }
-  const group = new THREE.Group(); group.visible = false;
+  const group = new THREE.Group(); group.visible = false; for (const m of extra) { m.userData.r = m.geometry.boundingSphere.radius; group.add(m); }
   for (const { mt, cast, recv, gs } of by.values()) {
     const g = mergeGeometries(gs); for (const x of gs) x.dispose(); if (!g) continue; g.computeBoundingSphere(); g.computeBoundingBox();
     for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; });   // (on the card only, see above)
@@ -352,6 +354,7 @@ export class Structures {
     this.g = g; this.groups = []; this.solids = []; this.tops = []; this.roofs = []; this.uses = []; this.lights = []; this.flames = [];
     this.anchors = [];   // (the edges of the holes in the old houses' roofs, where a roof patch snaps: anchorsNear)
     this.stores = [];    // (the props worth searching: stash, empty; game/loot.js)
+    this.ticks = [];     // (what a site moves of its own each frame: update)
     this.build();
   }
   // register helpers (site-local → world, sites only rotate about y)
@@ -411,21 +414,23 @@ export class Structures {
   // Break a site (live: as the boss lands, everything falling in turn; else at once, as a save loads into a broken one)
   ruin(key, { live = true } = {}) {
     const R = this.ruins?.[key]; if (!R || R.broken) return false; R.broken = true; const C = this.g.colliders; this.dropFar(R.ctx.grp);
-    for (const m of R.wholeMeshes) { m.removeFromParent(); if (!this.keep) m.geometry.dispose(); } R.kept = this.keep ? R.wholeMeshes : null; R.wholeMeshes = [];   // (keep: the fight arena puts it up again, restore)
-    C.removeGroup('ruin:' + key); C.addGroup('rubble:' + key, R.rubble.map((c) => ({ ...c, low: true, ref: { site: true } })));
+    if (!R.anim) this.unstand(R);   // (a site whose walls come down on the card, anim, keeps them till they're down: settle)
+    C.removeGroup('ruin:' + key); C.addGroup('rubble:' + key, R.rubble.map((c) => ({ low: true, ...c, ref: { site: true } })));   // (low unless it says not: the Labyrinth's great blocks stop him)
     R.debrisG.visible = true; if (key === 'labyrinth' && this.lab) this.lab.broken = true;
-    if (live) { R.t = 0; for (const f of R.falls) { f.g.visible = true; f.g.userData.nearShadow = true; } (this.falling ||= []).push(R); R.onBreak?.(); }
+    if (live) { R.t = 0; for (const f of R.falls) { f.g.visible = true; f.g.userData.nearShadow = true; } (this.falling ||= []).push(R); R.anim?.start(); R.onBreak?.(); }
     else this.settle(R);
     SHADOW.farDirty = true; return true;
   }
-  settle(R) { this.dropFar(R.ctx.grp); for (const f of R.falls) { f.g.removeFromParent(); if (!this.keep) f.g.traverse((o) => o.geometry?.dispose()); } R.keptFalls = this.keep ? R.falls : null; R.falls = []; R.fallenG.visible = true; SHADOW.farDirty = true; }
+  // (what stood taken away: thrown out, or kept for the fight arena's restore)
+  unstand(R) { for (const m of R.wholeMeshes) { m.removeFromParent(); if (!this.keep) m.geometry.dispose(); } R.kept = this.keep ? R.wholeMeshes : null; R.wholeMeshes = []; }
+  settle(R) { if (R.anim) { if (R.wholeMeshes.length) this.unstand(R); R.anim.end(); } this.dropFar(R.ctx.grp); for (const f of R.falls) { f.g.removeFromParent(); if (!this.keep) f.g.traverse((o) => o.geometry?.dispose()); } R.keptFalls = this.keep ? R.falls : null; R.falls = []; R.fallenG.visible = true; SHADOW.farDirty = true; }
   // A broken site stood up again as it was built, to be broken once more (the fight arena's, src/dev/arena.js: only a
   // site that broke while keep was on, its parts kept rather than thrown away; not while it is still coming down)
   restore(key) {
     const R = this.ruins?.[key]; if (!R?.broken || !R.kept || this.falling?.includes(R)) return false; const C = this.g.colliders, grp = R.ctx.grp; this.dropFar(grp);
     R.broken = false; R.wholeMeshes = R.kept; R.kept = null; for (const m of R.wholeMeshes) grp.add(m);
     R.falls = R.keptFalls || []; R.keptFalls = null; for (const f of R.falls) { f.hit = false; f.g.visible = false; f.g.position.copy(f.pivot); f.g.rotation.set(0, f.yaw, 0, 'YXZ'); grp.add(f.g); }
-    R.debrisG.visible = R.fallenG.visible = false; R.t = -1; if (key === 'labyrinth' && this.lab) this.lab.broken = false;
+    R.debrisG.visible = R.fallenG.visible = false; R.t = -1; R.anim?.reset(); if (key === 'labyrinth' && this.lab) this.lab.broken = false;
     C.removeGroup('rubble:' + key); C.addGroup('ruin:' + key, R.walls.map((c) => ({ ...c, ref: { site: true } })));
     SHADOW.farDirty = true; return true;
   }
@@ -450,7 +455,7 @@ export class Structures {
   // each frame while one falls (update)
   falls(dt) {
     for (const R of [...(this.falling || [])]) {
-      R.t += dt; let busy = false;
+      R.t += dt; let busy = !!R.anim?.step(R.t);
       for (const f of R.falls) {
         const e = R.t - f.t0, g = f.g; if (e < 0) { busy = true; continue; } const k = Math.min(1, e / f.dur);
         if (f.drop) { g.position.y = f.pivot.y - f.drop * k * k; g.rotation.x = f.tilt * k; g.rotation.z = (f.roll || 0) * k; } else g.rotation.x = f.tilt * k ** 2.2;   // (slow to start going, then all at once)
@@ -938,130 +943,12 @@ export class Structures {
     { const c = this.w(ctx, -5, 3); clearGrass('farmWing', { x: c.x, z: c.z, hw: 1.35, hd: 2.65, rot: ctx.rot }); }   // (no grass in the storeroom)
     this.finish(ctx, { x: 0, z: -0.8, w: 7.8, d: 7.9 });
   }
-  // ---- the Labyrinth: the Minotaur's ruined arena. Three broken rings of wall with offset gaps, a ring of columns, a
-  // raised altar in the middle; braziers, bones and fallen statues about the corridors. With the pack: ashlar walls between
-  // square posts (each length sunk to its own broken height), the gate's two great columns under a beam and the bull's horns,
-  // Doric columns (the broken ones stumps among their drums), the altar a pack plinth on a stepped dais.
-  labyrinth(s) {
-    const ctx = this.site(s, 0), P = ctx.P, pack = hasPiece('plWall'), Q = {};   // (Q: the pack walls by ring and quarter, drawn apart so a length in the camera's way fades alone)
-    // its own dice for the decoration, so the other sites (and their clues) come out as they always have
-    let ls = 1234; const lr = (a, b) => a + (((ls = (ls * 16807) % 2147483647) - 1) / 2147483646) * (b - a), dr = dice(9090);
-    // the gaps are remembered, so the Minotaur and the dead can find their way through the rings (navTarget)
-    const gaps = { 22: [], 15: [], 9: [] };
-    // What the Minotaur's coming breaks (ruinOf, ruin): the maze, nearly all of it (the user, 25 Nov: half fallen, it
-    // pinned him and his dead in its corridors and the fight was a farce; Valheim's arenas are open ground with a few
-    // great stones to put between you and the beast). The gate stands, and of the walls only STANDS: four lengths of the
-    // outer ring alone a quarter of the way round from each other and two of the middle one, each among the tallest of
-    // its ring, cover to hide behind and to lead him round; the inner ring goes entirely, and half the columns topple
-    // along the corridor. Each length of wall that falls tips outward over its foot in two pieces, and leaves a heap of
-    // rubble there and blocks thrown out across the floor. (Its own dice, ruinDice: the decoration's and the other sites'
-    // come out as they always have. A save with the Labyrinth broken loads into this: save.js breaks it as it is built now.)
-    const RU = this.ruinOf('labyrinth', ctx), STANDS = { 22: [4, 9, 13, 17], 15: [0, 8], 9: [] }, FALLS = (R, i) => !STANDS[R].includes(i);
-    const into = (list, fn) => { const keep = this.solids; this.solids = list; fn(); this.solids = keep; }, lump = (x, z, r, h = 0.9) => { const p = this.w(ctx, x, z); RU.rubble.push({ x: p.x, z: p.z, r, y: p.y, h }); };
-    for (const [R, gap, ruin] of [[22, 0.3, 0.45], [15, 2.1, 0.35], [9, 4.2, 0.25]]) {
-      const n = Math.ceil(R * 0.9), hs = [], q = (a) => (Q[R + ':' + Math.floor(a / (Math.PI / 2)) % 4] ||= []), segs = [];
-      for (let i = 0; i < n; i++) { const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2; if (Math.abs(Math.sin((a0 - gap) / 2)) < 0.12) { gaps[R].push([a0, a1]); hs.push(0); continue; }
-        const x0 = Math.cos(a0) * R, z0 = Math.sin(a0) * R, x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R, h = 3.2 * (1 - ruin * Math.abs(Math.sin(i * 1.7 + R))); hs.push(h);
-        const falls = FALLS(R, i), sg = falls ? (segs[i] = { x0, z0, x1, z1, h, a0, parts: [[], []] }) : null, len = Math.hypot(x1 - x0, z1 - z0), ang = -Math.atan2(z1 - z0, x1 - x0);
-        if (pack) {   // (a 5 m length of ashlar stretched along the chord, sunk into the ground to its height: the courses stay true)
-          if (!falls) q(a0).push(...piece('plWall', (x0 + x1) / 2, h - 4.51, (z0 + z1) / 2, ang, [len / 5 + 0.02, 1, 1.1]));
-          else for (const k of [0, 1]) sg.parts[k].push(...piece('plWall', x0 + (x1 - x0) * (0.25 + k * 0.5), -0.4, z0 + (z1 - z0) * (0.25 + k * 0.5), ang, [len / 10 + 0.01, (h + 0.4) / 4.51, 1.1]));   // (falling: in two halves, standing on the floor)
-          if (h < 2.6 && dr() < 0.7) { const t = dr(), out = dr() < 0.5 ? 0.95 : -0.95, rx = (x0 + (x1 - x0) * t) * (1 + out / R), rz = (z0 + (z1 - z0) * t) * (1 + out / R), block = dr() < 0.5;   // fallen blocks at its foot
-            P.push(...piece(block ? 'plBlock' : 'twRubbleA', rx, 0.04, rz, dr() * 6.3, 0.6 + dr() * 0.3)); if (block) this.solid(ctx, rx, rz, 0.4, 0.9); }
-        } else if (!falls) rubble(P, x0, z0, x1, z1, h, SMAT.stone, 0.15);
-        else { const L = []; rubble(L, x0, z0, x1, z1, h, SMAT.stone, 0.15); for (const pt of L) { const c = new THREE.Vector3(); pt[0].computeBoundingBox(); pt[0].boundingBox.getCenter(c); sg.parts[(c.x - x0) * (x1 - x0) + (c.z - z0) * (z1 - z0) > len * len / 2 ? 1 : 0].push(pt); } }
-        if (falls) into(RU.walls, () => this.wall(ctx, x0, z0, x1, z1, h, 0.42)); else this.wall(ctx, x0, z0, x1, z1, h, 0.42); }
-      // a post where two lengths meet: it goes with them if neither side still stands
-      if (pack) for (let i = 0; i < n; i++) { const j = (i + n - 1) % n, h = Math.max(hs[i], hs[j]), a = (i / n) * Math.PI * 2; if (!h) continue;
-        const sg = (segs[i] || !hs[i]) && (segs[j] || !hs[j]) ? segs[i] || segs[j] : null;
-        if (sg) sg.parts[segs[i] ? 0 : 1].push(...piece('plWallPost', Math.cos(a) * R, -0.4, Math.sin(a) * R, -a, [1, (h + 0.6) / 4.55, 1.2])); else q(a).push(...piece('plWallPost', Math.cos(a) * R, h + 0.2 - 4.55, Math.sin(a) * R, -a, [1, 1, 1.2])); }
-      // the lengths that fall: outward over their foot, the inner rings first, the outer as the blast reaches it; their
-      // rubble heaped at the foot, blocks flung further out
-      segs.forEach((sg, i) => { if (!sg) return; const { x0, z0, x1, z1, h } = sg, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, l = Math.hypot(mx, mz), nx = mx / l, nz = mz / l, d0 = (R === 9 ? 0.05 : R === 15 ? 0.35 : 0.9) + ruinDice(R * 13 + i) * 1.1;
-        for (const k of [0, 1]) { const t = 0.25 + k * 0.5, px = x0 + (x1 - x0) * t + nx * 0.55, pz = z0 + (z1 - z0) * t + nz * 0.55;
-          this.fallPart(RU, sg.parts[k], new THREE.Vector3(px, 0, pz), Math.atan2(nx, nz) + (ruinDice(R * 5 + i * 2 + k) - 0.5) * 0.3, { t0: d0 + k * 0.12, dur: 0.9 + ruinDice(R + i * 3 + k) * 0.35, tilt: 1.35 + k * 0.12, w: 2.6, reach: h * 0.7, k: 0.8 + h / 8 }); }
-        // (the heap: broken lengths of its own ashlar lying every way at its foot, one a little further out)
-        for (let b = 0; b < 6; b++) { const d = (k) => ruinDice(R * 17 + i * 7 + b * 3 + k), t = d(0), o = 0.7 + d(1) * (b < 5 ? 2.6 : 5.5), x = x0 + (x1 - x0) * t + nx * o, z = z0 + (z1 - z0) * t + nz * o, s = 0.7 + d(2) * 0.6, tip = (d(3) - 0.5) * 1.2, rot = d(4) * 6.3;
-          const bits = pack ? piece('plWall', 0, -0.3 * s, 0, 0, [0.22 * s, 0.24 * s, 0.6 * s]) : [[uvBox(1.1 * s, 0.8 * s, 0.6 * s).translate(0, 0.1 * s, 0), SMAT.stone]];
-          RU.debris.push(...bits.map(([g, m]) => [g.rotateZ(tip).rotateX(tip * 0.6).rotateY(rot).translate(x, 0.05 + d(5) * 0.25 * (b < 5 ? 1 : 0), z), m]));
-          if (b === 0) lump(x, z, 0.75 * s); } });   // (one block of each heap stops you, where three did: with nearly every wall down, the floor stays open to run on)
-    }
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + 0.3, x = Math.cos(a) * 18.5, z = Math.sin(a) * 18.5, topple = [0, 3, 5, 6, 9].includes(i);
-      // (one that topples falls along the corridor, its foot rolling over its edge, and lies across it)
-      const cp = topple ? [] : P;
-      if (!pack) column(cp, x, 0, z, 5.5, 0.5, SMAT.marble, i % 3 === 1 ? rr(0.25, 0.6) : 0);
-      else if (i % 3 !== 1) cp.push(...piece('plColumn', x, 0, z, a, 0.92));
-      else { const px = Math.cos(a + 0.07) * 20.5, pz = Math.sin(a + 0.07) * 20.5; P.push(...piece('plColumnHalf', x, 0, z, a + i, 0.42), ...piece('plPile', px, 0, pz, a + Math.PI / 2, 0.7)); this.solid(ctx, px, pz, 0.75, 0.7); }   // a stump, its drums fallen outward (clear of the way round the inside)
-      if (!topple) { this.solid(ctx, x, z, 0.55); continue; }
-      const side = i % 2 ? 1 : -1, dx = -Math.sin(a) * side, dz = Math.cos(a) * side, yaw = Math.atan2(dx, dz) + (ruinDice(i * 11) - 0.5) * 0.4;
-      this.fallPart(RU, cp, new THREE.Vector3(x + Math.sin(yaw) * 0.5, 0, z + Math.cos(yaw) * 0.5), yaw, { t0: 0.5 + ruinDice(i * 23) * 1.4, dur: 1.5, tilt: Math.PI / 2 - 0.03, stay: true, drop: 0.05, w: 1, reach: 3.5, k: 1.1 });
-      into(RU.walls, () => this.solid(ctx, x, z, 0.55)); for (let k = 1; k <= 4; k++) lump(x + Math.sin(yaw) * k * 1.2, z + Math.cos(yaw) * k * 1.2, 0.55, 1.0); }
-    let top;
-    if (pack) { P.push(...pieceAt('plDais', 0, 0, 0)); top = 1.05; for (let i = 0; i < 3; i++) { const k = 2.625 - i * 0.583; this.top(ctx, -k, k, -k, k, 0.35 * (i + 1)); } }
-    else { top = steps(P, 5, 5, 3, 0.35, 0, SMAT.stone); P.push([uvBox(2.2, 1.0, 1.4).translate(0, top + 0.5, 0), SMAT.marble]); this.stepTops(ctx, 5, 5, 3, 0.35); }
-    const hy = pack ? top + 2.3 : top + 1.95;   // (the bronze horns of the bull on the altar: a crescent, its tips raised)
-    P.push([new THREE.TorusGeometry(0.9, 0.12, 6, 18, Math.PI).rotateZ(Math.PI).translate(0, hy, 0), SMAT.bronze]);
-    for (const sx of [-1, 1]) { if (pack) P.push(...piece('plBrazier', sx * 3.4, 0, 2, 0, 0.7)); else P.push([new THREE.CylinderGeometry(0.35, 0.2, 1.1, 10).translate(sx * 3.4, top + 0.55, 2), SMAT.bronze]);
-      this.fire(ctx, sx * 3.4, pack ? 1.45 : top + 1.1, 2); if (pack) this.solid(ctx, sx * 3.4, 2, 0.6, 1.4); }
-    this.solid(ctx, 0, 0, 1.3, top + 1);
-    this.uses.push({ kind: 'summon', boss: 'minotaur', at: this.w(ctx, 0, 1.4), r: 3.2, center: this.w(ctx, 0, 0), land: this.w(ctx, 0, -7) });   // (land: where he comes down, behind the altar from you)
-    // the arena floor: worn flagstones from the outer wall in
-    const floor = new THREE.CylinderGeometry(23.4, 23.4, 0.08, 72, 1).translate(0, 0.04, 0), fu = floor.attributes.uv, fp = floor.attributes.position;
-    for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 2.4, fp.getZ(i) / 2.4);
-    P.push([floor, SMAT.flags]);
-    // the gate: two great pillars at the outer gap, a lintel, and the bull's horns over the way in
-    const [g0, g1] = gaps[22][0], gp = [g0, g1].map((a) => [Math.cos(a) * 22, Math.sin(a) * 22]);
-    for (const [x, z] of gp) { if (pack) P.push(...piece('plGatePost', x, 0, z, 0, 0.55)); else column(P, x, 0, z, 6.2, 0.7, SMAT.stone); this.solid(ctx, x, z, 0.75); }
-    const gl = Math.hypot(gp[1][0] - gp[0][0], gp[1][1] - gp[0][1]) + 1.6, gx = (gp[0][0] + gp[1][0]) / 2, gz = (gp[0][1] + gp[1][1]) / 2, ga = Math.atan2(gp[1][1] - gp[0][1], gp[1][0] - gp[0][0]);
-    if (pack) { P.push(...piece('plBeam', gx, 6.6, gz, -ga, [gl / 10, 1.6, 1.2])); for (const sd of [1, -1]) P.push(...piece('plSymMinotaur', gx - Math.sin(ga) * sd * 0.67, 6.62, gz + Math.cos(ga) * sd * 0.67, -ga + (sd < 0 ? Math.PI : 0), 1.2).map(([g]) => [g, SMAT.bronze])); }   // (the bull-man in bronze on both faces of the beam)
-    else P.push([uvBox(gl, 0.9, 1.3).rotateY(-ga).translate(gx, 6.6, gz), SMAT.stone]);
-    P.push([new THREE.TorusGeometry(1.6, 0.2, 6, 18, Math.PI).rotateZ(Math.PI).rotateY(-ga).translate(gx, 9.3, gz), SMAT.bronze]);   // (the bull's horns over the way in)
-    // braziers either side of the inner gaps, lighting the way to the altar
-    for (const R of [15, 9]) { const [a0, a1] = gaps[R][0]; for (const a of [a0 - 0.12, a1 + 0.12]) { const x = Math.cos(a) * (R - 1.1), z = Math.sin(a) * (R - 1.1);
-      if (pack) P.push(...piece('plBrazier', x, 0, z, a, 0.6)); else P.push([new THREE.CylinderGeometry(0.22, 0.3, 1.1, 8).translate(x, 0.55, z), SMAT.stone], [new THREE.CylinderGeometry(0.42, 0.24, 0.3, 10).translate(x, 1.25, z), SMAT.bronze]);
-      this.fire(ctx, x, pack ? 1.25 : 1.35, z, 0.8); this.solid(ctx, x, z, 0.45); } }
-    // bones of those who came before, along the corridors
-    for (let i = 0; i < 22; i++) {
-      const R = i % 2 ? lr(10.5, 13.5) : lr(16.5, 20.5), a = lr(0, Math.PI * 2), x = Math.cos(a) * R, z = Math.sin(a) * R;
-      if (hasPiece(BONES[i % 4])) { P.push(...piece(BONES[i % 4], x, 0.06, z, lr(0, 6.3), 1.2)); if (i % 3 === 0) P.push(...piece(BONES[3], x + 0.6, 0.06, z - 0.3, a, 1.1)); continue; }
-      for (let k = 0; k < 4; k++) P.push([new THREE.CylinderGeometry(0.035, 0.03, lr(0.35, 0.6), 5).rotateZ(Math.PI / 2).rotateY(lr(0, 6.3)).translate(x + lr(-0.4, 0.4), 0.11, z + lr(-0.4, 0.4)), SMAT.bone]);
-      if (i % 3 === 0) { P.push([new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.9, 1.2).translate(x, 0.2, z), SMAT.bone], [new THREE.BoxGeometry(0.16, 0.06, 0.12).translate(x, 0.09, z + 0.12), SMAT.bone]); }
-    }
-    // and their statues, broken: a headless warrior and a pair of legs still standing, the rest fallen where the way isn't
-    // (fixed places, clear of the paths between the gaps, so the dice above come out as they always have)
-    for (const [k, R, a, rot, r] of [['broken1', 20.3, 3.75, 2.2, 0.45], ['broken4', 12.2, 0.7, 3.6, 0.4], ['broken3', 20.0, 5.0, 1.2], ['broken5', 11.8, 5.6, 2.2], ['broken2', 12.6, 1.35, 0.4], ['broken8', 19.6, 4.35, 2.8], ['broken6', 11.6, 0.95, 1.7], ['broken7', 20.6, 3.95, 0.9]]) {
-      const x = Math.cos(a) * R, z = Math.sin(a) * R, pk = sitePropAt(k, 1.15); if (!pk) break;
-      P.push([pk[0].rotateY(rot).translate(x, 0.08, z), pk[1]]); if (r) this.solid(ctx, x, z, r, 2);
-    }
-    for (const list of Object.values(Q)) for (const m of mergeByMat(list)) ctx.grp.add(m);
-    this.crater(RU, [0, -7], 23.4, 9091);
-    // Cover for the fight: seven great boulders in a ring round the arena, 26 to 36 m out on the open ground past its wall,
-    // spaced round it (none in the way to the gate), each a body or two across and twice your height or more, to put
-    // between you and him: he must walk round them (creatures/nav.js), and all his moves but the roar need a clear line
-    // to you (trial.js). (Dice of their own, ruinDice's from 7000: nothing else on the island moves.)
-    const door = (gaps[22][0][0] + gaps[22][0][1]) / 2, cover = [];
-    for (let i = 0; i < 7; i++) { const d = (k) => ruinDice(7000 + i * 7 + k), a = door + ((i + 0.5) / 7) * Math.PI * 2 + (d(0) - 0.5) * 0.35, R = 26 + d(1) * 10;
-      cover.push([[0, 2, 3][i % 3], Math.cos(a) * R, Math.sin(a) * R, 2.3 + d(2) * 0.5, d(3) * 6.283]); }
-    this.boulders(ctx, cover);
-    this.finishRuin(RU);
-    this.lab = { c: this.w(ctx, 0, 0), gaps };
-    this.labyrinthCtx = ctx; this.finish(ctx, { r: 23.5 });
-  }
-  // A waypoint for something inside the Labyrinth trying to reach a point on the other side of a ring of wall: the
-  // middle of that ring's gap (and once there, a step through it). Null when the way is open, and always once a boss
-  // has broken the rings open (ruin): it comes straight for you, round what still stands (creatures.js steer).
-  navTarget(from, to) {
-    const L = this.lab; if (!L || L.broken) return null;
-    const band = (p) => { const r = Math.hypot(p.x - L.c.x, p.z - L.c.z); return r < 9 ? 0 : r < 15 ? 1 : r < 22 ? 2 : r < 30 ? 3 : -1; };
-    const bf = band(from), bt = band(to); if (bf < 0 || bt < 0 || bf === bt || (bf === 3 && bt === 3)) return null;
-    const R = [9, 15, 22][bt > bf ? bf : bf - 1], [a0, a1] = L.gaps[R][0], a = (a0 + a1) / 2, gx = L.c.x + Math.cos(a) * R, gz = L.c.z + Math.sin(a) * R;
-    // far round the ring from its gap: along the corridor, a short arc at a time, clear of the wall (a straight line to the
-    // gap runs along the wall's foot, where the fallen blocks lie and pin a big body)
-    const fa = Math.atan2(from.z - L.c.z, from.x - L.c.x), da = Math.atan2(Math.sin(a - fa), Math.cos(a - fa));
-    if (Math.abs(da) > 0.25) { const Rm = R + (bt > bf ? -1.8 : 1.8), s = fa + Math.max(-0.35, Math.min(0.35, da)); return _nav.set(L.c.x + Math.cos(s) * Rm, from.y, L.c.z + Math.sin(s) * Rm); }
-    if (Math.hypot(from.x - gx, from.z - gz) > 2.2) return _nav.set(gx, from.y, gz);
-    const R2 = R + (bt > bf ? 3 : -3); return _nav.set(L.c.x + Math.cos(a) * R2, from.y, L.c.z + Math.sin(a) * R2);   // through it
-  }
+  // ---- the Labyrinth: the Minotaur's great maze round his arena (labyrinth.js builds it, maze.js lays it out)
+  labyrinth(s) { buildLabyrinth(this, this.site(s, 0), { SMAT, uvBox, steps, column, rr }); }
+  // A waypoint for something inside the Labyrinth making for a point elsewhere in it: through the maze's doorways, by its
+  // own ways (labyrinth.js labNav). Null when the way is open, and always once a boss has broken it open (ruin): it
+  // comes straight for you, round what still stands (creatures.js steer).
+  navTarget(from, to) { return labNav(this.lab, from, to); }
   // ---- the Chimera's shrine: a sunken court of dark, mossy flagstones deep in the forest, ringed by columns lost to ivy,
   // some fallen. On the altar the beast itself in black stone (the lion crouched to spring, the goat rising from its back,
   // the serpent coiled over) with ember eyes. Tripods burn round the court and a low mist lies over the stones.
@@ -1629,6 +1516,7 @@ export class Structures {
   update(dt) {
     const t = performance.now() * 0.001, P = this.g.player.pos;
     if (this.falling?.length) this.falls(dt);
+    for (const f of this.ticks) f(dt);
     for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { R.glow.m.emissiveIntensity = 1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3); askLight(R.glow.p, 22, 26, 0xff7a30); }   // (the Chimera's fissures, glowing)
     this.flames.forEach((f, i) => { f.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.12 + Math.sin(t * 5.3 + i * 2) * 0.08, 1); f.rotation.y = t * 0.6; });
     this.lights.forEach((p, i) => { if (p.distanceToSquared(P) < 80 * 80) askLight(p, 18 * (1 + Math.sin(t * 13 + i) * 0.08), 18); });

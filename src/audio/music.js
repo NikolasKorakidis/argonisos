@@ -31,6 +31,7 @@ import { AUDIO, LYRE, setFight, PLACE } from './sound.js';
 import { biomeWeights, biomeAt, PEAK } from '../world/gen.js';
 import { LIGHT } from '../world/sky.js';
 import { WEATHER } from '../world/weather.js';
+import { LAB_R } from '../world/maze.js';
 
 const DIR = new URL('../../assets/sounds/pack/music/', import.meta.url);
 // (QUIET: the places' rest after their track; SETTLE: how long in a place before its track; ARRIVE: in a land before its
@@ -80,12 +81,12 @@ export function stopMusic(fade = FADE, rest = 0) { for (const p of MUSIC.playing
 // a place's track, if it may play now: nothing playing, the quiet over, and not the one just heard (unless it was long ago)
 function mayPlay(key) { return !current() && MUSIC.quiet <= 0 && AUDIO.music[key] && AUDIO.music[key].play !== false && (!same(key, MUSIC.last) || MUSIC.t - (MUSIC.ended[MUSIC.last] ?? -1e9) > 600); }
 
-// Where the listener is, for sound.js (twice a second): a cave, the labyrinth's walls round you, a house, the height,
+// Where the listener is, for sound.js (twice a second): a cave, the Labyrinth's walls round you (while they stand), a house, the height,
 // the fog, the morning (the sun climbing), Olympos's snow, the marsh, and the cooking stands with meat over a lit fire
 function sense(g, D) {
   const P = g.player.pos, s = g.structures, lab = g.SITES?.labyrinth, e = LIGHT.elev ?? 0;
   if (Math.abs(e - D.elev) > 1e-4) { PLACE.morning = e > D.elev; D.elev = e; }
-  PLACE.cave = s?.inCave?.(P) ? 1 : 0; PLACE.hall = lab && Math.hypot(P.x - lab.x, P.z - lab.z) < 24 ? 1 : 0; PLACE.house = g.player.stats?.has?.('underRoof') && g.amb?.walled ? 1 : 0;
+  PLACE.cave = s?.inCave?.(P) ? 1 : 0; PLACE.hall = lab && !s?.lab?.broken && Math.hypot(P.x - lab.x, P.z - lab.z) < LAB_R ? 1 : 0; PLACE.house = g.player.stats?.has?.('underRoof') && g.amb?.walled ? 1 : 0;
   PLACE.alt = P.y; PLACE.fog = WEATHER.k.fog * (1 - WEATHER.k.rain * 0.5); PLACE.snow = PEAK.on && P.y > PEAK.snow - 15 && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r; PLACE.marsh = biomeWeights(P.x, P.z).v; PLACE.x = P.x; PLACE.z = P.z;
   const cook = []; for (const q of g.build?.placed || []) if (q.def?.cook && q.state?.cook?.some((c) => c.t < c.need * 1.6) && q.pos.distanceTo(P) < 20 && g.build.placed.some((f) => f.def?.fire && f.state?.lit && f.pos.distanceTo(q.pos) < 1.6)) cook.push({ id: q.uid, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z, k: Math.min(1, 0.5 + 0.25 * q.state.cook.length) });
   PLACE.cook = cook;
