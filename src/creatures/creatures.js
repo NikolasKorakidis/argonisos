@@ -607,17 +607,18 @@ export class Creatures {
     const fight = P.swing > 0 || this.clashT > 0 || performance.now() - (this.g.combat?.lastGuard?.at ?? -1e9) < 600;
     this.noise = P.dead ? 0 : Math.max(sp < 0.4 ? 0 : P.sneaking ? NOISE.sneak * skill : P.sprinting ? NOISE.sprint : NOISE.walk, fight ? NOISE.fight : 0);
   }
-  // ---- a boss's dead: whose turn it is to come at you. Those already swinging keep it, then the nearest, up to ENGAGE;
-  // none while the boss charges (they keep out of its way and leave you to dodge it)
+  // ---- a boss's dead and the others that think: whose turn it is to come at you, up to ENGAGE; none while the boss
+  // charges (they keep out of its way and leave you to dodge it)
   engage(pp) {
-    const boss = this.g.trial?.boss, charging = boss && boss.move?.k === 'charge' && boss.move.ph >= 1, hs = this.list.filter((c) => c.summoned && !c.dead && !(c.rise > 0));
-    hs.sort((a, b) => (b.state === 'attack') - (a.state === 'attack') || a.pos.distanceTo(pp) - b.pos.distanceTo(pp)); hs.forEach((c, i) => { c.engaged = !charging && i < ENGAGE; });
-    // ...and the others that think (SMART), hunting you: those swinging keep their turn, then those that haven't just had
-    // one (turnRest), then the nearest by the way they must go (one with a wall between counts as further); two at most,
-    // three when there are five or more of them. (Archers keep their own distance and take no turn: shoot)
-    const ms = this.list.filter((c) => c.T.smart && !c.summoned && !c.dead && !c.T.bow && (c.state === 'chase' || c.state === 'attack')), n = ms.length >= 5 ? 3 : 2;
-    const key = (c) => (c.state === 'attack' ? -1e3 : 0) + (c.turnRest > 0 ? 500 : 0) + c.pos.distanceTo(pp) + (c.nav?.ok && !c.navDirect ? 12 : 0);
-    for (const c of ms) c.turnKey = key(c); ms.sort((a, b) => a.turnKey - b.turnKey); ms.forEach((c, i) => { c.engaged = i < n; });
+    // (with others that think hunting you too, a guard of the maze beside the boss's dead, they share the turns: no more
+    // press you at once for there being two kinds of them)
+    const boss = this.g.trial?.boss, charging = boss && boss.move?.k === 'charge' && boss.move.ph >= 1;
+    const hs = this.list.filter((c) => !c.dead && !(c.rise > 0) && (c.summoned || (c.T.smart && !c.T.bow && (c.state === 'chase' || c.state === 'attack')))), free = hs.filter((c) => !c.summoned).length;
+    // ...those already swinging keep it; of the others that think, those that haven't just had a turn (turnRest) come
+    // before those that have; then the nearest by the way they must go (one with a wall between counts as further). Two at
+    // most, three when five or more of the others that think are after you. (Archers keep their distance and take no turn: shoot)
+    const n = free && hs.length >= 5 ? 3 : ENGAGE, key = (c) => (c.state === 'attack' ? -1e3 : 0) + (!c.summoned && c.turnRest > 0 ? 500 : 0) + c.pos.distanceTo(pp) + (c.nav?.ok && !c.navDirect ? 12 : 0);
+    for (const c of hs) c.turnKey = key(c); hs.sort((a, b) => a.turnKey - b.turnKey); hs.forEach((c, i) => { c.engaged = !charging && i < n; });
   }
   // ...the others circle you, each at its own place on a ring a few metres out (slot, drifting round its own way: spin,
   // the ring's radius breathing in and out a little), facing you once there; returns the heading and speed for it

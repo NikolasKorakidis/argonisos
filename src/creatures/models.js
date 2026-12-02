@@ -78,7 +78,7 @@ function cueMove(body, list, st, pace = 1) {
 // stopped through its wind-up's hold
 function paceOf(m, dt) { if (!m) return 1; const e = m.e; m.e += dt; if (!m.tense || dt <= 0) return m.rate; const held = Math.max(0, Math.min(e + dt, m.t1) - Math.max(e, m.t0)); return m.rate * (1 - (1 - TENSE_K) * held / dt); }   // (a frame that crosses into or out of the hold: its share of it)
 const at = (bone) => (bone ? bone.getWorldPosition(new THREE.Vector3()) : null);
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+const _v = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 
 // ---- the rigged animal pack (PolyArt forest animals, converted by tools/assets: Idle / Walk / Gallop / Attack / Death...)
 // len: nose to tail in metres (the young as much smaller as the pack draws them); walk and run: the speeds (m/s) its walk
@@ -252,8 +252,9 @@ class RigBody {
     // ...or a stagger (a blow parried: the big hit reaction played over about STAGGER_S) or a flinch (the small one, quick)
     else if (fresh && (st === 'stagger' || (st === 'hit' && this.one?.st !== 'stagger'))) { const a = A[st === 'stagger' ? 'stagger' : 'flinch'], d = a?.getClip().duration; if (a) { const rate = st === 'stagger' ? clamp(d / STAGGER_S, 0.6, 1.4) : 1.4; start(a, 0, rate, d / rate); } }
     let w = 0; const o = this.one;
-    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && o.st === 'attack') o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }
-    A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1));   // (backing off: the run played backwards) A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
+    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && (o.st === 'attack' || o.st === 'throw')) o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }   // (an archer's draw held at full draw too: paceOf)
+    // (backing off: the run played backwards)
+    A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
   cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, this.dress.pace); }
@@ -275,7 +276,7 @@ class RigBody {
 // it forward a stride and a half and back every cycle. Kept: a little of the pawing's rock back, the crash's stagger.
 // walk, run: measured from the clips once they stand in place (the planted foot's speed back along the ground).
 // tired: the breathing he stands in while spent (trial.js), its clip and how fast it plays
-const GUARD = { upper: 'Base_HumanLUpperarm1', fore: 'Base_HumanLForearm1', lift: -1.0, inward: 0.5, bend: 1.0 };
+const GUARD = [['Base_HumanLUpperarm1', 'side', -0.9], ['Base_HumanLForearm1', 'side', 0.4], ['Base_HumanLUpperarm1', 'up', -0.5]];   // (the arm forward, the forearm back up so the shield's face stays to the front, then the whole arm in across the chest)
 const KIT = {
   minotaur: { file: 'pack/minotaur', legs: (s) => [`${s}UpLeg`, `${s}Leg`, `${s}Foot`], feet: ['LeftFoot', 'RightFoot'], h: 3.2, walk: 1.32, run: 4.4, fix: { RamStart: ['Hips', 0.2], RamWall: ['Hips', 1, true] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'RamRun', dead: 'Death', tired: 'Idle',
@@ -287,8 +288,8 @@ const KIT = {
     attack: [['Attack1', 1.1]], roar: [['Roar', 1.3]], crouch: [['Block', 0.4]], leap: [['Attack1', 1.02]], hit: [['GotHit', 0.2]] } },
 };
 // The shield raised (a skeleton keeping its distance between blows, creatures.js guarding), over whatever its clip does:
-// the shield arm's upper arm swung forward (lift) and in across the body (inward), its forearm bent up across the chest
-// (bend), each a turn in the body's own frame (radians, its side to side and its up), eased in and out (GUARD_EASE /s)
+// turns of the shield arm's bones, each [bone, the axis in the body's own frame (side: its left; up; fwd: its front),
+// radians], in order, eased in and out (GUARD_EASE /s)
 const GUARD_EASE = 7;
 // when in the clip the game's moment falls (s after the state starts) for each one-shot state (leap: the paws come down
 // as the pounce lands, trial.js)
@@ -373,10 +374,10 @@ class KitBody {
   // the shield raised (GUARD), after the feet have put every bone back to the clip: guard (0 or 1) set by creatures.js
   raise(dt) {
     const G = this.K.guard; if (!G || !this.bones) return; this.guardK = (this.guardK || 0) + ((this.guard || 0) - (this.guardK || 0)) * Math.min(1, dt * GUARD_EASE); const k = this.guardK; if (k < 0.01) return;
-    const up = this.bones[G.upper], fo = this.bones[G.fore]; if (!up || !fo) return;
-    const side = _v.set(1, 0, 0).applyQuaternion(this.obj.quaternion), vert = _v2.set(0, 1, 0);
-    const turn = (b, axis, a) => { b.parent.updateWorldMatrix(true, false); const pq = b.parent.getWorldQuaternion(_q1), d = _q2.setFromAxisAngle(axis, a * k); b.quaternion.premultiply(_q3.copy(pq).invert().multiply(d).multiply(pq)); };
-    turn(up, side, G.lift); turn(up, vert, G.inward); turn(fo, vert, G.bend);
+    for (const [name, ax, a] of G) {
+      const b = this.bones[name]; if (!b) continue; _v.set(ax === 'side' ? 1 : 0, ax === 'up' ? 1 : 0, ax === 'fwd' ? 1 : 0).applyQuaternion(this.obj.quaternion);
+      b.parent.updateWorldMatrix(true, false); const pq = b.parent.getWorldQuaternion(_q1); b.quaternion.premultiply(_q3.copy(pq).invert().multiply(_q2.setFromAxisAngle(_v, a * k)).multiply(pq));
+    }
   }
   // Its feet coming down (a boss's footsteps: creatures.js): each foot's height over the lowest it has lately been, a foot
   // that has lifted a little way (a thirtieth of its height) landing as it comes back to it. Returns where each foot that
