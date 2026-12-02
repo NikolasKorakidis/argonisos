@@ -1266,6 +1266,15 @@
       "texture": "Synty/PolygonFantasyRivals/Textures/FantasyRivals_01_A.png",
       "refit": "hero_rig.fbx"
     },
+    "skeletonArcher": {
+      "src": "Synty/PolygonGeneric/Models/Generic_Characters.fbx",
+      "meshes": [
+        "SM_Gen_Chr_Skeleton_01"
+      ],
+      "texture": "Synty/PolygonGeneric/Textures/Alts/Generic_01_A.png",
+      "palette": true,
+      "refit": "hero_rig.fbx"
+    },
     "giant": {
       "src": "Synty/PolygonFantasyRivals/Models/Characters_BR.fbx",
       "meshes": [
