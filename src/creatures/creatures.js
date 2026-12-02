@@ -451,6 +451,9 @@ export class Creatures {
     if (!c.summoned && ((c.seenT > SMART.lose && d > 2.5) || d > 60)) { const v = c.lastVel, k = Math.min(1.2, 6 / Math.max(0.1, Math.hypot(v.x, v.z))), x = c.lastSeen.x + v.x * k, z = c.lastSeen.z + v.z * k;
       if (this.nav.fits(c, x, z) && this.nav.open({ T, boss: c.boss, pos: c.lastSeen }, x, z)) this.seek(c, x, z); else this.seek(c, c.lastSeen.x, c.lastSeen.z); return { want: 0, face: c.yaw }; }
     const way = this.nav.toward(c, pp), wp = way || this.g.structures?.navTarget?.(c.pos, pp) || pp, direct = !way || c.navDirect, run = T.speed[1] * 0.85 * (c.pace ?? 1);
+    // (no way to you at all, by its grid: out of sight, it has lost you; in sight, across what it can't pass, it stands
+    // and watches you rather than pressing into the wall between)
+    if (!way && c.navNone && !c.summoned) { if (c.seenT > 0.5) { c.seenT = SMART.lose + 0.01; return { want: 0, face: c.yaw }; } return { want: 0, face: toP }; }
     let face = Math.atan2(wp.x - c.pos.x, wp.z - c.pos.z); if (!way) face = this.avoid(c, face, Math.min(d - T.reach, 3), dt);   // (no grid to go by: round what's in front of it)
     if (T.bow) return this.shoot(c, dt, d, P, pp, toP, face, run, direct);
     // not its turn: round you a few metres out once it has found its way to you, facing you as it goes, shield up

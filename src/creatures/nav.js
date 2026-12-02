@@ -52,7 +52,7 @@ export class NavGrid {
       for (let j = j0; j <= j1; j++) { const dz = this.oz + (j + 0.5) * CELL - k.z; for (let i = i0; i <= i1; i++) { const dx = this.ox + (i + 0.5) * CELL - k.x, d2 = dx * dx + dz * dz, c = j * N + i;
         if (d2 < S2) B[c] = 3; else if (d2 < R2) { if (B[c] < 2) B[c] = 2; } else if (d2 < M2 && !B[c]) B[c] = 1; } }
     }
-    this.ok = true; this.gen++; this.ver++;   // (a flow and the paths over the old grid are stale)
+    this.ok = true; this.gen++; this.ver++; this.flowed = false;   // (a flow and the paths over the old grid are stale)
   }
   // ---- the flow: every cell's cost of the way to (tx, tz), out as far as a little past the furthest of the cells in
   // hunters (a list of cell indices, n of them). False if (tx, tz) is off the grid.
@@ -74,7 +74,7 @@ export class NavGrid {
         if (seen[v] !== G) { seen[v] = G; D[v] = nd; this.push(v); } else if (nd < D[v]) { D[v] = nd; this.up(this.at[v]); }
       }
     }
-    this.flows++; return true;
+    this.flows++; this.flowed = true; return true;
   }
   // ---- the way from (x, z) to (tx, tz) over the last flow: writes the point to make for into out ({x, z}) and returns 2
   // if that's (tx, tz) itself (nothing in the way), 1 for a point on the path, 0 if there's no path from here (off the
@@ -230,13 +230,14 @@ export class Nav {
   // whether c could walk straight from where it stands to (x, z) by its grid (true where there's none to say)
   open(c, x, z) { const G = this.on && this.grid(c); if (!G?.ok || !G.inside(x, z) || !G.inside(c.pos.x, c.pos.z)) return true; return G.line(c.pos.x, c.pos.z, x, z); }
   // Where c should make for to reach you (pp): c.nav (a point, made once per creature) and c.navDirect (nothing in the
-  // way); null where there's no way to be had (no arena, off the grid), and it goes as before
+  // way); null where there's no way to be had (no arena, off the grid), and it goes as before; c.navNone: there's a grid
+  // round both and a flow over it, and none of it reaches c (shut off from you: a maze without a way out, a wall all round)
   toward(c, pp) {
     const G = this.on && this.grid(c); if (!G?.ok) return null;
     const P = (c.nav ||= { x: 0, z: 0, at: -1, gen: -1, ok: 0 });
     if (P.at > this.t && P.gen === G.gen && Math.hypot(P.x - c.pos.x, P.z - c.pos.z) > 1.2) return P.ok ? P : null;
     const t0 = performance.now(); P.ok = G.way(c.pos.x, c.pos.z, pp.x, pp.z, P, this.clear, c); P.gen = G.gen; P.at = this.t + 0.15 + Math.random() * 0.1;
-    this.stats.ways++; this.stats.wayMs += performance.now() - t0; c.navDirect = P.ok === 2; return P.ok ? P : null;
+    this.stats.ways++; this.stats.wayMs += performance.now() - t0; c.navDirect = P.ok === 2; c.navNone = !P.ok && G.flowed && G.cell(c.pos.x, c.pos.z) >= 0 && G.cell(pp.x, pp.z) >= 0; return P.ok ? P : null;
   }
   // Where c should make for on its way to (tx, tz), a place of its own: the next corner of its path there (c.route),
   // planned when it first asks, again when the place moves, the grid is laid again, it got stuck (c.route.at = 0) or
