@@ -53,6 +53,26 @@ export default {
       const onTop = (r) => r && !r.why && Math.abs(r.y - 3) < 0.05 && Math.abs(r.z + 3) < 0.05 ? 'ok' : r ? 'at ' + [r.x, r.y, r.z].map((v) => v.toFixed(2)).join(',') + (r.why ? ' (' + r.why + ')' : '') : 'no ghost';`;
     await t.step('from outside, a roof panel aimed at the top of a wall goes on the wall', `${walls} const res = [[-0.4, 2.9], [0.6, 3.0], [1.2, 2.7], [-1.6, 3.1]].map(([tx, ty]) => onTop(aim(tx, -7, tx + 0.5, 3.6, -13, tx, ty, -3))); return res.every((x) => x === 'ok') || res.join(' | ');`);
     await t.step('from inside, a roof panel aimed at the top of a wall goes on the wall', `${walls} const res = [[-0.6, 2.95], [0.8, 3.0], [1.3, 2.8]].map(([tx, ty]) => onTop(aim(0, 1.5, 0.3, 2.4, 2.5, tx, ty, -3))); return res.every((x) => x === 'ok') || res.join(' | ');`);
+    // gates (the reviewer, batch 9): a field gate and a pair of them in a fence row, the stockade's gate in a stockade row.
+    // E at a gate opens it, both of a double gate together, every leaf swinging out to the same side, and an open gate
+    // stops nobody; gates and furniture are kept in a save, a gate left open open again
+    const gates = `AG.S.freeBuild = true; for (const q of [...B.placed]) B.remove(q, false); const x0 = window._h.x0 + 120, z0 = window._h.z0, y0 = AG.heightAt(x0, z0) + 0.03; P.spawn(x0, z0 - 4);
+      for (const q of [...g.colliders.near(x0, z0, 16)]) if (q.ref?.cx !== undefined) { AG.veg.remove(q.ref.cx, q.ref.cz, q.ref.i); g.colliders.removeOne(q); }
+      const put = (id, x, z, r = 0) => B.place(id, new V(x0 + x, y0, z0 + z), r), G = {};
+      put('fence', -7, 0); G.one = put('gateL', -6, 0); put('fence', -3, 0); G.L = put('gateL', -2, 0); G.R = put('gateR', 2, 0); put('fence', 3, 0); put('stockade', 6, 0); G.S = put('stockadeGate', 10, 0); put('stockade', 14, 0); B.recompute();
+      window._g = G; const side = (q, x) => q.inner.localToWorld(new V(x, 0.5, 0)).z - z0;   // (where a point along a leaf has swung to, across the row)
+`;
+    await t.step('gates: E opens a gate, both of a double gate together, each leaf out to the same side, and nobody is stopped by an open one', `${gates}
+      const act = (x) => B.interactable(new V(x0 + x, y0, z0 - 1.4), new V(0, 0, 1)), one = act(-5), pair = act(-1), st = act(10); if (!one || !pair || !st) return 'no action at a gate';
+      const sub = pair.sub; one.use(); pair.use(); st.use(); await sleep(1500);
+      const S = G.S, lf = (i, x) => S.leaves[i].localToWorld(new V(x, 1, 0)).z - z0, sides = [side(G.one, 1.5), side(G.L, 1.5), side(G.R, -1.5), lf(0, 1.5), lf(1, -1.5)];
+      const open = [G.one, G.L, G.R, S].every((q) => q.state.open), blocked = [G.one, G.L, G.R, S].filter((q) => [...g.colliders.near(q.pos.x, q.pos.z, 3)].some((c) => c.ref?.piece === q)).map((q) => q.id);
+      return (sub === 'Double gate' && open && !blocked.length && (sides.every((z) => z > 1) || sides.every((z) => z < -1))) || JSON.stringify({ sub, open, blocked, sides: sides.map((z) => z.toFixed(2)) });`);
+    await t.step('gates and furniture are kept in a save, a gate left open open again', `${gates} for (const k of ['L', 'S']) B.setDoor(G[k], true, true); const fl = B.place('floor', new V(x0, AG.heightAt(x0, z0 - 6) + 0.03, z0 - 6), 0); B.place('greekRug', fl.pos, 0); B.place('longTable', fl.pos.clone().setY(fl.pos.y + 0.03), 0); B.place('brazier', new V(x0 + 1.1, fl.pos.y, z0 - 7.1), 0);
+      B.recompute(); const was = B.placed.map((q) => q.id + '@' + [q.pos.x - x0, q.pos.y - y0, q.pos.z - z0].map((v) => v.toFixed(2)) + (q.state.open ? ' open' : '')).sort().join(' '), saved = JSON.parse(JSON.stringify(B.toJSON()));
+      for (const q of [...B.placed]) B.remove(q, false); B.load(saved); const now = B.placed.map((q) => q.id + '@' + [q.pos.x - x0, q.pos.y - y0, q.pos.z - z0].map((v) => v.toFixed(2)) + (q.state.open ? ' open' : '')).sort().join(' ');
+      const S = B.placed.find((q) => q.id === 'stockadeGate'), weak = B.placed.filter((q) => q.support < 0.1).map((q) => q.id);
+      return (was === now && !weak.length && Math.abs(S.leaves[0].rotation.y) > 1.4 && Math.abs(S.leaves[1].rotation.y) > 1.4) || JSON.stringify({ was, now, weak });`);
     // the user, 26 Nov: walls empty from the inside, almost invisible from some angles (the kit's logs were open tubes, a
     // floor only its boards' tops: kit.js close, underside). Rays from every side at each one-sided model: the first face
     // a ray meets must face it, or the picture shows through to what lies behind

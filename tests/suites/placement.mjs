@@ -19,6 +19,25 @@ const SCENARIOS = [
   ['a roof panel fills the gap between two others', `put('floor', -3, 0, -1.5); put('floor', 0, 0, -1.5); put('floor', 3, 0, -1.5); for (const x of [-3, 0, 3]) put('wall', x, 0, -3); put('roof63', -3, 3, -3, Math.PI); put('roof63', 3, 3, -3, Math.PI);
     return check('roof63', Math.PI, [0, 3, -3], Math.PI, grid(0, 4.6, -1.6, 1.4, 0.8, 0.6).map((t) => [[t[0] + 0.5, 6, -9], t]));`],
   ['a gable end goes on the top of the side wall you aim at', `floors(); walls(); return check('end63', Math.PI / 2, [-3, 3, 0], Math.PI / 2, grid(-3.05, 2.9, 0, 0, 0.2, 1).map((t) => [[-10, 3.5, t[2] + 0.3], t]));`],
+  // the ridge (the reviewer, batch 9: no piece joined two panels back to back): aimed at the meeting line from outside or
+  // from inside, it sits on it, whichever of the two panels the aim meets
+  ['a ridge goes on the line where two roof panels meet back to back (45°)', `floors(); walls(); for (const x of [-1.5, 1.5]) { put('roof63', x, 3, -3, Math.PI); put('roof63', x, 3, 3, 0); }
+    return check('ridge63', 0, [-1.5, 6, 0], 0, [...grid(-1.5, 5.9, -0.3, 1, 0.3, 0.6).map((t) => [[t[0] + 0.5, 8, -11], t]), ...grid(-1.5, 5.6, 0.2, 1, 0.2, 0.3).map((t) => [[t[0] + 0.3, 2.4, 1.5], t, [0, 0, 1]])]);`],
+  ['a ridge goes on the line where two low roof panels meet back to back (26°)', `floors(); walls(); for (const x of [-1.5, 1.5]) { put('roof615', x, 3, -3, Math.PI); put('roof615', x, 3, 3, 0); }
+    return check('ridge615', 0, [1.5, 4.5, 0], 0, grid(1.5, 4.45, 0.3, 1, 0.2, 0.6).map((t) => [[t[0] - 0.5, 6.5, 11], t]));`],
+  // gates (batch 9: Gate Left and Right fitted nothing, the stockade had none): each aimed at the ground in its gap, from
+  // in front or through it from behind, fills it, standing on the ground (which a fence row follows: so its height may
+  // differ a little from the row's, put on the house's level here)
+  ['a gate goes into a 2 m gap in a fence row, and a pair of gates into a 4 m one, as a double gate', `const gy = (x, z) => AG.heightAt(W(x, 0, z).x, W(x, 0, z).z) - H.y; for (const x of [-5, -1, 5]) put('fence', x, Math.min(gy(x - 1, -6), gy(x + 1, -6)), -6);
+    const gate = (id, want, aims) => { const bad = []; for (const [cam, tg] of aims) { const r = aim(id, 0, cam, tg); if (!r || r.why || Math.hypot(r.at[0] - want[0], r.at[2] - want[2]) > 0.05 || Math.abs(r.at[1] - gy(r.at[0], -6)) > 0.6 || Math.abs(norm(r.rot)) > 0.05) bad.push(id + ' aimed at ' + tg.join(',') + ' → ' + (r ? r.at.map((v) => v.toFixed(2)) + (r.why ? ' (' + r.why + ')' : '') : 'no ghost')); } return bad; };
+    const bad = [...gate('gateL', [-4, 0, -6], [[[-3, 2, -13], [-3, gy(-3, -6), -6]], [[-3.4, 2.5, -12], [-2.6, gy(-2.6, -6.2), -6.2]], [[-3, 1.6, 2], [-3, gy(-3, -9), -9]]]), ...gate('gateR', [4, 0, -6], [[[3, 2, -13], [3, gy(3, -6), -6]], [[2.6, 2.5, -12], [3.4, gy(3.4, -5.8), -5.8]]])];
+    B.sel = null; if (B.ghost) AG.scene.remove(B.ghost); B.ghost = null; if (bad.length) return bad.join(' | ');
+    const r1 = aim('gateL', 0, [1, 2, -13], [1, gy(1, -6), -6]), r2 = aim('gateR', 0, [3, 2, -13], [3, gy(3, -6), -6]); B.sel = null; if (B.ghost) AG.scene.remove(B.ghost); B.ghost = null; if (!r1 || r1.why || !r2 || r2.why) return 'pair: ' + JSON.stringify([r1, r2]);
+    const L = put('gateL', r1.at[0], r1.at[1], r1.at[2]), Rt = put('gateR', r2.at[0], r2.at[1], r2.at[2]); B.recompute();
+    return (Math.abs(r1.at[0]) < 0.05 && Math.abs(r2.at[0] - 4) < 0.05 && B.partner(L) === Rt && B.partner(Rt) === L && L.support > 0.99 && Rt.support > 0.99) || JSON.stringify({ r1: r1.at, r2: r2.at, partner: B.partner(L)?.id });`],
+  ['a stockade gate goes into the gap in a stockade row', `const gy = (x, z) => AG.heightAt(W(x, 0, z).x, W(x, 0, z).z) - H.y; for (const x of [-6, -2, 6]) put('stockade', x, Math.min(gy(x - 2, 6), gy(x + 2, 6)), 6); const bad = [], y = gy(2, 6);
+    for (const [cam, tg] of [[[2, y + 2.5, -4], [2, y, 6]], [[1.4, y + 3, -3], [2.6, y + 0.1, 6]], [[2, y + 2.5, -2], [2, y + 1.2, 6]], [[2, y + 2.5, 14], [2, y, 6]]]) { const r = aim('stockadeGate', 0, cam, tg); if (!r || r.why || Math.hypot(r.at[0] - 2, r.at[2] - 6) > 0.05 || Math.abs(norm(r.rot)) > 0.05 && Math.abs(Math.abs(norm(r.rot)) - Math.PI) > 0.05) bad.push('aimed at ' + tg.join(',') + ' → ' + (r ? r.at.map((v) => v.toFixed(2)) + ' turn ' + r.rot.toFixed(2) + (r.why ? ' (' + r.why + ')' : '') : 'no ghost')); }
+    B.sel = null; if (B.ghost) AG.scene.remove(B.ghost); B.ghost = null; return bad.length === 0 || bad.join(' | ');`],
   // doors: only ever into a door frame, never hanging in the air
   ['a door frame goes in the gap in a wall line', `floors(); walls(['f2']); return check('doorframe', 0, [1.5, 0, -3], 0, grid(1.5, 0, -2.6, 1, 0, 0.4).map((t) => [[t[0], 3, -9], t]));`],
   ['a door goes into the door frame you aim at (outside)', `floors(); walls(['f2']); put('doorframe', 1.5, 0, -3); return check('door', 0, [0.8, 0, -3], 0, grid(1.5, 1.2, -3, 1.1, 1.6, 0).map((t) => [[t[0], 2.2, -9], t]));`],

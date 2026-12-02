@@ -43,10 +43,12 @@ const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 
 // to its door
 const STEP = 2;
 const NO_BENCH = `Needs a workbench within ${BENCH_R} m`;   // (Valheim's "Requires: Workbench": the ghost goes red, and so do removing and mending)
-const carry = (p, q) => (p.def.door ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
+const carry = (p, q) => (hung(p.def) ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
 const midOf = (def, pos, rot) => toWorld(pos, rot, (def.centre ||= centreOf(def)));
 // Which of our pieces a piece builds like (its kind: the packs' pieces are in menu categories of their own, pieces.js packDef)
 const kindOf = (def) => def.kind || def.cat;
+// A door hung in a frame (a gate is a door that needs none: it snaps by its ends as a fence does, pieces.js)
+const hung = (def) => !!def.door && !def.gate;
 // A doorway: where a door hangs in a piece ({ ox: its middle along the wall, ow: its width, oh: its height }): our door
 // frame's, or a pack's wall with a doorway in it, measured (pieces.js packDef). A door fits one about its own width, or
 // half that as one of a pair (the packs' double doors), and is stretched to fill it (dress): fill, the width it takes
@@ -223,7 +225,7 @@ export class Build {
     const centre = def.centre ||= centreOf(def), _c = new THREE.Vector3();
     // a door goes only into a door frame: aim at the frame (or through its opening) and it settles in, hinged on the side
     // your turn chooses; anywhere else it's refused, so it can never hang in the air off a corner
-    if (def.door) {
+    if (hung(def)) {
       let frame = a.piece && fill(def, frameOf(a.piece.def)) ? a.piece : null, bd = 1.1;
       if (!frame) for (const p of this.near(this.g.player.pos.x, this.g.player.pos.z, REACH + 4)) { const fr = frameOf(p.def); if (fill(def, fr)) { const off = onLine(toWorld(p.pos, p.rot, [fr.ox, 1.15, 0])).off; if (off < bd) { bd = off; frame = p; } } }
       let dpos = pos, drot = this.rot, why = 'Doors go in a door frame';
@@ -247,6 +249,9 @@ export class Build {
     // near a structure, turn with its grid: the ghost takes the nearest quarter-turn to your chosen angle, relative to
     // the piece you're aiming at (or the nearest piece)
     let rot = this.rot, anchor = snapping && a.piece && structural(a.piece) ? a.piece : null;
+    // (furniture set on a floor, a rug or a table is squared with it, in the eighth turns it turns by: a table in a turned
+    // house lines up)
+    if (def.equip && a.piece?.def.tops) { rot = a.piece.rot + Math.round((this.rot - a.piece.rot) / (Math.PI / 8)) * (Math.PI / 8); }
     // (or the piece nearest the line of aim: aim at the ground just past a floor and you still mean to line up with it)
     if (snapping && !anchor) { let bd2 = 4; const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) { if (!structural(p)) continue; const d = Math.min(p.pos.distanceTo(pos), onLine(p.pos).off); if (d < bd2) { bd2 = d; anchor = p; } } }
     if (anchor) rot = anchor.rot + Math.round((this.rot - anchor.rot) / (Math.PI / 2)) * (Math.PI / 2);
@@ -282,7 +287,10 @@ export class Build {
         // (aim just over the top of a wall and the line grazes it, then lands on the far wall: a reference point the line
         // passes close by, metres before it lands, counts as where you aimed; smoothly, so the ghost never jumps between
         // two spots as the aim moves a hair, and near where the line lands only the landing point counts)
-        const L = onLine(cand); let d = onGround ? Math.hypot(cand.x - pos.x, cand.z - pos.z) : Math.min(flatReach(def, cand, r2, flatAim), 2 * L.off + Math.max(0, 3 - (t1 - L.t)));
+        // (a gate is aimed with its middle, not its hinge: def.ref; and aimed through the gap it fills, at the ground beyond,
+        // by the line of aim passing through it as well)
+        const at = def.ref ? toWorld(cand, r2, def.ref) : cand, L = onLine(at), near = Math.max(0, 3 - (t1 - L.t));
+        let d = onGround ? Math.min(Math.hypot(at.x - pos.x, at.z - pos.z), def.gate ? L.off + near : Infinity) : Math.min(flatReach(def, at, r2, flatAim), 2 * L.off + near);
         // (stairs aimed by their top end come down toward you from there; aimed by their foot, they climb away from you)
         if (def.aimAt) { const mid = toWorld(cand, r2, centre), away = (mid.x - pos.x) * dir.x + (mid.z - pos.z) * dir.z > 0, top = toWorld(cand, r2, def.aimAt[1]).distanceTo(pos) < cand.distanceTo(pos); if (top === away) d += 0.5; if (!top && cand.y - this.g.player.pos.y > 1.5) d += 0.8; }   // (and from below, stairs that bring you up to what you aim at, not ones starting up there)
         // (a wall sunk deep in the land, as a row going downhill snapped a storey lower, loses to one standing on it)
@@ -313,14 +321,14 @@ export class Build {
     if (pos.distanceTo(P.pos) > REACH) return 'Too far away';
     if (!this.inReach(def, pos)) return NO_BENCH;
     if (!this.g.inv.has(def.mats) && !this.g.S.freeBuild) return this.g.inv.need(def.mats);   // (what's short, and by how much)
-    if (def.door && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
+    if (hung(def) && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
     if (def.equip && !snapped && !(a.terrain || (a.piece && a.piece.def.tops))) return 'Place it on the ground or a floor';
     // (the ground across the whole footprint, not just under the aim: a bed on a steep slope stood half in the air)
     if (def.equip && a.terrain && this.footRange(def, pos, rot) > STEEP) return 'Too steep here';
     // building pieces stand on the ground or snap onto what's built (sharing a point with it): never just leaning on the
     // side of something in mid-air
     if (def.free && def.pack?.tpl === 'deco' && !a.piece && !a.terrain) return 'Aim at your building';
-    if (!def.equip && !def.door && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05)))) return 'Attach it to your building';
+    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05)))) return 'Attach it to your building';
     const f = this.foot(def, pos, rot); if (f?.wall && this.gapUnder(f, rot).hi > FILL_MAX && !this.restsOn(def, pos, rot)) return 'Too high above the ground: build a wall under it first';
     const sup = this.lastSup = this.supportFor(def, pos, rot); if (sup.s < MIN_SUPPORT) return 'Nothing holds it up: build it nearer the ground or a wall';
     const tree = this.inTheWay(def, pos, rot); if (tree) return tree;
@@ -444,12 +452,12 @@ export class Build {
   onGround(def, pos, rot, self) { const f = this.foot(def, pos, rot); if (!f) return false; return this.fills(f, this.gapUnder(f, rot)) && !this.restsOn(def, pos, rot, self); }
   // (a door hangs in its frame and is held by nothing else: grounded never, so it comes down with its frame)
   lowSnap(def, pos, rot) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - heightAt(w.x, w.z) < 0.35) return true; } return false; }
-  grounded(def, pos, rot, self) { if (def.door) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
+  grounded(def, pos, rot, self) { if (hung(def)) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
   // The same for a piece that stands, from what was worked out once as it was placed (the land and the old houses don't
   // move: a snap point on the ground, a hole in an old roof it fills, land close enough under it to be raised to it); only
   // whether it rests on another piece is asked again
   baseOf(p) {
-    if (!p.base) { const { def, pos, rot } = p, f = this.foot(def, pos, rot); p.base = def.door ? { solid: false, fill: false } : { solid: this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot), fill: !!f && this.fills(f, this.gapUnder(f, rot)) }; }
+    if (!p.base) { const { def, pos, rot } = p, f = this.foot(def, pos, rot); p.base = hung(def) ? { solid: false, fill: false } : { solid: this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot), fill: !!f && this.fills(f, this.gapUnder(f, rot)) }; }
     return p.base;
   }
   standsUp(p) { const b = this.baseOf(p); return b.solid || (b.fill && !this.restsOn(p.def, p.pos, p.rot, p)); }
@@ -461,11 +469,11 @@ export class Build {
   // neighbours: pieces sharing a snap point, or touching (the same both ways: recompute keeps each piece's list, and adds a
   // new piece to its neighbours' lists). A door's only neighbour is its frame
   neighbours(def, pos, rot, self) {
-    if (def.door) { const fr = this.doorFrameAt(pos, rot, def); return fr && fr !== self ? [fr] : []; }
+    if (hung(def)) { const fr = this.doorFrameAt(pos, rot, def); return fr && fr !== self ? [fr] : []; }
     const mine = this.snapsOf(def, pos, rot), out = [];
     for (const p of this.near(pos.x, pos.z, 8)) {
       if (p === self) continue;
-      if (p.def.door) { if (self && this.doorFrameAt(p.pos, p.rot, p.def) === self) out.push(p); continue; }
+      if (hung(p.def)) { if (self && this.doorFrameAt(p.pos, p.rot, p.def) === self) out.push(p); continue; }
       if (p.snaps.some((s) => mine.some((m) => m.distanceTo(s) < 0.2))) { out.push(p); continue; }
       if (this.touch(def, pos, rot, p)) out.push(p);
     }
@@ -512,9 +520,9 @@ export class Build {
   // gable ends, awnings and roofs can go in in any order
   solidBoxes(def, pos, rot) { return this.boxes({ solids: def.solids }, pos, rot); }
   overlaps(def, pos, rot) {
-    if (def.door) return false;
+    if (hung(def)) return false;
     const A = rects(def.solids, pos, rot, 0.15, 'solid');   // (shrunk 0.15 m all round, and turned with each piece)
-    for (const p of this.near(pos.x, pos.z, 8)) { if (p.def.door) continue; const B = rects(p.def.solids, p.pos, p.rot, 0.15, 'solid'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true; }
+    for (const p of this.near(pos.x, pos.z, 8)) { if (hung(p.def)) continue; const B = rects(p.def.solids, p.pos, p.rot, 0.15, 'solid'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true; }
     return false;
   }
   supportFor(def, pos, rot, self) {
@@ -537,10 +545,13 @@ export class Build {
   // carved shape stays as an invisible target.
   dress(p) {
     const depth = this.depthRank(p.def, p.rot);
-    for (const m of [...p.inner.children]) if (m.userData.piece === p) { p.inner.remove(m); const i = this.meshes.indexOf(m); if (i >= 0) this.meshes.splice(i, 1); }
+    for (const m of [...p.inner.children]) if (m.userData.piece === p || m.userData.leafOf === p) { p.inner.remove(m); m.traverse((q) => { const i = this.meshes.indexOf(q); if (i >= 0) this.meshes.splice(i, 1); }); }
     p.mats.length = 0; const kit = p.def.build() !== p.def.carved();
-    for (const { geo, mat } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; p.inner.add(m); if (!kit) this.meshes.push(m); }
-    if (kit) for (const { geo } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; p.inner.add(m); this.meshes.push(m); }
+    // (a gate's leaves: each a group of its own at its hinge, turned about it as it opens, its parts in it: setDoor)
+    const L = p.def.door?.leaves; p.leaves = L ? L.map((l) => { const grp = new THREE.Group(); grp.position.x = l.hinge; grp.rotation.y = (p.targetA ?? 0) * l.s; grp.userData.leafOf = p; p.inner.add(grp); return grp; }) : null;
+    const into = (m, leaf) => { if (p.leaves && leaf !== undefined) { m.position.x = -L[leaf].hinge; p.leaves[leaf].add(m); } else p.inner.add(m); };
+    for (const { geo, mat, leaf } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
+    if (kit) for (const { geo, leaf } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; into(m, leaf); this.meshes.push(m); }
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
@@ -695,12 +706,22 @@ export class Build {
     }
   }
   // ---- doors, fires, beds, chests, stations
-  setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) p.inner.rotation.y = p.targetA; if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
+  setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) this.swing(p, 1); if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
+  // a door's (or each of a gate's leaves') turn towards where it's going, k of the way: a leaf hinged at its right end turns
+  // the other way, so both of a gate's leaves (and the two of a double gate) swing out to the same side
+  swing(p, k) { if (p.leaves) p.def.door.leaves.forEach((l, i) => { const r = p.leaves[i].rotation; r.y += (p.targetA * l.s - r.y) * k; }); else { const a = p.def.gate && p.def.door.hinge > 0 ? -p.targetA : p.targetA; p.inner.rotation.y += (a - p.inner.rotation.y) * k; } }
+  // the other leaf of a double gate: a gate whose free end meets this one's (Left and Right hung from opposite posts), which
+  // opens and shuts with it, Valheim's way
+  partner(p) {
+    if (!p.def.gate || p.leaves) return null; const end = p.snaps.find((s) => s.distanceTo(p.pos) > 0.5);
+    for (const q of this.near(p.pos.x, p.pos.z, 6)) if (q !== p && q.def.gate && !q.leaves && q.snaps.some((s) => Math.hypot(s.x - end.x, s.z - end.z) < 0.05 && Math.abs(s.y - end.y) < 0.6 && s.distanceTo(q.pos) > 0.5)) return q;   // (on a slope the two may stand at different heights)
+    return null;
+  }
   addFlame(p) {
-    const g = new THREE.Group(), big = p.def.fire;
+    const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
     const f1 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.32 : 0.09, big ? 0.9 : 0.28, 8, 1, true).translate(0, big ? 0.45 : 0.14, 0), this.flameMat);
     const f2 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.18 : 0.05, big ? 0.6 : 0.18, 8, 1, true).translate(0, big ? 0.3 : 0.09, 0), this.flameMat2);
-    g.add(f1, f2); g.position.y = big ? 0.1 : 1.62; p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
+    g.add(f1, f2); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
   }
   interactable(pos, fwd) {
     let best = null, bd = 2.6;
@@ -720,7 +741,7 @@ export class Build {
       best = ready || (hearth.state.lit && raw && st.length < stand.def.cook) ? stand : hearth;
     }
     const p = best, d = p.def, inv = this.g.inv;
-    if (d.door) return { label: p.state.open ? 'Close' : 'Open', sub: d.name, use: () => { this.setDoor(p, !p.state.open); this.g.sound?.('door', { open: p.state.open, at: p.pos }); } };
+    if (d.door) { const two = this.partner(p); return { label: p.state.open ? 'Close' : 'Open', sub: two ? 'Double gate' : d.name, use: () => { const open = !p.state.open; this.setDoor(p, open); if (two && two.state.open !== open) this.setDoor(two, open); this.g.sound?.('door', { open, at: p.pos }); } }; }
     const full = d.hearth ? 20 : 10;   // (a stone hearth holds twice the wood)
     if (d.fire) return { label: p.state.lit ? `Add wood (${Math.ceil(p.state.fuel)}/${full})` : inv.count('wood') ? 'Light the fire' : 'Needs wood to light', sub: d.name, alt: this.douseAction(p), use: () => {
       if (!inv.count('wood')) { this.g.hud.toast('You have no wood'); return; } if (p.state.fuel >= full && p.state.lit) { this.g.hud.toast('The fire is full'); return; }
@@ -853,14 +874,14 @@ export class Build {
     // doors swing, fires burn (and go out in the rain if nothing covers them), food cooks
     const lights = [], heated = new Set();   // cooking stands over a lit fire this frame (each cooks once, however many fires)
     for (const p of this.placed) {
-      if (p.def.door && p.targetA !== undefined) p.inner.rotation.y += (p.targetA - p.inner.rotation.y) * Math.min(1, dt * 8);
+      if (p.def.door && p.targetA !== undefined) this.swing(p, Math.min(1, dt * (p.def.gate ? 5 : 8)));   // (a gate swings a little slower than a door)
       if ((p.def.fire || p.def.torch) && p.state.lit) {
         p.state.fuel -= dt / (p.def.hearth ? 360 : p.def.fire ? 240 : 600);   // (a hearth's banked fire burns each log a half longer, and the rain doesn't reach it)
         const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8);
         p.state.rainT = wet ? (p.state.rainT || 0) + dt : 0;
         if (p.state.fuel <= 0 || p.state.rainT > 8 + (p.uid.length % 5)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); if (p.state.rainT > 8) { g.nearMsg?.(p.pos, 'The rain put the fire out'); g.sound?.('douse', { at: p.pos }); } }
         const t = performance.now() * 0.001, k = 1 + Math.sin(t * 13 + p.pos.x) * 0.08 + Math.sin(t * 7.3) * 0.06;
-        if (p.flame) { p.flame.scale.set(1, k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), 1); p.flame.rotation.y = t * 0.7; }
+        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; p.flame.scale.set(fs, fs * k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs); p.flame.rotation.y = t * 0.7; }
         if (p.def.fire && Math.random() < dt * 3) dust(p.pos.clone().setY(p.pos.y + 0.9), 1, 0x8a8a8a, 0.25);
         lights.push(p);
         // standing in the fire burns
@@ -878,7 +899,7 @@ export class Build {
     for (const q of new Set([...heated, ...ringed, ...(this.ringed || [])])) this.tintCook(q, ringed.has(q)); this.ringed = ringed;
     // light from the shared pool (the nearest fires get it, the nearest of all casting shadows: render/lights.js); a fire
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
-    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : 1.8)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
+    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
     if (this.chest && !input.uiOpen) this.closeChest();
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }

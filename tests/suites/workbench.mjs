@@ -63,6 +63,25 @@ export default {
     await t.eval(`g.buildMenu.toggle(false); return true;`);
     await t.step('look at them', `${AT} P.spawn(H.x + 8, H.z - 9); P.yaw = 0; P.camYaw = Math.PI; P.camPitch = -0.3; P.camDist = 9; await frames(40); return true;`);
     await t.shot('rpgpp');
+
+    // ---- furniture (the reviewer, batch 9: "20 furniture pieces, for sure"), from the packs, in normal play
+    await t.step("twenty-odd pieces of furniture from the packs, in the Furniture tab, learned with the bench once you've held what they're made of", `${AT} const furn = PIECES.filter((p) => p.furn); g.give('fiber', 60); g.give('leather', 10); g.give('resin', 10); C.discover(true);
+      const known = furn.filter((p) => C.known.has('b:' + p.id)).length, tab = g.buildMenu.pieces().filter((p) => p.cat === 'Furniture').length, bad = furn.filter((p) => !p.pack || p.needs !== 'workbench' || !p.equip || p.trial).map((p) => p.id);
+      return (furn.length >= 20 && known === furn.length && tab >= furn.length + 3 && !bad.length) || JSON.stringify({ n: furn.length, known, tab, bad });`);
+    await t.step('furniture goes where you aim on a floor, squared with it, a table on a rug and a jar on the table; it costs what it says and stands', `${AT} near(6); const I2 = I, fl = B.place('floor', at(6, 8).setY(AG.heightAt(H.x + 6, H.z + 8) + 0.2), 0.5); B.recompute(); const c = Math.cos(0.5), s = Math.sin(0.5);
+      const aimAt = (id, lx, lz, y) => { const q = new V(fl.pos.x + lx * c + lz * s, fl.pos.y + y, fl.pos.z - lx * s + lz * c); P.spawn(q.x - 2.5, q.z - 2.5); B.select(id); B.rot = 0.2; B.lastSnap = null; AG.camera.position.set(q.x - 2.4, q.y + 2.6, q.z - 2); AG.camera.lookAt(q); AG.camera.updateMatrixWorld(); AG.scene.updateMatrixWorld(true);
+        const r = B.placeGhost(), before = new Set(B.placed); if (!r || r.why) { B.sel = null; AG.scene.remove(B.ghost); B.ghost = null; return [null, r ? r.why : 'no ghost']; } I2.clicks.push(0); B.update(0.016); I2.clicks.length = 0; B.sel = null; if (B.ghost) AG.scene.remove(B.ghost); B.ghost = null; return [B.placed.find((x) => !before.has(x)), null]; };
+      const f0 = inv.count('fiber'), [rug, w1] = aimAt('greekRug', 0.2, 0.2, 0); if (!rug) return 'rug: ' + w1; const [tb, w2] = aimAt('longTable', 0.2, 0.2, 0.03); if (!tb) return 'table: ' + w2; const [jar, w3] = aimAt('amphora', 0.3, 0.5, 0.86); if (!jar) return 'amphora: ' + w3; const [br, w4] = aimAt('brazier', -1.2, -1.2, 0); if (!br) return 'brazier: ' + w4;
+      B.recompute(); const sq = (p) => { const k = (p.rot - fl.rot) / (Math.PI / 8); return Math.abs(k - Math.round(k)) < 0.01; }, all = [rug, tb, jar, br];
+      return (all.every(sq) && all.every((p) => p.support >= 0.1) && Math.abs(rug.pos.y - fl.pos.y) < 0.02 && Math.abs(tb.pos.y - fl.pos.y - 0.03) < 0.02 && Math.abs(jar.pos.y - tb.pos.y - 0.83) < 0.03 && f0 - inv.count('fiber') === 12 && br.state.lit) || JSON.stringify({ rot: all.map((p) => +(p.rot - fl.rot).toFixed(3)), y: all.map((p) => +(p.pos.y - fl.pos.y).toFixed(2)), sup: all.map((p) => p.support), fiber: f0 - inv.count('fiber') });`);
+    await t.step('(their models in)', `${AT} const all = B.placed.filter((p) => p.def.furn); if (!await until(() => all.every((p) => p.def.meshes), 20000)) return 'not loaded: ' + all.filter((p) => !p.def.meshes).map((p) => p.id); all.forEach((p) => B.dress(p)); const fl = B.placed.find((p) => p.id === 'floor');
+      P.spawn(fl.pos.x + 3, fl.pos.z + 3); P._cam = P.updateCamera; P.updateCamera = () => {}; AG.camera.position.set(fl.pos.x - 3.2, fl.pos.y + 2.6, fl.pos.z - 3.4); AG.camera.lookAt(fl.pos.x, fl.pos.y + 0.5, fl.pos.z); await frames(40); return true;`);   // (the camera held, looking at them)
+    await t.shot('furniture', { hud: false });
+    await t.eval(`P.updateCamera = P._cam; return true;`);
+    await t.step("the Furniture tab, each tile with a picture of the piece", `${AT} near(6); g.buildMenu.toggle(true); g.buildMenu.cat = 'Furniture'; g.buildMenu.draw(); g.buildMenu.hover = 'couch'; g.buildMenu.drawInfo();
+      const ok = await until(() => [...document.querySelectorAll('#buildMenu .bmtile[data-id]')].slice(0, 18).every((e) => e.querySelector('img.th')?.complete), 40000); return ok || 'pictures missing';`);
+    await t.shot('menu-furniture');
+    await t.eval(`g.buildMenu.toggle(false); return true;`);
     await t.eval(`for (const q of [...B.placed]) B.remove(q, false); B.recompute(); return true;`);
   },
 };
