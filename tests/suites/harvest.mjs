@@ -106,16 +106,25 @@ export default {
     // ---- Timber: logs roll down slopes, rest on the flat, stop at what's in their way; felled trees knock down smaller ones
     if (await goFind(t, 'a log on a slope rolls downhill and comes to rest', `(x, z) => { const q = grad(x, z); return q.g > 0.3 && q.g < 0.5; }`,
       `for (let gx = -40; gx <= 40; gx += 3) for (let gz = -40; gz <= 40; gz += 3) { const x = P.pos.x + gx, z = P.pos.z + gz, q = grad(x, z); if (q.g < 0.3 || q.g > 0.5) continue; const ux = -q.gx / q.g, uz = -q.gz / q.g; let ok = true;
-        for (let s = -1; s <= 14 && ok; s += 1.5) { const px = x + ux * s, pz = z + uz * s; ok = free(px, pz, 3.5) && grad(px, pz).g > 0.2; } if (ok) return { x, z, ux, uz }; } return null;`)) {
-      await t.step('a log on a slope rolls downhill and comes to rest', `${TIMBER} const s = window._at, l = drop(s.x, s.z, -s.uz, s.ux), y0 = l.mesh.position.y;
-        if (!await settle(() => l.asleep)) return 'still rolling after 30 s'; const m = l.mesh.position, down = (m.x - s.x) * s.ux + (m.z - s.z) * s.uz, lift = m.y - groundAt(m.x, m.z); rid(l);
+        for (let s = -1; s <= 14 && ok; s += 1.5) { const px = x + ux * s, pz = z + uz * s, p = grad(px, pz), h = (k) => groundAt(px - uz * k, pz + ux * k);
+          ok = free(px, pz, 3.5) && p.g > 0.2 && Math.abs(h(2.5) + h(-2.5) - 2 * h(0)) < 0.45; }   // (no gully across it for a log to bridge: laid across one, a log sat on its banks)
+        if (ok) return { x, z, ux, uz }; } return null;`)) {
+      await t.step('a log on a slope rolls downhill and comes to rest', `${TIMBER} const s = window._at, l = drop(s.x, s.z, -s.uz, s.ux), y0 = l.mesh.position.y, path = window._path = [[s.x, s.z]];   // (the way it rolled, for the post below)
+        if (!await settle(() => { const m = l.mesh.position, q = path.at(-1); if (Math.hypot(m.x - q[0], m.z - q[1]) > 0.2) path.push([m.x, m.z]); return l.asleep; })) return 'still rolling after 30 s'; const m = l.mesh.position, down = (m.x - s.x) * s.ux + (m.z - s.z) * s.uz, lift = m.y - groundAt(m.x, m.z); rid(l);
         return (down > 3 && m.y < y0 - 1 && lift > 0.15 && lift < 0.5) || JSON.stringify({ down, drop: y0 - m.y, lift });`);
       await t.step('…and so does a great tree\'s log, as thick as its trunk', `${TIMBER} const s = window._at, l = drop(s.x, s.z, -s.uz, s.ux, 8, 0.85), y0 = l.mesh.position.y;
         if (!await settle(() => l.asleep)) return 'still rolling after 30 s'; const m = l.mesh.position, down = (m.x - s.x) * s.ux + (m.z - s.z) * s.uz, lift = m.y - groundAt(m.x, m.z); rid(l);
         return (down > 3 && m.y < y0 - 1 && lift > 0.5 && lift < 1.1) || JSON.stringify({ down, drop: y0 - m.y, lift });`);
-      await t.step('a log stops at a trunk in its way, lying against it', `${TIMBER} const s = window._at, px = s.x + s.ux * 6, pz = s.z + s.uz * 6; g.colliders.addGroup('test:post', [{ x: px, z: pz, r: 0.35, y: groundAt(px, pz) - 1, ref: { test: true } }]);
-        const l = drop(s.x, s.z, -s.uz, s.ux); const ok = await settle(() => l.asleep), m = l.mesh.position.clone(), gap = (px - m.x) * s.ux + (pz - m.z) * s.uz; window._post = { gap, ok }; rid(l); g.colliders.removeGroup('test:post');
-        return (ok && gap > 0.3 && gap < 0.3 + 0.35 + 0.15) || JSON.stringify(window._post);`);
+      // (the post where the same log rolled from the same place, 6 m on, or three fifths of the way if it went less far: the
+      // straight line downhill from the start can miss where a log really goes, as the slope turns under it, and one that met
+      // the post with its end glanced off and rolled on)
+      await t.step('a log stops at a trunk in its way, lying against it', `${TIMBER} const s = window._at, path = window._path; let run = 0, px = s.x, pz = s.z, dx = s.ux, dz = s.uz; const lenOf = path.reduce((a, q, i) => a + (i ? Math.hypot(q[0] - path[i - 1][0], q[1] - path[i - 1][1]) : 0), 0), want = Math.min(6, lenOf * 0.6);
+        for (let i = 1; i < path.length; i++) { const sx = path[i][0] - path[i - 1][0], sz = path[i][1] - path[i - 1][1], sl = Math.hypot(sx, sz); if (run + sl >= want) { const k = (want - run) / sl; px = path[i - 1][0] + sx * k; pz = path[i - 1][1] + sz * k; dx = sx / sl; dz = sz / sl; break; } run += sl; }
+        if (lenOf < 5) return 'the log before it rolled only ' + lenOf.toFixed(1) + ' m'; g.colliders.addGroup('test:post', [{ x: px, z: pz, r: 0.35, y: groundAt(px, pz) - 1, ref: { test: true } }]);
+        const l = drop(s.x, s.z, -s.uz, s.ux); const ok = await settle(() => l.asleep), [a, b] = l.P, abx = b.x - a.x, abz = b.z - a.z, u = Math.min(1, Math.max(0, ((px - a.x) * abx + (pz - a.z) * abz) / (abx * abx + abz * abz)));
+        const qx = a.x + abx * u, qz = a.z + abz * u, gap = Math.hypot(px - qx, pz - qz) - 0.3 - 0.35, below = (px - qx) * dx + (pz - qz) * dz > 0;   // (how far its side lies off the post, where along it, and the post downhill of it: it came to rest against it, even turned a little about it)
+        window._post = { gap, u, below, ok, want }; rid(l); g.colliders.removeGroup('test:post');
+        return (ok && gap > -0.05 && gap < 0.15 && u > 0.1 && u < 0.9 && below) || JSON.stringify(window._post);`);
     }
     if (await goFind(t, 'a log on flat ground stays put', `(x, z) => grad(x, z).g < 0.03`,
       `for (let gx = -40; gx <= 40; gx += 3) for (let gz = -40; gz <= 40; gz += 3) { const x = P.pos.x + gx, z = P.pos.z + gz; let ok = free(x, z, 4); for (const [a, b] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) ok = ok && grad(x + a, z + b).g < 0.04; if (ok) return { x, z }; } return null;`)) {
