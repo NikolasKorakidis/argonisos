@@ -42,7 +42,7 @@ export default {
     // ---- the night: lying down on the bed against the left wall, at night, in the rain
     // (three pictures of it on the way, taken from here while the night runs on in the page)
     const pictures = (async () => { for (let i = 0; i < 3; i++) { if (!(await t.page.waitForFunction(() => window._shoot, null, { timeout: 90000 }).catch(() => null))) return; await t.shot(`night-${i}`); await t.page.evaluate(() => { window._shoot = false; }); } })();
-    const night = t.step('a night in bed: the camera out over the house, the clock run on to morning in five or six seconds, the rain on, a saying shown', `${HOUSE('', '-2.3, 0, 0')}
+    const night = t.step('a night in bed: the camera out over the house, the clock run on to morning in some nine seconds, swinging round the house, the rain on, a saying shown', `${HOUSE('', '-2.3, 0, 0')}
       const WE = AG.WEATHER; AG.setWeather(null); WE.type = 'lightRain'; AG.snapWeather(); WE.timer = 30; await frames(3);
       const { MORNING } = await import('/src/game/night.js'); AG.S.time = 0.8; AG.S.timeScale = 1; const day = AG.S.day; P.stats.remove('rested'); await frames(30);
       const progs = AG.renderer.info.programs.length; window._shots = []; WE.type = 'lightRain'; WE.timer = 1; B.sleep(bed); const N = g.acts.cine, u0 = AG.S.time; if (!N?.W) return 'no night: ' + g.acts.pose?.kind;   // (left to itself, a new sky would be rolled a second from now)
@@ -52,11 +52,11 @@ export default {
         said = Math.max(said, +document.getElementById('saying').style.opacity); bare ||= document.body.classList.contains('bare');
         if (ran === null && AG.S.time > u0 + 0.002) ran = N.t; if (morn === null && AG.S.day === day + 1 && AG.S.time >= MORNING - 1e-6) morn = N.t; if (!N.done) requestAnimationFrame(look); };
       requestAnimationFrame(look);
-      while (!N.done) { await frames(1); if (window._shots.length < 3 && N.t > [3, 4.6, 6.2][window._shots.length]) { window._shots.push(N.t); window._shoot = true; await until(() => !window._shoot, 20000); } }
+      while (!N.done) { await frames(1); if (window._shots.length < 3 && N.t > [3.5, 6.5, 9.5][window._shots.length]) { window._shots.push(N.t); window._shoot = true; await until(() => !window._shoot, 20000); } }
       const el = document.getElementById('saying'), gr = el.querySelector('.gr').textContent, en = el.querySelector('.en').textContent, { SAYINGS } = await import('/src/game/sayings.js'), { carved } = await import('/src/game/night.js');
       const known = SAYINGS.some((s) => carved(s.gr) === gr && s.en === en), secs = morn - ran;
       window._night = { far: +far.toFixed(1), out, said, bare, secs: +secs.toFixed(2), day: AG.S.day - day, time: +AG.S.time.toFixed(3), weather: WE.type, rain: +WE.k.rain.toFixed(2), forced: WE.forced, progs: AG.renderer.info.programs.length - progs, known, gr };
-      return (far > 10 && out && said > 0.99 && bare && secs >= 5 && secs <= 6 && known && /^[Α-Ω ,.·’;]+$/.test(gr)) || JSON.stringify(window._night);`);
+      return (far > 10 && out && said > 0.99 && bare && secs >= 8.5 && secs <= 9.5 && known && /^[Α-Ω ,.·’;]+$/.test(gr)) || JSON.stringify(window._night);`);
     await Promise.all([night, pictures]);
     await t.step('…the morning came: a day on, the hour just after sunrise, and he slept rested', `const n = window._night, { MORNING } = await import('/src/game/night.js'); return (n.day === 1 && Math.abs(n.time - MORNING) < 0.004 && P.stats.has('rested') && AG.S.timeScale === 1) || JSON.stringify({ ...n, rested: P.stats.has('rested'), scale: AG.S.timeScale });`);
     await t.step('…the weather as it was: the rain fell on and no new sky was rolled', `const n = window._night; return (n.weather === 'lightRain' && n.rain > 0.3) || JSON.stringify(n);`);

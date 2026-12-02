@@ -20,15 +20,17 @@ export const MORNING = 0.03;
 // him over fall. The wide shot (vantage): dist metres from the bed, ups metres over its floor (the lowest that sees it),
 // the roof taken as roof metres over the floor and a tree's crown as crown metres round its trunk, the roof dip radians
 // under the middle of the picture (in a wood, where nothing sees it: over the treetops, looking out over radians down);
-// drifting sideways drift m/s meanwhile. A blow on the sleeper
+// swinging orbit radians round the house meanwhile. A blow on the sleeper
 // (cut) breaks it off: the clock stops where it got to, and the camera comes down over cut seconds as he gets up
-const NIGHT = { rise: [0.2, 2.6], clock: [1.2, 6.8], say: [1.6, 2.5, 5.9, 6.8], wake: 7.0, fall: [6.8, 9.2], dist: 15, ups: [7, 10, 14, 19], roof: 3, crown: 4.5, dip: 0.2, over: 0.12, drift: 0.22, cut: 1.4 };
+const NIGHT = { rise: [0.2, 3.4], clock: [1.6, 10.6], say: [2.6, 3.6, 9.6, 10.6], wake: 10.8, fall: [10.6, 13.2], orbit: 0.7, dist: 15, ups: [7, 10, 14, 19], roof: 3, crown: 4.5, dip: 0.2, over: 0.12, cut: 1.4 };
+// (the player, 2 Dec: "a little bit longer… maybe even 10 seconds… smoothly get out of the house, go around nice and see the sun… then come
+// back": the night runs some nine seconds, and while it does the camera swings slowly round the house, orbit radians in all)
 // The first waking (a new trial): a low shot close by his head, from beside him and a little ahead, slowly turning round
 // him (r metres off, h over the ground, turn radians a second), until the getting up has him crouched (from, clip seconds),
 // then easing back into the follow camera over back seconds as he stands
 const ROUSE = { r: 2.3, h: 0.55, side: 1.1, turn: 0.05, from: 4.7, back: 2.2 };
 
-const _fp = new THREE.Vector3(), _fq = new THREE.Quaternion(), _sp = new THREE.Vector3(), _sl = new THREE.Vector3(), _sq = new THREE.Quaternion(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
+const _fp = new THREE.Vector3(), _lk = new THREE.Vector3(), _fq = new THREE.Quaternion(), _sp = new THREE.Vector3(), _sl = new THREE.Vector3(), _sq = new THREE.Quaternion(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
 const look = (from, at, out) => out.setFromRotationMatrix(_m.lookAt(from, at, _up));
 // A shot laid over the follow camera: player.js updateCamera still runs under it every frame (so the camera hands back
 // to it without a jump, wherever the mouse has turned it meanwhile), then lay(followPos, followQuat) puts the camera
@@ -86,7 +88,7 @@ export class Night {
     this.u0 = S.time; this.day0 = S.day; this.u1 = (S.time > 0.5 ? 1 : 0) + MORNING; if (this.u1 < this.u0) this.u1 = this.u0;   // (asleep past dawn already: no time to pass)
     this.scale0 = S.timeScale; S.timeScale = 0;   // (the clock is this night's own until morning: main.js leaves it be)
     // the wide shot: the house seen from outside, from where it isn't hidden behind trees, a hill or the old walls
-    const v = vantage(g, bed.pos); this.W = v.W; this.L = v.L; this.side = v.side;
+    const v = vantage(g, bed.pos); this.W = v.W; this.L = v.L; this.side = v.side; this.B = bed.pos.clone();
     // the saying for this night, by the day it ends
     const s = SAYINGS[(this.day0 % SAYINGS.length + SAYINGS.length) % SAYINGS.length], el = sayingEl(); this.saying = s; this.el = el;
     el.querySelector('.gr').textContent = carved(s.gr); el.querySelector('.en').textContent = s.en; el.querySelector('.by').textContent = s.by;
@@ -102,9 +104,12 @@ export class Night {
   lay(fp, fq) {
     const e = this.k; if (e <= 0) return;
     // up first and then out: a curve from the follow camera through a point straight over it at the shot's height
-    const W = _sp.copy(this.W).addScaledVector(this.side, NIGHT.drift * Math.max(0, Math.min(this.t, NIGHT.fall[0]) - NIGHT.rise[1])), a = 1 - e;
+    // (round the house as the night goes by: the shot and where it looks both turned about the bed, eased in and out)
+    const th = NIGHT.orbit * (smooth(NIGHT.rise[0], NIGHT.fall[0], Math.min(this.t, NIGHT.fall[0])) - 0.5), cs = Math.cos(th), sn = Math.sin(th), B = this.B;
+    const turn = (v, out) => { const x = v.x - B.x, z = v.z - B.z; return out.set(B.x + x * cs + z * sn, v.y, B.z - x * sn + z * cs); };
+    const W = turn(this.W, _sp), Lk = turn(this.L, _lk), a = 1 - e;
     _c.set(fp.x, W.y, fp.z); camera.position.set(a * a * fp.x + 2 * a * e * _c.x + e * e * W.x, a * a * fp.y + 2 * a * e * _c.y + e * e * W.y, a * a * fp.z + 2 * a * e * _c.z + e * e * W.z);
-    look(camera.position, this.L, _sq); camera.quaternion.copy(fq).slerp(_sq, smooth(0, 0.8, e));
+    look(camera.position, Lk, _sq); camera.quaternion.copy(fq).slerp(_sq, smooth(0, 0.8, e));
   }
   // a blow on the sleeper: up at once, the clock stopped where it got to and no night's rest
   cut() { if (this.fallAt !== undefined && this.t >= this.fallAt) return; this.cutAt = this.t; this.fallAt = this.t; this.kAt = this.k; this.fallLen = NIGHT.cut; }
