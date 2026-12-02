@@ -68,7 +68,7 @@ export default {
     // back the next, never rising where you can see it
     await t.step('its dead keep their posts while you\'re about the maze', `window._over(null); g.setFly(false); const L = g.structures.lab; P.stats.god = true; P.spawn(L.c.x, L.c.z + 5); AG.S.peaceful = false; g.trial.labT = 0;
       const n = await until(() => g.creatures.list.filter((c) => c.labPost !== undefined && !c.dead).length >= L.posts.length, 8000); const gs = g.creatures.list.filter((c) => c.labPost !== undefined);
-      window._g0 = gs.map((c) => c.labPost); return (n && gs.every((c) => c.type === 'skeleton' && Math.hypot(c.pos.x - L.posts[c.labPost].x, c.pos.z - L.posts[c.labPost].z) < 3)) || JSON.stringify({ n: gs.length, posts: L.posts.length });`);
+      window._g0 = gs.map((c) => c.labPost); return (n && gs.every((c) => c.type === ([2, 5, 8].includes(c.labPost) ? 'skeletonArcher' : 'skeleton') && Math.hypot(c.pos.x - L.posts[c.labPost].x, c.pos.z - L.posts[c.labPost].z) < 3)) || JSON.stringify({ n: gs.length, posts: L.posts.length, kinds: gs.map((c) => c.labPost + ':' + c.type) });`);
     await t.step('…one destroyed stays down that day (the others back as you return), and is back at its post the next', `const L = g.structures.lab, k = g.creatures.list.find((c) => c.labPost !== undefined && !c.dead), i = k.labPost; g.creatures.hurt(k, [[1e6, 'force']], null);
       await until(() => k.gone, 4000); for (const c of [...g.creatures.list]) g.creatures.remove(c); g.trial.labT = 0;
       await until(() => g.creatures.list.filter((c) => c.labPost !== undefined).length >= L.posts.length - 1, 8000); const today = g.creatures.list.filter((c) => c.labPost !== undefined).map((c) => c.labPost);

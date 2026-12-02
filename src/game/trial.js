@@ -92,7 +92,7 @@ const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3
 // come within NEAR metres of a post while the maze stands, but never rising within SEEN metres of you; their levels (★)
 // by post. One you destroy stays down until the next day dawns, then keeps its post again (Valheim's way: a place's guards
 // come back in time); once the Minotaur's coming has brought the maze down none keeps a post (his own dead rise for him)
-const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 0, 1, 0, 2, 0, 1, 0] };
+const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 0, 1, 0, 2, 0, 1, 0], archers: [2, 5, 8] };   // (archers: the posts that hold a skeleton archer)
 const BOSS_NAME = { minotaur: 'the Minotaur', chimera: 'the Chimera' }, BOSS_HIS = { minotaur: 'his', chimera: 'its' }, BOSS_HEAD = { minotaur: 'Head', chimera: 'head' };
 const big = (s) => s[0].toUpperCase() + s.slice(1);
 export const POWERS = {
@@ -228,7 +228,7 @@ export class Trial {
     if (t > 1.0 && once('thunder')) { g.sound?.('thunder', 1.2); g.flashSky(0.35); }
     if (t > ARRIVE.light && once('light')) { pillar(at, { rise: ARRIVE.drop - ARRIVE.light, high: 80, r: u.boss === 'chimera' ? 4 : 3 }); g.flashSky(0.7); }
     if (t > ARRIVE.drop && once('drop')) {   // out of the sky, roaring
-      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); this.begin(c, u.boss);
+      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); if (u.boss === 'minotaur') c.arena.navR = LAB_R + 8; this.begin(c, u.boss);   // (navR: the hunters' grids cover the whole fallen Labyrinth, nav.js)
       c.yaw = Math.atan2(P.pos.x - at.x, P.pos.z - at.z); c.intro = 99; c.ctl = { want: 0, at, air: ARRIVE.high }; A.c = c; bossAura(c);
       g.sound?.('roar', { boss: true, long: true, at }); this.bar.classList.remove('hidden'); this.bar.querySelector('.bn').textContent = c.T.name; }
     if (A.c && !A.landed) { const k = Math.min(1, (t - ARRIVE.drop) / (ARRIVE.land - ARRIVE.drop)); A.c.fall = ARRIVE.high * (1 - k * k); }
@@ -594,7 +594,7 @@ export class Trial {
     L.posts.forEach((p, i) => {
       if ((live[i] && !live[i].gone) || (dead[i] !== undefined && g.S.day <= dead[i])) return;
       const d = Math.hypot(P.x - p.x, P.z - p.z); if (d > GUARDS.near || d < GUARDS.seen) return;
-      const c = g.creatures.spawn('skeleton', p.x, p.z, { level: GUARDS.lv[i % GUARDS.lv.length], post: { yaw: p.yaw, patrol: p.patrol, wait: [3, 7] } }); c.labPost = i; c.yaw = p.yaw; live[i] = c;
+      const c = g.creatures.spawn(GUARDS.archers.includes(i) ? 'skeletonArcher' : 'skeleton', p.x, p.z, { level: GUARDS.lv[i % GUARDS.lv.length], post: { yaw: p.yaw, patrol: p.patrol, wait: [3, 7] } }); c.labPost = i; c.yaw = p.yaw; live[i] = c;
     });
   }
   // the fight over: no more bolts or marks waiting
