@@ -2,7 +2,7 @@
 
 Status: **RPGPP chosen** (batch 8): every RPGPP piece is now built in normal play, learned once you have a workbench
 and placed within 20 m of one like our own pieces, in our own tabs by kind (Walls, Stone, Floors, Roofs, Gables, Beams,
-Fences, Decor), named for players by rule (`agName` in `tools/assets/pack-pieces.mjs`; the list below still has the pack's names, until the next full run),
+Fences, Decor), named for players by rule (`agName` in `tools/assets/pack-pieces.mjs`),
 each with a cost and hit points by its kind and size (`packCost` in `src/build/pieces.js`); its light
 versions and the few models it has twice stay with Free build. Vikings and Ancient Empire are still on trial as below
 (26 Nov). Every building piece of RPGPP_AG, Synty Vikings and Synty Ancient Empire is in the game
@@ -13,8 +13,11 @@ of its own in the hammer's menu ("RPGPP · Walls", "Vikings · Roofs", "Empire �
 How they fit our grid (3 m walls and floors, 3 m storeys):
 - **RPGPP_AG** is on our grid already (it's the pack our own kit comes from): sizes as the pack names them.
 - **Ancient Empire** is built on 2.5 m: stretched to 3 m across (×1.2), its heights kept (its walls are 3 m high).
-- **Vikings** isn't modular (whole house bases, roofs to fit them): scaled by 1.2 and rounded to the 1.5 m grid, so a
-  house base is 6 × 2.9 × 6 m and its roof sits on it.
+- **Vikings** isn't modular (whole house bases, roofs to fit them): stretched across by 1.2 and rounded to the 1.5 m
+  grid, its heights kept, so a house base is 6 × 2.4 × 6 m and its roof sits on it.
+- Heights are the packs' own (their people are our hero's size: RPGPP's and the Vikings' doors 2.2 to 2.5 m to our
+  2.3, their fences 1.2 to 1.5 m, steps 17 to 20 cm), but a door shorter than ours is raised to 2.3 m (Ancient Empire's
+  small doors, 1.97 m): one hung in the pack's own small doorway is fitted back down into it.
 - Every model is stretched to the size in the table (by a few per cent at most for RPGPP and Ancient Empire; the
   rounding to the grid can take up to 0.75 m off or on for Vikings), so pieces meet edge to edge.
 
@@ -44,958 +47,958 @@ Pictures: `assets/ui/pack/icons/p_<id>.webp` (pack art, so not in the public rep
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Basement 01 1½m a | wall | 1.5 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-basement-01-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-1-5m-a.webp) |
-| [ ] | Basement 01 3m a | wall | 3 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-basement-01-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-a.webp) |
-| [ ] | Basement 01 3m corner a | post | 0.92 × 3.5 × 1.02 | `rpgpp-ag/rpgpp-ag-basement-01-3m-corner-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-corner-a.webp) |
-| [ ] | Basement 01 3m corner b | post | 1.72 × 3.5 × 1.72 | `rpgpp-ag/rpgpp-ag-basement-01-3m-corner-b` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-corner-b.webp) |
-| [ ] | Basement 02 1½m a | wall | 1.5 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-1-5m-a.webp) |
-| [ ] | Basement 02 3m a | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-a.webp) |
-| [ ] | Basement 02 3m b | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-3m-b` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-b.webp) |
-| [ ] | Basement 02 3m corner a | post | 0.62 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-basement-02-3m-corner-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-corner-a.webp) |
-| [ ] | Basement 02 3m corner b | post | 1.1 × 3 × 1.1 | `rpgpp-ag/rpgpp-ag-basement-02-3m-corner-b` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-corner-b.webp) |
-| [ ] | Basement 03 1½m a | wall | 1.5 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-03-1-5m-a.webp) |
-| [ ] | Basement 03 3m a | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-a.webp) |
-| [ ] | Basement 03 3m b | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-b` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-b.webp) |
-| [ ] | Basement 03 3m c | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-c` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-c.webp) |
-| [ ] | Wall 01 1½x3 a | wall | 1.5 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-1-5x3-a.webp) |
-| [ ] | Wall 01 1½x4 a | wall | 1.5 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-1-5x4-a.webp) |
-| [ ] | Wall 01 3×1 a | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x1-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x1-a.webp) |
-| [ ] | Wall 01 3×1 b | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x1-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x1-b.webp) |
-| [ ] | Wall 01 3×3 a | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-a.webp) |
-| [ ] | Wall 01 3×3 b | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-b.webp) |
-| [ ] | Wall 01 3×3 c | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-c.webp) |
-| [ ] | Wall 01 3×3 door a | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-door-a.webp) |
-| [ ] | Wall 01 3×3 door b | wall (doorway) | 3 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-door-b.webp) |
-| [ ] | Wall 01 3×3 window a | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-a.webp) |
-| [ ] | Wall 01 3×3 window b | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-b.webp) |
-| [ ] | Wall 01 3×3 window c | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-c.webp) |
-| [ ] | Wall 01 3×3 window d | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-d.webp) |
-| [ ] | Wall 01 3×3 window e | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-e.webp) |
-| [ ] | Wall 01 3×4 a | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-a.webp) |
-| [ ] | Wall 01 3×4 b | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-b.webp) |
-| [ ] | Wall 01 3×4 c | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-c.webp) |
-| [ ] | Wall 01 3×4 door a | wall (doorway) | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-a.webp) |
-| [ ] | Wall 01 3×4 door b | wall (doorway) | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-b.webp) |
-| [ ] | Wall 01 3×4 door d | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-d.webp) |
-| [ ] | Wall 01 3×4 window a | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-a.webp) |
-| [ ] | Wall 01 3×4 window b | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-b.webp) |
-| [ ] | Wall 01 3×4 window c | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-c.webp) |
-| [ ] | Wall 01 3×4 window d | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-d.webp) |
-| [ ] | Wall 01 3×4 window e | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-e.webp) |
-| [ ] | Wall 02 1½x3 a | wall | 1.5 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-1-5x3-a.webp) |
-| [ ] | Wall 02 1½x4 a | wall | 1.5 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-1-5x4-a.webp) |
-| [ ] | Wall 02 3×1 a | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-a.webp) |
-| [ ] | Wall 02 3×1 b | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-b.webp) |
-| [ ] | Wall 02 3×1 c | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-c.webp) |
-| [ ] | Wall 02 3×3 a | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-a.webp) |
-| [ ] | Wall 02 3×3 b | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-b.webp) |
-| [ ] | Wall 02 3×3 c | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-c.webp) |
-| [ ] | Wall 02 3×3 door a | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-door-a.webp) |
-| [ ] | Wall 02 3×3 door b | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-door-b.webp) |
-| [ ] | Wall 02 3×3 window a | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-a.webp) |
-| [ ] | Wall 02 3×3 window b | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-b.webp) |
-| [ ] | Wall 02 3×3 window c | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-c.webp) |
-| [ ] | Wall 02 3×3 window d | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-d.webp) |
-| [ ] | Wall 02 3×3 window e | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-e.webp) |
-| [ ] | Wall 02 3×4 a | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-a.webp) |
-| [ ] | Wall 02 3×4 b | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-b.webp) |
-| [ ] | Wall 02 3×4 c | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-c.webp) |
-| [ ] | Wall 02 3×4 door a | wall (doorway) | 3 × 4 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-a.webp) |
-| [ ] | Wall 02 3×4 door b | wall (doorway) | 3 × 4 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-b.webp) |
-| [ ] | Wall 02 3×4 door d | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-d.webp) |
-| [ ] | Wall 02 3×4 window a | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-a.webp) |
-| [ ] | Wall 02 3×4 window b | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-b.webp) |
-| [ ] | Wall 02 3×4 window c | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-c.webp) |
-| [ ] | Wall 02 3×4 window d | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-d.webp) |
-| [ ] | Wall 02 3×4 window e | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-e.webp) |
-| [ ] | Wall 03 1½x3 a | wall | 1.5 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x3-a.webp) |
-| [ ] | Wall 03 1½x3 a (light) | wall | 1.5 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x3-a-optimized.webp) |
-| [ ] | Wall 03 1½x4 a | wall | 1.5 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x4-a.webp) |
-| [ ] | Wall 03 1½x4 a (light) | wall | 1.5 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x4-a-optimized.webp) |
-| [ ] | Wall 03 3×3 a | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-a.webp) |
-| [ ] | Wall 03 3×3 a (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-a-optimized.webp) |
-| [ ] | Wall 03 3×3 corner a | post | 1.74 × 3 × 1.72 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-corner-a.webp) |
-| [ ] | Wall 03 3×3 door a | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-a.webp) |
-| [ ] | Wall 03 3×3 door a (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-a-optimized.webp) |
-| [ ] | Wall 03 3×3 door b | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-b.webp) |
-| [ ] | Wall 03 3×3 door b (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-b-optimized.webp) |
-| [ ] | Wall 03 3×3 door c | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-c.webp) |
-| [ ] | Wall 03 3×3 door c (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-c-optimized.webp) |
-| [ ] | Wall 03 3×3 window a | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-a.webp) |
-| [ ] | Wall 03 3×3 window a (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-a-optimized.webp) |
-| [ ] | Wall 03 3×3 window b | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-b.webp) |
-| [ ] | Wall 03 3×3 window b (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-b-optimized.webp) |
-| [ ] | Wall 03 3×3 window c | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-c.webp) |
-| [ ] | Wall 03 3×3 window c (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-c-optimized.webp) |
-| [ ] | Wall 03 3×3 window d | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-d.webp) |
-| [ ] | Wall 03 3×3 window d (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-d-optimized.webp) |
-| [ ] | Wall 03 3×3 window e | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-e.webp) |
-| [ ] | Wall 03 3×3 window e (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-e-optimized.webp) |
-| [ ] | Wall 03 3×4 a | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-a.webp) |
-| [ ] | Wall 03 3×4 a (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-a-optimized.webp) |
-| [ ] | Wall 03 3×4 corner a | post | 1.74 × 4 × 1.72 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-corner-a.webp) |
-| [ ] | Wall 03 3×4 door a | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-a.webp) |
-| [ ] | Wall 03 3×4 door a (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-a-optimized.webp) |
-| [ ] | Wall 03 3×4 door b | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-b.webp) |
-| [ ] | Wall 03 3×4 door b (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-b-optimized.webp) |
-| [ ] | Wall 03 3×4 door c | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-c.webp) |
-| [ ] | Wall 03 3×4 door c (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-c-optimized.webp) |
-| [ ] | Wall 03 3×4 door d | wall | 3 × 1 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-d.webp) |
-| [ ] | Wall 03 3×4 door d (light) | wall | 3 × 1 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-d-optimized.webp) |
-| [ ] | Wall 03 3×4 window a | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-a.webp) |
-| [ ] | Wall 03 3×4 window a (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-a-optimized.webp) |
-| [ ] | Wall 03 3×4 window b | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-b.webp) |
-| [ ] | Wall 03 3×4 window b (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-b-optimized.webp) |
-| [ ] | Wall 03 3×4 window c | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-c.webp) |
-| [ ] | Wall 03 3×4 window c (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-c-optimized.webp) |
-| [ ] | Wall 03 3×4 window d | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-d.webp) |
-| [ ] | Wall 03 3×4 window d (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-d-optimized.webp) |
-| [ ] | Wall 03 3×4 window e | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-e.webp) |
-| [ ] | Wall 03 3×4 window e (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-e-optimized.webp) |
-| [ ] | Wall 04 1½x3 a | wall | 1.5 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x3-a.webp) |
-| [ ] | Wall 04 1½x3 a (light) | wall | 1.5 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x3-a-optimized.webp) |
-| [ ] | Wall 04 1½x4 a | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x4-a.webp) |
-| [ ] | Wall 04 1½x4 a (light) | wall | 1.5 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x4-a-optimized.webp) |
-| [ ] | Wall 04 3×3 a | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-a.webp) |
-| [ ] | Wall 04 3×3 a (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-a-optimized.webp) |
-| [ ] | Wall 04 3×3 corner a | post | 1.7 × 3 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-corner-a.webp) |
-| [ ] | Wall 04 3×3 door a | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-a.webp) |
-| [ ] | Wall 04 3×3 door a (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-a-optimized.webp) |
-| [ ] | Wall 04 3×3 door b | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-b.webp) |
-| [ ] | Wall 04 3×3 door b (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-b-optimized.webp) |
-| [ ] | Wall 04 3×3 door c | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-c.webp) |
-| [ ] | Wall 04 3×3 door c (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-c-optimized.webp) |
-| [ ] | Wall 04 3×3 window a | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-a.webp) |
-| [ ] | Wall 04 3×3 window a (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-a-optimized.webp) |
-| [ ] | Wall 04 3×3 window b | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-b.webp) |
-| [ ] | Wall 04 3×3 window b (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-b-optimized.webp) |
-| [ ] | Wall 04 3×3 window c | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-c.webp) |
-| [ ] | Wall 04 3×3 window c (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-c-optimized.webp) |
-| [ ] | Wall 04 3×3 window d | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-d.webp) |
-| [ ] | Wall 04 3×3 window d (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-d-optimized.webp) |
-| [ ] | Wall 04 3×3 window e | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-e.webp) |
-| [ ] | Wall 04 3×3 window e (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-e-optimized.webp) |
-| [ ] | Wall 04 3×4 a | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-a.webp) |
-| [ ] | Wall 04 3×4 a (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-a-optimized.webp) |
-| [ ] | Wall 04 3×4 corner a | post | 1.7 × 4 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-corner-a.webp) |
-| [ ] | Wall 04 3×4 door a | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-a.webp) |
-| [ ] | Wall 04 3×4 door a (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-a-optimized.webp) |
-| [ ] | Wall 04 3×4 door b | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-b.webp) |
-| [ ] | Wall 04 3×4 door b (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-b-optimized.webp) |
-| [ ] | Wall 04 3×4 door c | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-c.webp) |
-| [ ] | Wall 04 3×4 door c (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-c-optimized.webp) |
-| [ ] | Wall 04 3×4 door d | wall | 3 × 1 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-d.webp) |
-| [ ] | Wall 04 3×4 door d (light) | wall | 3 × 1 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-d-optimized.webp) |
-| [ ] | Wall 04 3×4 window a | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-a.webp) |
-| [ ] | Wall 04 3×4 window a (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-a-optimized.webp) |
-| [ ] | Wall 04 3×4 window b | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-b.webp) |
-| [ ] | Wall 04 3×4 window b (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-b-optimized.webp) |
-| [ ] | Wall 04 3×4 window c | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-c.webp) |
-| [ ] | Wall 04 3×4 window c (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-c-optimized.webp) |
-| [ ] | Wall 04 3×4 window d | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-d.webp) |
-| [ ] | Wall 04 3×4 window d (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-d-optimized.webp) |
-| [ ] | Wall 04 3×4 window e | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-e.webp) |
-| [ ] | Wall 04 3×4 window e (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-e-optimized.webp) |
-| [ ] | Wall 05 1½x4 a | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-1-5x4-a.webp) |
-| [ ] | Wall 05 1½x4 b | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-1-5x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-1-5x4-b.webp) |
-| [ ] | Wall 05 3×3 a | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-a.webp) |
-| [ ] | Wall 05 3×3 b | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-b.webp) |
-| [ ] | Wall 05 3×3 c | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-c.webp) |
-| [ ] | Wall 05 3×3 corner a | post | 1.7 × 3 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-corner-a.webp) |
-| [ ] | Wall 05 3×3 door a | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-a.webp) |
-| [ ] | Wall 05 3×3 door b | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-b.webp) |
-| [ ] | Wall 05 3×3 door c | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-c.webp) |
-| [ ] | Wall 05 3×3 window a | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-a.webp) |
-| [ ] | Wall 05 3×3 window b | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-b.webp) |
-| [ ] | Wall 05 3×3 window c | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-c.webp) |
-| [ ] | Wall 05 3×3 window d | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-d.webp) |
-| [ ] | Wall 05 3×3 window e | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-e.webp) |
-| [ ] | Wall 05 3×4 a | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-a.webp) |
-| [ ] | Wall 05 3×4 b | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-b.webp) |
-| [ ] | Wall 05 3×4 c | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-c.webp) |
-| [ ] | Wall 05 3×4 corner a | post | 1.7 × 4 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-corner-a.webp) |
-| [ ] | Wall 05 3×4 door a | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-a.webp) |
-| [ ] | Wall 05 3×4 door b | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-b.webp) |
-| [ ] | Wall 05 3×4 door c | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-c.webp) |
-| [ ] | Wall 05 3×4 door d | wall | 3 × 1 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-d.webp) |
-| [ ] | Wall 05 3×4 window a | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-a.webp) |
-| [ ] | Wall 05 3×4 window b | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-b.webp) |
-| [ ] | Wall 05 3×4 window c | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-c.webp) |
-| [ ] | Wall 05 3×4 window d | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-d.webp) |
-| [ ] | Wall 05 3×4 window e | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-e.webp) |
+| [ ] | Cobble Door Wall 3×3 I | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-a.webp) |
+| [ ] | Cobble Door Wall 3×3 II | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-b.webp) |
+| [ ] | Cobble Door Wall 3×3 III | wall (doorway) | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-c.webp) |
+| [ ] | Cobble Door Wall 3×3 I (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-a-optimized.webp) |
+| [ ] | Cobble Door Wall 3×3 II (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-b-optimized.webp) |
+| [ ] | Cobble Door Wall 3×3 III (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-door-c-optimized.webp) |
+| [ ] | Cobble Door Wall 3×4 I | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-a.webp) |
+| [ ] | Cobble Door Wall 3×4 II | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-b.webp) |
+| [ ] | Cobble Door Wall 3×4 III | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-c.webp) |
+| [ ] | Cobble Door Wall 3×4 IV | wall | 3 × 1 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-d.webp) |
+| [ ] | Cobble Door Wall 3×4 I (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-a-optimized.webp) |
+| [ ] | Cobble Door Wall 3×4 II (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-b-optimized.webp) |
+| [ ] | Cobble Door Wall 3×4 III (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-c-optimized.webp) |
+| [ ] | Cobble Door Wall 3×4 IV (light) | wall | 3 × 1 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-door-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-door-d-optimized.webp) |
+| [ ] | Cobble Wall 1½×3 | wall | 1.5 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x3-a.webp) |
+| [ ] | Cobble Wall 1½×3 (light) | wall | 1.5 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x3-a-optimized.webp) |
+| [ ] | Cobble Wall 1½×4 | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x4-a.webp) |
+| [ ] | Cobble Wall 1½×4 (light) | wall | 1.5 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-1-5x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-1-5x4-a-optimized.webp) |
+| [ ] | Cobble Wall 3×3 | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-a.webp) |
+| [ ] | Cobble Wall 3×3 (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-a-optimized.webp) |
+| [ ] | Cobble Wall 3×4 | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-a.webp) |
+| [ ] | Cobble Wall 3×4 (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-a-optimized.webp) |
+| [ ] | Cobble Wall Corner 3×3 | post | 1.7 × 3 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-corner-a.webp) |
+| [ ] | Cobble Wall Corner 3×4 | post | 1.7 × 4 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-corner-a.webp) |
+| [ ] | Cobble Window Wall 3×3 I | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-a.webp) |
+| [ ] | Cobble Window Wall 3×3 II | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-b.webp) |
+| [ ] | Cobble Window Wall 3×3 III | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-c.webp) |
+| [ ] | Cobble Window Wall 3×3 IV | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-d.webp) |
+| [ ] | Cobble Window Wall 3×3 V | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-e.webp) |
+| [ ] | Cobble Window Wall 3×3 I (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-a-optimized.webp) |
+| [ ] | Cobble Window Wall 3×3 II (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-b-optimized.webp) |
+| [ ] | Cobble Window Wall 3×3 III (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-c-optimized.webp) |
+| [ ] | Cobble Window Wall 3×3 IV (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-d-optimized.webp) |
+| [ ] | Cobble Window Wall 3×3 V (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x3-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x3-window-e-optimized.webp) |
+| [ ] | Cobble Window Wall 3×4 I | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-a.webp) |
+| [ ] | Cobble Window Wall 3×4 II | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-b.webp) |
+| [ ] | Cobble Window Wall 3×4 III | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-c.webp) |
+| [ ] | Cobble Window Wall 3×4 IV | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-d.webp) |
+| [ ] | Cobble Window Wall 3×4 V | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-e.webp) |
+| [ ] | Cobble Window Wall 3×4 I (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-a-optimized.webp) |
+| [ ] | Cobble Window Wall 3×4 II (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-b-optimized.webp) |
+| [ ] | Cobble Window Wall 3×4 III (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-c-optimized.webp) |
+| [ ] | Cobble Window Wall 3×4 IV (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-d-optimized.webp) |
+| [ ] | Cobble Window Wall 3×4 V (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-04-3x4-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-04-3x4-window-e-optimized.webp) |
+| [ ] | Log Door Wall 3×3 I | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-door-a.webp) |
+| [ ] | Log Door Wall 3×3 II | wall (doorway) | 3 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-door-b.webp) |
+| [ ] | Log Door Wall 3×4 I | wall (doorway) | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-a.webp) |
+| [ ] | Log Door Wall 3×4 II | wall (doorway) | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-b.webp) |
+| [ ] | Log Door Wall 3×4 III | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-door-d.webp) |
+| [ ] | Log Foundation 1½ m | wall | 1.5 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-1-5m-a.webp) |
+| [ ] | Log Foundation 3 m I | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-a.webp) |
+| [ ] | Log Foundation 3 m II | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-02-3m-b` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-b.webp) |
+| [ ] | Log Foundation 3 m I, corner | post | 0.62 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-basement-02-3m-corner-a` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-corner-a.webp) |
+| [ ] | Log Foundation 3 m II, corner | post | 1.1 × 3 × 1.1 | `rpgpp-ag/rpgpp-ag-basement-02-3m-corner-b` | ![](../../assets/ui/pack/icons/p_ag.basement-02-3m-corner-b.webp) |
+| [ ] | Log Wall 1½×3 | wall | 1.5 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-1-5x3-a.webp) |
+| [ ] | Log Wall 1½×4 | wall | 1.5 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-1-5x4-a.webp) |
+| [ ] | Log Wall 3×1 I | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x1-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x1-a.webp) |
+| [ ] | Log Wall 3×1 II | wall | 3 × 1 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x1-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x1-b.webp) |
+| [ ] | Log Wall 3×3 I | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-a.webp) |
+| [ ] | Log Wall 3×3 II | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-b.webp) |
+| [ ] | Log Wall 3×3 III | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-c.webp) |
+| [ ] | Log Wall 3×4 I | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-a.webp) |
+| [ ] | Log Wall 3×4 II | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-b.webp) |
+| [ ] | Log Wall 3×4 III | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-c.webp) |
+| [ ] | Log Window Wall 3×3 I | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-a.webp) |
+| [ ] | Log Window Wall 3×3 II | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-b.webp) |
+| [ ] | Log Window Wall 3×3 III | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-c.webp) |
+| [ ] | Log Window Wall 3×3 IV | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-d.webp) |
+| [ ] | Log Window Wall 3×3 V | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x3-window-e.webp) |
+| [ ] | Log Window Wall 3×4 I | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-a.webp) |
+| [ ] | Log Window Wall 3×4 II | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-b.webp) |
+| [ ] | Log Window Wall 3×4 III | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-c.webp) |
+| [ ] | Log Window Wall 3×4 IV | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-d.webp) |
+| [ ] | Log Window Wall 3×4 V | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-01-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-01-3x4-window-e.webp) |
+| [ ] | Plaster Door Wall 3×3 I | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-a.webp) |
+| [ ] | Plaster Door Wall 3×3 II | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-b.webp) |
+| [ ] | Plaster Door Wall 3×3 III | wall (doorway) | 3 × 3 × 0.38 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-door-c.webp) |
+| [ ] | Plaster Door Wall 3×4 I | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-a.webp) |
+| [ ] | Plaster Door Wall 3×4 II | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-b.webp) |
+| [ ] | Plaster Door Wall 3×4 III | wall (doorway) | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-c.webp) |
+| [ ] | Plaster Door Wall 3×4 IV | wall | 3 × 1 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-door-d.webp) |
+| [ ] | Plaster Wall 1½×4 I | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-1-5x4-a.webp) |
+| [ ] | Plaster Wall 1½×4 II | wall | 1.5 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-1-5x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-1-5x4-b.webp) |
+| [ ] | Plaster Wall 3×3 I | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-a.webp) |
+| [ ] | Plaster Wall 3×3 II | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-b.webp) |
+| [ ] | Plaster Wall 3×3 III | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-c.webp) |
+| [ ] | Plaster Wall 3×4 I | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-a.webp) |
+| [ ] | Plaster Wall 3×4 II | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-b.webp) |
+| [ ] | Plaster Wall 3×4 III | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-c.webp) |
+| [ ] | Plaster Wall Corner 3×3 | post | 1.7 × 3 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-corner-a.webp) |
+| [ ] | Plaster Wall Corner 3×4 | post | 1.7 × 4 × 1.7 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-corner-a.webp) |
+| [ ] | Plaster Window Wall 3×3 I | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-a.webp) |
+| [ ] | Plaster Window Wall 3×3 II | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-b.webp) |
+| [ ] | Plaster Window Wall 3×3 III | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-c.webp) |
+| [ ] | Plaster Window Wall 3×3 IV | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-d.webp) |
+| [ ] | Plaster Window Wall 3×3 V | wall | 3 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x3-window-e.webp) |
+| [ ] | Plaster Window Wall 3×4 I | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-a.webp) |
+| [ ] | Plaster Window Wall 3×4 II | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-b.webp) |
+| [ ] | Plaster Window Wall 3×4 III | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-c.webp) |
+| [ ] | Plaster Window Wall 3×4 IV | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-d.webp) |
+| [ ] | Plaster Window Wall 3×4 V | wall | 3 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-wall-05-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-05-3x4-window-e.webp) |
+| [ ] | Stone Door Wall 3×3 I | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-a.webp) |
+| [ ] | Stone Door Wall 3×3 II | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-b.webp) |
+| [ ] | Stone Door Wall 3×3 III | wall (doorway) | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-c.webp) |
+| [ ] | Stone Door Wall 3×3 I (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-a-optimized.webp) |
+| [ ] | Stone Door Wall 3×3 II (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-b-optimized.webp) |
+| [ ] | Stone Door Wall 3×3 III (light) | wall (doorway) | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-door-c-optimized.webp) |
+| [ ] | Stone Door Wall 3×4 I | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-a.webp) |
+| [ ] | Stone Door Wall 3×4 II | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-b.webp) |
+| [ ] | Stone Door Wall 3×4 III | wall (doorway) | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-c.webp) |
+| [ ] | Stone Door Wall 3×4 IV | wall | 3 × 1 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-d.webp) |
+| [ ] | Stone Door Wall 3×4 I (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-a-optimized.webp) |
+| [ ] | Stone Door Wall 3×4 II (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-b-optimized.webp) |
+| [ ] | Stone Door Wall 3×4 III (light) | wall (doorway) | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-c-optimized.webp) |
+| [ ] | Stone Door Wall 3×4 IV (light) | wall | 3 × 1 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-door-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-door-d-optimized.webp) |
+| [ ] | Stone Foundation 1½ m | wall | 1.5 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-basement-01-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-1-5m-a.webp) |
+| [ ] | Stone Foundation 3 m | wall | 3 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-basement-01-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-a.webp) |
+| [ ] | Stone Foundation 3 m I, corner | post | 0.92 × 3.5 × 1.02 | `rpgpp-ag/rpgpp-ag-basement-01-3m-corner-a` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-corner-a.webp) |
+| [ ] | Stone Foundation 3 m II, corner | post | 1.72 × 3.5 × 1.72 | `rpgpp-ag/rpgpp-ag-basement-01-3m-corner-b` | ![](../../assets/ui/pack/icons/p_ag.basement-01-3m-corner-b.webp) |
+| [ ] | Stone Wall 1½×3 | wall | 1.5 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x3-a.webp) |
+| [ ] | Stone Wall 1½×3 (light) | wall | 1.5 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x3-a-optimized.webp) |
+| [ ] | Stone Wall 1½×4 | wall | 1.5 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x4-a.webp) |
+| [ ] | Stone Wall 1½×4 (light) | wall | 1.5 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-1-5x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-1-5x4-a-optimized.webp) |
+| [ ] | Stone Wall 3×3 | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-a.webp) |
+| [ ] | Stone Wall 3×3 (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-a-optimized.webp) |
+| [ ] | Stone Wall 3×4 | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-a.webp) |
+| [ ] | Stone Wall 3×4 (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-a-optimized.webp) |
+| [ ] | Stone Wall Corner 3×3 | post | 1.74 × 3 × 1.72 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-corner-a.webp) |
+| [ ] | Stone Wall Corner 3×4 | post | 1.74 × 4 × 1.72 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-corner-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-corner-a.webp) |
+| [ ] | Stone Window Wall 3×3 I | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-a.webp) |
+| [ ] | Stone Window Wall 3×3 II | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-b.webp) |
+| [ ] | Stone Window Wall 3×3 III | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-c.webp) |
+| [ ] | Stone Window Wall 3×3 IV | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-d.webp) |
+| [ ] | Stone Window Wall 3×3 V | wall | 3 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-e.webp) |
+| [ ] | Stone Window Wall 3×3 I (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-a-optimized.webp) |
+| [ ] | Stone Window Wall 3×3 II (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-b-optimized.webp) |
+| [ ] | Stone Window Wall 3×3 III (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-c-optimized.webp) |
+| [ ] | Stone Window Wall 3×3 IV (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-d-optimized.webp) |
+| [ ] | Stone Window Wall 3×3 V (light) | wall | 3 × 3 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x3-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x3-window-e-optimized.webp) |
+| [ ] | Stone Window Wall 3×4 I | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-a.webp) |
+| [ ] | Stone Window Wall 3×4 II | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-b.webp) |
+| [ ] | Stone Window Wall 3×4 III | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-c.webp) |
+| [ ] | Stone Window Wall 3×4 IV | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-d.webp) |
+| [ ] | Stone Window Wall 3×4 V | wall | 3 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-e.webp) |
+| [ ] | Stone Window Wall 3×4 I (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-a-optimized.webp) |
+| [ ] | Stone Window Wall 3×4 II (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-b-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-b-optimized.webp) |
+| [ ] | Stone Window Wall 3×4 III (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-c-optimized.webp) |
+| [ ] | Stone Window Wall 3×4 IV (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-d-optimized.webp) |
+| [ ] | Stone Window Wall 3×4 V (light) | wall | 3 × 4 × 0.36 | `rpgpp-ag/rpgpp-ag-wall-03-3x4-window-e-optimized` | ![](../../assets/ui/pack/icons/p_ag.wall-03-3x4-window-e-optimized.webp) |
+| [ ] | Upright Log Door Wall 3×3 I | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-door-a.webp) |
+| [ ] | Upright Log Door Wall 3×3 II | wall (doorway) | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-door-b.webp) |
+| [ ] | Upright Log Door Wall 3×4 I | wall (doorway) | 3 × 4 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-a.webp) |
+| [ ] | Upright Log Door Wall 3×4 II | wall (doorway) | 3 × 4 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-b.webp) |
+| [ ] | Upright Log Door Wall 3×4 III | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-door-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-door-d.webp) |
+| [ ] | Upright Log Foundation 1½ m | wall | 1.5 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-1-5m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-03-1-5m-a.webp) |
+| [ ] | Upright Log Foundation 3 m I | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-a` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-a.webp) |
+| [ ] | Upright Log Foundation 3 m II | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-b` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-b.webp) |
+| [ ] | Upright Log Foundation 3 m III | wall | 3 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-basement-03-3m-c` | ![](../../assets/ui/pack/icons/p_ag.basement-03-3m-c.webp) |
+| [ ] | Upright Log Wall 1½×3 | wall | 1.5 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-1-5x3-a.webp) |
+| [ ] | Upright Log Wall 1½×4 | wall | 1.5 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-1-5x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-1-5x4-a.webp) |
+| [ ] | Upright Log Wall 3×1 I | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-a.webp) |
+| [ ] | Upright Log Wall 3×1 II | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-b.webp) |
+| [ ] | Upright Log Wall 3×1 III | wall | 3 × 1 × 0.52 | `rpgpp-ag/rpgpp-ag-wall-02-3x1-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x1-c.webp) |
+| [ ] | Upright Log Wall 3×3 I | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-a.webp) |
+| [ ] | Upright Log Wall 3×3 II | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-b.webp) |
+| [ ] | Upright Log Wall 3×3 III | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-c.webp) |
+| [ ] | Upright Log Wall 3×4 I | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-a.webp) |
+| [ ] | Upright Log Wall 3×4 II | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-b.webp) |
+| [ ] | Upright Log Wall 3×4 III | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-c.webp) |
+| [ ] | Upright Log Window Wall 3×3 I | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-a.webp) |
+| [ ] | Upright Log Window Wall 3×3 II | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-b.webp) |
+| [ ] | Upright Log Window Wall 3×3 III | wall | 3 × 3 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-c.webp) |
+| [ ] | Upright Log Window Wall 3×3 IV | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-d.webp) |
+| [ ] | Upright Log Window Wall 3×3 V | wall | 3 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x3-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x3-window-e.webp) |
+| [ ] | Upright Log Window Wall 3×4 I | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-a` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-a.webp) |
+| [ ] | Upright Log Window Wall 3×4 II | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-b` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-b.webp) |
+| [ ] | Upright Log Window Wall 3×4 III | wall | 3 × 4 × 0.48 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-c` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-c.webp) |
+| [ ] | Upright Log Window Wall 3×4 IV | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-d` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-d.webp) |
+| [ ] | Upright Log Window Wall 3×4 V | wall | 3 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-wall-02-3x4-window-e` | ![](../../assets/ui/pack/icons/p_ag.wall-02-3x4-window-e.webp) |
 
 ### RPGPP · Floors (84)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Balcony 01 4m a | deck | 5 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a.webp) |
-| [ ] | Balcony 01 4m b | deck | 5 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b.webp) |
-| [ ] | Balcony 01 6m a | deck | 6 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a.webp) |
-| [ ] | Balcony 01 6m b | deck | 6 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b.webp) |
-| [ ] | Ceiling 01 1½x3 a | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-a.webp) |
-| [ ] | Ceiling 01 1½x3 b | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-b.webp) |
-| [ ] | Ceiling 01 1½x3 c | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-c.webp) |
-| [ ] | Ceiling 01 3×3 a | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-a.webp) |
-| [ ] | Ceiling 01 3×3 a (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-a-optimized.webp) |
-| [ ] | Ceiling 01 3×3 b | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-b.webp) |
-| [ ] | Ceiling 02 1½x3 a | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-a.webp) |
-| [ ] | Ceiling 02 1½x3 b | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-b.webp) |
-| [ ] | Ceiling 02 1½x3 c | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-c.webp) |
-| [ ] | Ceiling 02 3×3 a | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-3x3-a.webp) |
-| [ ] | Ceiling 02 3×3 b | floor | 3 × 0.15 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-3x3-b.webp) |
-| [ ] | Ceiling 03 1½x3 a | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-a.webp) |
-| [ ] | Ceiling 03 1½x3 b | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-b.webp) |
-| [ ] | Ceiling 03 1½x3 c | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-c.webp) |
-| [ ] | Ceiling 03 3×3 a | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-3x3-a.webp) |
-| [ ] | Ceiling 03 3×3 a (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-3x3-a-optimized.webp) |
-| [ ] | Ceiling 04 1½x3 a | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-a.webp) |
-| [ ] | Ceiling 04 1½x3 b | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-b.webp) |
-| [ ] | Ceiling 04 1½x3 c | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-c.webp) |
-| [ ] | Ceiling 04 3×3 a | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-3x3-a.webp) |
-| [ ] | Ceiling 04 3×3 a (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-3x3-a-optimized.webp) |
-| [ ] | Floor 01 1½x3 a | floor | 1.5 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-a.webp) |
-| [ ] | Floor 01 1½x3 b | floor | 3 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-b.webp) |
-| [ ] | Floor 01 1½x3 c | floor | 1.5 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-c.webp) |
-| [ ] | Floor 01a 3×3 | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-01a-3x3.webp) |
-| [ ] | Floor 01a 3×3 (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-01a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-01a-3x3-optimized.webp) |
-| [ ] | Floor 01b 3×3 | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01b-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-01b-3x3.webp) |
-| [ ] | Floor 02 1½x3 a | floor | 1.5 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-a.webp) |
-| [ ] | Floor 02 1½x3 b | floor | 3 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-b.webp) |
-| [ ] | Floor 02 1½x3 c | floor | 1.5 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-c.webp) |
-| [ ] | Floor 02a 3×3 | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-02a-3x3.webp) |
-| [ ] | Floor 02b 3×3 | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02b-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-02b-3x3.webp) |
-| [ ] | Floor 03 1½x3 a | floor | 1.5 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-a.webp) |
-| [ ] | Floor 03 1½x3 b | floor | 3 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-b.webp) |
-| [ ] | Floor 03 1½x3 c | floor | 1.5 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-c.webp) |
-| [ ] | Floor 03a 3×3 | floor | 3 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3.webp) |
-| [ ] | Floor 03a 3×3 (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-optimized.webp) |
-| [ ] | Floor 03a 3×3 ext 01 left | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-left` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-left.webp) |
-| [ ] | Floor 03a 3×3 ext 01 middle | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-middle` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-middle.webp) |
-| [ ] | Floor 03a 3×3 ext 01 right | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-right` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-right.webp) |
-| [ ] | Floor 03a 3×3 ext 02 left | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-02-left` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-02-left.webp) |
-| [ ] | Floor 03a 3×3 ext 02 right | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-02-right` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-02-right.webp) |
-| [ ] | Floor 04 1½x3 a | floor | 1.5 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-a.webp) |
-| [ ] | Floor 04 1½x3 b | floor | 3 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-b.webp) |
-| [ ] | Floor 04 1½x3 c | floor | 1.5 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-c.webp) |
-| [ ] | Floor 04a 3×3 | floor | 3 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-04a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-04a-3x3.webp) |
-| [ ] | Floor 04a 3×3 (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-04a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-04a-3x3-optimized.webp) |
-| [ ] | Gate balcony 01a | deck | 5 × 1.72 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-01a.webp) |
-| [ ] | Gate balcony 01b | deck | 5 × 1.72 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-01b.webp) |
-| [ ] | Gate balcony 02a | deck | 5 × 3.46 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02a.webp) |
-| [ ] | Gate balcony 02b | deck | 5 × 3.46 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02b.webp) |
-| [ ] | Gate balcony 03 platform 01a | deck | 5 × 3.22 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-01a.webp) |
-| [ ] | Gate balcony 03 platform 01b | deck | 5 × 3.22 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-01b.webp) |
-| [ ] | Gate balcony 03 platform 02a | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-02a.webp) |
-| [ ] | Gate balcony 03 platform 02b | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-02b.webp) |
-| [ ] | Stockpile 01 | deck | 5 × 1.09 × 4.5 | `rpgpp-ag/rpgpp-ag-stockpile-01` | ![](../../assets/ui/pack/icons/p_ag.stockpile-01.webp) |
-| [ ] | Stockpile 02 platform 01a | deck | 5 × 2.42 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-01a.webp) |
-| [ ] | Stockpile 02 platform 01b | deck | 5 × 2.42 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-01b.webp) |
-| [ ] | Stockpile 02 platform 02a | deck | 5 × 3.92 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-02a.webp) |
-| [ ] | Stockpile 02 platform 02b | deck | 5 × 3.92 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-02b.webp) |
-| [ ] | Tower 01 platform 01a | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01a.webp) |
-| [ ] | Tower 01 platform 01b | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01b.webp) |
-| [ ] | Tower 01 platform 01c | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01c` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01c.webp) |
-| [ ] | Tower 01 platform 01d | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01d` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01d.webp) |
-| [ ] | Tower 01 platform 02a | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02a.webp) |
-| [ ] | Tower 01 platform 02b | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02b.webp) |
-| [ ] | Tower 01 platform 02c | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02c` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02c.webp) |
-| [ ] | Tower 01 platform 02d | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02d` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02d.webp) |
-| [ ] | Wall platform 01a 4m | floor | 4 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01a-4m.webp) |
-| [ ] | Wall platform 01b 4m | floor | 4 × 0.19 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01b-4m.webp) |
-| [ ] | Wall platform 01c 4m | floor | 4 × 0.27 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01c-4m.webp) |
-| [ ] | Wall platform 01d 4m | floor | 4 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01d-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01d-4m.webp) |
-| [ ] | Wall platform 01e 4m | floor | 4 × 0.16 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01e-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01e-4m.webp) |
-| [ ] | Wall platform 01f 4m | floor | 4 × 0.29 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01f-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01f-4m.webp) |
-| [ ] | Wall platform 02 corner | floor | 6.5 × 0.42 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-02-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-corner.webp) |
-| [ ] | Wall platform 02a | floor | 4 × 0.42 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02a.webp) |
-| [ ] | Wall platform 02b | floor | 4 × 0.42 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02b.webp) |
-| [ ] | Wall platform 03a | floor | 2.5 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-03a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03a.webp) |
-| [ ] | Wall platform 03b | floor | 2.5 × 0.27 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03b.webp) |
-| [ ] | Wall platform 03c | floor | 2.5 × 0.19 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-03c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03c.webp) |
+| [ ] | Balcony 4 m I | deck | 5 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a.webp) |
+| [ ] | Balcony 4 m II | deck | 5 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b.webp) |
+| [ ] | Balcony 6 m I | deck | 6 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a.webp) |
+| [ ] | Balcony 6 m II | deck | 6 × 1.72 × 2.5 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b.webp) |
+| [ ] | Gatehouse Platform I | deck | 5 × 1.72 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-01a.webp) |
+| [ ] | Gatehouse Platform II | deck | 5 × 1.72 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-01b.webp) |
+| [ ] | Gatehouse Platform III | deck | 5 × 3.46 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02a.webp) |
+| [ ] | Gatehouse Platform IV | deck | 5 × 3.46 × 3 | `rpgpp-ag/rpgpp-ag-gate-balcony-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02b.webp) |
+| [ ] | Gatehouse Platform V | deck | 5 × 3.22 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-01a.webp) |
+| [ ] | Gatehouse Platform VI | deck | 5 × 3.22 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-01b.webp) |
+| [ ] | Gatehouse Platform VII | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-02a.webp) |
+| [ ] | Gatehouse Platform VIII | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-platform-02b.webp) |
+| [ ] | Plank Ceiling 1½×3 I | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-a.webp) |
+| [ ] | Plank Ceiling 1½×3 II | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-b.webp) |
+| [ ] | Plank Ceiling 1½×3 III | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-01-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-1-5x3-c.webp) |
+| [ ] | Plank Ceiling 1½×3 IV | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-a.webp) |
+| [ ] | Plank Ceiling 1½×3 V | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-b.webp) |
+| [ ] | Plank Ceiling 1½×3 VI | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-02-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-1-5x3-c.webp) |
+| [ ] | Plank Ceiling 3×3 I | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-a.webp) |
+| [ ] | Plank Ceiling 3×3 II | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-b.webp) |
+| [ ] | Plank Ceiling 3×3 III | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-3x3-a.webp) |
+| [ ] | Plank Ceiling 3×3 IV | floor | 3 × 0.15 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-02-3x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-02-3x3-b.webp) |
+| [ ] | Plank Ceiling 3×3 I (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-01-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-01-3x3-a-optimized.webp) |
+| [ ] | Plank Floor 1½×3 I | floor | 1.5 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-a.webp) |
+| [ ] | Plank Floor 1½×3 II | floor | 3 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-b.webp) |
+| [ ] | Plank Floor 1½×3 III | floor | 1.5 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-01-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-01-1-5x3-c.webp) |
+| [ ] | Plank Floor 1½×3 IV | floor | 1.5 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-a.webp) |
+| [ ] | Plank Floor 1½×3 V | floor | 3 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-b.webp) |
+| [ ] | Plank Floor 1½×3 VI | floor | 1.5 × 0.06 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-02-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-02-1-5x3-c.webp) |
+| [ ] | Plank Floor 3×3 I | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-01a-3x3.webp) |
+| [ ] | Plank Floor 3×3 II | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-01b-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-01b-3x3.webp) |
+| [ ] | Plank Floor 3×3 III | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-02a-3x3.webp) |
+| [ ] | Plank Floor 3×3 IV | floor | 3 × 0.06 × 3 | `rpgpp-ag/rpgpp-ag-floor-02b-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-02b-3x3.webp) |
+| [ ] | Plank Floor 3×3 I (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-01a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-01a-3x3-optimized.webp) |
+| [ ] | Rampart Walk I | floor | 4 × 0.42 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02a.webp) |
+| [ ] | Rampart Walk II | floor | 4 × 0.42 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02b.webp) |
+| [ ] | Rampart Walk III | floor | 2.5 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-03a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03a.webp) |
+| [ ] | Rampart Walk IV | floor | 2.5 × 0.27 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03b.webp) |
+| [ ] | Rampart Walk V | floor | 2.5 × 0.19 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-03c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03c.webp) |
+| [ ] | Rampart Walk 4 m I | floor | 4 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01a-4m.webp) |
+| [ ] | Rampart Walk 4 m II | floor | 4 × 0.19 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01b-4m.webp) |
+| [ ] | Rampart Walk 4 m III | floor | 4 × 0.27 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01c-4m.webp) |
+| [ ] | Rampart Walk 4 m IV | floor | 4 × 0.16 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01d-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01d-4m.webp) |
+| [ ] | Rampart Walk 4 m V | floor | 4 × 0.16 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01e-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01e-4m.webp) |
+| [ ] | Rampart Walk 4 m VI | floor | 4 × 0.29 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-01f-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01f-4m.webp) |
+| [ ] | Rampart Walk, corner | floor | 6.5 × 0.42 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-02-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-corner.webp) |
+| [ ] | Stockpile Platform I | deck | 5 × 1.09 × 4.5 | `rpgpp-ag/rpgpp-ag-stockpile-01` | ![](../../assets/ui/pack/icons/p_ag.stockpile-01.webp) |
+| [ ] | Stockpile Platform II | deck | 5 × 2.42 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-01a.webp) |
+| [ ] | Stockpile Platform III | deck | 5 × 2.42 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-01b.webp) |
+| [ ] | Stockpile Platform IV | deck | 5 × 3.92 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-02a.webp) |
+| [ ] | Stockpile Platform V | deck | 5 × 3.92 × 5 | `rpgpp-ag/rpgpp-ag-stockpile-02-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-platform-02b.webp) |
+| [ ] | Stone Ceiling 1½×3 I | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-a.webp) |
+| [ ] | Stone Ceiling 1½×3 II | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-b.webp) |
+| [ ] | Stone Ceiling 1½×3 III | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-03-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-1-5x3-c.webp) |
+| [ ] | Stone Ceiling 1½×3 IV | floor | 1.5 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-a.webp) |
+| [ ] | Stone Ceiling 1½×3 V | floor | 3 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-b.webp) |
+| [ ] | Stone Ceiling 1½×3 VI | floor | 1.5 × 0.14 × 1.5 | `rpgpp-ag/rpgpp-ag-ceiling-04-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-1-5x3-c.webp) |
+| [ ] | Stone Ceiling 3×3 I | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-3x3-a.webp) |
+| [ ] | Stone Ceiling 3×3 II | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-3x3-a` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-3x3-a.webp) |
+| [ ] | Stone Ceiling 3×3 I (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-03-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-03-3x3-a-optimized.webp) |
+| [ ] | Stone Ceiling 3×3 II (light) | floor | 3 × 0.14 × 3 | `rpgpp-ag/rpgpp-ag-ceiling-04-3x3-a-optimized` | ![](../../assets/ui/pack/icons/p_ag.ceiling-04-3x3-a-optimized.webp) |
+| [ ] | Stone Floor 1½×3 I | floor | 1.5 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-a.webp) |
+| [ ] | Stone Floor 1½×3 II | floor | 3 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-b.webp) |
+| [ ] | Stone Floor 1½×3 III | floor | 1.5 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-03-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-03-1-5x3-c.webp) |
+| [ ] | Stone Floor 1½×3 IV | floor | 1.5 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-a` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-a.webp) |
+| [ ] | Stone Floor 1½×3 V | floor | 3 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-b` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-b.webp) |
+| [ ] | Stone Floor 1½×3 VI | floor | 1.5 × 0.05 × 1.5 | `rpgpp-ag/rpgpp-ag-floor-04-1-5x3-c` | ![](../../assets/ui/pack/icons/p_ag.floor-04-1-5x3-c.webp) |
+| [ ] | Stone Floor 3×3 I | floor | 3 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3.webp) |
+| [ ] | Stone Floor 3×3 II | floor | 3 × 0.05 × 3 | `rpgpp-ag/rpgpp-ag-floor-04a-3x3` | ![](../../assets/ui/pack/icons/p_ag.floor-04a-3x3.webp) |
+| [ ] | Stone Floor 3×3 I (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-optimized.webp) |
+| [ ] | Stone Floor 3×3 II (light) | floor | 3 × 0.04 × 3 | `rpgpp-ag/rpgpp-ag-floor-04a-3x3-optimized` | ![](../../assets/ui/pack/icons/p_ag.floor-04a-3x3-optimized.webp) |
+| [ ] | Stone Floor 3×3 I, edge (left) | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-left` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-left.webp) |
+| [ ] | Stone Floor 3×3 II, edge (left) | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-02-left` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-02-left.webp) |
+| [ ] | Stone Floor 3×3, edge (middle) | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-middle` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-middle.webp) |
+| [ ] | Stone Floor 3×3 I, edge (right) | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-01-right` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-01-right.webp) |
+| [ ] | Stone Floor 3×3 II, edge (right) | floor | 3 × 0.25 × 3 | `rpgpp-ag/rpgpp-ag-floor-03a-3x3-ext-02-right` | ![](../../assets/ui/pack/icons/p_ag.floor-03a-3x3-ext-02-right.webp) |
+| [ ] | Tower Platform I | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01a.webp) |
+| [ ] | Tower Platform II | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01b.webp) |
+| [ ] | Tower Platform III | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01c` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01c.webp) |
+| [ ] | Tower Platform IV | deck | 5 × 1.72 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-01d` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-01d.webp) |
+| [ ] | Tower Platform V | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02a.webp) |
+| [ ] | Tower Platform VI | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02b.webp) |
+| [ ] | Tower Platform VII | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02c` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02c.webp) |
+| [ ] | Tower Platform VIII | deck | 5 × 3.52 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02d` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02d.webp) |
 
 ### RPGPP · Roofs (150)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Awning 01a | trim (on any face) | 2.74 × 2.82 × 2.34 | `rpgpp-ag/rpgpp-ag-awning-01a` | ![](../../assets/ui/pack/icons/p_ag.awning-01a.webp) |
-| [ ] | Awning 01b | trim (on any face) | 2.66 × 3.07 × 2.26 | `rpgpp-ag/rpgpp-ag-awning-01b` | ![](../../assets/ui/pack/icons/p_ag.awning-01b.webp) |
-| [ ] | Awning standing 01a | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01a` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01a.webp) |
-| [ ] | Awning standing 01b | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01b` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01b.webp) |
-| [ ] | Awning standing 01c | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01c` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01c.webp) |
-| [ ] | Balcony 01 4m a roof a | trim (on any face) | 5.02 × 4.42 × 2.96 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a-roof-a.webp) |
-| [ ] | Balcony 01 4m a roof b | trim (on any face) | 4.8 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a-roof-b.webp) |
-| [ ] | Balcony 01 4m b roof a | trim (on any face) | 5.02 × 4.42 × 2.96 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b-roof-a.webp) |
-| [ ] | Balcony 01 4m b roof b | trim (on any face) | 4.8 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b-roof-b.webp) |
-| [ ] | Balcony 01 6m a roof a | trim (on any face) | 6.14 × 4.43 × 2.94 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a-roof-a.webp) |
-| [ ] | Balcony 01 6m a roof b | trim (on any face) | 6.14 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a-roof-b.webp) |
-| [ ] | Balcony 01 6m b roof a | trim (on any face) | 6.14 × 4.43 × 2.94 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b-roof-a.webp) |
-| [ ] | Balcony 01 6m b roof b | trim (on any face) | 6.14 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b-roof-b.webp) |
-| [ ] | Chimney 01a | block | 2 × 3.11 × 2 | `rpgpp-ag/rpgpp-ag-chimney-01a` | ![](../../assets/ui/pack/icons/p_ag.chimney-01a.webp) |
-| [ ] | Chimney 01b | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-01b` | ![](../../assets/ui/pack/icons/p_ag.chimney-01b.webp) |
-| [ ] | Chimney 02a | block | 2 × 3.12 × 2 | `rpgpp-ag/rpgpp-ag-chimney-02a` | ![](../../assets/ui/pack/icons/p_ag.chimney-02a.webp) |
-| [ ] | Chimney 02b | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-02b` | ![](../../assets/ui/pack/icons/p_ag.chimney-02b.webp) |
-| [ ] | Chimney 03a | block | 2 × 3.12 × 2 | `rpgpp-ag/rpgpp-ag-chimney-03a` | ![](../../assets/ui/pack/icons/p_ag.chimney-03a.webp) |
-| [ ] | Chimney 03b | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-03b` | ![](../../assets/ui/pack/icons/p_ag.chimney-03b.webp) |
-| [ ] | Gate balcony 02 roof 01 | trim (on any face) | 5.02 × 1.54 × 3.18 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-01.webp) |
-| [ ] | Gate balcony 02 roof 02 | trim (on any face) | 4.82 × 1.8 × 3.2 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-02.webp) |
-| [ ] | Gate balcony 03 roof 01a | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-01a.webp) |
-| [ ] | Gate balcony 03 roof 01b | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-01b.webp) |
-| [ ] | Gate balcony 03 roof 02a | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-02a.webp) |
-| [ ] | Gate balcony 03 roof 02b | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-02b.webp) |
-| [ ] | Roof 01 6×3×3 chimney 01 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-chimney-01.webp) |
-| [ ] | Roof 01 6×3×3 corner 01 | trim (on any face) | 6.66 × 4.49 × 6.66 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-01.webp) |
-| [ ] | Roof 01 6×3×3 corner 01 chimney 01 | trim (on any face) | 6.66 × 4.49 × 6.66 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-01-chimney-01.webp) |
-| [ ] | Roof 01 6×3×3 corner 02 | trim (on any face) | 4.36 × 3.96 × 4.3 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-02.webp) |
-| [ ] | Roof 01 6×3×3 end 01a | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01a.webp) |
-| [ ] | Roof 01 6×3×3 end 01a half | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01a-half.webp) |
-| [ ] | Roof 01 6×3×3 end 01b | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01b.webp) |
-| [ ] | Roof 01 6×3×3 end 01b half | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01b-half.webp) |
-| [ ] | Roof 01 6×3×3 end 02 | trim (on any face) | 8.6 × 3.96 × 4.36 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-02.webp) |
-| [ ] | Roof 01 6×3×3 end 03 | trim (on any face) | 8.5 × 4.38 × 5.4 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-03.webp) |
-| [ ] | Roof 01 6×3×3 half chimney 01 | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-half-chimney-01.webp) |
-| [ ] | Roof 01 6×5×3 chimney 01 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-chimney-01.webp) |
-| [ ] | Roof 01 6×5×3 corner 01 | trim (on any face) | 6.56 × 6.46 × 6.56 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-01.webp) |
-| [ ] | Roof 01 6×5×3 corner 01 chimney 01 | trim (on any face) | 6.56 × 6.46 × 6.56 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-01-chimney-01.webp) |
-| [ ] | Roof 01 6×5×3 corner 02 | trim (on any face) | 4.06 × 5.84 × 4.08 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-02.webp) |
-| [ ] | Roof 01 6×5×3 end 01a | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01a.webp) |
-| [ ] | Roof 01 6×5×3 end 01a half | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01a-half.webp) |
-| [ ] | Roof 01 6×5×3 end 01b | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01b.webp) |
-| [ ] | Roof 01 6×5×3 end 01b half | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01b-half.webp) |
-| [ ] | Roof 01 6×5×3 end 02 | trim (on any face) | 8.1 × 5.84 × 4.12 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-02.webp) |
-| [ ] | Roof 01 6×5×3 end 03 | trim (on any face) | 8.1 × 6.01 × 4.98 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-03.webp) |
-| [ ] | Roof 01 6×5×3 half chimney 01 | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-half-chimney-01.webp) |
-| [ ] | Roof 01 9×4×3 chimney 01 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-chimney-01.webp) |
-| [ ] | Roof 01 9×4×3 corner 01 | trim (on any face) | 8.16 × 5.52 × 8.16 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-01.webp) |
-| [ ] | Roof 01 9×4×3 corner 01 chimney 01 | trim (on any face) | 8.16 × 5.53 × 8.16 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-01-chimney-01.webp) |
-| [ ] | Roof 01 9×4×3 corner 02 | trim (on any face) | 7.02 × 5.52 × 7.12 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-02.webp) |
-| [ ] | Roof 01 9×4×3 end 01a | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01a.webp) |
-| [ ] | Roof 01 9×4×3 end 01a half | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01a-half.webp) |
-| [ ] | Roof 01 9×4×3 end 01b | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01b.webp) |
-| [ ] | Roof 01 9×4×3 end 01b half | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01b-half.webp) |
-| [ ] | Roof 01 9×4×3 end 02 | trim (on any face) | 11.14 × 5.52 × 7.12 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-02.webp) |
-| [ ] | Roof 01 9×4×3 end 03 | trim (on any face) | 11.14 × 5.77 × 7.98 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-03.webp) |
-| [ ] | Roof 01 9×4×3 half chimney 01 | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-half-chimney-01.webp) |
-| [ ] | Roof 01a 6×3×1½ | ridge (both slopes) | 1.5 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5.webp) |
-| [ ] | Roof 01a 6×3×1½ half | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5-half.webp) |
-| [ ] | Roof 01a 6×3×1½ half cut | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5-half-cut.webp) |
-| [ ] | Roof 01a 6×3×3 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3.webp) |
-| [ ] | Roof 01a 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3-half.webp) |
-| [ ] | Roof 01a 6×3×3 half cut | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3-half-cut.webp) |
-| [ ] | Roof 01a 6×5×1½ | ridge (both slopes) | 1.5 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5.webp) |
-| [ ] | Roof 01a 6×5×1½ half | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5-half.webp) |
-| [ ] | Roof 01a 6×5×1½ half cut | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5-half-cut.webp) |
-| [ ] | Roof 01a 6×5×3 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3.webp) |
-| [ ] | Roof 01a 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3-half.webp) |
-| [ ] | Roof 01a 6×5×3 half cut | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3-half-cut.webp) |
-| [ ] | Roof 01a 9×4×1½ | ridge (both slopes) | 1.5 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5.webp) |
-| [ ] | Roof 01a 9×4×1½ half | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5-half.webp) |
-| [ ] | Roof 01a 9×4×1½ half cut | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5-half-cut.webp) |
-| [ ] | Roof 01a 9×4×3 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3.webp) |
-| [ ] | Roof 01a 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3-half.webp) |
-| [ ] | Roof 01a 9×4×3 half cut | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3-half-cut.webp) |
-| [ ] | Roof 01b 6×3×3 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01b-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x3x3.webp) |
-| [ ] | Roof 01b 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01b-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x3x3-half.webp) |
-| [ ] | Roof 01b 6×5×3 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01b-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x5x3.webp) |
-| [ ] | Roof 01b 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01b-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x5x3-half.webp) |
-| [ ] | Roof 01b 9×4×3 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01b-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-9x4x3.webp) |
-| [ ] | Roof 01b 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01b-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-9x4x3-half.webp) |
-| [ ] | Roof 01c 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01c-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-6x3x3-half.webp) |
-| [ ] | Roof 01c 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01c-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-6x5x3-half.webp) |
-| [ ] | Roof 01c 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01c-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-9x4x3-half.webp) |
-| [ ] | Roof 01d 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01d-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-6x3x3-half.webp) |
-| [ ] | Roof 01d 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01d-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-6x5x3-half.webp) |
-| [ ] | Roof 01d 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01d-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-9x4x3-half.webp) |
-| [ ] | Roof 01e 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01e-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-6x3x3-half.webp) |
-| [ ] | Roof 01e 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01e-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-6x5x3-half.webp) |
-| [ ] | Roof 01e 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01e-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-9x4x3-half.webp) |
-| [ ] | Roof 02 6×3×3 corner 01 | trim (on any face) | 6 × 4.16 × 6 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-corner-01.webp) |
-| [ ] | Roof 02 6×3×3 corner 02 | trim (on any face) | 4.04 × 4.12 × 4 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-corner-02.webp) |
-| [ ] | Roof 02 6×3×3 end 01 | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-01.webp) |
-| [ ] | Roof 02 6×3×3 end 01 half | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-01-half.webp) |
-| [ ] | Roof 02 6×3×3 end 02 | trim (on any face) | 8.1 × 4.12 × 4.04 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-02.webp) |
-| [ ] | Roof 02 6×3×3 end 03 | trim (on any face) | 8.1 × 4.12 × 3.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-03.webp) |
-| [ ] | Roof 02 6×3×3 end 04 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-04.webp) |
-| [ ] | Roof 02 6×5×3 corner 01 | trim (on any face) | 6 × 6.2 × 6 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-corner-01.webp) |
-| [ ] | Roof 02 6×5×3 corner 02 | trim (on any face) | 4.02 × 6.17 × 4.02 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-corner-02.webp) |
-| [ ] | Roof 02 6×5×3 end 01 | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-01.webp) |
-| [ ] | Roof 02 6×5×3 end 01 half | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-01-half.webp) |
-| [ ] | Roof 02 6×5×3 end 02 | trim (on any face) | 8.04 × 6.17 × 4.02 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-02.webp) |
-| [ ] | Roof 02 6×5×3 end 03 | trim (on any face) | 8.04 × 6.17 × 3.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-03.webp) |
-| [ ] | Roof 02 6×5×3 end 04 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-04.webp) |
-| [ ] | Roof 02 9×4×3 corner 01 | trim (on any face) | 7.5 × 5.27 × 7.5 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-corner-01.webp) |
-| [ ] | Roof 02 9×4×3 corner 02 | trim (on any face) | 7.04 × 5.27 × 7 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-corner-02.webp) |
-| [ ] | Roof 02 9×4×3 end 01 | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-01.webp) |
-| [ ] | Roof 02 9×4×3 end 01 half | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-01-half.webp) |
-| [ ] | Roof 02 9×4×3 end 02 | trim (on any face) | 11.04 × 5.27 × 7.04 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-02.webp) |
-| [ ] | Roof 02 9×4×3 end 03 | trim (on any face) | 11.08 × 5.27 × 7 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-03.webp) |
-| [ ] | Roof 02 9×4×3 end 04 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-04.webp) |
-| [ ] | Roof 02a 6×3×1½ | ridge (both slopes) | 1.5 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5.webp) |
-| [ ] | Roof 02a 6×3×1½ half | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5-half.webp) |
-| [ ] | Roof 02a 6×3×1½ half cut | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5-half-cut.webp) |
-| [ ] | Roof 02a 6×3×3 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3.webp) |
-| [ ] | Roof 02a 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3-half.webp) |
-| [ ] | Roof 02a 6×3×3 half cut | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3-half-cut.webp) |
-| [ ] | Roof 02a 6×5×1½ | ridge (both slopes) | 1.5 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5.webp) |
-| [ ] | Roof 02a 6×5×1½ half | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5-half.webp) |
-| [ ] | Roof 02a 6×5×1½ half cut | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5-half-cut.webp) |
-| [ ] | Roof 02a 6×5×3 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3.webp) |
-| [ ] | Roof 02a 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3-half.webp) |
-| [ ] | Roof 02a 6×5×3 half cut | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3-half-cut.webp) |
-| [ ] | Roof 02a 9×4×1½ | ridge (both slopes) | 1.5 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5.webp) |
-| [ ] | Roof 02a 9×4×1½ half | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5-half.webp) |
-| [ ] | Roof 02a 9×4×1½ half cut | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5-half-cut.webp) |
-| [ ] | Roof 02a 9×4×3 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3.webp) |
-| [ ] | Roof 02a 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3-half.webp) |
-| [ ] | Roof 02a 9×4×3 half cut | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3-half-cut.webp) |
-| [ ] | Roof 02b 6×3×3 | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02b-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x3x3.webp) |
-| [ ] | Roof 02b 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02b-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x3x3-half.webp) |
-| [ ] | Roof 02b 6×5×3 | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02b-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x5x3.webp) |
-| [ ] | Roof 02b 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02b-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x5x3-half.webp) |
-| [ ] | Roof 02b 9×4×3 | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02b-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-9x4x3.webp) |
-| [ ] | Roof 02b 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02b-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-9x4x3-half.webp) |
-| [ ] | Roof 02c 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02c-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-6x3x3-half.webp) |
-| [ ] | Roof 02c 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02c-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-6x5x3-half.webp) |
-| [ ] | Roof 02c 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02c-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-9x4x3-half.webp) |
-| [ ] | Roof 02d 6×3×3 half | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02d-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-6x3x3-half.webp) |
-| [ ] | Roof 02d 6×5×3 half | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02d-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-6x5x3-half.webp) |
-| [ ] | Roof 02d 9×4×3 half | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02d-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-9x4x3-half.webp) |
-| [ ] | Stockpile 02 roof 01a | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-01a.webp) |
-| [ ] | Stockpile 02 roof 01b | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-01b.webp) |
-| [ ] | Stockpile 02 roof 02a | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-02a.webp) |
-| [ ] | Stockpile 02 roof 02b | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-02b.webp) |
-| [ ] | Tower 01 platform 02 roof 01a | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-01a.webp) |
-| [ ] | Tower 01 platform 02 roof 01b | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-01b.webp) |
-| [ ] | Tower 01 platform 02 roof 02a | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-02a.webp) |
-| [ ] | Tower 01 platform 02 roof 02b | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-02b.webp) |
+| [ ] | Awning I | trim (on any face) | 2.74 × 2.82 × 2.34 | `rpgpp-ag/rpgpp-ag-awning-01a` | ![](../../assets/ui/pack/icons/p_ag.awning-01a.webp) |
+| [ ] | Awning II | trim (on any face) | 2.66 × 3.07 × 2.26 | `rpgpp-ag/rpgpp-ag-awning-01b` | ![](../../assets/ui/pack/icons/p_ag.awning-01b.webp) |
+| [ ] | Balcony Roof 4 m I | trim (on any face) | 5.02 × 4.42 × 2.96 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a-roof-a.webp) |
+| [ ] | Balcony Roof 4 m II | trim (on any face) | 4.8 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-a-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-a-roof-b.webp) |
+| [ ] | Balcony Roof 4 m III | trim (on any face) | 5.02 × 4.42 × 2.96 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b-roof-a.webp) |
+| [ ] | Balcony Roof 4 m IV | trim (on any face) | 4.8 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-4m-b-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-4m-b-roof-b.webp) |
+| [ ] | Balcony Roof 6 m I | trim (on any face) | 6.14 × 4.43 × 2.94 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a-roof-a.webp) |
+| [ ] | Balcony Roof 6 m II | trim (on any face) | 6.14 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-a-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-a-roof-b.webp) |
+| [ ] | Balcony Roof 6 m III | trim (on any face) | 6.14 × 4.43 × 2.94 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b-roof-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b-roof-a.webp) |
+| [ ] | Balcony Roof 6 m IV | trim (on any face) | 6.14 × 4.73 × 3.02 | `rpgpp-ag/rpgpp-ag-balcony-01-6m-b-roof-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-6m-b-roof-b.webp) |
+| [ ] | Gatehouse Roof I | trim (on any face) | 5.02 × 1.54 × 3.18 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-01.webp) |
+| [ ] | Gatehouse Roof II | trim (on any face) | 4.82 × 1.8 × 3.2 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-02.webp) |
+| [ ] | Gatehouse Roof III | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-01a.webp) |
+| [ ] | Gatehouse Roof IV | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-01b.webp) |
+| [ ] | Gatehouse Roof V | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-02a.webp) |
+| [ ] | Gatehouse Roof VI | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-02b.webp) |
+| [ ] | Gatehouse Roof III (same model) | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-01a.webp) |
+| [ ] | Gatehouse Roof IV (same model) | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-01b.webp) |
+| [ ] | Gatehouse Roof V (same model) | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-02a.webp) |
+| [ ] | Shingle Hip End 6×3 I | trim (on any face) | 8.6 × 3.96 × 4.36 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-02.webp) |
+| [ ] | Shingle Hip End 6×3 II | trim (on any face) | 8.5 × 4.38 × 5.4 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-03.webp) |
+| [ ] | Shingle Hip End 6×5 I | trim (on any face) | 8.1 × 5.84 × 4.12 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-02.webp) |
+| [ ] | Shingle Hip End 6×5 II | trim (on any face) | 8.1 × 6.01 × 4.98 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-03.webp) |
+| [ ] | Shingle Hip End 9×4 I | trim (on any face) | 11.14 × 5.52 × 7.12 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-02.webp) |
+| [ ] | Shingle Hip End 9×4 II | trim (on any face) | 11.14 × 5.77 × 7.98 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-03.webp) |
+| [ ] | Shingle Ridge Roof 6×3 I | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3.webp) |
+| [ ] | Shingle Ridge Roof 6×3 II | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01b-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x3x3.webp) |
+| [ ] | Shingle Ridge Roof 6×3, 1½ m long | ridge (both slopes) | 1.5 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5.webp) |
+| [ ] | Shingle Ridge Roof 6×3, chimney hole | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-chimney-01.webp) |
+| [ ] | Shingle Ridge Roof 6×5 I | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3.webp) |
+| [ ] | Shingle Ridge Roof 6×5 II | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01b-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x5x3.webp) |
+| [ ] | Shingle Ridge Roof 6×5, 1½ m long | ridge (both slopes) | 1.5 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5.webp) |
+| [ ] | Shingle Ridge Roof 6×5, chimney hole | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-chimney-01.webp) |
+| [ ] | Shingle Ridge Roof 9×4 I | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3.webp) |
+| [ ] | Shingle Ridge Roof 9×4 II | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01b-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-9x4x3.webp) |
+| [ ] | Shingle Ridge Roof 9×4, 1½ m long | ridge (both slopes) | 1.5 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5.webp) |
+| [ ] | Shingle Ridge Roof 9×4, chimney hole | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-chimney-01.webp) |
+| [ ] | Shingle Roof 6×3 I | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3-half.webp) |
+| [ ] | Shingle Roof 6×3 II | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01b-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x3x3-half.webp) |
+| [ ] | Shingle Roof 6×3 III | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01c-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-6x3x3-half.webp) |
+| [ ] | Shingle Roof 6×3 IV | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01d-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-6x3x3-half.webp) |
+| [ ] | Shingle Roof 6×3 V | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01e-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-6x3x3-half.webp) |
+| [ ] | Shingle Roof 6×3, 1½ m long | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5-half.webp) |
+| [ ] | Shingle Roof 6×3, 1½ m long, cut | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x1-5-half-cut.webp) |
+| [ ] | Shingle Roof 6×3, chimney hole | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-half-chimney-01.webp) |
+| [ ] | Shingle Roof 6×3, cut | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x3x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x3x3-half-cut.webp) |
+| [ ] | Shingle Roof 6×5 I | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3-half.webp) |
+| [ ] | Shingle Roof 6×5 II | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01b-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-6x5x3-half.webp) |
+| [ ] | Shingle Roof 6×5 III | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01c-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-6x5x3-half.webp) |
+| [ ] | Shingle Roof 6×5 IV | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01d-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-6x5x3-half.webp) |
+| [ ] | Shingle Roof 6×5 V | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01e-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-6x5x3-half.webp) |
+| [ ] | Shingle Roof 6×5, 1½ m long | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5-half.webp) |
+| [ ] | Shingle Roof 6×5, 1½ m long, cut | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x1-5-half-cut.webp) |
+| [ ] | Shingle Roof 6×5, chimney hole | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-half-chimney-01.webp) |
+| [ ] | Shingle Roof 6×5, cut | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-01a-6x5x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-6x5x3-half-cut.webp) |
+| [ ] | Shingle Roof 9×4 I | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3-half.webp) |
+| [ ] | Shingle Roof 9×4 II | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01b-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01b-9x4x3-half.webp) |
+| [ ] | Shingle Roof 9×4 III | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01c-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-9x4x3-half.webp) |
+| [ ] | Shingle Roof 9×4 IV | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01d-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-9x4x3-half.webp) |
+| [ ] | Shingle Roof 9×4 V | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01e-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01e-9x4x3-half.webp) |
+| [ ] | Shingle Roof 9×4, 1½ m long | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5-half.webp) |
+| [ ] | Shingle Roof 9×4, 1½ m long, cut | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x1-5-half-cut.webp) |
+| [ ] | Shingle Roof 9×4, chimney hole | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-half-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-half-chimney-01.webp) |
+| [ ] | Shingle Roof 9×4, cut | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-01a-9x4x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-01a-9x4x3-half-cut.webp) |
+| [ ] | Shingle Roof Corner 6×3 I | trim (on any face) | 6.66 × 4.49 × 6.66 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-01.webp) |
+| [ ] | Shingle Roof Corner 6×3 II | trim (on any face) | 4.36 × 3.96 × 4.3 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-02.webp) |
+| [ ] | Shingle Roof Corner 6×3, chimney hole | trim (on any face) | 6.66 × 4.49 × 6.66 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-corner-01-chimney-01.webp) |
+| [ ] | Shingle Roof Corner 6×5 I | trim (on any face) | 6.56 × 6.46 × 6.56 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-01.webp) |
+| [ ] | Shingle Roof Corner 6×5 II | trim (on any face) | 4.06 × 5.84 × 4.08 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-02.webp) |
+| [ ] | Shingle Roof Corner 6×5, chimney hole | trim (on any face) | 6.56 × 6.46 × 6.56 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-corner-01-chimney-01.webp) |
+| [ ] | Shingle Roof Corner 9×4 I | trim (on any face) | 8.16 × 5.52 × 8.16 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-01.webp) |
+| [ ] | Shingle Roof Corner 9×4 II | trim (on any face) | 7.02 × 5.52 × 7.12 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-02.webp) |
+| [ ] | Shingle Roof Corner 9×4, chimney hole | trim (on any face) | 8.16 × 5.53 × 8.16 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-corner-01-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-corner-01-chimney-01.webp) |
+| [ ] | Shingle Roof Edge 6×3 I | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01a.webp) |
+| [ ] | Shingle Roof Edge 6×3 II | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01b.webp) |
+| [ ] | Shingle Roof Edge 6×3 I, one side | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01a-half.webp) |
+| [ ] | Shingle Roof Edge 6×3 II, one side | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x3x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x3x3-end-01b-half.webp) |
+| [ ] | Shingle Roof Edge 6×5 I | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01a.webp) |
+| [ ] | Shingle Roof Edge 6×5 II | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01b.webp) |
+| [ ] | Shingle Roof Edge 6×5 I, one side | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01a-half.webp) |
+| [ ] | Shingle Roof Edge 6×5 II, one side | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-6x5x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-6x5x3-end-01b-half.webp) |
+| [ ] | Shingle Roof Edge 9×4 I | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01a.webp) |
+| [ ] | Shingle Roof Edge 9×4 II | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01b.webp) |
+| [ ] | Shingle Roof Edge 9×4 I, one side | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01a-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01a-half.webp) |
+| [ ] | Shingle Roof Edge 9×4 II, one side | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-01-9x4x3-end-01b-half` | ![](../../assets/ui/pack/icons/p_ag.roof-01-9x4x3-end-01b-half.webp) |
+| [ ] | Standing Awning I | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01a` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01a.webp) |
+| [ ] | Standing Awning II | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01b` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01b.webp) |
+| [ ] | Standing Awning III | on posts | 3.5 × 4.03 × 3.5 | `rpgpp-ag/rpgpp-ag-awning-standing-01c` | ![](../../assets/ui/pack/icons/p_ag.awning-standing-01c.webp) |
+| [ ] | Stockpile Roof I | trim (on any face) | 6.16 × 3.4 × 5.26 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-01a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-01a.webp) |
+| [ ] | Stockpile Roof II | trim (on any face) | 6.3 × 3.28 × 5.26 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-01b.webp) |
+| [ ] | Stockpile Roof III | trim (on any face) | 6 × 2.82 × 6.02 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-02a` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-02a.webp) |
+| [ ] | Stockpile Roof IV | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-02b.webp) |
+| [ ] | Stone Chimney 3 m I | block | 2 × 3.11 × 2 | `rpgpp-ag/rpgpp-ag-chimney-01a` | ![](../../assets/ui/pack/icons/p_ag.chimney-01a.webp) |
+| [ ] | Stone Chimney 3 m II | block | 2 × 3.12 × 2 | `rpgpp-ag/rpgpp-ag-chimney-02a` | ![](../../assets/ui/pack/icons/p_ag.chimney-02a.webp) |
+| [ ] | Stone Chimney 3 m III | block | 2 × 3.12 × 2 | `rpgpp-ag/rpgpp-ag-chimney-03a` | ![](../../assets/ui/pack/icons/p_ag.chimney-03a.webp) |
+| [ ] | Stone Chimney 5 m I | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-01b` | ![](../../assets/ui/pack/icons/p_ag.chimney-01b.webp) |
+| [ ] | Stone Chimney 5 m II | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-02b` | ![](../../assets/ui/pack/icons/p_ag.chimney-02b.webp) |
+| [ ] | Stone Chimney 5 m III | block | 2 × 5.01 × 2 | `rpgpp-ag/rpgpp-ag-chimney-03b` | ![](../../assets/ui/pack/icons/p_ag.chimney-03b.webp) |
+| [ ] | Thatch Hip End 6×3 I | trim (on any face) | 8.1 × 4.12 × 4.04 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-02.webp) |
+| [ ] | Thatch Hip End 6×3 II | trim (on any face) | 8.1 × 4.12 × 3.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-03.webp) |
+| [ ] | Thatch Hip End 6×3 III | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-04.webp) |
+| [ ] | Thatch Hip End 6×5 I | trim (on any face) | 8.04 × 6.17 × 4.02 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-02.webp) |
+| [ ] | Thatch Hip End 6×5 II | trim (on any face) | 8.04 × 6.17 × 3.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-03.webp) |
+| [ ] | Thatch Hip End 6×5 III | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-04.webp) |
+| [ ] | Thatch Hip End 9×4 I | trim (on any face) | 11.04 × 5.27 × 7.04 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-02.webp) |
+| [ ] | Thatch Hip End 9×4 II | trim (on any face) | 11.08 × 5.27 × 7 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-03.webp) |
+| [ ] | Thatch Hip End 9×4 III | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-04.webp) |
+| [ ] | Thatch Ridge Roof 6×3 I | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3.webp) |
+| [ ] | Thatch Ridge Roof 6×3 II | ridge (both slopes) | 3 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02b-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x3x3.webp) |
+| [ ] | Thatch Ridge Roof 6×3, 1½ m long | ridge (both slopes) | 1.5 × 3.75 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5.webp) |
+| [ ] | Thatch Ridge Roof 6×5 I | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3.webp) |
+| [ ] | Thatch Ridge Roof 6×5 II | ridge (both slopes) | 3 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02b-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x5x3.webp) |
+| [ ] | Thatch Ridge Roof 6×5, 1½ m long | ridge (both slopes) | 1.5 × 6.05 × 6.9 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5.webp) |
+| [ ] | Thatch Ridge Roof 9×4 I | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3.webp) |
+| [ ] | Thatch Ridge Roof 9×4 II | ridge (both slopes) | 3 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02b-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-9x4x3.webp) |
+| [ ] | Thatch Ridge Roof 9×4, 1½ m long | ridge (both slopes) | 1.5 × 4.7 × 9.9 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5.webp) |
+| [ ] | Thatch Roof 6×3 I | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3-half.webp) |
+| [ ] | Thatch Roof 6×3 II | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02b-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x3x3-half.webp) |
+| [ ] | Thatch Roof 6×3 III | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02c-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-6x3x3-half.webp) |
+| [ ] | Thatch Roof 6×3 IV | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02d-6x3x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-6x3x3-half.webp) |
+| [ ] | Thatch Roof 6×3 I (same model) | roof panel | 3 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x3-half-cut.webp) |
+| [ ] | Thatch Roof 6×3, 1½ m long | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5-half.webp) |
+| [ ] | Thatch Roof 6×3, 1½ m long (same model) | roof panel | 1.5 × 3.75 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x3x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x3x1-5-half-cut.webp) |
+| [ ] | Thatch Roof 6×5 I | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3-half.webp) |
+| [ ] | Thatch Roof 6×5 II | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02b-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-6x5x3-half.webp) |
+| [ ] | Thatch Roof 6×5 III | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02c-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-6x5x3-half.webp) |
+| [ ] | Thatch Roof 6×5 IV | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02d-6x5x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-6x5x3-half.webp) |
+| [ ] | Thatch Roof 6×5 I (same model) | roof panel | 3 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x3-half-cut.webp) |
+| [ ] | Thatch Roof 6×5, 1½ m long | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5-half.webp) |
+| [ ] | Thatch Roof 6×5, 1½ m long (same model) | roof panel | 1.5 × 6.05 × 3.5 | `rpgpp-ag/rpgpp-ag-roof-02a-6x5x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-6x5x1-5-half-cut.webp) |
+| [ ] | Thatch Roof 9×4 I | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3-half.webp) |
+| [ ] | Thatch Roof 9×4 II | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02b-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02b-9x4x3-half.webp) |
+| [ ] | Thatch Roof 9×4 III | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02c-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02c-9x4x3-half.webp) |
+| [ ] | Thatch Roof 9×4 IV | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02d-9x4x3-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-9x4x3-half.webp) |
+| [ ] | Thatch Roof 9×4 I (same model) | roof panel | 3 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x3-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x3-half-cut.webp) |
+| [ ] | Thatch Roof 9×4, 1½ m long | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5-half.webp) |
+| [ ] | Thatch Roof 9×4, 1½ m long (same model) | roof panel | 1.5 × 4.7 × 5 | `rpgpp-ag/rpgpp-ag-roof-02a-9x4x1-5-half-cut` | ![](../../assets/ui/pack/icons/p_ag.roof-02a-9x4x1-5-half-cut.webp) |
+| [ ] | Thatch Roof Corner 6×3 I | trim (on any face) | 6 × 4.16 × 6 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-corner-01.webp) |
+| [ ] | Thatch Roof Corner 6×3 II | trim (on any face) | 4.04 × 4.12 × 4 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-corner-02.webp) |
+| [ ] | Thatch Roof Corner 6×5 I | trim (on any face) | 6 × 6.2 × 6 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-corner-01.webp) |
+| [ ] | Thatch Roof Corner 6×5 II | trim (on any face) | 4.02 × 6.17 × 4.02 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-corner-02.webp) |
+| [ ] | Thatch Roof Corner 9×4 I | trim (on any face) | 7.5 × 5.27 × 7.5 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-corner-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-corner-01.webp) |
+| [ ] | Thatch Roof Corner 9×4 II | trim (on any face) | 7.04 × 5.27 × 7 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-corner-02` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-corner-02.webp) |
+| [ ] | Thatch Roof Edge 6×3 | gable cap | 6.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-01.webp) |
+| [ ] | Thatch Roof Edge 6×3, one side | gable cap | 3.9 × 3.75 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x3x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x3x3-end-01-half.webp) |
+| [ ] | Thatch Roof Edge 6×5 | gable cap | 6.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-01.webp) |
+| [ ] | Thatch Roof Edge 6×5, one side | gable cap | 3.9 × 6.05 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-6x5x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-6x5x3-end-01-half.webp) |
+| [ ] | Thatch Roof Edge 9×4 | gable cap | 9.9 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-01.webp) |
+| [ ] | Thatch Roof Edge 9×4, one side | gable cap | 5.4 × 4.7 × 0.8 | `rpgpp-ag/rpgpp-ag-roof-02-9x4x3-end-01-half` | ![](../../assets/ui/pack/icons/p_ag.roof-02-9x4x3-end-01-half.webp) |
+| [ ] | Tower Roof | trim (on any face) | 6.06 × 3.37 × 6.04 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-02b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-02b.webp) |
 
 ### RPGPP · Gables (163)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Roof end 01 6×3 beam a | gable end | 6 × 3 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-beam-a.webp) |
-| [ ] | Roof end 01 6×3 beam half a | half gable | 3 × 3 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-beam-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-beam-half-a.webp) |
-| [ ] | Roof end 01 6×3 wall a | gable end | 6 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-a.webp) |
-| [ ] | Roof end 01 6×3 wall b | gable end | 6 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-b.webp) |
-| [ ] | Roof end 01 6×3 wall beam a | trim (on any face) | 2.48 × 2.98 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-a.webp) |
-| [ ] | Roof end 01 6×3 wall beam b | trim (on any face) | 3.06 × 2.98 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-b.webp) |
-| [ ] | Roof end 01 6×3 wall beam c | trim (on any face) | 3.6 × 3.01 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-c.webp) |
-| [ ] | Roof end 01 6×3 wall beam d | trim (on any face) | 3.8 × 1.81 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-d.webp) |
-| [ ] | Roof end 01 6×3 wall beam e | trim (on any face) | 3.06 × 2.15 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-e.webp) |
-| [ ] | Roof end 01 6×3 wall c | gable end | 6 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-c.webp) |
-| [ ] | Roof end 01 6×3 wall c (light) | gable end | 6 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-c-optimized.webp) |
-| [ ] | Roof end 01 6×3 wall d | gable end | 6 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-d.webp) |
-| [ ] | Roof end 01 6×3 wall d (light) | gable end | 6 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-d-optimized.webp) |
-| [ ] | Roof end 01 6×3 wall e | gable end | 6 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-e.webp) |
-| [ ] | Roof end 01 6×3 wall half a | half gable | 3 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-half-a.webp) |
-| [ ] | Roof end 01 6×5 beam a | gable end | 6 × 5 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-beam-a.webp) |
-| [ ] | Roof end 01 6×5 wall a | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-a.webp) |
-| [ ] | Roof end 01 6×5 wall b | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-b.webp) |
-| [ ] | Roof end 01 6×5 wall beam a | trim (on any face) | 2.64 × 4.85 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-a.webp) |
-| [ ] | Roof end 01 6×5 wall beam b | trim (on any face) | 4.3 × 4.86 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-b.webp) |
-| [ ] | Roof end 01 6×5 wall beam c | trim (on any face) | 3.7 × 4.86 × 0.62 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-c.webp) |
-| [ ] | Roof end 01 6×5 wall beam d | trim (on any face) | 3.7 × 2.52 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-d.webp) |
-| [ ] | Roof end 01 6×5 wall beam e | trim (on any face) | 4.3 × 4.85 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-e.webp) |
-| [ ] | Roof end 01 6×5 wall c | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-c.webp) |
-| [ ] | Roof end 01 6×5 wall c (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-c-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall d | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-d.webp) |
-| [ ] | Roof end 01 6×5 wall d (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-d-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 01a | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01a.webp) |
-| [ ] | Roof end 01 6×5 wall door 01b | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01b.webp) |
-| [ ] | Roof end 01 6×5 wall door 01d | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01d.webp) |
-| [ ] | Roof end 01 6×5 wall door 02a | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02a.webp) |
-| [ ] | Roof end 01 6×5 wall door 02b | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02b.webp) |
-| [ ] | Roof end 01 6×5 wall door 02d | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02d.webp) |
-| [ ] | Roof end 01 6×5 wall door 03a | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03a.webp) |
-| [ ] | Roof end 01 6×5 wall door 03a (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03a-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 03b | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03b.webp) |
-| [ ] | Roof end 01 6×5 wall door 03b (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03b-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 03c | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03c.webp) |
-| [ ] | Roof end 01 6×5 wall door 03c (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03c-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 03d | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03d.webp) |
-| [ ] | Roof end 01 6×5 wall door 03d (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03d-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 04a | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04a.webp) |
-| [ ] | Roof end 01 6×5 wall door 04a (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04a-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 04b | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04b.webp) |
-| [ ] | Roof end 01 6×5 wall door 04b (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04b-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 04c | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04c.webp) |
-| [ ] | Roof end 01 6×5 wall door 04c (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04c-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 04d | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04d.webp) |
-| [ ] | Roof end 01 6×5 wall door 04d (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04d-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall door 05a | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05a.webp) |
-| [ ] | Roof end 01 6×5 wall door 05b | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05b.webp) |
-| [ ] | Roof end 01 6×5 wall door 05c | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05c.webp) |
-| [ ] | Roof end 01 6×5 wall door 05d | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05d.webp) |
-| [ ] | Roof end 01 6×5 wall e | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-e.webp) |
-| [ ] | Roof end 01 6×5 wall window 01a | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01a.webp) |
-| [ ] | Roof end 01 6×5 wall window 01b | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01b.webp) |
-| [ ] | Roof end 01 6×5 wall window 01c | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01c.webp) |
-| [ ] | Roof end 01 6×5 wall window 01d | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01d.webp) |
-| [ ] | Roof end 01 6×5 wall window 01e | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01e.webp) |
-| [ ] | Roof end 01 6×5 wall window 02a | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02a.webp) |
-| [ ] | Roof end 01 6×5 wall window 02b | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02b.webp) |
-| [ ] | Roof end 01 6×5 wall window 02c | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02c.webp) |
-| [ ] | Roof end 01 6×5 wall window 02d | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02d.webp) |
-| [ ] | Roof end 01 6×5 wall window 02e | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02e.webp) |
-| [ ] | Roof end 01 6×5 wall window 03a | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03a.webp) |
-| [ ] | Roof end 01 6×5 wall window 03a (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03a-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 03b | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03b.webp) |
-| [ ] | Roof end 01 6×5 wall window 03b (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03b-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 03c | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03c.webp) |
-| [ ] | Roof end 01 6×5 wall window 03c (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03c-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 03d | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03d.webp) |
-| [ ] | Roof end 01 6×5 wall window 03d (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03d-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 03e | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03e.webp) |
-| [ ] | Roof end 01 6×5 wall window 03e (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03e-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 04a | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04a.webp) |
-| [ ] | Roof end 01 6×5 wall window 04a (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04a-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 04b | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04b.webp) |
-| [ ] | Roof end 01 6×5 wall window 04b (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04b-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 04c | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04c.webp) |
-| [ ] | Roof end 01 6×5 wall window 04c (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04c-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 04d | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04d.webp) |
-| [ ] | Roof end 01 6×5 wall window 04d (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04d-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 04e | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04e.webp) |
-| [ ] | Roof end 01 6×5 wall window 04e (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04e-optimized.webp) |
-| [ ] | Roof end 01 6×5 wall window 05a | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05a.webp) |
-| [ ] | Roof end 01 6×5 wall window 05b | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05b.webp) |
-| [ ] | Roof end 01 6×5 wall window 05c | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05c.webp) |
-| [ ] | Roof end 01 6×5 wall window 05d | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05d.webp) |
-| [ ] | Roof end 01 6×5 wall window 05e | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05e.webp) |
-| [ ] | Roof end 01 9×4 beam a | gable end | 9 × 4 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-beam-a.webp) |
-| [ ] | Roof end 01 9×4 wall a | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-a.webp) |
-| [ ] | Roof end 01 9×4 wall b | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-b.webp) |
-| [ ] | Roof end 01 9×4 wall beam a | trim (on any face) | 3.52 × 4.23 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-a.webp) |
-| [ ] | Roof end 01 9×4 wall beam b | trim (on any face) | 4.18 × 4.26 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-b.webp) |
-| [ ] | Roof end 01 9×4 wall beam c | trim (on any face) | 5.1 × 4.23 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-c.webp) |
-| [ ] | Roof end 01 9×4 wall beam d | trim (on any face) | 5.1 × 2.56 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-d.webp) |
-| [ ] | Roof end 01 9×4 wall beam e | trim (on any face) | 4.12 × 2.89 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-e.webp) |
-| [ ] | Roof end 01 9×4 wall c | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-c.webp) |
-| [ ] | Roof end 01 9×4 wall c (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-c-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall d | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-d.webp) |
-| [ ] | Roof end 01 9×4 wall d (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-d-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 01a | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01a.webp) |
-| [ ] | Roof end 01 9×4 wall door 01b | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01b.webp) |
-| [ ] | Roof end 01 9×4 wall door 01d | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01d.webp) |
-| [ ] | Roof end 01 9×4 wall door 02a | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02a.webp) |
-| [ ] | Roof end 01 9×4 wall door 02b | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02b.webp) |
-| [ ] | Roof end 01 9×4 wall door 02d | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02d.webp) |
-| [ ] | Roof end 01 9×4 wall door 03a | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03a.webp) |
-| [ ] | Roof end 01 9×4 wall door 03a (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03a-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 03b | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03b.webp) |
-| [ ] | Roof end 01 9×4 wall door 03b (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03b-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 03c | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03c.webp) |
-| [ ] | Roof end 01 9×4 wall door 03c (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03c-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 03d | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03d.webp) |
-| [ ] | Roof end 01 9×4 wall door 03d (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03d-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 04a | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04a.webp) |
-| [ ] | Roof end 01 9×4 wall door 04a (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04a-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 04b | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04b.webp) |
-| [ ] | Roof end 01 9×4 wall door 04b (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04b-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 04c | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04c.webp) |
-| [ ] | Roof end 01 9×4 wall door 04c (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04c-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 04d | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04d.webp) |
-| [ ] | Roof end 01 9×4 wall door 04d (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04d-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall door 05a | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05a.webp) |
-| [ ] | Roof end 01 9×4 wall door 05b | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05b.webp) |
-| [ ] | Roof end 01 9×4 wall door 05c | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05c.webp) |
-| [ ] | Roof end 01 9×4 wall door 05d | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05d.webp) |
-| [ ] | Roof end 01 9×4 wall e | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-e.webp) |
-| [ ] | Roof end 01 9×4 wall window 01a | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01a.webp) |
-| [ ] | Roof end 01 9×4 wall window 01b | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01b.webp) |
-| [ ] | Roof end 01 9×4 wall window 01c | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01c.webp) |
-| [ ] | Roof end 01 9×4 wall window 01d | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01d.webp) |
-| [ ] | Roof end 01 9×4 wall window 01e | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01e.webp) |
-| [ ] | Roof end 01 9×4 wall window 02a | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02a.webp) |
-| [ ] | Roof end 01 9×4 wall window 02b | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02b.webp) |
-| [ ] | Roof end 01 9×4 wall window 02c | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02c.webp) |
-| [ ] | Roof end 01 9×4 wall window 02d | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02d.webp) |
-| [ ] | Roof end 01 9×4 wall window 02e | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02e.webp) |
-| [ ] | Roof end 01 9×4 wall window 03a | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03a.webp) |
-| [ ] | Roof end 01 9×4 wall window 03a (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03a-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 03b | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03b.webp) |
-| [ ] | Roof end 01 9×4 wall window 03b (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03b-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 03c | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03c.webp) |
-| [ ] | Roof end 01 9×4 wall window 03c (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03c-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 03d | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03d.webp) |
-| [ ] | Roof end 01 9×4 wall window 03d (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03d-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 03e | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03e.webp) |
-| [ ] | Roof end 01 9×4 wall window 03e (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03e-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 04a | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04a.webp) |
-| [ ] | Roof end 01 9×4 wall window 04a (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04a-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 04b | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04b.webp) |
-| [ ] | Roof end 01 9×4 wall window 04b (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04b-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 04c | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04c.webp) |
-| [ ] | Roof end 01 9×4 wall window 04c (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04c-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 04d | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04d.webp) |
-| [ ] | Roof end 01 9×4 wall window 04d (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04d-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 04e | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04e.webp) |
-| [ ] | Roof end 01 9×4 wall window 04e (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04e-optimized.webp) |
-| [ ] | Roof end 01 9×4 wall window 05a | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05a.webp) |
-| [ ] | Roof end 01 9×4 wall window 05b | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05b.webp) |
-| [ ] | Roof end 01 9×4 wall window 05c | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05c.webp) |
-| [ ] | Roof end 01 9×4 wall window 05d | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05d.webp) |
-| [ ] | Roof end 01 9×4 wall window 05e | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05e.webp) |
+| [ ] | Cobble Gable 6×3 | gable end | 6 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-d.webp) |
+| [ ] | Cobble Gable 6×3 (light) | gable end | 6 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-d-optimized.webp) |
+| [ ] | Cobble Gable 6×5 | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-d.webp) |
+| [ ] | Cobble Gable 6×5 (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-d-optimized.webp) |
+| [ ] | Cobble Gable 6×5 I, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04a-optimized.webp) |
+| [ ] | Cobble Gable 6×5 I, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04a-optimized.webp) |
+| [ ] | Cobble Gable 6×5 II, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04b-optimized.webp) |
+| [ ] | Cobble Gable 6×5 II, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04b-optimized.webp) |
+| [ ] | Cobble Gable 6×5 III, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04c-optimized.webp) |
+| [ ] | Cobble Gable 6×5 III, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04c-optimized.webp) |
+| [ ] | Cobble Gable 6×5 IV, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04d-optimized.webp) |
+| [ ] | Cobble Gable 6×5 IV, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04d-optimized.webp) |
+| [ ] | Cobble Gable 6×5 V, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04e-optimized.webp) |
+| [ ] | Cobble Gable 6×5 I, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04a.webp) |
+| [ ] | Cobble Gable 6×5 II, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04b.webp) |
+| [ ] | Cobble Gable 6×5 III, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04c.webp) |
+| [ ] | Cobble Gable 6×5 IV, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-04d.webp) |
+| [ ] | Cobble Gable 6×5 I, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04a.webp) |
+| [ ] | Cobble Gable 6×5 II, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04b.webp) |
+| [ ] | Cobble Gable 6×5 III, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04c.webp) |
+| [ ] | Cobble Gable 6×5 IV, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04d.webp) |
+| [ ] | Cobble Gable 6×5 V, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-04e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-04e.webp) |
+| [ ] | Cobble Gable 9×4 | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-d.webp) |
+| [ ] | Cobble Gable 9×4 (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-d-optimized.webp) |
+| [ ] | Cobble Gable 9×4 I, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04a-optimized.webp) |
+| [ ] | Cobble Gable 9×4 I, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04a-optimized.webp) |
+| [ ] | Cobble Gable 9×4 II, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04b-optimized.webp) |
+| [ ] | Cobble Gable 9×4 II, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04b-optimized.webp) |
+| [ ] | Cobble Gable 9×4 III, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04c-optimized.webp) |
+| [ ] | Cobble Gable 9×4 III, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04c-optimized.webp) |
+| [ ] | Cobble Gable 9×4 IV, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04d-optimized.webp) |
+| [ ] | Cobble Gable 9×4 IV, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04d-optimized.webp) |
+| [ ] | Cobble Gable 9×4 V, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04e-optimized.webp) |
+| [ ] | Cobble Gable 9×4 I, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04a.webp) |
+| [ ] | Cobble Gable 9×4 II, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04b.webp) |
+| [ ] | Cobble Gable 9×4 III, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04c.webp) |
+| [ ] | Cobble Gable 9×4 IV, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-04d.webp) |
+| [ ] | Cobble Gable 9×4 I, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04a.webp) |
+| [ ] | Cobble Gable 9×4 II, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04b.webp) |
+| [ ] | Cobble Gable 9×4 III, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04c.webp) |
+| [ ] | Cobble Gable 9×4 IV, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04d.webp) |
+| [ ] | Cobble Gable 9×4 V, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-04e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-04e.webp) |
+| [ ] | Gable Frame 6×3 | gable end | 6 × 3 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-beam-a.webp) |
+| [ ] | Gable Frame 6×5 | gable end | 6 × 5 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-beam-a.webp) |
+| [ ] | Gable Frame 9×4 | gable end | 9 × 4 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-beam-a.webp) |
+| [ ] | Gable Timbers 6×3 I | trim (on any face) | 2.48 × 2.98 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-a.webp) |
+| [ ] | Gable Timbers 6×3 II | trim (on any face) | 3.06 × 2.98 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-b.webp) |
+| [ ] | Gable Timbers 6×3 III | trim (on any face) | 3.6 × 3.01 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-c.webp) |
+| [ ] | Gable Timbers 6×3 IV | trim (on any face) | 3.8 × 1.81 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-d.webp) |
+| [ ] | Gable Timbers 6×3 V | trim (on any face) | 3.06 × 2.15 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-beam-e.webp) |
+| [ ] | Gable Timbers 6×5 I | trim (on any face) | 2.64 × 4.85 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-a.webp) |
+| [ ] | Gable Timbers 6×5 II | trim (on any face) | 4.3 × 4.86 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-b.webp) |
+| [ ] | Gable Timbers 6×5 III | trim (on any face) | 3.7 × 4.86 × 0.62 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-c.webp) |
+| [ ] | Gable Timbers 6×5 IV | trim (on any face) | 3.7 × 2.52 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-d.webp) |
+| [ ] | Gable Timbers 6×5 V | trim (on any face) | 4.3 × 4.85 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-beam-e.webp) |
+| [ ] | Gable Timbers 9×4 I | trim (on any face) | 3.52 × 4.23 × 0.56 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-a.webp) |
+| [ ] | Gable Timbers 9×4 II | trim (on any face) | 4.18 × 4.26 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-b.webp) |
+| [ ] | Gable Timbers 9×4 III | trim (on any face) | 5.1 × 4.23 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-c.webp) |
+| [ ] | Gable Timbers 9×4 IV | trim (on any face) | 5.1 × 2.56 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-d.webp) |
+| [ ] | Gable Timbers 9×4 V | trim (on any face) | 4.12 × 2.89 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-beam-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-beam-e.webp) |
+| [ ] | Half Gable Frame 6×3 | half gable | 3 × 3 × 0.66 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-beam-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-beam-half-a.webp) |
+| [ ] | Log Gable 6×3 | gable end | 6 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-a.webp) |
+| [ ] | Log Gable 6×5 | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-a.webp) |
+| [ ] | Log Gable 6×5 I, door | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01a.webp) |
+| [ ] | Log Gable 6×5 II, door | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01b.webp) |
+| [ ] | Log Gable 6×5 III, door | gable end (doorway) | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-01d.webp) |
+| [ ] | Log Gable 6×5 I, window | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01a.webp) |
+| [ ] | Log Gable 6×5 II, window | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01b.webp) |
+| [ ] | Log Gable 6×5 III, window | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01c.webp) |
+| [ ] | Log Gable 6×5 IV, window | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01d.webp) |
+| [ ] | Log Gable 6×5 V, window | gable end | 6 × 5 × 0.5 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-01e.webp) |
+| [ ] | Log Gable 9×4 | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-a.webp) |
+| [ ] | Log Gable 9×4 I, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01a.webp) |
+| [ ] | Log Gable 9×4 II, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01b.webp) |
+| [ ] | Log Gable 9×4 III, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-01d.webp) |
+| [ ] | Log Gable 9×4 I, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01a.webp) |
+| [ ] | Log Gable 9×4 II, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01b.webp) |
+| [ ] | Log Gable 9×4 III, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01c.webp) |
+| [ ] | Log Gable 9×4 IV, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01d.webp) |
+| [ ] | Log Gable 9×4 V, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-01e.webp) |
+| [ ] | Log Half Gable 6×3 | half gable | 3 × 3 × 0.44 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-half-a.webp) |
+| [ ] | Plaster Gable 6×3 | gable end | 6 × 3 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-e.webp) |
+| [ ] | Plaster Gable 6×5 | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-e.webp) |
+| [ ] | Plaster Gable 6×5 I, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05a.webp) |
+| [ ] | Plaster Gable 6×5 II, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05b.webp) |
+| [ ] | Plaster Gable 6×5 III, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05c.webp) |
+| [ ] | Plaster Gable 6×5 IV, door | gable end (doorway) | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-05d.webp) |
+| [ ] | Plaster Gable 6×5 I, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05a.webp) |
+| [ ] | Plaster Gable 6×5 II, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05b.webp) |
+| [ ] | Plaster Gable 6×5 III, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05c.webp) |
+| [ ] | Plaster Gable 6×5 IV, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05d.webp) |
+| [ ] | Plaster Gable 6×5 V, window | gable end | 6 × 5 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-05e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-05e.webp) |
+| [ ] | Plaster Gable 9×4 | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-e.webp) |
+| [ ] | Plaster Gable 9×4 I, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05a.webp) |
+| [ ] | Plaster Gable 9×4 II, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05b.webp) |
+| [ ] | Plaster Gable 9×4 III, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05c.webp) |
+| [ ] | Plaster Gable 9×4 IV, door | gable end (doorway) | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-05d.webp) |
+| [ ] | Plaster Gable 9×4 I, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05a.webp) |
+| [ ] | Plaster Gable 9×4 II, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05b.webp) |
+| [ ] | Plaster Gable 9×4 III, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05c.webp) |
+| [ ] | Plaster Gable 9×4 IV, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05d.webp) |
+| [ ] | Plaster Gable 9×4 V, window | gable end | 9 × 4 × 0.4 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-05e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-05e.webp) |
+| [ ] | Stone Gable 6×3 | gable end | 6 × 3 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-c.webp) |
+| [ ] | Stone Gable 6×3 (light) | gable end | 6 × 3 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-c-optimized.webp) |
+| [ ] | Stone Gable 6×5 | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-c.webp) |
+| [ ] | Stone Gable 6×5 (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-c-optimized.webp) |
+| [ ] | Stone Gable 6×5 I, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03a-optimized.webp) |
+| [ ] | Stone Gable 6×5 I, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03a-optimized.webp) |
+| [ ] | Stone Gable 6×5 II, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03b-optimized.webp) |
+| [ ] | Stone Gable 6×5 II, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03b-optimized.webp) |
+| [ ] | Stone Gable 6×5 III, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03c-optimized.webp) |
+| [ ] | Stone Gable 6×5 III, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03c-optimized.webp) |
+| [ ] | Stone Gable 6×5 IV, door (light) | gable end (doorway) | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03d-optimized.webp) |
+| [ ] | Stone Gable 6×5 IV, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03d-optimized.webp) |
+| [ ] | Stone Gable 6×5 V, window (light) | gable end | 6 × 5 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03e-optimized.webp) |
+| [ ] | Stone Gable 6×5 I, door | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03a.webp) |
+| [ ] | Stone Gable 6×5 II, door | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03b.webp) |
+| [ ] | Stone Gable 6×5 III, door | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03c.webp) |
+| [ ] | Stone Gable 6×5 IV, door | gable end (doorway) | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-03d.webp) |
+| [ ] | Stone Gable 6×5 I, window | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03a.webp) |
+| [ ] | Stone Gable 6×5 II, window | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03b.webp) |
+| [ ] | Stone Gable 6×5 III, window | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03c.webp) |
+| [ ] | Stone Gable 6×5 IV, window | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03d.webp) |
+| [ ] | Stone Gable 6×5 V, window | gable end | 6 × 5 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-03e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-03e.webp) |
+| [ ] | Stone Gable 9×4 | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-c.webp) |
+| [ ] | Stone Gable 9×4 (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-c-optimized.webp) |
+| [ ] | Stone Gable 9×4 I, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03a-optimized.webp) |
+| [ ] | Stone Gable 9×4 I, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03a-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03a-optimized.webp) |
+| [ ] | Stone Gable 9×4 II, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03b-optimized.webp) |
+| [ ] | Stone Gable 9×4 II, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03b-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03b-optimized.webp) |
+| [ ] | Stone Gable 9×4 III, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03c-optimized.webp) |
+| [ ] | Stone Gable 9×4 III, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03c-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03c-optimized.webp) |
+| [ ] | Stone Gable 9×4 IV, door (light) | gable end (doorway) | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03d-optimized.webp) |
+| [ ] | Stone Gable 9×4 IV, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03d-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03d-optimized.webp) |
+| [ ] | Stone Gable 9×4 V, window (light) | gable end | 9 × 4 × 0.24 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03e-optimized` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03e-optimized.webp) |
+| [ ] | Stone Gable 9×4 I, door | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03a.webp) |
+| [ ] | Stone Gable 9×4 II, door | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03b.webp) |
+| [ ] | Stone Gable 9×4 III, door | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03c.webp) |
+| [ ] | Stone Gable 9×4 IV, door | gable end (doorway) | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-03d.webp) |
+| [ ] | Stone Gable 9×4 I, window | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03a.webp) |
+| [ ] | Stone Gable 9×4 II, window | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03b.webp) |
+| [ ] | Stone Gable 9×4 III, window | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03c.webp) |
+| [ ] | Stone Gable 9×4 IV, window | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03d.webp) |
+| [ ] | Stone Gable 9×4 V, window | gable end | 9 × 4 × 0.42 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-03e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-03e.webp) |
+| [ ] | Upright Log Gable 6×3 | gable end | 6 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x3-wall-b.webp) |
+| [ ] | Upright Log Gable 6×5 | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-b.webp) |
+| [ ] | Upright Log Gable 6×5 I, door | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02a.webp) |
+| [ ] | Upright Log Gable 6×5 II, door | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02b.webp) |
+| [ ] | Upright Log Gable 6×5 III, door | gable end (doorway) | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-door-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-door-02d.webp) |
+| [ ] | Upright Log Gable 6×5 I, window | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02a.webp) |
+| [ ] | Upright Log Gable 6×5 II, window | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02b.webp) |
+| [ ] | Upright Log Gable 6×5 III, window | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02c.webp) |
+| [ ] | Upright Log Gable 6×5 IV, window | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02d.webp) |
+| [ ] | Upright Log Gable 6×5 V, window | gable end | 6 × 5 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-6x5-wall-window-02e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-6x5-wall-window-02e.webp) |
+| [ ] | Upright Log Gable 9×4 | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-b.webp) |
+| [ ] | Upright Log Gable 9×4 I, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02a.webp) |
+| [ ] | Upright Log Gable 9×4 II, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02b.webp) |
+| [ ] | Upright Log Gable 9×4 III, door | gable end (doorway) | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-door-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-door-02d.webp) |
+| [ ] | Upright Log Gable 9×4 I, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02a` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02a.webp) |
+| [ ] | Upright Log Gable 9×4 II, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02b` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02b.webp) |
+| [ ] | Upright Log Gable 9×4 III, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02c` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02c.webp) |
+| [ ] | Upright Log Gable 9×4 IV, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02d` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02d.webp) |
+| [ ] | Upright Log Gable 9×4 V, window | gable end | 9 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-roof-end-01-9x4-wall-window-02e` | ![](../../assets/ui/pack/icons/p_ag.roof-end-01-9x4-wall-window-02e.webp) |
 
 ### RPGPP · Rafters (82)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Gate balcony 02 roof support 01 | trim (on any face) | 4.74 × 1.38 × 2.68 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-support-01.webp) |
-| [ ] | Gate balcony 03 roof support 01 | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-support-01.webp) |
-| [ ] | Gate balcony 03 roof support 02 | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-support-02.webp) |
-| [ ] | Roof support 01 6×3×3 | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3.webp) |
-| [ ] | Roof support 01 6×3×3 chimney 01 | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-chimney-01.webp) |
-| [ ] | Roof support 01 6×3×3 corner a | trim (on any face) | 6.3 × 3.85 × 6.26 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-a.webp) |
-| [ ] | Roof support 01 6×3×3 corner a chimney 01 | trim (on any face) | 6.3 × 3.85 × 6.26 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-a-chimney-01.webp) |
-| [ ] | Roof support 01 6×3×3 corner b | trim (on any face) | 3.74 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-b.webp) |
-| [ ] | Roof support 01 6×3×3 end 01 | trim (on any face) | 6.06 × 2.86 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01.webp) |
-| [ ] | Roof support 01 6×3×3 end 01 half a | trim (on any face) | 2.26 × 2.06 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01-half-a.webp) |
-| [ ] | Roof support 01 6×3×3 end 01 half b | trim (on any face) | 3.16 × 2.86 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01-half-b.webp) |
-| [ ] | Roof support 01 6×3×3 end 01b | trim (on any face) | 8.12 × 3.8 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b.webp) |
-| [ ] | Roof support 01 6×3×3 end 01b half a | trim (on any face) | 3.3 × 3 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b-half-a.webp) |
-| [ ] | Roof support 01 6×3×3 end 01b half b | trim (on any face) | 4.2 × 3.8 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b-half-b.webp) |
-| [ ] | Roof support 01 6×3×3 end 02 | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-02.webp) |
-| [ ] | Roof support 01 6×3×3 half a | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a.webp) |
-| [ ] | Roof support 01 6×3×3 half a chimney 01 | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-chimney-01.webp) |
-| [ ] | Roof support 01 6×3×3 half a roof 01c | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01c.webp) |
-| [ ] | Roof support 01 6×3×3 half a roof 01d | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01d.webp) |
-| [ ] | Roof support 01 6×3×3 half a roof 01e | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01e.webp) |
-| [ ] | Roof support 01 6×3×3 half b | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-b.webp) |
-| [ ] | Roof support 01 6×3×3 half b chimney 01 | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-b-chimney-01.webp) |
-| [ ] | Roof support 01 6×3×3 roof 01 end 03 | trim (on any face) | 7.38 × 3.52 × 4.2 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01-end-03.webp) |
-| [ ] | Roof support 01 6×3×3 roof 01b | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b.webp) |
-| [ ] | Roof support 01 6×3×3 roof 01b half a | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b-half-a.webp) |
-| [ ] | Roof support 01 6×3×3 roof 01b half b | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b-half-b.webp) |
-| [ ] | Roof support 01 6×3×3 roof 02 end 03 | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-02-end-03.webp) |
-| [ ] | Roof support 01 6×3×3 roof 02 end 04 | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-02-end-04.webp) |
-| [ ] | Roof support 01 6×5×3 | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3.webp) |
-| [ ] | Roof support 01 6×5×3 chimney 01 | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-chimney-01.webp) |
-| [ ] | Roof support 01 6×5×3 corner a | trim (on any face) | 6.28 × 5.49 × 6.22 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-a.webp) |
-| [ ] | Roof support 01 6×5×3 corner a chimney 01 | trim (on any face) | 6.28 × 5.49 × 6.22 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-a-chimney-01.webp) |
-| [ ] | Roof support 01 6×5×3 corner b | trim (on any face) | 3.48 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-b.webp) |
-| [ ] | Roof support 01 6×5×3 end 01 | trim (on any face) | 6.26 × 4.46 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01.webp) |
-| [ ] | Roof support 01 6×5×3 end 01 half a | trim (on any face) | 2.36 × 3.26 × 0.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01-half-a.webp) |
-| [ ] | Roof support 01 6×5×3 end 01 half b | trim (on any face) | 3.26 × 4.46 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01-half-b.webp) |
-| [ ] | Roof support 01 6×5×3 end 01b | trim (on any face) | 8.06 × 5.76 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b.webp) |
-| [ ] | Roof support 01 6×5×3 end 01b half a | trim (on any face) | 3.26 × 4.56 × 0.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b-half-a.webp) |
-| [ ] | Roof support 01 6×5×3 end 01b half b | trim (on any face) | 4.16 × 5.76 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b-half-b.webp) |
-| [ ] | Roof support 01 6×5×3 end 02 | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-02.webp) |
-| [ ] | Roof support 01 6×5×3 half a | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a.webp) |
-| [ ] | Roof support 01 6×5×3 half a chimney 01 | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-chimney-01.webp) |
-| [ ] | Roof support 01 6×5×3 half a roof 01c | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01c.webp) |
-| [ ] | Roof support 01 6×5×3 half a roof 01d | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01d.webp) |
-| [ ] | Roof support 01 6×5×3 half a roof 01e | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01e.webp) |
-| [ ] | Roof support 01 6×5×3 half b | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-b.webp) |
-| [ ] | Roof support 01 6×5×3 half b chimney 01 | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-b-chimney-01.webp) |
-| [ ] | Roof support 01 6×5×3 roof 01 end 03 | trim (on any face) | 6.94 × 5.28 × 3.82 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01-end-03.webp) |
-| [ ] | Roof support 01 6×5×3 roof 01b | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b.webp) |
-| [ ] | Roof support 01 6×5×3 roof 01b half a | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b-half-a.webp) |
-| [ ] | Roof support 01 6×5×3 roof 01b half b | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b-half-b.webp) |
-| [ ] | Roof support 01 6×5×3 roof 02 end 03 | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-02-end-03.webp) |
-| [ ] | Roof support 01 6×5×3 roof 02 end 04 | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-02-end-04.webp) |
-| [ ] | Roof support 01 9×4×3 | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3.webp) |
-| [ ] | Roof support 01 9×4×3 chimney 01 | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-chimney-01.webp) |
-| [ ] | Roof support 01 9×4×3 corner a | trim (on any face) | 7.66 × 4.77 × 7.84 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-a.webp) |
-| [ ] | Roof support 01 9×4×3 corner a chimney 01 | trim (on any face) | 7.66 × 4.77 × 7.84 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-a-chimney-01.webp) |
-| [ ] | Roof support 01 9×4×3 corner b | trim (on any face) | 6.4 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-b.webp) |
-| [ ] | Roof support 01 9×4×3 end 01 | trim (on any face) | 8.86 × 3.96 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01.webp) |
-| [ ] | Roof support 01 9×4×3 end 01 half a | trim (on any face) | 3.66 × 3.26 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01-half-a.webp) |
-| [ ] | Roof support 01 9×4×3 end 01 half b | trim (on any face) | 4.56 × 3.96 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01-half-b.webp) |
-| [ ] | Roof support 01 9×4×3 end 01b | trim (on any face) | 10.86 × 4.86 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b.webp) |
-| [ ] | Roof support 01 9×4×3 end 01b half a | trim (on any face) | 4.66 × 4.16 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b-half-a.webp) |
-| [ ] | Roof support 01 9×4×3 end 01b half b | trim (on any face) | 5.56 × 4.86 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b-half-b.webp) |
-| [ ] | Roof support 01 9×4×3 end 02 | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-02.webp) |
-| [ ] | Roof support 01 9×4×3 half a | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a.webp) |
-| [ ] | Roof support 01 9×4×3 half a chimney 01 | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-chimney-01.webp) |
-| [ ] | Roof support 01 9×4×3 half a roof 01c | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01c.webp) |
-| [ ] | Roof support 01 9×4×3 half a roof 01d | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01d.webp) |
-| [ ] | Roof support 01 9×4×3 half a roof 01e | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01e.webp) |
-| [ ] | Roof support 01 9×4×3 half b | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-b.webp) |
-| [ ] | Roof support 01 9×4×3 half b chimney 01 | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-b-chimney-01.webp) |
-| [ ] | Roof support 01 9×4×3 roof 01 end 03 | trim (on any face) | 10 × 4.94 × 7 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01-end-03.webp) |
-| [ ] | Roof support 01 9×4×3 roof 01b | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b.webp) |
-| [ ] | Roof support 01 9×4×3 roof 01b half a | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b-half-a.webp) |
-| [ ] | Roof support 01 9×4×3 roof 01b half b | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b-half-b.webp) |
-| [ ] | Roof support 01 9×4×3 roof 02 end 03 | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-02-end-03.webp) |
-| [ ] | Roof support 01 9×4×3 roof 02 end 04 | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-02-end-04.webp) |
-| [ ] | Stockpile 02 roof support 01 | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-support-01.webp) |
-| [ ] | Stockpile 02 roof support 02 | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-support-02.webp) |
-| [ ] | Tower 01 platform 02 roof support 01 | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-support-01.webp) |
-| [ ] | Tower 01 platform 02 roof support 02 | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-support-02.webp) |
+| [ ] | Gatehouse Roof Frame I | trim (on any face) | 4.74 × 1.38 × 2.68 | `rpgpp-ag/rpgpp-ag-gate-balcony-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-02-roof-support-01.webp) |
+| [ ] | Gatehouse Roof Frame II | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-support-01.webp) |
+| [ ] | Gatehouse Roof Frame III | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-roof-support-02.webp) |
+| [ ] | Gatehouse Roof Frame II (same model) | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-support-01.webp) |
+| [ ] | Gatehouse Roof Frame III (same model) | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-tower-01-platform-02-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.tower-01-platform-02-roof-support-02.webp) |
+| [ ] | Rafters 6×3 I | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a.webp) |
+| [ ] | Rafters 6×3 II | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01c.webp) |
+| [ ] | Rafters 6×3 III | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01d.webp) |
+| [ ] | Rafters 6×3 IV | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-roof-01e.webp) |
+| [ ] | Rafters 6×3 V | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-b.webp) |
+| [ ] | Rafters 6×3 VI | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b-half-a.webp) |
+| [ ] | Rafters 6×3 VII | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b-half-b.webp) |
+| [ ] | Rafters 6×3 I, chimney hole | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-a-chimney-01.webp) |
+| [ ] | Rafters 6×3 II, chimney hole | rafters | 3 × 3 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-half-b-chimney-01.webp) |
+| [ ] | Rafters 6×3 I, end | trim (on any face) | 2.26 × 2.06 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01-half-a.webp) |
+| [ ] | Rafters 6×3 II, end | trim (on any face) | 3.16 × 2.86 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01-half-b.webp) |
+| [ ] | Rafters 6×3 III, end | trim (on any face) | 3.3 × 3 × 0.54 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b-half-a.webp) |
+| [ ] | Rafters 6×3 IV, end | trim (on any face) | 4.2 × 3.8 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b-half-b.webp) |
+| [ ] | Rafters 6×5 I | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a.webp) |
+| [ ] | Rafters 6×5 II | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01c.webp) |
+| [ ] | Rafters 6×5 III | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01d.webp) |
+| [ ] | Rafters 6×5 IV | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-roof-01e.webp) |
+| [ ] | Rafters 6×5 V | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-b.webp) |
+| [ ] | Rafters 6×5 VI | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b-half-a.webp) |
+| [ ] | Rafters 6×5 VII | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b-half-b.webp) |
+| [ ] | Rafters 6×5 I, chimney hole | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-a-chimney-01.webp) |
+| [ ] | Rafters 6×5 II, chimney hole | rafters | 3 × 5 × 3 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-half-b-chimney-01.webp) |
+| [ ] | Rafters 6×5 I, end | trim (on any face) | 2.36 × 3.26 × 0.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01-half-a.webp) |
+| [ ] | Rafters 6×5 II, end | trim (on any face) | 3.26 × 4.46 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01-half-b.webp) |
+| [ ] | Rafters 6×5 III, end | trim (on any face) | 3.26 × 4.56 × 0.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b-half-a.webp) |
+| [ ] | Rafters 6×5 IV, end | trim (on any face) | 4.16 × 5.76 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b-half-b.webp) |
+| [ ] | Rafters 9×4 I | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a.webp) |
+| [ ] | Rafters 9×4 II | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01c.webp) |
+| [ ] | Rafters 9×4 III | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01d.webp) |
+| [ ] | Rafters 9×4 IV | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-roof-01e` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-roof-01e.webp) |
+| [ ] | Rafters 9×4 V | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-b.webp) |
+| [ ] | Rafters 9×4 VI | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b-half-a.webp) |
+| [ ] | Rafters 9×4 VII | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b-half-b.webp) |
+| [ ] | Rafters 9×4 I, chimney hole | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-a-chimney-01.webp) |
+| [ ] | Rafters 9×4 II, chimney hole | rafters | 3 × 4 × 4.5 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-half-b-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-half-b-chimney-01.webp) |
+| [ ] | Rafters 9×4 I, end | trim (on any face) | 3.66 × 3.26 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01-half-a.webp) |
+| [ ] | Rafters 9×4 II, end | trim (on any face) | 4.56 × 3.96 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01-half-b.webp) |
+| [ ] | Rafters 9×4 III, end | trim (on any face) | 4.66 × 4.16 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b-half-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b-half-a.webp) |
+| [ ] | Rafters 9×4 IV, end | trim (on any face) | 5.56 × 4.86 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b-half-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b-half-b.webp) |
+| [ ] | Roof Frame 6×3 I | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3.webp) |
+| [ ] | Roof Frame 6×3 II | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01b.webp) |
+| [ ] | Roof Frame 6×3 V, end (same model) | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-02-end-04.webp) |
+| [ ] | Roof Frame 6×3, chimney hole | ridge (both slopes) | 3 × 3 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-chimney-01.webp) |
+| [ ] | Roof Frame 6×3 I, corner | trim (on any face) | 6.3 × 3.85 × 6.26 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-a.webp) |
+| [ ] | Roof Frame 6×3 II, corner | trim (on any face) | 3.74 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-b.webp) |
+| [ ] | Roof Frame 6×3, corner, chimney hole | trim (on any face) | 6.3 × 3.85 × 6.26 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-corner-a-chimney-01.webp) |
+| [ ] | Roof Frame 6×3 I, end | trim (on any face) | 6.06 × 2.86 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01.webp) |
+| [ ] | Roof Frame 6×3 II, end | trim (on any face) | 8.12 × 3.8 × 0.6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-01b.webp) |
+| [ ] | Roof Frame 6×3 III, end | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-end-02.webp) |
+| [ ] | Roof Frame 6×3 IV, end | trim (on any face) | 7.38 × 3.52 × 4.2 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-01-end-03.webp) |
+| [ ] | Roof Frame 6×3 V, end | trim (on any face) | 7.38 × 3.52 × 3.66 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x3x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x3x3-roof-02-end-03.webp) |
+| [ ] | Roof Frame 6×5 I | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3.webp) |
+| [ ] | Roof Frame 6×5 II | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01b.webp) |
+| [ ] | Roof Frame 6×5, chimney hole | ridge (both slopes) | 3 × 5 × 6 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-chimney-01.webp) |
+| [ ] | Roof Frame 6×5 I, corner | trim (on any face) | 6.28 × 5.49 × 6.22 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-a.webp) |
+| [ ] | Roof Frame 6×5 II, corner | trim (on any face) | 3.48 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-b.webp) |
+| [ ] | Roof Frame 6×5, corner, chimney hole | trim (on any face) | 6.28 × 5.49 × 6.22 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-corner-a-chimney-01.webp) |
+| [ ] | Roof Frame 6×5 I, end | trim (on any face) | 6.26 × 4.46 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01.webp) |
+| [ ] | Roof Frame 6×5 II, end | trim (on any face) | 8.06 × 5.76 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-01b.webp) |
+| [ ] | Roof Frame 6×5 III, end | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-end-02.webp) |
+| [ ] | Roof Frame 6×5 IV, end | trim (on any face) | 6.94 × 5.28 × 3.82 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-01-end-03.webp) |
+| [ ] | Roof Frame 6×5 V, end | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-02-end-03.webp) |
+| [ ] | Roof Frame 6×5 VI, end | trim (on any face) | 6.94 × 5.28 × 3.52 | `rpgpp-ag/rpgpp-ag-roof-support-01-6x5x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-6x5x3-roof-02-end-04.webp) |
+| [ ] | Roof Frame 9×4 I | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3.webp) |
+| [ ] | Roof Frame 9×4 II | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01b.webp) |
+| [ ] | Roof Frame 9×4 V, end (same model) | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-02-end-04` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-02-end-04.webp) |
+| [ ] | Roof Frame 9×4, chimney hole | ridge (both slopes) | 3 × 4 × 9 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-chimney-01.webp) |
+| [ ] | Roof Frame 9×4 I, corner | trim (on any face) | 7.66 × 4.77 × 7.84 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-a` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-a.webp) |
+| [ ] | Roof Frame 9×4 II, corner | trim (on any face) | 6.4 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-b.webp) |
+| [ ] | Roof Frame 9×4, corner, chimney hole | trim (on any face) | 7.66 × 4.77 × 7.84 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-corner-a-chimney-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-corner-a-chimney-01.webp) |
+| [ ] | Roof Frame 9×4 I, end | trim (on any face) | 8.86 × 3.96 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01.webp) |
+| [ ] | Roof Frame 9×4 II, end | trim (on any face) | 10.86 × 4.86 × 0.74 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-01b.webp) |
+| [ ] | Roof Frame 9×4 III, end | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-end-02` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-end-02.webp) |
+| [ ] | Roof Frame 9×4 IV, end | trim (on any face) | 10 × 4.94 × 7 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-01-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-01-end-03.webp) |
+| [ ] | Roof Frame 9×4 V, end | trim (on any face) | 10 × 4.94 × 6.58 | `rpgpp-ag/rpgpp-ag-roof-support-01-9x4x3-roof-02-end-03` | ![](../../assets/ui/pack/icons/p_ag.roof-support-01-9x4x3-roof-02-end-03.webp) |
+| [ ] | Stockpile Roof Frame I | trim (on any face) | 5 × 2.54 × 4.74 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-support-01` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-support-01.webp) |
+| [ ] | Stockpile Roof Frame II | trim (on any face) | 4.68 × 1.91 × 4.18 | `rpgpp-ag/rpgpp-ag-stockpile-02-roof-support-02` | ![](../../assets/ui/pack/icons/p_ag.stockpile-02-roof-support-02.webp) |
 
 ### RPGPP · Doors (29)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Door 01 bottom | door | 1.65 × 1.29 × 0.32 | `rpgpp-ag/rpgpp-ag-door-01-bottom` | ![](../../assets/ui/pack/icons/p_ag.door-01-bottom.webp) |
-| [ ] | Door 01 top | door | 1.65 × 1.18 × 0.24 | `rpgpp-ag/rpgpp-ag-door-01-top` | ![](../../assets/ui/pack/icons/p_ag.door-01-top.webp) |
-| [ ] | Door 02 bottom | door | 1.44 × 1.13 × 0.34 | `rpgpp-ag/rpgpp-ag-door-02-bottom` | ![](../../assets/ui/pack/icons/p_ag.door-02-bottom.webp) |
-| [ ] | Door 02 top | door | 1.44 × 1.13 × 0.24 | `rpgpp-ag/rpgpp-ag-door-02-top` | ![](../../assets/ui/pack/icons/p_ag.door-02-top.webp) |
-| [ ] | Door 03a | door | 1.39 × 2.32 × 0.26 | `rpgpp-ag/rpgpp-ag-door-03a` | ![](../../assets/ui/pack/icons/p_ag.door-03a.webp) |
-| [ ] | Door 04a | door | 1.37 × 2.41 × 0.46 | `rpgpp-ag/rpgpp-ag-door-04a` | ![](../../assets/ui/pack/icons/p_ag.door-04a.webp) |
-| [ ] | Door 05 left | door | 1.03 × 2.26 × 0.34 | `rpgpp-ag/rpgpp-ag-door-05-left` | ![](../../assets/ui/pack/icons/p_ag.door-05-left.webp) |
-| [ ] | Door 05 right | door | 1.02 × 2.26 × 0.34 | `rpgpp-ag/rpgpp-ag-door-05-right` | ![](../../assets/ui/pack/icons/p_ag.door-05-right.webp) |
-| [ ] | Door 06a | door | 1.31 × 2.19 × 0.28 | `rpgpp-ag/rpgpp-ag-door-06a` | ![](../../assets/ui/pack/icons/p_ag.door-06a.webp) |
-| [ ] | Door 07a | door | 1.32 × 2.35 × 0.3 | `rpgpp-ag/rpgpp-ag-door-07a` | ![](../../assets/ui/pack/icons/p_ag.door-07a.webp) |
-| [ ] | Door 08a | door | 1.49 × 2.47 × 0.34 | `rpgpp-ag/rpgpp-ag-door-08a` | ![](../../assets/ui/pack/icons/p_ag.door-08a.webp) |
-| [ ] | Door frame 01 | wall (doorway) | 2 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-door-frame-01` | ![](../../assets/ui/pack/icons/p_ag.door-frame-01.webp) |
-| [ ] | Door frame 02 | wall (doorway) | 2 × 3 × 0.88 | `rpgpp-ag/rpgpp-ag-door-frame-02` | ![](../../assets/ui/pack/icons/p_ag.door-frame-02.webp) |
-| [ ] | Door frame 03 | wall (doorway) | 2.5 × 3 × 0.96 | `rpgpp-ag/rpgpp-ag-door-frame-03` | ![](../../assets/ui/pack/icons/p_ag.door-frame-03.webp) |
-| [ ] | Door frame 04 | wall (doorway) | 2.5 × 3 × 0.92 | `rpgpp-ag/rpgpp-ag-door-frame-04` | ![](../../assets/ui/pack/icons/p_ag.door-frame-04.webp) |
-| [ ] | Door frame 05 | wall (doorway) | 3 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-door-frame-05` | ![](../../assets/ui/pack/icons/p_ag.door-frame-05.webp) |
-| [ ] | Door frame 06 | wall (doorway) | 2.5 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-door-frame-06` | ![](../../assets/ui/pack/icons/p_ag.door-frame-06.webp) |
-| [ ] | Door frame 07 | wall (doorway) | 2 × 3 × 0.86 | `rpgpp-ag/rpgpp-ag-door-frame-07` | ![](../../assets/ui/pack/icons/p_ag.door-frame-07.webp) |
-| [ ] | Door frame 08 | wall (doorway) | 2 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-door-frame-08` | ![](../../assets/ui/pack/icons/p_ag.door-frame-08.webp) |
-| [ ] | Door gate 01 left | door | 2.04 × 3.7 × 0.46 | `rpgpp-ag/rpgpp-ag-door-gate-01-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-01-left.webp) |
-| [ ] | Door gate 01 right | door | 2.04 × 3.7 × 0.46 | `rpgpp-ag/rpgpp-ag-door-gate-01-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-01-right.webp) |
-| [ ] | Door gate 02 left | door | 2.11 × 3.72 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-02-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-02-left.webp) |
-| [ ] | Door gate 02 right | door | 2.08 × 3.69 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-02-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-02-right.webp) |
-| [ ] | Door gate 03 left | door | 2.08 × 3.72 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-03-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-03-left.webp) |
-| [ ] | Door gate 03 right | door | 2.08 × 3.72 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-03-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-03-right.webp) |
-| [ ] | Door gate closed 01 | beam | 2 × 0.4 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-closed-01` | ![](../../assets/ui/pack/icons/p_ag.door-gate-closed-01.webp) |
-| [ ] | Door gate closed 02 | beam | 2 × 0.42 × 0.36 | `rpgpp-ag/rpgpp-ag-door-gate-closed-02` | ![](../../assets/ui/pack/icons/p_ag.door-gate-closed-02.webp) |
-| [ ] | Door gate small 01 left | door | 2.43 × 3.72 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-small-01-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-small-01-left.webp) |
-| [ ] | Door gate small 01 right | door | 2.43 × 3.7 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-small-01-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-small-01-right.webp) |
+| [ ] | Closed Gate I | beam | 2 × 0.4 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-closed-01` | ![](../../assets/ui/pack/icons/p_ag.door-gate-closed-01.webp) |
+| [ ] | Closed Gate II | beam | 2 × 0.42 × 0.36 | `rpgpp-ag/rpgpp-ag-door-gate-closed-02` | ![](../../assets/ui/pack/icons/p_ag.door-gate-closed-02.webp) |
+| [ ] | Door I | door | 1.39 × 2.32 × 0.26 | `rpgpp-ag/rpgpp-ag-door-03a` | ![](../../assets/ui/pack/icons/p_ag.door-03a.webp) |
+| [ ] | Door II | door | 1.37 × 2.41 × 0.46 | `rpgpp-ag/rpgpp-ag-door-04a` | ![](../../assets/ui/pack/icons/p_ag.door-04a.webp) |
+| [ ] | Door III | door | 1.31 × 2.19 × 0.28 | `rpgpp-ag/rpgpp-ag-door-06a` | ![](../../assets/ui/pack/icons/p_ag.door-06a.webp) |
+| [ ] | Door IV | door | 1.32 × 2.35 × 0.3 | `rpgpp-ag/rpgpp-ag-door-07a` | ![](../../assets/ui/pack/icons/p_ag.door-07a.webp) |
+| [ ] | Door V | door | 1.49 × 2.47 × 0.34 | `rpgpp-ag/rpgpp-ag-door-08a` | ![](../../assets/ui/pack/icons/p_ag.door-08a.webp) |
+| [ ] | Door I, lower half | door | 1.65 × 1.29 × 0.32 | `rpgpp-ag/rpgpp-ag-door-01-bottom` | ![](../../assets/ui/pack/icons/p_ag.door-01-bottom.webp) |
+| [ ] | Door II, lower half | door | 1.44 × 1.13 × 0.34 | `rpgpp-ag/rpgpp-ag-door-02-bottom` | ![](../../assets/ui/pack/icons/p_ag.door-02-bottom.webp) |
+| [ ] | Door I, upper half | door | 1.65 × 1.18 × 0.24 | `rpgpp-ag/rpgpp-ag-door-01-top` | ![](../../assets/ui/pack/icons/p_ag.door-01-top.webp) |
+| [ ] | Door II, upper half | door | 1.44 × 1.13 × 0.24 | `rpgpp-ag/rpgpp-ag-door-02-top` | ![](../../assets/ui/pack/icons/p_ag.door-02-top.webp) |
+| [ ] | Double Door, left | door | 1.03 × 2.26 × 0.34 | `rpgpp-ag/rpgpp-ag-door-05-left` | ![](../../assets/ui/pack/icons/p_ag.door-05-left.webp) |
+| [ ] | Double Door, right | door | 1.02 × 2.26 × 0.34 | `rpgpp-ag/rpgpp-ag-door-05-right` | ![](../../assets/ui/pack/icons/p_ag.door-05-right.webp) |
+| [ ] | Gate I, left | door | 2.04 × 3.7 × 0.46 | `rpgpp-ag/rpgpp-ag-door-gate-01-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-01-left.webp) |
+| [ ] | Gate II, left | door | 2.11 × 3.72 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-02-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-02-left.webp) |
+| [ ] | Gate III, left | door | 2.08 × 3.72 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-03-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-03-left.webp) |
+| [ ] | Gate I, right | door | 2.04 × 3.7 × 0.46 | `rpgpp-ag/rpgpp-ag-door-gate-01-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-01-right.webp) |
+| [ ] | Gate II, right | door | 2.08 × 3.69 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-02-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-02-right.webp) |
+| [ ] | Gate III, right | door | 2.08 × 3.72 × 0.44 | `rpgpp-ag/rpgpp-ag-door-gate-03-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-03-right.webp) |
+| [ ] | Small Gate, left | door | 2.43 × 3.72 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-small-01-left` | ![](../../assets/ui/pack/icons/p_ag.door-gate-small-01-left.webp) |
+| [ ] | Small Gate, right | door | 2.43 × 3.7 × 0.48 | `rpgpp-ag/rpgpp-ag-door-gate-small-01-right` | ![](../../assets/ui/pack/icons/p_ag.door-gate-small-01-right.webp) |
+| [ ] | Stone Door Frame I | wall (doorway) | 2 × 3 × 0.86 | `rpgpp-ag/rpgpp-ag-door-frame-07` | ![](../../assets/ui/pack/icons/p_ag.door-frame-07.webp) |
+| [ ] | Stone Door Frame II | wall (doorway) | 2 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-door-frame-08` | ![](../../assets/ui/pack/icons/p_ag.door-frame-08.webp) |
+| [ ] | Wooden Door Frame I | wall (doorway) | 2 × 3 × 0.8 | `rpgpp-ag/rpgpp-ag-door-frame-01` | ![](../../assets/ui/pack/icons/p_ag.door-frame-01.webp) |
+| [ ] | Wooden Door Frame II | wall (doorway) | 2 × 3 × 0.88 | `rpgpp-ag/rpgpp-ag-door-frame-02` | ![](../../assets/ui/pack/icons/p_ag.door-frame-02.webp) |
+| [ ] | Wooden Door Frame III | wall (doorway) | 2.5 × 3 × 0.96 | `rpgpp-ag/rpgpp-ag-door-frame-03` | ![](../../assets/ui/pack/icons/p_ag.door-frame-03.webp) |
+| [ ] | Wooden Door Frame IV | wall (doorway) | 2.5 × 3 × 0.92 | `rpgpp-ag/rpgpp-ag-door-frame-04` | ![](../../assets/ui/pack/icons/p_ag.door-frame-04.webp) |
+| [ ] | Wooden Door Frame V | wall (doorway) | 3 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-door-frame-05` | ![](../../assets/ui/pack/icons/p_ag.door-frame-05.webp) |
+| [ ] | Wooden Door Frame VI | wall (doorway) | 2.5 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-door-frame-06` | ![](../../assets/ui/pack/icons/p_ag.door-frame-06.webp) |
 
 ### RPGPP · Windows (44)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Roof 01c half window 01 | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-01.webp) |
-| [ ] | Roof 01c half window 02 | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-02.webp) |
-| [ ] | Roof 01c half window 03 | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-03.webp) |
-| [ ] | Roof 01d half window 01 | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-01.webp) |
-| [ ] | Roof 01d half window 01 shutter a | trim (on any face) | 1.06 × 0.96 × 2.14 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-01-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-01-shutter-a.webp) |
-| [ ] | Roof 01d half window 02 | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-02.webp) |
-| [ ] | Roof 01d half window 03 | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-03.webp) |
-| [ ] | Roof 02 end 03 window 01a | trim (on any face) | 5.24 × 1.65 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-03-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-03-window-01a.webp) |
-| [ ] | Roof 02 end 03 window 01b | trim (on any face) | 5.24 × 1.65 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-03-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-03-window-01b.webp) |
-| [ ] | Roof 02 end 04 window 01a | trim (on any face) | 3.32 × 1.69 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-04-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-04-window-01a.webp) |
-| [ ] | Roof 02 end 04 window 01b | trim (on any face) | 3.32 × 1.69 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-04-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-04-window-01b.webp) |
-| [ ] | Roof 02d half window 01a | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01a.webp) |
-| [ ] | Roof 02d half window 01b | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01b.webp) |
-| [ ] | Roof 02d half window 01c | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01c.webp) |
-| [ ] | Roof 02d half window 01d | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01d.webp) |
-| [ ] | Window 01 shutter l | trim (on any face) | 0.78 × 1.01 × 0.1 | `rpgpp-ag/rpgpp-ag-window-01-shutter-l` | ![](../../assets/ui/pack/icons/p_ag.window-01-shutter-l.webp) |
-| [ ] | Window 01 shutter r | trim (on any face) | 0.78 × 1.01 × 0.1 | `rpgpp-ag/rpgpp-ag-window-01-shutter-r` | ![](../../assets/ui/pack/icons/p_ag.window-01-shutter-r.webp) |
-| [ ] | Window 01a | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01a` | ![](../../assets/ui/pack/icons/p_ag.window-01a.webp) |
-| [ ] | Window 01b | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01b` | ![](../../assets/ui/pack/icons/p_ag.window-01b.webp) |
-| [ ] | Window 01c | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01c` | ![](../../assets/ui/pack/icons/p_ag.window-01c.webp) |
-| [ ] | Window 02 shutter a | trim (on any face) | 2.82 × 1.15 × 0.8 | `rpgpp-ag/rpgpp-ag-window-02-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-02-shutter-a.webp) |
-| [ ] | Window 02a | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02a` | ![](../../assets/ui/pack/icons/p_ag.window-02a.webp) |
-| [ ] | Window 02b | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02b` | ![](../../assets/ui/pack/icons/p_ag.window-02b.webp) |
-| [ ] | Window 02c | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02c` | ![](../../assets/ui/pack/icons/p_ag.window-02c.webp) |
-| [ ] | Window 03 shutter a | trim (on any face) | 0.82 × 1.08 × 0.12 | `rpgpp-ag/rpgpp-ag-window-03-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-03-shutter-a.webp) |
-| [ ] | Window 03a | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03a` | ![](../../assets/ui/pack/icons/p_ag.window-03a.webp) |
-| [ ] | Window 03b | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03b` | ![](../../assets/ui/pack/icons/p_ag.window-03b.webp) |
-| [ ] | Window 03c | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03c` | ![](../../assets/ui/pack/icons/p_ag.window-03c.webp) |
-| [ ] | Window 04 shutter a | trim (on any face) | 0.78 × 1.03 × 0.1 | `rpgpp-ag/rpgpp-ag-window-04-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-04-shutter-a.webp) |
-| [ ] | Window 04 shutter b | trim (on any face) | 0.78 × 1.17 × 0.6 | `rpgpp-ag/rpgpp-ag-window-04-shutter-b` | ![](../../assets/ui/pack/icons/p_ag.window-04-shutter-b.webp) |
-| [ ] | Window 04a | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04a` | ![](../../assets/ui/pack/icons/p_ag.window-04a.webp) |
-| [ ] | Window 04b | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04b` | ![](../../assets/ui/pack/icons/p_ag.window-04b.webp) |
-| [ ] | Window 04c | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04c` | ![](../../assets/ui/pack/icons/p_ag.window-04c.webp) |
-| [ ] | Window 05a | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05a` | ![](../../assets/ui/pack/icons/p_ag.window-05a.webp) |
-| [ ] | Window 05b | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05b` | ![](../../assets/ui/pack/icons/p_ag.window-05b.webp) |
-| [ ] | Window 05c | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05c` | ![](../../assets/ui/pack/icons/p_ag.window-05c.webp) |
-| [ ] | Window 06 shutter a | trim (on any face) | 0.78 × 1.03 × 0.1 | `rpgpp-ag/rpgpp-ag-window-06-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-06-shutter-a.webp) |
-| [ ] | Window 06a | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06a` | ![](../../assets/ui/pack/icons/p_ag.window-06a.webp) |
-| [ ] | Window 06b | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06b` | ![](../../assets/ui/pack/icons/p_ag.window-06b.webp) |
-| [ ] | Window 06c | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06c` | ![](../../assets/ui/pack/icons/p_ag.window-06c.webp) |
-| [ ] | Window 07 shutter a | trim (on any face) | 0.84 × 1.28 × 0.12 | `rpgpp-ag/rpgpp-ag-window-07-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-07-shutter-a.webp) |
-| [ ] | Window 07a | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07a` | ![](../../assets/ui/pack/icons/p_ag.window-07a.webp) |
-| [ ] | Window 07b | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07b` | ![](../../assets/ui/pack/icons/p_ag.window-07b.webp) |
-| [ ] | Window 07c | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07c` | ![](../../assets/ui/pack/icons/p_ag.window-07c.webp) |
+| [ ] | Roof Window Shutter | trim (on any face) | 1.06 × 0.96 × 2.14 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-01-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-01-shutter-a.webp) |
+| [ ] | Shingle Roof Window I | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-01.webp) |
+| [ ] | Shingle Roof Window II | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-02.webp) |
+| [ ] | Shingle Roof Window III | trim (on any face) | 0.54 × 2.29 × 2.92 | `rpgpp-ag/rpgpp-ag-roof-01c-half-window-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01c-half-window-03.webp) |
+| [ ] | Shingle Roof Window IV | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-01` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-01.webp) |
+| [ ] | Shingle Roof Window V | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-02` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-02.webp) |
+| [ ] | Shingle Roof Window VI | trim (on any face) | 1.2 × 1.4 × 2.32 | `rpgpp-ag/rpgpp-ag-roof-01d-half-window-03` | ![](../../assets/ui/pack/icons/p_ag.roof-01d-half-window-03.webp) |
+| [ ] | Shutter I | trim (on any face) | 2.82 × 1.15 × 0.8 | `rpgpp-ag/rpgpp-ag-window-02-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-02-shutter-a.webp) |
+| [ ] | Shutter II | trim (on any face) | 0.82 × 1.08 × 0.12 | `rpgpp-ag/rpgpp-ag-window-03-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-03-shutter-a.webp) |
+| [ ] | Shutter III | trim (on any face) | 0.78 × 1.03 × 0.1 | `rpgpp-ag/rpgpp-ag-window-04-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-04-shutter-a.webp) |
+| [ ] | Shutter IV | trim (on any face) | 0.78 × 1.17 × 0.6 | `rpgpp-ag/rpgpp-ag-window-04-shutter-b` | ![](../../assets/ui/pack/icons/p_ag.window-04-shutter-b.webp) |
+| [ ] | Shutter V | trim (on any face) | 0.78 × 1.03 × 0.1 | `rpgpp-ag/rpgpp-ag-window-06-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-06-shutter-a.webp) |
+| [ ] | Shutter VI | trim (on any face) | 0.84 × 1.28 × 0.12 | `rpgpp-ag/rpgpp-ag-window-07-shutter-a` | ![](../../assets/ui/pack/icons/p_ag.window-07-shutter-a.webp) |
+| [ ] | Shutter, left | trim (on any face) | 0.78 × 1.01 × 0.1 | `rpgpp-ag/rpgpp-ag-window-01-shutter-l` | ![](../../assets/ui/pack/icons/p_ag.window-01-shutter-l.webp) |
+| [ ] | Shutter, right | trim (on any face) | 0.78 × 1.01 × 0.1 | `rpgpp-ag/rpgpp-ag-window-01-shutter-r` | ![](../../assets/ui/pack/icons/p_ag.window-01-shutter-r.webp) |
+| [ ] | Stone Window I | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06a` | ![](../../assets/ui/pack/icons/p_ag.window-06a.webp) |
+| [ ] | Stone Window II | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06b` | ![](../../assets/ui/pack/icons/p_ag.window-06b.webp) |
+| [ ] | Stone Window III | trim (on any face) | 1.22 × 1.46 × 0.78 | `rpgpp-ag/rpgpp-ag-window-06c` | ![](../../assets/ui/pack/icons/p_ag.window-06c.webp) |
+| [ ] | Stone Window IV | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07a` | ![](../../assets/ui/pack/icons/p_ag.window-07a.webp) |
+| [ ] | Stone Window V | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07b` | ![](../../assets/ui/pack/icons/p_ag.window-07b.webp) |
+| [ ] | Stone Window VI | trim (on any face) | 1.24 × 1.47 × 0.64 | `rpgpp-ag/rpgpp-ag-window-07c` | ![](../../assets/ui/pack/icons/p_ag.window-07c.webp) |
+| [ ] | Thatch Roof Window I | trim (on any face) | 5.24 × 1.65 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-03-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-03-window-01a.webp) |
+| [ ] | Thatch Roof Window II | trim (on any face) | 5.24 × 1.65 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-03-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-03-window-01b.webp) |
+| [ ] | Thatch Roof Window III | trim (on any face) | 3.32 × 1.69 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-04-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-04-window-01a.webp) |
+| [ ] | Thatch Roof Window IV | trim (on any face) | 3.32 × 1.69 × 0.58 | `rpgpp-ag/rpgpp-ag-roof-02-end-04-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02-end-04-window-01b.webp) |
+| [ ] | Thatch Roof Window V | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01a` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01a.webp) |
+| [ ] | Thatch Roof Window VI | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01b` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01b.webp) |
+| [ ] | Thatch Roof Window VII | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01c` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01c.webp) |
+| [ ] | Thatch Roof Window VIII | trim (on any face) | 0.5 × 1.38 × 2.18 | `rpgpp-ag/rpgpp-ag-roof-02d-half-window-01d` | ![](../../assets/ui/pack/icons/p_ag.roof-02d-half-window-01d.webp) |
+| [ ] | Wooden Window I | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01a` | ![](../../assets/ui/pack/icons/p_ag.window-01a.webp) |
+| [ ] | Wooden Window II | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01b` | ![](../../assets/ui/pack/icons/p_ag.window-01b.webp) |
+| [ ] | Wooden Window III | trim (on any face) | 2.2 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-01c` | ![](../../assets/ui/pack/icons/p_ag.window-01c.webp) |
+| [ ] | Wooden Window IV | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02a` | ![](../../assets/ui/pack/icons/p_ag.window-02a.webp) |
+| [ ] | Wooden Window V | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02b` | ![](../../assets/ui/pack/icons/p_ag.window-02b.webp) |
+| [ ] | Wooden Window VI | trim (on any face) | 3.1 × 1.35 × 0.52 | `rpgpp-ag/rpgpp-ag-window-02c` | ![](../../assets/ui/pack/icons/p_ag.window-02c.webp) |
+| [ ] | Wooden Window VII | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03a` | ![](../../assets/ui/pack/icons/p_ag.window-03a.webp) |
+| [ ] | Wooden Window VIII | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03b` | ![](../../assets/ui/pack/icons/p_ag.window-03b.webp) |
+| [ ] | Wooden Window IX | trim (on any face) | 1.06 × 1.32 × 0.7 | `rpgpp-ag/rpgpp-ag-window-03c` | ![](../../assets/ui/pack/icons/p_ag.window-03c.webp) |
+| [ ] | Wooden Window X | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04a` | ![](../../assets/ui/pack/icons/p_ag.window-04a.webp) |
+| [ ] | Wooden Window XI | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04b` | ![](../../assets/ui/pack/icons/p_ag.window-04b.webp) |
+| [ ] | Wooden Window XII | trim (on any face) | 0.98 × 1.34 × 0.56 | `rpgpp-ag/rpgpp-ag-window-04c` | ![](../../assets/ui/pack/icons/p_ag.window-04c.webp) |
+| [ ] | Wooden Window XIII | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05a` | ![](../../assets/ui/pack/icons/p_ag.window-05a.webp) |
+| [ ] | Wooden Window XIV | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05b` | ![](../../assets/ui/pack/icons/p_ag.window-05b.webp) |
+| [ ] | Wooden Window XV | trim (on any face) | 1.38 × 1.35 × 0.56 | `rpgpp-ag/rpgpp-ag-window-05c` | ![](../../assets/ui/pack/icons/p_ag.window-05c.webp) |
 
 ### RPGPP · Stairs (38)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Ladder 01a | ladder (no climbing) | 0.72 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-01a` | ![](../../assets/ui/pack/icons/p_ag.ladder-01a.webp) |
-| [ ] | Ladder 01b | ladder (no climbing) | 0.72 × 1.5 × 0.4 | `rpgpp-ag/rpgpp-ag-ladder-01b` | ![](../../assets/ui/pack/icons/p_ag.ladder-01b.webp) |
-| [ ] | Ladder 01c | ladder (no climbing) | 0.72 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-01c` | ![](../../assets/ui/pack/icons/p_ag.ladder-01c.webp) |
-| [ ] | Ladder 02 | ladder (no climbing) | 0.72 × 2 × 1 | `rpgpp-ag/rpgpp-ag-ladder-02` | ![](../../assets/ui/pack/icons/p_ag.ladder-02.webp) |
-| [ ] | Ladder tower 01 4m | ladder (no climbing) | 0.72 × 4.5 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-tower-01-4m` | ![](../../assets/ui/pack/icons/p_ag.ladder-tower-01-4m.webp) |
-| [ ] | Stairs entrance 01 | stairs | 2.52 × 1.5 × 2.5 | `rpgpp-ag/rpgpp-ag-stairs-entrance-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-01.webp) |
-| [ ] | Stairs entrance 02 | stairs | 2.44 × 1 × 4 | `rpgpp-ag/rpgpp-ag-stairs-entrance-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-02.webp) |
-| [ ] | Stairs entrance 03 | stairs | 2.42 × 1 × 2 | `rpgpp-ag/rpgpp-ag-stairs-entrance-03` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-03.webp) |
-| [ ] | Stairs entrance 04 | stairs | 2.1 × 1.5 × 1.5 | `rpgpp-ag/rpgpp-ag-stairs-entrance-04` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-04.webp) |
-| [ ] | Stairs interior 01a 3m | stairs | 3.14 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-3m.webp) |
-| [ ] | Stairs interior 01a 4m | stairs | 3.14 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-4m.webp) |
-| [ ] | Stairs interior 01b 3m | stairs | 5.92 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-3m.webp) |
-| [ ] | Stairs interior 01b 4m | stairs | 5.9 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-4m.webp) |
-| [ ] | Stairs interior 01c 3m | stairs | 4.9 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-3m.webp) |
-| [ ] | Stairs interior 01c 4m | stairs | 4.88 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-4m.webp) |
-| [ ] | Stairs interior 01d 3m | stairs | 6.22 × 3 × 5.5 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-3m.webp) |
-| [ ] | Stairs interior 01d 4m | stairs | 6.22 × 4 × 5.5 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-4m.webp) |
-| [ ] | Stairs interior 01e 3m | stairs | 6.22 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-3m.webp) |
-| [ ] | Stairs interior 01e 4m | stairs | 6.22 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-4m.webp) |
-| [ ] | Stairs interior 02a 3m | stairs | 2.24 × 3 × 5 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m.webp) |
-| [ ] | Stairs interior 02a 4m | stairs | 2.12 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m.webp) |
-| [ ] | Stairs interior 02b 3m | stairs | 6.12 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m.webp) |
-| [ ] | Stairs interior 02b 4m | stairs | 6 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m.webp) |
-| [ ] | Stairs interior 02c 3m | stairs | 5.22 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m.webp) |
-| [ ] | Stairs interior 02c 4m | stairs | 5.22 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m.webp) |
-| [ ] | Stairs interior 02d 3m | stairs | 6.24 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m.webp) |
-| [ ] | Stairs interior 02d 4m | stairs | 6.24 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m.webp) |
-| [ ] | Stairs interior 02e 3m | stairs | 6.24 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m.webp) |
-| [ ] | Stairs interior 02e 4m | stairs | 6.24 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m.webp) |
-| [ ] | Stockpile 01 stairs | stairs | 2.22 × 1 × 1.5 | `rpgpp-ag/rpgpp-ag-stockpile-01-stairs` | ![](../../assets/ui/pack/icons/p_ag.stockpile-01-stairs.webp) |
-| [ ] | Wall platform stairs 01a 2m | stairs | 2.32 × 2 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m.webp) |
-| [ ] | Wall platform stairs 01a 4m | stairs | 2.28 × 4 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m.webp) |
-| [ ] | Wall platform stairs 01b 4m | stairs | 5.1 × 4 × 5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m.webp) |
-| [ ] | Wall platform stairs 01c 4m | stairs | 2.32 × 4 × 8 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m.webp) |
-| [ ] | Wall platform stairs 02a 2m | stairs | 2.52 × 2 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m.webp) |
-| [ ] | Wall platform stairs 02a 4m | stairs | 2.52 × 4 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m.webp) |
-| [ ] | Wall platform stairs 02b 4m | stairs | 5.52 × 4 × 5.5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m.webp) |
-| [ ] | Wall platform stairs 02c 4m | stairs | 2.66 × 4 × 8.5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m.webp) |
+| [ ] | Entrance Steps I | stairs | 2.52 × 1.5 × 2.5 | `rpgpp-ag/rpgpp-ag-stairs-entrance-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-01.webp) |
+| [ ] | Entrance Steps II | stairs | 2.44 × 1 × 4 | `rpgpp-ag/rpgpp-ag-stairs-entrance-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-02.webp) |
+| [ ] | Entrance Steps III | stairs | 2.42 × 1 × 2 | `rpgpp-ag/rpgpp-ag-stairs-entrance-03` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-03.webp) |
+| [ ] | Entrance Steps IV | stairs | 2.1 × 1.5 × 1.5 | `rpgpp-ag/rpgpp-ag-stairs-entrance-04` | ![](../../assets/ui/pack/icons/p_ag.stairs-entrance-04.webp) |
+| [ ] | Ladder 2 m I | ladder (no climbing) | 0.72 × 1.5 × 0.4 | `rpgpp-ag/rpgpp-ag-ladder-01b` | ![](../../assets/ui/pack/icons/p_ag.ladder-01b.webp) |
+| [ ] | Ladder 2 m II | ladder (no climbing) | 0.72 × 2 × 1 | `rpgpp-ag/rpgpp-ag-ladder-02` | ![](../../assets/ui/pack/icons/p_ag.ladder-02.webp) |
+| [ ] | Ladder 3 m I | ladder (no climbing) | 0.72 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-01a` | ![](../../assets/ui/pack/icons/p_ag.ladder-01a.webp) |
+| [ ] | Ladder 3 m II | ladder (no climbing) | 0.72 × 3 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-01c` | ![](../../assets/ui/pack/icons/p_ag.ladder-01c.webp) |
+| [ ] | Platform Stairs | stairs | 2.22 × 1 × 1.5 | `rpgpp-ag/rpgpp-ag-stockpile-01-stairs` | ![](../../assets/ui/pack/icons/p_ag.stockpile-01-stairs.webp) |
+| [ ] | Rampart Stairs 2 m I | stairs | 2.32 × 2 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m.webp) |
+| [ ] | Rampart Stairs 2 m II | stairs | 2.52 × 2 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m.webp) |
+| [ ] | Rampart Stairs 4 m I | stairs | 2.28 × 4 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m.webp) |
+| [ ] | Rampart Stairs 4 m II | stairs | 5.1 × 4 × 5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m.webp) |
+| [ ] | Rampart Stairs 4 m III | stairs | 2.32 × 4 × 8 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m.webp) |
+| [ ] | Rampart Stairs 4 m IV | stairs | 2.52 × 4 × 6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m.webp) |
+| [ ] | Rampart Stairs 4 m V | stairs | 5.52 × 4 × 5.5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m.webp) |
+| [ ] | Rampart Stairs 4 m VI | stairs | 2.66 × 4 × 8.5 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m.webp) |
+| [ ] | Stairs 3 m | stairs | 2.24 × 3 × 5 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m.webp) |
+| [ ] | Stairs 4 m | stairs | 2.12 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m.webp) |
+| [ ] | Tower Ladder 4 m | ladder (no climbing) | 0.72 × 4.5 × 0.58 | `rpgpp-ag/rpgpp-ag-ladder-tower-01-4m` | ![](../../assets/ui/pack/icons/p_ag.ladder-tower-01-4m.webp) |
+| [ ] | Turning Stairs 3 m I | stairs | 3.14 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-3m.webp) |
+| [ ] | Turning Stairs 3 m II | stairs | 5.92 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-3m.webp) |
+| [ ] | Turning Stairs 3 m III | stairs | 4.9 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-3m.webp) |
+| [ ] | Turning Stairs 3 m IV | stairs | 6.22 × 3 × 5.5 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-3m.webp) |
+| [ ] | Turning Stairs 3 m V | stairs | 6.22 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-3m.webp) |
+| [ ] | Turning Stairs 3 m VI | stairs | 6.12 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m.webp) |
+| [ ] | Turning Stairs 3 m VII | stairs | 5.22 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m.webp) |
+| [ ] | Turning Stairs 3 m VIII | stairs | 6.24 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m.webp) |
+| [ ] | Turning Stairs 3 m IX | stairs | 6.24 × 3 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m.webp) |
+| [ ] | Turning Stairs 4 m I | stairs | 3.14 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-4m.webp) |
+| [ ] | Turning Stairs 4 m II | stairs | 5.9 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-4m.webp) |
+| [ ] | Turning Stairs 4 m III | stairs | 4.88 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-4m.webp) |
+| [ ] | Turning Stairs 4 m IV | stairs | 6.22 × 4 × 5.5 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-4m.webp) |
+| [ ] | Turning Stairs 4 m V | stairs | 6.22 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-4m.webp) |
+| [ ] | Turning Stairs 4 m VI | stairs | 6 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m.webp) |
+| [ ] | Turning Stairs 4 m VII | stairs | 5.22 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m.webp) |
+| [ ] | Turning Stairs 4 m VIII | stairs | 6.24 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m.webp) |
+| [ ] | Turning Stairs 4 m IX | stairs | 6.24 × 4 × 6 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m.webp) |
 
 ### RPGPP · Beams (47)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Balcony 01 support a | trim (on any face) | 0.32 × 1.98 × 2.16 | `rpgpp-ag/rpgpp-ag-balcony-01-support-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-support-a.webp) |
-| [ ] | Balcony 01 support b | beam | 2 × 0.28 × 0.32 | `rpgpp-ag/rpgpp-ag-balcony-01-support-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-support-b.webp) |
-| [ ] | Gate balcony 03 support 01 | on posts | 5 × 3.87 × 4.5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-support-01.webp) |
-| [ ] | Gate balcony support 01 | on posts | 4.5 × 3.89 × 2.5 | `rpgpp-ag/rpgpp-ag-gate-balcony-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-support-01.webp) |
-| [ ] | Gate balcony support 02 | on posts | 4.5 × 2 × 2 | `rpgpp-ag/rpgpp-ag-gate-balcony-support-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-support-02.webp) |
-| [ ] | Support beam int 01a 3m | post | 0.44 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-support-beam-int-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01a-3m.webp) |
-| [ ] | Support beam int 01a 4m | post | 0.44 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-support-beam-int-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01a-4m.webp) |
-| [ ] | Support beam int 01b 3m | post | 0.44 × 3 × 1.8 | `rpgpp-ag/rpgpp-ag-support-beam-int-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01b-3m.webp) |
-| [ ] | Support beam int 01b 4m | post | 0.44 × 4 × 1.8 | `rpgpp-ag/rpgpp-ag-support-beam-int-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01b-4m.webp) |
-| [ ] | Support beam int 01c 3m | post | 0.44 × 3 × 3.12 | `rpgpp-ag/rpgpp-ag-support-beam-int-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01c-3m.webp) |
-| [ ] | Support beam int 01c 4m | post | 0.44 × 4 × 3.12 | `rpgpp-ag/rpgpp-ag-support-beam-int-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01c-4m.webp) |
-| [ ] | Tower 01 support 01a | on posts | 5.5 × 3.87 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-support-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-support-01a.webp) |
-| [ ] | Tower 01 support 01b | on posts | 5.5 × 3.87 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-support-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-support-01b.webp) |
-| [ ] | Wall connector between 01 3m | post | 0.34 × 3 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-between-01-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-between-01-3m.webp) |
-| [ ] | Wall connector between 01 4m | post | 0.28 × 4 × 0.56 | `rpgpp-ag/rpgpp-ag-wall-connector-between-01-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-between-01-4m.webp) |
-| [ ] | Wall connector bottom 01a 3m | beam | 3 × 0.2 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-01a-3m.webp) |
-| [ ] | Wall connector bottom 01b 3m | beam | 3 × 0.2 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-01b-3m.webp) |
-| [ ] | Wall connector bottom corner 01a | trim (on any face) | 0.72 × 0.3 × 0.72 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-corner-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-corner-01a.webp) |
-| [ ] | Wall connector bottom corner 01b | trim (on any face) | 1.3 × 0.3 × 1.3 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-corner-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-corner-01b.webp) |
-| [ ] | Wall connector corner 01a 1m | post | 0.62 × 1 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-1m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-1m.webp) |
-| [ ] | Wall connector corner 01a 3m | post | 0.62 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-3m.webp) |
-| [ ] | Wall connector corner 01a 4m | post | 0.62 × 4 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-4m.webp) |
-| [ ] | Wall connector corner 01b 1m | post | 1.1 × 1 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-1m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-1m.webp) |
-| [ ] | Wall connector corner 01b 3m | post | 1.1 × 3 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-3m.webp) |
-| [ ] | Wall connector corner 01b 4m | post | 1.1 × 4 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-4m.webp) |
-| [ ] | Wall connector corner 01c 3m | post | 0.62 × 3 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01c-3m.webp) |
-| [ ] | Wall connector corner 01c 4m | post | 0.62 × 4 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01c-4m.webp) |
-| [ ] | Wall connector corner 02 3m | post | 0.96 × 3 × 0.94 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-02-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-02-3m.webp) |
-| [ ] | Wall connector corner 02a 4m | post | 0.96 × 4 × 0.94 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-02a-4m.webp) |
-| [ ] | Wall connector corner 03a 3m | post | 0.56 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03a-3m.webp) |
-| [ ] | Wall connector corner 03a 4m | post | 0.58 × 4 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03a-4m.webp) |
-| [ ] | Wall connector corner 03b 3m | post | 0.56 × 3 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03b-3m.webp) |
-| [ ] | Wall connector corner 03b 4m | post | 0.58 × 4 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03b-4m.webp) |
-| [ ] | Wall connector corner 04 3m | post | 0.74 × 3 × 0.76 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-04-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-04-3m.webp) |
-| [ ] | Wall connector corner 04 4m | post | 0.74 × 4 × 0.76 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-04-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-04-4m.webp) |
-| [ ] | Wall platform 01 2×4 support 01a | on posts | 4 × 1.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01-2x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-2x4-support-01a.webp) |
-| [ ] | Wall platform 01 4×4 support 01a | on posts | 4 × 3.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01-4x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-4x4-support-01a.webp) |
-| [ ] | Wall platform 02 2×4 corner support 01a | on posts | 7 × 1.8 × 7 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-corner-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-corner-support-01a.webp) |
-| [ ] | Wall platform 02 2×4 support 01a | on posts | 5 × 1.8 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-support-01a.webp) |
-| [ ] | Wall platform 02 2×4 support 01b | on posts | 4 × 1.8 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-support-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-support-01b.webp) |
-| [ ] | Wall platform 02 4×4 corner support 01a | on posts | 7 × 3.87 × 7 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-corner-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-corner-support-01a.webp) |
-| [ ] | Wall platform 02 4×4 support 01a | on posts | 5 × 3.87 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-support-01a.webp) |
-| [ ] | Wall platform 02 4×4 support 01b | on posts | 5 × 3.87 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-support-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-support-01b.webp) |
-| [ ] | Wall platform 03 support 01a 4m  | on posts | 2.5 × 3.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01a-4m.webp) |
-| [ ] | Wall platform 03 support 01a 6m  | on posts | 2.5 × 5.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01a-6m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01a-6m.webp) |
-| [ ] | Wall platform 03 support 01b 4m | on posts | 3 × 3.9 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01b-4m.webp) |
-| [ ] | Wall platform 03 support 01b 6m | on posts | 3 × 5.9 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01b-6m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01b-6m.webp) |
+| [ ] | Balcony Beam | beam | 2 × 0.28 × 0.32 | `rpgpp-ag/rpgpp-ag-balcony-01-support-b` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-support-b.webp) |
+| [ ] | Balcony Bracket | trim (on any face) | 0.32 × 1.98 × 2.16 | `rpgpp-ag/rpgpp-ag-balcony-01-support-a` | ![](../../assets/ui/pack/icons/p_ag.balcony-01-support-a.webp) |
+| [ ] | Corner Post 1 m I | post | 0.62 × 1 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-1m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-1m.webp) |
+| [ ] | Corner Post 1 m II | post | 1.1 × 1 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-1m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-1m.webp) |
+| [ ] | Corner Post 3 m I | post | 0.62 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-3m.webp) |
+| [ ] | Corner Post 3 m II | post | 1.1 × 3 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-3m.webp) |
+| [ ] | Corner Post 3 m III | post | 0.62 × 3 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01c-3m.webp) |
+| [ ] | Corner Post 3 m IV | post | 0.96 × 3 × 0.94 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-02-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-02-3m.webp) |
+| [ ] | Corner Post 3 m V | post | 0.74 × 3 × 0.76 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-04-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-04-3m.webp) |
+| [ ] | Corner Post 4 m I | post | 0.62 × 4 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01a-4m.webp) |
+| [ ] | Corner Post 4 m II | post | 1.1 × 4 × 1.1 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01b-4m.webp) |
+| [ ] | Corner Post 4 m III | post | 0.62 × 4 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-01c-4m.webp) |
+| [ ] | Corner Post 4 m IV | post | 0.96 × 4 × 0.94 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-02a-4m.webp) |
+| [ ] | Corner Post 4 m V | post | 0.74 × 4 × 0.76 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-04-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-04-4m.webp) |
+| [ ] | Gatehouse Trestle I | on posts | 5 × 3.87 × 4.5 | `rpgpp-ag/rpgpp-ag-gate-balcony-03-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-03-support-01.webp) |
+| [ ] | Gatehouse Trestle II | on posts | 4.5 × 3.89 × 2.5 | `rpgpp-ag/rpgpp-ag-gate-balcony-support-01` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-support-01.webp) |
+| [ ] | Gatehouse Trestle III | on posts | 4.5 × 2 × 2 | `rpgpp-ag/rpgpp-ag-gate-balcony-support-02` | ![](../../assets/ui/pack/icons/p_ag.gate-balcony-support-02.webp) |
+| [ ] | Post 3 m I | post | 0.44 × 3 × 0.46 | `rpgpp-ag/rpgpp-ag-support-beam-int-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01a-3m.webp) |
+| [ ] | Post 3 m II | post | 0.44 × 3 × 1.8 | `rpgpp-ag/rpgpp-ag-support-beam-int-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01b-3m.webp) |
+| [ ] | Post 3 m III | post | 0.44 × 3 × 3.12 | `rpgpp-ag/rpgpp-ag-support-beam-int-01c-3m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01c-3m.webp) |
+| [ ] | Post 4 m I | post | 0.44 × 4 × 0.46 | `rpgpp-ag/rpgpp-ag-support-beam-int-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01a-4m.webp) |
+| [ ] | Post 4 m II | post | 0.44 × 4 × 1.8 | `rpgpp-ag/rpgpp-ag-support-beam-int-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01b-4m.webp) |
+| [ ] | Post 4 m III | post | 0.44 × 4 × 3.12 | `rpgpp-ag/rpgpp-ag-support-beam-int-01c-4m` | ![](../../assets/ui/pack/icons/p_ag.support-beam-int-01c-4m.webp) |
+| [ ] | Rampart Trestle 2×4 I | on posts | 4 × 1.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01-2x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-2x4-support-01a.webp) |
+| [ ] | Rampart Trestle 2×4 II | on posts | 7 × 1.8 × 7 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-corner-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-corner-support-01a.webp) |
+| [ ] | Rampart Trestle 2×4 III | on posts | 5 × 1.8 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-support-01a.webp) |
+| [ ] | Rampart Trestle 2×4 IV | on posts | 4 × 1.8 × 2.5 | `rpgpp-ag/rpgpp-ag-wall-platform-02-2x4-support-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-2x4-support-01b.webp) |
+| [ ] | Rampart Trestle 4 m I | on posts | 2.5 × 3.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01a-4m.webp) |
+| [ ] | Rampart Trestle 4 m II | on posts | 3 × 3.9 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01b-4m.webp) |
+| [ ] | Rampart Trestle 4×4 I | on posts | 4 × 3.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-01-4x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-4x4-support-01a.webp) |
+| [ ] | Rampart Trestle 4×4 II | on posts | 7 × 3.87 × 7 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-corner-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-corner-support-01a.webp) |
+| [ ] | Rampart Trestle 4×4 III | on posts | 5 × 3.87 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-support-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-support-01a.webp) |
+| [ ] | Rampart Trestle 4×4 IV | on posts | 5 × 3.87 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-02-4x4-support-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-4x4-support-01b.webp) |
+| [ ] | Rampart Trestle 6 m I | on posts | 2.5 × 5.9 × 2 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01a-6m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01a-6m.webp) |
+| [ ] | Rampart Trestle 6 m II | on posts | 3 × 5.9 × 3 | `rpgpp-ag/rpgpp-ag-wall-platform-03-support-01b-6m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-support-01b-6m.webp) |
+| [ ] | Sill Beam I | beam | 3 × 0.2 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-01a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-01a-3m.webp) |
+| [ ] | Sill Beam II | beam | 3 × 0.2 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-01b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-01b-3m.webp) |
+| [ ] | Sill Corner I | trim (on any face) | 0.72 × 0.3 × 0.72 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-corner-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-corner-01a.webp) |
+| [ ] | Sill Corner II | trim (on any face) | 1.3 × 0.3 × 1.3 | `rpgpp-ag/rpgpp-ag-wall-connector-bottom-corner-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-bottom-corner-01b.webp) |
+| [ ] | Stone Corner Post 3 m I | post | 0.56 × 3 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03a-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03a-3m.webp) |
+| [ ] | Stone Corner Post 3 m II | post | 0.56 × 3 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03b-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03b-3m.webp) |
+| [ ] | Stone Corner Post 4 m I | post | 0.58 × 4 × 0.64 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03a-4m.webp) |
+| [ ] | Stone Corner Post 4 m II | post | 0.58 × 4 × 0.62 | `rpgpp-ag/rpgpp-ag-wall-connector-corner-03b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-corner-03b-4m.webp) |
+| [ ] | Tower Trestle I | on posts | 5.5 × 3.87 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-support-01a` | ![](../../assets/ui/pack/icons/p_ag.tower-01-support-01a.webp) |
+| [ ] | Tower Trestle II | on posts | 5.5 × 3.87 × 5 | `rpgpp-ag/rpgpp-ag-tower-01-support-01b` | ![](../../assets/ui/pack/icons/p_ag.tower-01-support-01b.webp) |
+| [ ] | Wall Post 3 m | post | 0.34 × 3 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-connector-between-01-3m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-between-01-3m.webp) |
+| [ ] | Wall Post 4 m | post | 0.28 × 4 × 0.56 | `rpgpp-ag/rpgpp-ag-wall-connector-between-01-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-connector-between-01-4m.webp) |
 
 ### RPGPP · Fences (26)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Fence 01 2×2m corner | trim (on any face) | 2.78 × 1.48 × 2.9 | `rpgpp-ag/rpgpp-ag-fence-01-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-01-2x2m-corner.webp) |
-| [ ] | Fence 01a 2m | fence | 3 × 1.48 × 0.62 | `rpgpp-ag/rpgpp-ag-fence-01a-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-01a-2m.webp) |
-| [ ] | Fence 01b 2m | fence | 3 × 1.48 × 0.62 | `rpgpp-ag/rpgpp-ag-fence-01b-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-01b-2m.webp) |
-| [ ] | Fence 02a 2×2m corner | trim (on any face) | 4.4 × 1.74 × 4.22 | `rpgpp-ag/rpgpp-ag-fence-02a-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-02a-2x2m-corner.webp) |
-| [ ] | Fence 02a 2m | fence | 4.5 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02a-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02a-2m.webp) |
-| [ ] | Fence 02b 2×2m corner | trim (on any face) | 4.4 × 1.76 × 4.22 | `rpgpp-ag/rpgpp-ag-fence-02b-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-02b-2x2m-corner.webp) |
-| [ ] | Fence 02b 2m | fence | 4.5 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02b-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02b-2m.webp) |
-| [ ] | Fence 02c 2m | fence | 4.5 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02c-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02c-2m.webp) |
-| [ ] | Fence 02d 2m | fence | 4.5 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02d-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02d-2m.webp) |
-| [ ] | Gate small 01 | wall (doorway) | 7 × 5 × 4.36 | `rpgpp-ag/rpgpp-ag-gate-small-01` | ![](../../assets/ui/pack/icons/p_ag.gate-small-01.webp) |
-| [ ] | Gate small 02 | wall (doorway) | 6.5 × 5.5 × 1.78 | `rpgpp-ag/rpgpp-ag-gate-small-02` | ![](../../assets/ui/pack/icons/p_ag.gate-small-02.webp) |
-| [ ] | Gate small 03 | wall (doorway) | 7.5 × 5 × 1.1 | `rpgpp-ag/rpgpp-ag-gate-small-03` | ![](../../assets/ui/pack/icons/p_ag.gate-small-03.webp) |
-| [ ] | Stockade 01a 2×4 | fence | 2 × 4.72 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x4.webp) |
-| [ ] | Stockade 01a 2×6 | fence | 2 × 6.92 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x6.webp) |
-| [ ] | Stockade 01a 2×6 corner | post | 2.74 × 7 × 2.76 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x6-corner` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x6-corner.webp) |
-| [ ] | Stockade 01b 2×4 | fence | 2 × 4.52 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01b-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01b-2x4.webp) |
-| [ ] | Stockade 01b 2×6 | fence | 2 × 6.72 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01b-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01b-2x6.webp) |
-| [ ] | Stockade 01c 2×4 | fence | 2 × 4.32 × 1 | `rpgpp-ag/rpgpp-ag-stockade-01c-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01c-2x4.webp) |
-| [ ] | Stockade 01c 2×6 | fence | 2 × 6.52 × 1 | `rpgpp-ag/rpgpp-ag-stockade-01c-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01c-2x6.webp) |
-| [ ] | Stockade 01d 4×4 | fence | 4 × 4.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01d-4x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01d-4x4.webp) |
-| [ ] | Stockade 01d 4×6 | fence | 4 × 6.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01d-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01d-4x6.webp) |
-| [ ] | Stockade 01e 4×6 | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01e-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01e-4x6.webp) |
-| [ ] | Stockade 01f 4×6 | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01f-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01f-4x6.webp) |
-| [ ] | Stockade 01g 4×6 | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01g-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01g-4x6.webp) |
-| [ ] | Stockade 01h 4×6 | fence | 4 × 5.32 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01h-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01h-4x6.webp) |
-| [ ] | Stockade end 01a | fence | 4 × 6.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-end-01a` | ![](../../assets/ui/pack/icons/p_ag.stockade-end-01a.webp) |
+| [ ] | Fence 2 m I | fence | 3 × 1.48 × 0.62 | `rpgpp-ag/rpgpp-ag-fence-01a-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-01a-2m.webp) |
+| [ ] | Fence 2 m II | fence | 3 × 1.48 × 0.62 | `rpgpp-ag/rpgpp-ag-fence-01b-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-01b-2m.webp) |
+| [ ] | Fence 2 m III | fence | 4.5 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02a-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02a-2m.webp) |
+| [ ] | Fence 2 m IV | fence | 4.5 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02b-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02b-2m.webp) |
+| [ ] | Fence 2 m V | fence | 4.5 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02c-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02c-2m.webp) |
+| [ ] | Fence 2 m VI | fence | 4.5 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-fence-02d-2m` | ![](../../assets/ui/pack/icons/p_ag.fence-02d-2m.webp) |
+| [ ] | Fence Corner I | trim (on any face) | 2.78 × 1.48 × 2.9 | `rpgpp-ag/rpgpp-ag-fence-01-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-01-2x2m-corner.webp) |
+| [ ] | Fence Corner II | trim (on any face) | 4.4 × 1.74 × 4.22 | `rpgpp-ag/rpgpp-ag-fence-02a-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-02a-2x2m-corner.webp) |
+| [ ] | Fence Corner III | trim (on any face) | 4.4 × 1.76 × 4.22 | `rpgpp-ag/rpgpp-ag-fence-02b-2x2m-corner` | ![](../../assets/ui/pack/icons/p_ag.fence-02b-2x2m-corner.webp) |
+| [ ] | Fence Gate I | wall (doorway) | 7 × 5 × 4.36 | `rpgpp-ag/rpgpp-ag-gate-small-01` | ![](../../assets/ui/pack/icons/p_ag.gate-small-01.webp) |
+| [ ] | Fence Gate II | wall (doorway) | 6.5 × 5.5 × 1.78 | `rpgpp-ag/rpgpp-ag-gate-small-02` | ![](../../assets/ui/pack/icons/p_ag.gate-small-02.webp) |
+| [ ] | Fence Gate III | wall (doorway) | 7.5 × 5 × 1.1 | `rpgpp-ag/rpgpp-ag-gate-small-03` | ![](../../assets/ui/pack/icons/p_ag.gate-small-03.webp) |
+| [ ] | Stockade 2×4 I | fence | 2 × 4.72 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x4.webp) |
+| [ ] | Stockade 2×4 II | fence | 2 × 4.52 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01b-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01b-2x4.webp) |
+| [ ] | Stockade 2×4 III | fence | 2 × 4.32 × 1 | `rpgpp-ag/rpgpp-ag-stockade-01c-2x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01c-2x4.webp) |
+| [ ] | Stockade 2×6 I | fence | 2 × 6.92 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x6.webp) |
+| [ ] | Stockade 2×6 II | fence | 2 × 6.72 × 0.8 | `rpgpp-ag/rpgpp-ag-stockade-01b-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01b-2x6.webp) |
+| [ ] | Stockade 2×6 III | fence | 2 × 6.52 × 1 | `rpgpp-ag/rpgpp-ag-stockade-01c-2x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01c-2x6.webp) |
+| [ ] | Stockade 2×6, corner | post | 2.74 × 7 × 2.76 | `rpgpp-ag/rpgpp-ag-stockade-01a-2x6-corner` | ![](../../assets/ui/pack/icons/p_ag.stockade-01a-2x6-corner.webp) |
+| [ ] | Stockade 4×4 | fence | 4 × 4.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01d-4x4` | ![](../../assets/ui/pack/icons/p_ag.stockade-01d-4x4.webp) |
+| [ ] | Stockade 4×6 I | fence | 4 × 6.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01d-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01d-4x6.webp) |
+| [ ] | Stockade 4×6 II | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01e-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01e-4x6.webp) |
+| [ ] | Stockade 4×6 III | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01f-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01f-4x6.webp) |
+| [ ] | Stockade 4×6 IV | fence | 4 × 6.92 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01g-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01g-4x6.webp) |
+| [ ] | Stockade 4×6 V | fence | 4 × 5.32 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-01h-4x6` | ![](../../assets/ui/pack/icons/p_ag.stockade-01h-4x6.webp) |
+| [ ] | Stockade, end | fence | 4 × 6.72 × 0.84 | `rpgpp-ag/rpgpp-ag-stockade-end-01a` | ![](../../assets/ui/pack/icons/p_ag.stockade-end-01a.webp) |
 
 ### RPGPP · Trims (60)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Stairs interior 01a 3m handrail 01 | trim (on any face) | 6.34 × 3.84 × 3.18 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-3m-handrail-01.webp) |
-| [ ] | Stairs interior 01a 4m handrail 01 | trim (on any face) | 6.34 × 4.86 × 3.18 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-4m-handrail-01.webp) |
-| [ ] | Stairs interior 01b 3m handrail 01 | trim (on any face) | 4.32 × 3.66 × 4.24 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-3m-handrail-01.webp) |
-| [ ] | Stairs interior 01b 4m handrail 01 | trim (on any face) | 4.22 × 4.74 × 4.24 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-4m-handrail-01.webp) |
-| [ ] | Stairs interior 01c 3m handrail 01 | trim (on any face) | 3.36 × 3.87 × 4.2 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-3m-handrail-01.webp) |
-| [ ] | Stairs interior 01c 4m handrail 01 | trim (on any face) | 3.36 × 4.87 × 4.2 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-4m-handrail-01.webp) |
-| [ ] | Stairs interior 01d 3m handrail 01 | trim (on any face) | 4.28 × 3.87 × 2.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-3m-handrail-01.webp) |
-| [ ] | Stairs interior 01d 4m handrail 01 | trim (on any face) | 4.22 × 4.74 × 2.3 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-4m-handrail-01.webp) |
-| [ ] | Stairs interior 01e 3m handrail 01 | trim (on any face) | 4.3 × 3.67 × 4.22 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-3m-handrail-01.webp) |
-| [ ] | Stairs interior 01e 4m handrail 01 | trim (on any face) | 4.3 × 4.74 × 4.12 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02a 3m handrail 01 | trim (on any face) | 6.64 × 4.48 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m-handrail-01.webp) |
-| [ ] | Stairs interior 02a 3m handrail 02 | trim (on any face) | 6.64 × 4.51 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m-handrail-02.webp) |
-| [ ] | Stairs interior 02a 4m handrail 01 | trim (on any face) | 6.64 × 5.42 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02a 4m handrail 02 | trim (on any face) | 6.64 × 5.42 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m-handrail-02.webp) |
-| [ ] | Stairs interior 02b 3m handrail 01 | trim (on any face) | 4.4 × 4.42 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m-handrail-01.webp) |
-| [ ] | Stairs interior 02b 3m handrail 02 | trim (on any face) | 4.4 × 4.42 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m-handrail-02.webp) |
-| [ ] | Stairs interior 02b 4m handrail 01 | trim (on any face) | 4.4 × 5.46 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02b 4m handrail 02 | trim (on any face) | 4.4 × 5.46 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m-handrail-02.webp) |
-| [ ] | Stairs interior 02c 3m handrail 01 | trim (on any face) | 3.36 × 4.42 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m-handrail-01.webp) |
-| [ ] | Stairs interior 02c 3m handrail 02 | trim (on any face) | 3.36 × 4.42 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m-handrail-02.webp) |
-| [ ] | Stairs interior 02c 4m handrail 01 | trim (on any face) | 3.36 × 5.32 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02c 4m handrail 02 | trim (on any face) | 3.36 × 5.32 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m-handrail-02.webp) |
-| [ ] | Stairs interior 02d 3m handrail 01 | trim (on any face) | 4.48 × 4.4 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m-handrail-01.webp) |
-| [ ] | Stairs interior 02d 3m handrail 02 | trim (on any face) | 4.52 × 4.41 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m-handrail-02.webp) |
-| [ ] | Stairs interior 02d 4m handrail 01 | trim (on any face) | 4.52 × 5.44 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02d 4m handrail 02 | trim (on any face) | 4.52 × 5.38 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m-handrail-02.webp) |
-| [ ] | Stairs interior 02e 3m handrail 01 | trim (on any face) | 4.48 × 4.4 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m-handrail-01.webp) |
-| [ ] | Stairs interior 02e 3m handrail 02 | trim (on any face) | 4.52 × 4.41 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m-handrail-02.webp) |
-| [ ] | Stairs interior 02e 4m handrail 01 | trim (on any face) | 4.46 × 5.26 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m-handrail-01.webp) |
-| [ ] | Stairs interior 02e 4m handrail 02 | trim (on any face) | 4.46 × 5.22 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m-handrail-02.webp) |
-| [ ] | Wall platform 01 handrail 01 4m | trim (on any face) | 3.9 × 0.89 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-01-handrail-01-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-handrail-01-4m.webp) |
-| [ ] | Wall platform 01 handrail 02 4m | trim (on any face) | 3.62 × 1.48 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-01-handrail-02-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-handrail-02-4m.webp) |
-| [ ] | Wall platform 02 handrail 01 corner | trim (on any face) | 4.4 × 1.74 × 4.22 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01-corner.webp) |
-| [ ] | Wall platform 02 handrail 01a 4m | trim (on any face) | 4.4 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01a-4m.webp) |
-| [ ] | Wall platform 02 handrail 01b 4m | trim (on any face) | 4.4 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01b-4m.webp) |
-| [ ] | Wall platform 02 handrail 02 corner | trim (on any face) | 4.4 × 1.76 × 4.22 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02-corner.webp) |
-| [ ] | Wall platform 02 handrail 02a 4m | trim (on any face) | 4.4 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02a-4m.webp) |
-| [ ] | Wall platform 02 handrail 02b 4m | trim (on any face) | 4.4 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02b-4m.webp) |
-| [ ] | Wall platform 03 handrail 01a | trim (on any face) | 2.48 × 1.03 × 2.38 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01a.webp) |
-| [ ] | Wall platform 03 handrail 01b | trim (on any face) | 2.48 × 0.91 × 2.24 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01b.webp) |
-| [ ] | Wall platform 03 handrail 01c | trim (on any face) | 2.48 × 1.03 × 2.38 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01c.webp) |
-| [ ] | Wall platform 03 handrail 02a | trim (on any face) | 2.8 × 1.48 × 3.04 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02a.webp) |
-| [ ] | Wall platform 03 handrail 02b | trim (on any face) | 2.8 × 1.48 × 3.04 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02b.webp) |
-| [ ] | Wall platform 03 handrail 02c | trim (on any face) | 2.78 × 1.48 × 2.9 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02c.webp) |
-| [ ] | Wall platform stairs 01a 2m handrail 01 | trim (on any face) | 2.66 × 2.36 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m-handrail-01.webp) |
-| [ ] | Wall platform stairs 01a 2m handrail 02 | trim (on any face) | 2.84 × 2.83 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m-handrail-02.webp) |
-| [ ] | Wall platform stairs 01a 4m handrail 01 | trim (on any face) | 6.02 × 4.63 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 01a 4m handrail 02 | trim (on any face) | 5.6 × 4.73 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m-handrail-02.webp) |
-| [ ] | Wall platform stairs 01b 4m handrail 01 | trim (on any face) | 3.18 × 4.66 × 3.32 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 01b 4m handrail 02 | trim (on any face) | 3.4 × 5.14 × 3.48 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m-handrail-02.webp) |
-| [ ] | Wall platform stairs 01c 4m handrail 01 | trim (on any face) | 8.12 × 4.66 × 0.2 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 01c 4m handrail 02 | trim (on any face) | 7.84 × 4.85 × 0.68 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m-handrail-02.webp) |
-| [ ] | Wall platform stairs 02a 2m handrail 01 | trim (on any face) | 3.22 × 3.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m-handrail-01.webp) |
-| [ ] | Wall platform stairs 02a 2m handrail 02 | trim (on any face) | 3.22 × 3.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m-handrail-02.webp) |
-| [ ] | Wall platform stairs 02a 4m handrail 01 | trim (on any face) | 6.22 × 5.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 02a 4m handrail 02 | trim (on any face) | 6.22 × 5.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m-handrail-02.webp) |
-| [ ] | Wall platform stairs 02b 4m handrail 01 | trim (on any face) | 3.22 × 5.32 × 3.36 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 02b 4m handrail 02 | trim (on any face) | 3.22 × 5.32 × 3.36 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m-handrail-02.webp) |
-| [ ] | Wall platform stairs 02c 4m handrail 01 | trim (on any face) | 8.36 × 5.26 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m-handrail-01.webp) |
-| [ ] | Wall platform stairs 02c 4m handrail 02 | trim (on any face) | 8.36 × 5.26 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m-handrail-02.webp) |
+| [ ] | Fence Corner II (same model) | trim (on any face) | 4.4 × 1.74 × 4.22 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01-corner.webp) |
+| [ ] | Fence Corner III (same model) | trim (on any face) | 4.4 × 1.76 × 4.22 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02-corner` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02-corner.webp) |
+| [ ] | Rampart Rail I | trim (on any face) | 2.48 × 1.03 × 2.38 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01a.webp) |
+| [ ] | Rampart Rail II | trim (on any face) | 2.48 × 0.91 × 2.24 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01b.webp) |
+| [ ] | Rampart Rail III | trim (on any face) | 2.48 × 1.03 × 2.38 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-01c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-01c.webp) |
+| [ ] | Rampart Rail IV | trim (on any face) | 2.8 × 1.48 × 3.04 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02a` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02a.webp) |
+| [ ] | Rampart Rail V | trim (on any face) | 2.8 × 1.48 × 3.04 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02b` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02b.webp) |
+| [ ] | Rampart Rail VI | trim (on any face) | 2.78 × 1.48 × 2.9 | `rpgpp-ag/rpgpp-ag-wall-platform-03-handrail-02c` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-03-handrail-02c.webp) |
+| [ ] | Rampart Rail 4 m I | trim (on any face) | 3.9 × 0.89 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-01-handrail-01-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-handrail-01-4m.webp) |
+| [ ] | Rampart Rail 4 m II | trim (on any face) | 3.62 × 1.48 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-01-handrail-02-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-01-handrail-02-4m.webp) |
+| [ ] | Rampart Rail 4 m III | trim (on any face) | 4.4 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01a-4m.webp) |
+| [ ] | Rampart Rail 4 m IV | trim (on any face) | 4.4 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-01b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-01b-4m.webp) |
+| [ ] | Rampart Rail 4 m V | trim (on any face) | 4.4 × 1.74 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02a-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02a-4m.webp) |
+| [ ] | Rampart Rail 4 m VI | trim (on any face) | 4.4 × 1.54 × 0.58 | `rpgpp-ag/rpgpp-ag-wall-platform-02-handrail-02b-4m` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-02-handrail-02b-4m.webp) |
+| [ ] | Rampart Stair Rail 2 m I | trim (on any face) | 2.66 × 2.36 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 2 m II | trim (on any face) | 2.84 × 2.83 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-2m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-2m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 2 m III | trim (on any face) | 3.22 × 3.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 2 m IV | trim (on any face) | 3.22 × 3.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-2m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-2m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m I | trim (on any face) | 6.02 × 4.63 × 0.16 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m II | trim (on any face) | 5.6 × 4.73 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01a-4m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m III | trim (on any face) | 3.18 × 4.66 × 3.32 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m IV | trim (on any face) | 3.4 × 5.14 × 3.48 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01b-4m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m V | trim (on any face) | 8.12 × 4.66 × 0.2 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m VI | trim (on any face) | 7.84 × 4.85 × 0.68 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-01c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-01c-4m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m VII | trim (on any face) | 6.22 × 5.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m VIII | trim (on any face) | 6.22 × 5.28 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02a-4m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m IX | trim (on any face) | 3.22 × 5.32 × 3.36 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m X | trim (on any face) | 3.22 × 5.32 × 3.36 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02b-4m-handrail-02.webp) |
+| [ ] | Rampart Stair Rail 4 m XI | trim (on any face) | 8.36 × 5.26 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m-handrail-01.webp) |
+| [ ] | Rampart Stair Rail 4 m XII | trim (on any face) | 8.36 × 5.26 × 0.6 | `rpgpp-ag/rpgpp-ag-wall-platform-stairs-02c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.wall-platform-stairs-02c-4m-handrail-02.webp) |
+| [ ] | Stair Rail 3 m I | trim (on any face) | 6.34 × 3.84 × 3.18 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m II | trim (on any face) | 4.32 × 3.66 × 4.24 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m III | trim (on any face) | 3.36 × 3.87 × 4.2 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m IV | trim (on any face) | 4.28 × 3.87 × 2.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m V | trim (on any face) | 4.3 × 3.67 × 4.22 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m VI | trim (on any face) | 6.64 × 4.48 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m VII | trim (on any face) | 6.64 × 4.51 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-3m-handrail-02.webp) |
+| [ ] | Stair Rail 3 m VIII | trim (on any face) | 4.4 × 4.42 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m IX | trim (on any face) | 4.4 × 4.42 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-3m-handrail-02.webp) |
+| [ ] | Stair Rail 3 m X | trim (on any face) | 3.36 × 4.42 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m XI | trim (on any face) | 3.36 × 4.42 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-3m-handrail-02.webp) |
+| [ ] | Stair Rail 3 m XII | trim (on any face) | 4.48 × 4.4 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m XIII | trim (on any face) | 4.52 × 4.41 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-3m-handrail-02.webp) |
+| [ ] | Stair Rail 3 m XIV | trim (on any face) | 4.48 × 4.4 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m-handrail-01.webp) |
+| [ ] | Stair Rail 3 m XV | trim (on any face) | 4.52 × 4.41 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-3m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-3m-handrail-02.webp) |
+| [ ] | Stair Rail 4 m I | trim (on any face) | 6.34 × 4.86 × 3.18 | `rpgpp-ag/rpgpp-ag-stairs-interior-01a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01a-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m II | trim (on any face) | 4.22 × 4.74 × 4.24 | `rpgpp-ag/rpgpp-ag-stairs-interior-01b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01b-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m III | trim (on any face) | 3.36 × 4.87 × 4.2 | `rpgpp-ag/rpgpp-ag-stairs-interior-01c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01c-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m IV | trim (on any face) | 4.22 × 4.74 × 2.3 | `rpgpp-ag/rpgpp-ag-stairs-interior-01d-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01d-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m V | trim (on any face) | 4.3 × 4.74 × 4.12 | `rpgpp-ag/rpgpp-ag-stairs-interior-01e-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-01e-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m VI | trim (on any face) | 6.64 × 5.42 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m VII | trim (on any face) | 6.64 × 5.42 × 3.38 | `rpgpp-ag/rpgpp-ag-stairs-interior-02a-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02a-4m-handrail-02.webp) |
+| [ ] | Stair Rail 4 m VIII | trim (on any face) | 4.4 × 5.46 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m IX | trim (on any face) | 4.4 × 5.46 × 4.52 | `rpgpp-ag/rpgpp-ag-stairs-interior-02b-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02b-4m-handrail-02.webp) |
+| [ ] | Stair Rail 4 m X | trim (on any face) | 3.36 × 5.32 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m XI | trim (on any face) | 3.36 × 5.32 × 4.46 | `rpgpp-ag/rpgpp-ag-stairs-interior-02c-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02c-4m-handrail-02.webp) |
+| [ ] | Stair Rail 4 m XII | trim (on any face) | 4.52 × 5.44 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m XIII | trim (on any face) | 4.52 × 5.38 × 4.4 | `rpgpp-ag/rpgpp-ag-stairs-interior-02d-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02d-4m-handrail-02.webp) |
+| [ ] | Stair Rail 4 m XIV | trim (on any face) | 4.46 × 5.26 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m-handrail-01` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m-handrail-01.webp) |
+| [ ] | Stair Rail 4 m XV | trim (on any face) | 4.46 × 5.22 × 2.34 | `rpgpp-ag/rpgpp-ag-stairs-interior-02e-4m-handrail-02` | ![](../../assets/ui/pack/icons/p_ag.stairs-interior-02e-4m-handrail-02.webp) |
 
 ## Vikings (72)
 
@@ -1003,113 +1006,113 @@ Pictures: `assets/ui/pack/icons/p_<id>.webp` (pack art, so not in the public rep
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Dock 01 | on posts | 5 × 5.31 × 6 | `polygonvikings/sm-prop-dock-01` | ![](../../assets/ui/pack/icons/p_vk.dock-01.webp) |
-| [ ] | Dock 01 (snow) | on posts | 5 × 5.39 × 6 | `polygonvikings/sm-prop-dock-01-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-01-snow.webp) |
-| [ ] | Dock 02 | on posts | 5 × 5.31 × 6 | `polygonvikings/sm-prop-dock-02` | ![](../../assets/ui/pack/icons/p_vk.dock-02.webp) |
-| [ ] | Dock 02 (snow) | on posts | 5 × 5.38 × 6 | `polygonvikings/sm-prop-dock-02-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-02-snow.webp) |
-| [ ] | Dock 03 | floor | 4 × 0.33 × 4 | `polygonvikings/sm-prop-dock-03` | ![](../../assets/ui/pack/icons/p_vk.dock-03.webp) |
-| [ ] | Dock 03 (snow) | floor | 4 × 0.39 × 4 | `polygonvikings/sm-prop-dock-03-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-03-snow.webp) |
-| [ ] | Fence Platform 01 | on posts | 3 × 2.75 × 5.5 | `polygonvikings/sm-prop-fence-platform-01` | ![](../../assets/ui/pack/icons/p_vk.fence-platform-01.webp) |
-| [ ] | Fence Platform 01 (snow) | on posts | 3 × 2.83 × 5.5 | `polygonvikings/sm-prop-fence-platform-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-platform-01-snow.webp) |
+| [ ] | Dock 01 | on posts | 5 × 4.43 × 6 | `polygonvikings/sm-prop-dock-01` | ![](../../assets/ui/pack/icons/p_vk.dock-01.webp) |
+| [ ] | Dock 01 (snow) | on posts | 5 × 4.49 × 6 | `polygonvikings/sm-prop-dock-01-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-01-snow.webp) |
+| [ ] | Dock 02 | on posts | 5 × 4.43 × 6 | `polygonvikings/sm-prop-dock-02` | ![](../../assets/ui/pack/icons/p_vk.dock-02.webp) |
+| [ ] | Dock 02 (snow) | on posts | 5 × 4.48 × 6 | `polygonvikings/sm-prop-dock-02-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-02-snow.webp) |
+| [ ] | Dock 03 | floor | 4 × 0.28 × 4 | `polygonvikings/sm-prop-dock-03` | ![](../../assets/ui/pack/icons/p_vk.dock-03.webp) |
+| [ ] | Dock 03 (snow) | floor | 4 × 0.33 × 4 | `polygonvikings/sm-prop-dock-03-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-03-snow.webp) |
+| [ ] | Fence Platform 01 | on posts | 3 × 2.3 × 5.5 | `polygonvikings/sm-prop-fence-platform-01` | ![](../../assets/ui/pack/icons/p_vk.fence-platform-01.webp) |
+| [ ] | Fence Platform 01 (snow) | on posts | 3 × 2.35 × 5.5 | `polygonvikings/sm-prop-fence-platform-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-platform-01-snow.webp) |
 
 ### Vikings · Roofs (8)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Roof 01 | ridge (both slopes) | 6 × 3.7 × 6 | `polygonvikings/sm-bld-roof-01` | ![](../../assets/ui/pack/icons/p_vk.roof-01.webp) |
-| [ ] | Roof 01 (snow) | ridge (both slopes) | 6 × 3.78 × 6 | `polygonvikings/sm-bld-roof-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-01-snow.webp) |
-| [ ] | Roof 02 | ridge (both slopes) | 9 × 6.22 × 6 | `polygonvikings/sm-bld-roof-02` | ![](../../assets/ui/pack/icons/p_vk.roof-02.webp) |
-| [ ] | Roof 02 (snow) | ridge (both slopes) | 9 × 6.31 × 6 | `polygonvikings/sm-bld-roof-02-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-02-snow.webp) |
-| [ ] | Roof Long 01 | ridge (both slopes) | 9 × 3.7 × 6 | `polygonvikings/sm-bld-roof-long-01` | ![](../../assets/ui/pack/icons/p_vk.roof-long-01.webp) |
-| [ ] | Roof Long 01 (snow) | ridge (both slopes) | 9 × 3.79 × 6 | `polygonvikings/sm-bld-roof-long-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-long-01-snow.webp) |
-| [ ] | Stall Cover 01 | on posts | 4 × 4.17 × 2.5 | `polygonvikings/sm-bld-stall-cover-01` | ![](../../assets/ui/pack/icons/p_vk.stall-cover-01.webp) |
-| [ ] | Stall Cover 01 (snow) | on posts | 4 × 4.21 × 3 | `polygonvikings/sm-bld-stall-cover-01-snow` | ![](../../assets/ui/pack/icons/p_vk.stall-cover-01-snow.webp) |
+| [ ] | Roof 01 | ridge (both slopes) | 6 × 3.08 × 6 | `polygonvikings/sm-bld-roof-01` | ![](../../assets/ui/pack/icons/p_vk.roof-01.webp) |
+| [ ] | Roof 01 (snow) | ridge (both slopes) | 6 × 3.15 × 6 | `polygonvikings/sm-bld-roof-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-01-snow.webp) |
+| [ ] | Roof 02 | ridge (both slopes) | 9 × 5.19 × 6 | `polygonvikings/sm-bld-roof-02` | ![](../../assets/ui/pack/icons/p_vk.roof-02.webp) |
+| [ ] | Roof 02 (snow) | ridge (both slopes) | 9 × 5.26 × 6 | `polygonvikings/sm-bld-roof-02-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-02-snow.webp) |
+| [ ] | Roof Long 01 | ridge (both slopes) | 9 × 3.08 × 6 | `polygonvikings/sm-bld-roof-long-01` | ![](../../assets/ui/pack/icons/p_vk.roof-long-01.webp) |
+| [ ] | Roof Long 01 (snow) | ridge (both slopes) | 9 × 3.16 × 6 | `polygonvikings/sm-bld-roof-long-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-long-01-snow.webp) |
+| [ ] | Stall Cover 01 | on posts | 4 × 3.48 × 2.5 | `polygonvikings/sm-bld-stall-cover-01` | ![](../../assets/ui/pack/icons/p_vk.stall-cover-01.webp) |
+| [ ] | Stall Cover 01 (snow) | on posts | 4 × 3.51 × 3 | `polygonvikings/sm-bld-stall-cover-01-snow` | ![](../../assets/ui/pack/icons/p_vk.stall-cover-01-snow.webp) |
 
 ### Vikings · Doors (4)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Archway 01 | wall (doorway) | 4 × 3.5 × 0.36 | `polygonvikings/sm-prop-archway-01` | ![](../../assets/ui/pack/icons/p_vk.archway-01.webp) |
-| [ ] | Archway 01 (snow) | wall (doorway) | 4 × 3.5 × 0.44 | `polygonvikings/sm-prop-archway-01-snow` | ![](../../assets/ui/pack/icons/p_vk.archway-01-snow.webp) |
-| [ ] | Door 01 | door | 2.3 × 2.85 × 0.46 | `polygonvikings/sm-bld-door-01` | ![](../../assets/ui/pack/icons/p_vk.door-01.webp) |
-| [ ] | Door 01 (snow) | door | 2.3 × 2.85 × 0.48 | `polygonvikings/sm-bld-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.door-01-snow.webp) |
+| [ ] | Archway 01 | wall (doorway) | 4 × 3 × 0.36 | `polygonvikings/sm-prop-archway-01` | ![](../../assets/ui/pack/icons/p_vk.archway-01.webp) |
+| [ ] | Archway 01 (snow) | wall (doorway) | 4 × 3 × 0.44 | `polygonvikings/sm-prop-archway-01-snow` | ![](../../assets/ui/pack/icons/p_vk.archway-01-snow.webp) |
+| [ ] | Door 01 | door | 2.3 × 2.38 × 0.46 | `polygonvikings/sm-bld-door-01` | ![](../../assets/ui/pack/icons/p_vk.door-01.webp) |
+| [ ] | Door 01 (snow) | door | 2.3 × 2.38 × 0.48 | `polygonvikings/sm-bld-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.door-01-snow.webp) |
 
 ### Vikings · Windows (4)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Roof Window 01 | trim (on any face) | 3.64 × 3.36 × 4.98 | `polygonvikings/sm-bld-roof-window-01` | ![](../../assets/ui/pack/icons/p_vk.roof-window-01.webp) |
-| [ ] | Roof Window 01 (snow) | trim (on any face) | 3.7 × 3.42 × 5 | `polygonvikings/sm-bld-roof-window-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-window-01-snow.webp) |
-| [ ] | Window 01 | trim (on any face) | 1.32 × 1.35 × 0.58 | `polygonvikings/sm-bld-window-01` | ![](../../assets/ui/pack/icons/p_vk.window-01.webp) |
-| [ ] | Window 01 (snow) | trim (on any face) | 1.32 × 1.38 × 0.58 | `polygonvikings/sm-bld-window-01-snow` | ![](../../assets/ui/pack/icons/p_vk.window-01-snow.webp) |
+| [ ] | Roof Window 01 | trim (on any face) | 3.64 × 2.8 × 4.98 | `polygonvikings/sm-bld-roof-window-01` | ![](../../assets/ui/pack/icons/p_vk.roof-window-01.webp) |
+| [ ] | Roof Window 01 (snow) | trim (on any face) | 3.7 × 2.85 × 5 | `polygonvikings/sm-bld-roof-window-01-snow` | ![](../../assets/ui/pack/icons/p_vk.roof-window-01-snow.webp) |
+| [ ] | Window 01 | trim (on any face) | 1.32 × 1.12 × 0.58 | `polygonvikings/sm-bld-window-01` | ![](../../assets/ui/pack/icons/p_vk.window-01.webp) |
+| [ ] | Window 01 (snow) | trim (on any face) | 1.32 × 1.15 × 0.58 | `polygonvikings/sm-bld-window-01-snow` | ![](../../assets/ui/pack/icons/p_vk.window-01-snow.webp) |
 
 ### Vikings · Stairs (4)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Ladder 01 | ladder (no climbing) | 1.14 × 6 × 0.56 | `polygonvikings/sm-prop-ladder-01` | ![](../../assets/ui/pack/icons/p_vk.ladder-01.webp) |
-| [ ] | Ladder 01 (snow) | ladder (no climbing) | 1.14 × 6 × 0.56 | `polygonvikings/sm-prop-ladder-01-snow` | ![](../../assets/ui/pack/icons/p_vk.ladder-01-snow.webp) |
-| [ ] | Ladder 02 | ladder (no climbing) | 0.98 × 3.5 × 0.48 | `polygonvikings/sm-prop-ladder-02` | ![](../../assets/ui/pack/icons/p_vk.ladder-02.webp) |
-| [ ] | Ladder 02 (snow) | ladder (no climbing) | 0.98 × 3.5 × 0.48 | `polygonvikings/sm-prop-ladder-02-snow` | ![](../../assets/ui/pack/icons/p_vk.ladder-02-snow.webp) |
+| [ ] | Ladder 01 | ladder (no climbing) | 1.14 × 5 × 0.56 | `polygonvikings/sm-prop-ladder-01` | ![](../../assets/ui/pack/icons/p_vk.ladder-01.webp) |
+| [ ] | Ladder 01 (snow) | ladder (no climbing) | 1.14 × 5 × 0.56 | `polygonvikings/sm-prop-ladder-01-snow` | ![](../../assets/ui/pack/icons/p_vk.ladder-01-snow.webp) |
+| [ ] | Ladder 02 | ladder (no climbing) | 0.98 × 3 × 0.48 | `polygonvikings/sm-prop-ladder-02` | ![](../../assets/ui/pack/icons/p_vk.ladder-02.webp) |
+| [ ] | Ladder 02 (snow) | ladder (no climbing) | 0.98 × 3 × 0.48 | `polygonvikings/sm-prop-ladder-02-snow` | ![](../../assets/ui/pack/icons/p_vk.ladder-02-snow.webp) |
 
 ### Vikings · Beams (12)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Dock Pole 01 | post | 0.6 × 5.5 × 0.56 | `polygonvikings/sm-prop-dock-pole-01` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-01.webp) |
-| [ ] | Dock Pole 01 (snow) | post | 0.62 × 5.5 × 0.6 | `polygonvikings/sm-prop-dock-pole-01-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-01-snow.webp) |
-| [ ] | Dock Pole 02 | post | 0.7 × 5.5 × 0.7 | `polygonvikings/sm-prop-dock-pole-02` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-02.webp) |
-| [ ] | Dock Pole 02 (snow) | post | 0.74 × 5.5 × 0.74 | `polygonvikings/sm-prop-dock-pole-02-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-02-snow.webp) |
-| [ ] | Fence Wood Pole 01 | post | 0.82 × 4 × 0.74 | `polygonvikings/sm-prop-fence-wood-pole-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-01.webp) |
-| [ ] | Fence Wood Pole 01 (snow) | post | 0.82 × 4 × 0.74 | `polygonvikings/sm-prop-fence-wood-pole-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-01-snow.webp) |
-| [ ] | Fence Wood Pole 02 | post | 0.42 × 5 × 0.48 | `polygonvikings/sm-prop-fence-wood-pole-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-02.webp) |
-| [ ] | Fence Wood Pole 02 (snow) | post | 0.44 × 5 × 0.5 | `polygonvikings/sm-prop-fence-wood-pole-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-02-snow.webp) |
-| [ ] | Fence Wood Pole 03 | post | 0.56 × 4 × 0.66 | `polygonvikings/sm-prop-fence-wood-pole-03` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-03.webp) |
-| [ ] | Fence Wood Pole 03 (snow) | post | 0.6 × 4 × 0.68 | `polygonvikings/sm-prop-fence-wood-pole-03-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-03-snow.webp) |
-| [ ] | Fence Wood Pole 04 | post | 0.82 × 5.5 × 0.84 | `polygonvikings/sm-prop-fence-wood-pole-04` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-04.webp) |
-| [ ] | Fence Wood Pole 04 (snow) | post | 0.82 × 5.5 × 0.84 | `polygonvikings/sm-prop-fence-wood-pole-04-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-04-snow.webp) |
+| [ ] | Dock Pole 01 | post | 0.6 × 4.5 × 0.56 | `polygonvikings/sm-prop-dock-pole-01` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-01.webp) |
+| [ ] | Dock Pole 01 (snow) | post | 0.62 × 4.5 × 0.6 | `polygonvikings/sm-prop-dock-pole-01-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-01-snow.webp) |
+| [ ] | Dock Pole 02 | post | 0.7 × 4.5 × 0.7 | `polygonvikings/sm-prop-dock-pole-02` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-02.webp) |
+| [ ] | Dock Pole 02 (snow) | post | 0.74 × 4.5 × 0.74 | `polygonvikings/sm-prop-dock-pole-02-snow` | ![](../../assets/ui/pack/icons/p_vk.dock-pole-02-snow.webp) |
+| [ ] | Fence Wood Pole 01 | post | 0.82 × 3.5 × 0.74 | `polygonvikings/sm-prop-fence-wood-pole-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-01.webp) |
+| [ ] | Fence Wood Pole 01 (snow) | post | 0.82 × 3.5 × 0.74 | `polygonvikings/sm-prop-fence-wood-pole-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-01-snow.webp) |
+| [ ] | Fence Wood Pole 02 | post | 0.42 × 4 × 0.48 | `polygonvikings/sm-prop-fence-wood-pole-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-02.webp) |
+| [ ] | Fence Wood Pole 02 (snow) | post | 0.44 × 4 × 0.5 | `polygonvikings/sm-prop-fence-wood-pole-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-02-snow.webp) |
+| [ ] | Fence Wood Pole 03 | post | 0.56 × 3.5 × 0.66 | `polygonvikings/sm-prop-fence-wood-pole-03` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-03.webp) |
+| [ ] | Fence Wood Pole 03 (snow) | post | 0.6 × 3.5 × 0.68 | `polygonvikings/sm-prop-fence-wood-pole-03-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-03-snow.webp) |
+| [ ] | Fence Wood Pole 04 | post | 0.82 × 4.5 × 0.84 | `polygonvikings/sm-prop-fence-wood-pole-04` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-04.webp) |
+| [ ] | Fence Wood Pole 04 (snow) | post | 0.82 × 4.5 × 0.84 | `polygonvikings/sm-prop-fence-wood-pole-04-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-pole-04-snow.webp) |
 
 ### Vikings · Fences (12)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Fence Stick 01 | fence | 4 × 1.41 × 0.28 | `polygonvikings/sm-prop-fence-stick-01` | ![](../../assets/ui/pack/icons/p_vk.fence-stick-01.webp) |
-| [ ] | Fence Stick 01 (snow) | fence | 4 × 1.45 × 0.28 | `polygonvikings/sm-prop-fence-stick-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-stick-01-snow.webp) |
-| [ ] | Fence Wood 01 | fence | 2.5 × 2.03 × 0.28 | `polygonvikings/sm-prop-fence-wood-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-01.webp) |
-| [ ] | Fence Wood 01 (snow) | fence | 2.5 × 2.07 × 0.28 | `polygonvikings/sm-prop-fence-wood-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-01-snow.webp) |
-| [ ] | Fence Wood 02 | fence | 2.5 × 2 × 0.28 | `polygonvikings/sm-prop-fence-wood-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-02.webp) |
-| [ ] | Fence Wood 02 (snow) | fence | 2.5 × 2.05 × 0.28 | `polygonvikings/sm-prop-fence-wood-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-02-snow.webp) |
-| [ ] | Fence Wood 03 | fence | 2 × 2.03 × 0.28 | `polygonvikings/sm-prop-fence-wood-03` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-03.webp) |
-| [ ] | Fence Wood 03 (snow) | fence | 2 × 2.06 × 0.28 | `polygonvikings/sm-prop-fence-wood-03-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-03-snow.webp) |
-| [ ] | Fence Wood Large 01 | fence | 4.5 × 4.33 × 0.76 | `polygonvikings/sm-prop-fence-wood-large-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-01.webp) |
-| [ ] | Fence Wood Large 01 (snow) | fence | 4.5 × 4.41 × 0.76 | `polygonvikings/sm-prop-fence-wood-large-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-01-snow.webp) |
-| [ ] | Fence Wood Large 02 | fence | 2 × 4.24 × 0.66 | `polygonvikings/sm-prop-fence-wood-large-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-02.webp) |
-| [ ] | Fence Wood Large 02 (snow) | fence | 2 × 4.32 × 0.68 | `polygonvikings/sm-prop-fence-wood-large-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-02-snow.webp) |
+| [ ] | Fence Stick 01 | fence | 4 × 1.18 × 0.28 | `polygonvikings/sm-prop-fence-stick-01` | ![](../../assets/ui/pack/icons/p_vk.fence-stick-01.webp) |
+| [ ] | Fence Stick 01 (snow) | fence | 4 × 1.21 × 0.28 | `polygonvikings/sm-prop-fence-stick-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-stick-01-snow.webp) |
+| [ ] | Fence Wood 01 | fence | 2.5 × 1.69 × 0.28 | `polygonvikings/sm-prop-fence-wood-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-01.webp) |
+| [ ] | Fence Wood 01 (snow) | fence | 2.5 × 1.72 × 0.28 | `polygonvikings/sm-prop-fence-wood-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-01-snow.webp) |
+| [ ] | Fence Wood 02 | fence | 2.5 × 1.67 × 0.28 | `polygonvikings/sm-prop-fence-wood-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-02.webp) |
+| [ ] | Fence Wood 02 (snow) | fence | 2.5 × 1.71 × 0.28 | `polygonvikings/sm-prop-fence-wood-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-02-snow.webp) |
+| [ ] | Fence Wood 03 | fence | 2 × 1.69 × 0.28 | `polygonvikings/sm-prop-fence-wood-03` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-03.webp) |
+| [ ] | Fence Wood 03 (snow) | fence | 2 × 1.72 × 0.28 | `polygonvikings/sm-prop-fence-wood-03-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-03-snow.webp) |
+| [ ] | Fence Wood Large 01 | fence | 4.5 × 3.61 × 0.76 | `polygonvikings/sm-prop-fence-wood-large-01` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-01.webp) |
+| [ ] | Fence Wood Large 01 (snow) | fence | 4.5 × 3.67 × 0.76 | `polygonvikings/sm-prop-fence-wood-large-01-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-01-snow.webp) |
+| [ ] | Fence Wood Large 02 | fence | 2 × 3.54 × 0.66 | `polygonvikings/sm-prop-fence-wood-large-02` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-02.webp) |
+| [ ] | Fence Wood Large 02 (snow) | fence | 2 × 3.6 × 0.68 | `polygonvikings/sm-prop-fence-wood-large-02-snow` | ![](../../assets/ui/pack/icons/p_vk.fence-wood-large-02-snow.webp) |
 
 ### Vikings · Big (20)
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Base 01 | block | 6 × 2.86 × 6 | `polygonvikings/sm-bld-base-01` | ![](../../assets/ui/pack/icons/p_vk.base-01.webp) |
-| [ ] | Base 01 (snow) | block | 6 × 2.94 × 6 | `polygonvikings/sm-bld-base-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-01-snow.webp) |
-| [ ] | Base 02 | block | 6 × 2.74 × 6 | `polygonvikings/sm-bld-base-02` | ![](../../assets/ui/pack/icons/p_vk.base-02.webp) |
-| [ ] | Base 02 (snow) | block | 6 × 2.8 × 6 | `polygonvikings/sm-bld-base-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-02-snow.webp) |
-| [ ] | Base Door 01 | block | 6 × 2.99 × 6 | `polygonvikings/sm-bld-base-door-01` | ![](../../assets/ui/pack/icons/p_vk.base-door-01.webp) |
-| [ ] | Base Door 01 (snow) | block | 6 × 3.12 × 6 | `polygonvikings/sm-bld-base-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-door-01-snow.webp) |
-| [ ] | Base Door 02 | block | 6 × 2.72 × 6 | `polygonvikings/sm-bld-base-door-02` | ![](../../assets/ui/pack/icons/p_vk.base-door-02.webp) |
-| [ ] | Base Door 02 (snow) | block | 6 × 2.79 × 6 | `polygonvikings/sm-bld-base-door-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-door-02-snow.webp) |
-| [ ] | Base Long 01 | block | 6 × 2.86 × 9 | `polygonvikings/sm-bld-base-long-01` | ![](../../assets/ui/pack/icons/p_vk.base-long-01.webp) |
-| [ ] | Base Long 01 (snow) | block | 6 × 2.94 × 9 | `polygonvikings/sm-bld-base-long-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-01-snow.webp) |
-| [ ] | Base Long 02 | block | 6 × 2.74 × 7.5 | `polygonvikings/sm-bld-base-long-02` | ![](../../assets/ui/pack/icons/p_vk.base-long-02.webp) |
-| [ ] | Base Long 02 (snow) | block | 6 × 2.79 × 7.5 | `polygonvikings/sm-bld-base-long-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-02-snow.webp) |
-| [ ] | Base Long Door 01 | block | 6 × 2.99 × 9 | `polygonvikings/sm-bld-base-long-door-01` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-01.webp) |
-| [ ] | Base Long Door 01 (snow) | block | 6 × 3.12 × 9 | `polygonvikings/sm-bld-base-long-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-01-snow.webp) |
-| [ ] | Base Long Door 02 | block | 6 × 2.71 × 7.5 | `polygonvikings/sm-bld-base-long-door-02` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-02.webp) |
-| [ ] | Base Long Door 02 (snow) | block | 6 × 2.77 × 7.5 | `polygonvikings/sm-bld-base-long-door-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-02-snow.webp) |
-| [ ] | Guard Tower 01 | block | 4.5 × 9.6 × 4.5 | `polygonvikings/sm-bld-guard-tower-01` | ![](../../assets/ui/pack/icons/p_vk.guard-tower-01.webp) |
-| [ ] | Guard Tower 01 (snow) | block | 4.5 × 9.62 × 4.5 | `polygonvikings/sm-bld-guard-tower-01-snow` | ![](../../assets/ui/pack/icons/p_vk.guard-tower-01-snow.webp) |
-| [ ] | Tower 01 | block | 3.5 × 6.78 × 4 | `polygonvikings/sm-bld-tower-01` | ![](../../assets/ui/pack/icons/p_vk.tower-01.webp) |
-| [ ] | Tower 01 (snow) | block | 3.5 × 6.83 × 4 | `polygonvikings/sm-bld-tower-01-snow` | ![](../../assets/ui/pack/icons/p_vk.tower-01-snow.webp) |
+| [ ] | Base 01 | block | 6 × 2.38 × 6 | `polygonvikings/sm-bld-base-01` | ![](../../assets/ui/pack/icons/p_vk.base-01.webp) |
+| [ ] | Base 01 (snow) | block | 6 × 2.45 × 6 | `polygonvikings/sm-bld-base-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-01-snow.webp) |
+| [ ] | Base 02 | block | 6 × 2.28 × 6 | `polygonvikings/sm-bld-base-02` | ![](../../assets/ui/pack/icons/p_vk.base-02.webp) |
+| [ ] | Base 02 (snow) | block | 6 × 2.33 × 6 | `polygonvikings/sm-bld-base-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-02-snow.webp) |
+| [ ] | Base Door 01 | block | 6 × 2.49 × 6 | `polygonvikings/sm-bld-base-door-01` | ![](../../assets/ui/pack/icons/p_vk.base-door-01.webp) |
+| [ ] | Base Door 01 (snow) | block | 6 × 2.6 × 6 | `polygonvikings/sm-bld-base-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-door-01-snow.webp) |
+| [ ] | Base Door 02 | block | 6 × 2.26 × 6 | `polygonvikings/sm-bld-base-door-02` | ![](../../assets/ui/pack/icons/p_vk.base-door-02.webp) |
+| [ ] | Base Door 02 (snow) | block | 6 × 2.33 × 6 | `polygonvikings/sm-bld-base-door-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-door-02-snow.webp) |
+| [ ] | Base Long 01 | block | 6 × 2.38 × 9 | `polygonvikings/sm-bld-base-long-01` | ![](../../assets/ui/pack/icons/p_vk.base-long-01.webp) |
+| [ ] | Base Long 01 (snow) | block | 6 × 2.45 × 9 | `polygonvikings/sm-bld-base-long-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-01-snow.webp) |
+| [ ] | Base Long 02 | block | 6 × 2.28 × 7.5 | `polygonvikings/sm-bld-base-long-02` | ![](../../assets/ui/pack/icons/p_vk.base-long-02.webp) |
+| [ ] | Base Long 02 (snow) | block | 6 × 2.32 × 7.5 | `polygonvikings/sm-bld-base-long-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-02-snow.webp) |
+| [ ] | Base Long Door 01 | block | 6 × 2.49 × 9 | `polygonvikings/sm-bld-base-long-door-01` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-01.webp) |
+| [ ] | Base Long Door 01 (snow) | block | 6 × 2.6 × 9 | `polygonvikings/sm-bld-base-long-door-01-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-01-snow.webp) |
+| [ ] | Base Long Door 02 | block | 6 × 2.26 × 7.5 | `polygonvikings/sm-bld-base-long-door-02` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-02.webp) |
+| [ ] | Base Long Door 02 (snow) | block | 6 × 2.31 × 7.5 | `polygonvikings/sm-bld-base-long-door-02-snow` | ![](../../assets/ui/pack/icons/p_vk.base-long-door-02-snow.webp) |
+| [ ] | Guard Tower 01 | block | 4.5 × 8 × 4.5 | `polygonvikings/sm-bld-guard-tower-01` | ![](../../assets/ui/pack/icons/p_vk.guard-tower-01.webp) |
+| [ ] | Guard Tower 01 (snow) | block | 4.5 × 8.02 × 4.5 | `polygonvikings/sm-bld-guard-tower-01-snow` | ![](../../assets/ui/pack/icons/p_vk.guard-tower-01-snow.webp) |
+| [ ] | Tower 01 | block | 3.5 × 5.65 × 4 | `polygonvikings/sm-bld-tower-01` | ![](../../assets/ui/pack/icons/p_vk.tower-01.webp) |
+| [ ] | Tower 01 (snow) | block | 3.5 × 5.69 × 4 | `polygonvikings/sm-bld-tower-01-snow` | ![](../../assets/ui/pack/icons/p_vk.tower-01-snow.webp) |
 
 ## Empire (250)
 
@@ -1216,18 +1219,18 @@ Pictures: `assets/ui/pack/icons/p_<id>.webp` (pack art, so not in the public rep
 
 | Keep | Piece | As | Size in game (m) | Model | Picture |
 |---|---|---|---|---|---|
-| [ ] | Base Door 01 | door | 1.2 × 1.97 × 0.3 | `polygonancientempire/sm-bld-base-door-01` | ![](../../assets/ui/pack/icons/p_ae.base-door-01.webp) |
+| [ ] | Base Door 01 | door | 1.2 × 2.3 × 0.3 | `polygonancientempire/sm-bld-base-door-01` | ![](../../assets/ui/pack/icons/p_ae.base-door-01.webp) |
 | [ ] | Base Door Large 01 | door | 1.35 × 2.47 × 0.3 | `polygonancientempire/sm-bld-base-door-large-01` | ![](../../assets/ui/pack/icons/p_ae.base-door-large-01.webp) |
-| [ ] | Door 01 | door | 1.2 × 1.97 × 0.2 | `polygonancientempire/sm-bld-door-01` | ![](../../assets/ui/pack/icons/p_ae.door-01.webp) |
-| [ ] | Door 02 | door | 1.2 × 1.97 × 0.18 | `polygonancientempire/sm-bld-door-02` | ![](../../assets/ui/pack/icons/p_ae.door-02.webp) |
-| [ ] | Door 03 | door | 1.2 × 1.97 × 0.2 | `polygonancientempire/sm-bld-door-03` | ![](../../assets/ui/pack/icons/p_ae.door-03.webp) |
-| [ ] | Door 04 | door | 1.2 × 1.96 × 0.12 | `polygonancientempire/sm-bld-door-04` | ![](../../assets/ui/pack/icons/p_ae.door-04.webp) |
-| [ ] | Door 05 | door | 1.2 × 1.97 × 0.2 | `polygonancientempire/sm-bld-door-05` | ![](../../assets/ui/pack/icons/p_ae.door-05.webp) |
-| [ ] | Door Half 01 | door | 0.6 × 1.97 × 0.28 | `polygonancientempire/sm-bld-door-half-01` | ![](../../assets/ui/pack/icons/p_ae.door-half-01.webp) |
-| [ ] | Door Half 02 | door | 0.6 × 1.97 × 0.18 | `polygonancientempire/sm-bld-door-half-02` | ![](../../assets/ui/pack/icons/p_ae.door-half-02.webp) |
-| [ ] | Door Half 03 | door | 0.61 × 1.97 × 0.18 | `polygonancientempire/sm-bld-door-half-03` | ![](../../assets/ui/pack/icons/p_ae.door-half-03.webp) |
-| [ ] | Door Half 04 | door | 0.6 × 1.97 × 0.1 | `polygonancientempire/sm-bld-door-half-04` | ![](../../assets/ui/pack/icons/p_ae.door-half-04.webp) |
-| [ ] | Door Half 05 | door | 0.6 × 1.97 × 0.2 | `polygonancientempire/sm-bld-door-half-05` | ![](../../assets/ui/pack/icons/p_ae.door-half-05.webp) |
+| [ ] | Door 01 | door | 1.2 × 2.3 × 0.2 | `polygonancientempire/sm-bld-door-01` | ![](../../assets/ui/pack/icons/p_ae.door-01.webp) |
+| [ ] | Door 02 | door | 1.2 × 2.3 × 0.18 | `polygonancientempire/sm-bld-door-02` | ![](../../assets/ui/pack/icons/p_ae.door-02.webp) |
+| [ ] | Door 03 | door | 1.2 × 2.3 × 0.2 | `polygonancientempire/sm-bld-door-03` | ![](../../assets/ui/pack/icons/p_ae.door-03.webp) |
+| [ ] | Door 04 | door | 1.2 × 2.3 × 0.12 | `polygonancientempire/sm-bld-door-04` | ![](../../assets/ui/pack/icons/p_ae.door-04.webp) |
+| [ ] | Door 05 | door | 1.2 × 2.3 × 0.2 | `polygonancientempire/sm-bld-door-05` | ![](../../assets/ui/pack/icons/p_ae.door-05.webp) |
+| [ ] | Door Half 01 | door | 0.6 × 2.3 × 0.28 | `polygonancientempire/sm-bld-door-half-01` | ![](../../assets/ui/pack/icons/p_ae.door-half-01.webp) |
+| [ ] | Door Half 02 | door | 0.6 × 2.3 × 0.18 | `polygonancientempire/sm-bld-door-half-02` | ![](../../assets/ui/pack/icons/p_ae.door-half-02.webp) |
+| [ ] | Door Half 03 | door | 0.61 × 2.3 × 0.18 | `polygonancientempire/sm-bld-door-half-03` | ![](../../assets/ui/pack/icons/p_ae.door-half-03.webp) |
+| [ ] | Door Half 04 | door | 0.6 × 2.3 × 0.1 | `polygonancientempire/sm-bld-door-half-04` | ![](../../assets/ui/pack/icons/p_ae.door-half-04.webp) |
+| [ ] | Door Half 05 | door | 0.6 × 2.3 × 0.2 | `polygonancientempire/sm-bld-door-half-05` | ![](../../assets/ui/pack/icons/p_ae.door-half-05.webp) |
 | [ ] | Door Large 01 | door | 1.34 × 2.47 × 0.2 | `polygonancientempire/sm-bld-door-large-01` | ![](../../assets/ui/pack/icons/p_ae.door-large-01.webp) |
 | [ ] | Door Large 02 | door | 1.35 × 2.47 × 0.22 | `polygonancientempire/sm-bld-door-large-02` | ![](../../assets/ui/pack/icons/p_ae.door-large-02.webp) |
 | [ ] | Door Large Half 01 | door | 0.67 × 2.47 × 0.2 | `polygonancientempire/sm-bld-door-large-half-01` | ![](../../assets/ui/pack/icons/p_ae.door-large-half-01.webp) |

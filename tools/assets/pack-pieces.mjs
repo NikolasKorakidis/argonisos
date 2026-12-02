@@ -4,9 +4,11 @@
 // (leaving out whole buildings and props), names each one's role by its pack and name (a wall, a floor, a roof panel, a
 // gable, stairs, a door...: TEMPLATES below), measures each model in a page as the game will load it (its bounds, which way
 // a slope rises, a doorway's opening) and fits it to our build grid: RPGPP_AG is already on our 3 m grid; Ancient
-// Empire's 2.5 m grid is stretched to 3 m across (its storeys stay 3 m high); Vikings' houses are scaled by 1.2 and
-// rounded to the 1.5 m grid. Writes src/build/pack-pieces.js (the pieces, read by build/pieces.js) and
-// docs/plans/pack-pieces.md (the reviewer's list, with each piece's picture: icons.mjs p_<id>).
+// Empire's 2.5 m grid is stretched to 3 m across (its storeys stay 3 m high); Vikings' houses are stretched across by 1.2
+// as well and rounded to the 1.5 m grid. Heights are kept as the packs made them (their people are our hero's size, so
+// their doors, fences and steps are already his), but for a door shorter than ours (DOOR_H), raised to it.
+// Writes src/build/pack-pieces.js (the pieces, read by build/pieces.js) and docs/plans/pack-pieces.md (the reviewer's
+// list, with each piece's picture: icons.mjs p_<id>).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -17,7 +19,10 @@ const CAT = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/models/pack/all/c
 // per pack: its label in the menu, the short prefix of its ids, scale across and up, and the grid its sizes round to
 const PACKS = {
   'rpgpp-ag': { label: 'RPGPP', pre: 'ag', s: [1, 1], q: 0.5, strip: /^rpgpp_ag_/ },
-  polygonvikings: { label: 'Vikings', pre: 'vk', s: [1.2, 1.2], q: 0.5, qBig: 1.5, strip: /^SM_(Bld_|Prop_)?/ },
+  // (Vikings were scaled by 1.2 up as well until batch 9: their door came out 2.85 m tall to our 2.3, their stick fence,
+  // which is our own fence's model, 1.41 m to its 1.2, their houses' walls 2.86 m; the reviewer: "a door, a wall, a floor
+  // tile, a step should be the same size whichever pack it comes from")
+  polygonvikings: { label: 'Vikings', pre: 'vk', s: [1.2, 1], q: 0.5, qBig: 1.5, strip: /^SM_(Bld_|Prop_)?/ },
   polygonancientempire: { label: 'Empire', pre: 'ae', s: [1.2, 1], q: 0.3, strip: /^SM_(Bld_|Prop_|Env_)?/ },
 };
 // The kinds of piece (the menu's tabs per pack, in this order) and the templates: how each is placed, held up and walked on
@@ -27,6 +32,9 @@ const PACKS = {
 // (no shelter) · floor · deck: a floor with its rails above it · stairs · post · beam · ladder · fence · door: into a
 // doorway of its size · block: a solid lump with a top to stand on (a Viking house's base, a tower) · canopy: a roof or a
 // deck on posts · deco: trims, windows, shutters, ornaments, handrails: on any face of what's built, where you aim
+// (our door's height, build/pieces.js; Ancient Empire's small doors are 1.97 m, the hero 1.9: raised to it, and fitted back
+// down into the pack's own small doorways as they hang, build.js dress)
+const DOOR_H = 2.3;
 export const KINDS = ['Walls', 'Floors', 'Roofs', 'Gables', 'Rafters', 'Doors', 'Windows', 'Stairs', 'Beams', 'Fences', 'Trims', 'Big'];
 
 // ---- the role of each model, by pack and name (lower case, words joined by _); null leaves it out
@@ -219,7 +227,8 @@ function piece(it, c, me) {
     case 'post': case 'ladder': { const h = qh(y); box = C(x, h, z); p = [h, r2(x), r2(z)]; break; }
     case 'beam': { const len = qz(x, q); box = C(len, y, z, -y / 2); p = [len, r2(y), r2(z)]; break; }
     case 'fence': { const w = qz(x, q); box = C(w, y, Math.max(z, 0.1)); p = [w, r2(y)]; break; }
-    case 'door': { box = [0, x, 0, y, -z / 2, z / 2]; p = [r2(x), r2(y)]; break; }
+    // (a whole door's height raised to ours, not RPGPP's stable doors' halves)
+    case 'door': { const h = y > 1.6 && y < DOOR_H * 0.92 ? DOOR_H : y; box = [0, x, 0, h, -z / 2, z / 2]; p = [r2(x), r2(h)]; break; }
     case 'block': case 'canopy': { const w = qz(x, q), d = qz(z, q); box = C(w, y, d); p = [w, r2(y), d]; if (t === 'canopy') { extra.walk = c.walk ? 1 : 0; extra.roof = c.roof ? 1 : 0; } break; }
     default: { box = C(x, y, z); p = [r2(x), r2(y), r2(z)]; }
   }
@@ -357,8 +366,11 @@ of its own in the hammer's menu ("RPGPP · Walls", "Vikings · Roofs", "Empire �
 How they fit our grid (3 m walls and floors, 3 m storeys):
 - **RPGPP_AG** is on our grid already (it's the pack our own kit comes from): sizes as the pack names them.
 - **Ancient Empire** is built on 2.5 m: stretched to 3 m across (×1.2), its heights kept (its walls are 3 m high).
-- **Vikings** isn't modular (whole house bases, roofs to fit them): scaled by 1.2 and rounded to the 1.5 m grid, so a
-  house base is 6 × 2.9 × 6 m and its roof sits on it.
+- **Vikings** isn't modular (whole house bases, roofs to fit them): stretched across by 1.2 and rounded to the 1.5 m
+  grid, its heights kept, so a house base is 6 × 2.4 × 6 m and its roof sits on it.
+- Heights are the packs' own (their people are our hero's size: RPGPP's and the Vikings' doors 2.2 to 2.5 m to our
+  2.3, their fences 1.2 to 1.5 m, steps 17 to 20 cm), but a door shorter than ours is raised to 2.3 m (Ancient Empire's
+  small doors, 1.97 m): one hung in the pack's own small doorway is fitted back down into it.
 - Every model is stretched to the size in the table (by a few per cent at most for RPGPP and Ancient Empire; the
   rounding to the grid can take up to 0.75 m off or on for Vikings), so pieces meet edge to edge.
 
