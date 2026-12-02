@@ -304,7 +304,7 @@ export class Creatures {
         const stopAt = T.reach + T.r * 0.5, hid = way && !c.navDirect && d > T.r + 1; if (!shy && !wait && !hid && d < stopAt + (c.boss ? 0 : c.speed * 0.25)) want = 0;
         if (d < stopAt && !shy && !hid) { want = 0; if (c.atkCd <= 0 && !c.move && !(T.moves && c.boss) && !wait && !(c.rise > 0)) this.strike(c); }   // (a boss with moves of its own makes them: trial.js)
         if (T.ranged && c.state === 'chase' && d > 5 && d < T.ranged.range && c.rangedCd <= 0 && !c.move) { c.rangedCd = T.ranged.every + rr(-1, 1); this.strike(c, 'throw'); }
-        if (d > 60 || (c.t < -30 && d > 30)) { c.state = 'idle'; c.t = rr(2, 4); c.aware = false; }
+        if (!c.boss && (d > 60 || (c.t < -30 && d > 30))) { c.state = 'idle'; c.t = rr(2, 4); c.aware = false; }   // (a boss in its fight keeps after you over the whole of its arena: trial.js FLEE and its leash)
       } else if (c.state === 'alert' || c.state === 'throw') {
         face = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z); want = 0;   // freeze and stare (or stand and throw)
       } else if (M) {   // a young one beside its mother: it keeps to its place by her, trotting to catch up when she moves off
