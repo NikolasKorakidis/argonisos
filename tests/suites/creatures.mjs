@@ -20,8 +20,9 @@ const VIEW = (D) => `let F = null, best = -1e9; for (const a of [0, 0.6, -0.6, 1
   g.setFly(true); AG.fly.pos.copy(F); AG.fly.yaw = Math.atan2(F.x - Q.x, F.z - Q.z); AG.fly.pitch = -Math.atan2(F.y - Q.y, Math.hypot(F.x - Q.x, F.z - Q.z));`;
 async function fxTour(t, moves, D) {
   for (const [k, w, ready, extra = '', n = 4] of moves) {
-    await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => !c0.move || c0.move.k === 'tired', 6000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
-      c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
+    await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => (!c0.move || c0.move.k === 'tired') && c0.state !== 'attack', 8000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
+      c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; c.state = 'chase'; c.atkCd = 99; for (const q in c.cd || {}) c.cd[q] = 99;   // (free of whatever it was at, and nothing else of its own to start while this one plays)
+      const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
       const ok = await until(() => { const m = c.move; return ${ready}; }, 8000); await frames(${n}); g.paused = true; await frames(2); return (ok && EMIT.born > b0) || JSON.stringify({ ok, born: EMIT.born - b0, move: c.move?.k, ph: c.move?.ph });`);
     await t.shot(`fx-${k}`, { hud: false }); await t.eval('g.paused = false; return true;');
   }
@@ -92,6 +93,9 @@ export default {
     const hide = await t.eval(`const c = g.trial.boss, L = g.structures.lab.c, out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)); if (!c) return 'boss gone'; const storm = g.trial.storm; g.trial.storm = () => {};
       const bs = ${BLOCKS(60)}.sort((p, q) => Math.hypot(p.x - L.x, p.z - L.z) - Math.hypot(q.x - L.x, q.z - L.z)).slice(0, 5);
       for (const b of bs) {
+        // (he starts some 30 m off on the far side of it from you if he's further: the pieces lie spread out over the ruin,
+        // and the walk to one 100 m off is the fight's pace, not the way round it that is being measured)
+        { const dx = b.x - c.pos.x, dz = b.z - c.pos.z, l = Math.hypot(dx, dz); if (l > 40) { c.move = null; c.pos.set(b.x - (dx / l) * 30, c.pos.y, b.z - (dz / l) * 30); await frames(2); } }
         const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e, d0 = Math.hypot(c.pos.x - x, c.pos.z - z);
         const pin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
         const t0 = performance.now(); let got = false; while (performance.now() - t0 < 35000) { const d = c.pos.distanceTo(P.pos), side = (c.pos.x - b.x) * (x - b.x) + (c.pos.z - b.z) * (z - b.z) > 0; if (d < c.T.reach + c.T.r + 1 && (side || g.trial.clearLine(c, d))) { got = true; break; } await wait(100); }
@@ -140,7 +144,7 @@ export default {
     // the fight waits, he walks back to it and heals 5% of his health a second (counted in the game's own time), no help
     // rises and his track goes quiet; back within it, he comes for you again
     await t.step('leaving the arena: the fight goes on, he goes back to it and heals 5% a second, no help rises, his music goes quiet, the owl still holds her tongue', `const c = g.trial.boss; if (!c) return 'no boss'; const a = c.arena, up = g.trial.update, storm = g.trial.storm; let T = 0;
-      g.trial.update = function (dt) { T += dt; return up.call(this, dt); }; g.trial.storm = () => {};   // (no bolt to strike him while it's measured)
+      g.trial.update = function (dt) { T += dt; return up.call(this, dt); }; g.trial.storm = () => {}; g.trial.calm();   // (no bolt to strike him while it's measured, nor one already on its way: a bolt on him takes 175)
       c.hp = c.max * 0.6; const x = a.x + 125, z = a.z; P.spawn(x, z); const pin = setInterval(() => { P.pos.x = x; P.pos.z = z; P.hv.set(0, 0, 0); P.stats.health = 99; }, 50);
       const went = await until(() => g.trial.away, 4000), h0 = c.hp, T0 = T, w0 = g.trial.waves, d0 = Math.hypot(c.pos.x - a.x, c.pos.z - a.z); await sleep(3500);
       const r = { went, boss: g.trial.boss === c, fight: g.trial.st.fight, rate: +((c.hp - h0) / c.max / Math.max(1e-3, T - T0)).toFixed(4), secs: +(T - T0).toFixed(2), waves: g.trial.waves - w0, d0: +d0.toFixed(1), d1: +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1),

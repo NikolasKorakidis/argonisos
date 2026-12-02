@@ -22,8 +22,9 @@ export function savedLook() { try { return JSON.parse(localStorage.getItem(KEY) 
 // and high ground, Patch 24; 8: the meadows' flowers, a third of them, in patches, which moves the places of everything
 // laid out after them in a cell, the tomato bushes and the river's plane trees among them; 9: the Labyrinth's great maze
 // on its broad flat ground, the meadow and its woods cleared round it; 10: the Labyrinth moved across the river, its old
-// field meadow again, a scene by it moved) an older save keeps everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 10;
+// field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground) an older save keeps
+// everything else but lets the trees and pickups come back.
+const WORLD_LAYOUT = 11;
 export function save(g) {
   const P = g.player, S = g.S;
   // (saved on the death screen: as you'll wake, at your bed with the pack in the grave, Zeus's Favour on you and no food)
