@@ -134,7 +134,8 @@ export function arena(g) {
   const hurt0 = C.hurt.bind(C);
   C.hurt = (c, list, from, opts = {}) => {
     const dead = c.dead, reeling = c.staggerT > 0, n = hurt0(c, list, from, opts); if (dead) return n;   // (reeling: struck while staggered by a parry, for double)
-    const mine = from === P.pos || !!opts.ranged; if (!mine) { if (n > 0 && from) log(`Lightning → ${c.T.name}: <strong>${n.toFixed(1)}</strong>`, 'out'); return n; }
+    // (not yours: Zeus's bolt, or a boss's blow that caught it, creatures.js caught)
+    const mine = from === P.pos || !!opts.ranged; if (!mine) { if (n > 0 && from) log(`${opts.by ? `${opts.by.T.name}${opts.by.move ? ` (${opts.by.move.k})` : ''}` : 'Lightning'} → ${c.T.name}: <strong>${n.toFixed(1)}</strong>${c.dead ? ' · killed' : ''}`, 'out'); return n; }
     const k = opts.k ?? 1, parts = list.map(([v, kind]) => `${Math.round(v * k)} ${kind}${c.T.weak?.includes(kind) ? ' ×1.5' : c.T.resist?.includes(kind) ? ' ×0.5' : ''}`).join(' + ');
     c._t0 ??= R.clock; c._blows = (c._blows || 0) + 1; R.last = c; R.hits.push({ t: R.clock, n });
     log(`${opts.ranged ? 'Arrow' : g.held()?.name ?? 'Fist'} → ${c.T.name}: <strong>${n.toFixed(1)}</strong> (${parts}${reeling ? ', staggered ×2' : ''})${c.dead ? ' · killed' : ''}`, 'out');

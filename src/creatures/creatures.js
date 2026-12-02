@@ -187,13 +187,14 @@ export class Creatures {
   hurt(c, dmgList, from, opts = {}) {
     if (c.dead) return 0;
     let total = 0;
-    for (const [n0, kind] of dmgList) { let n = n0; if (c.T.weak?.includes(kind)) n *= 1.5; if (c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }
+    for (const [n0, kind] of dmgList) { let n = n0; if (!opts.by && c.T.weak?.includes(kind)) n *= 1.5; if (!opts.by && c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }   // (a boss's blow, by: whole, as to you unarmoured)
     total *= opts.k ?? 1;
     if (c.tired > 0) total *= c.T.tiredK ?? 1.5;   // (a boss spent and heaving for breath takes blows harder: trial.js)
     if (!c.aware && opts.backstab) { total *= opts.backstab; this.g.hud.toast('<b>Sneak attack!</b>'); }
-    const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
+    // (by: another creature's blow, a boss's (caught): not yours, so no din of yours in it, and no guard or resistance holds it)
+    const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && !opts.by && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
     let broke = false;
-    if (c.T.smart && c.T.block && !reeling && !opts.ranged && from) {
+    if (c.T.smart && c.T.block && !reeling && !opts.ranged && !opts.by && from) {
       // one that thinks takes a blow from in front on its shield while it holds it up (guarding, between its own blows,
       // once it's raised), none while it swings or stands unaware; a heavy one (a club's or a mace's, the dead's bane, or
       // one three times its block) breaks its guard and it reels
@@ -203,7 +204,7 @@ export class Creatures {
         burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), 0.4), { color: 0xd8d0c0, n: 9, speed: 2.4 }); this.g.sound?.('boneRattle', { at: c.pos, k: 0.6 });
         if (raw >= c.T.block * 3 || dmgList.some(([n, kind]) => kind === 'blunt' && n > 0)) broke = true;
       }
-    } else if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    } else if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
@@ -222,6 +223,19 @@ export class Creatures {
     if (broke && c.hp > 0) this.stagger(c, from, 1.2);
     if (c.hp <= 0) this.kill(c);
     return total;
+  }
+  // A boss's blow falls on every other creature it catches as it would on you (the user, 2 Dec: "if any of the bosses'
+  // attacks hit the skeletons or any other enemies or living animals around, they kill them"): its own risen dead, the
+  // forest it called, whatever wanders in. blow(k): the blow's own test of you, made of k where it stands and as broad as
+  // it is, giving its damage to you ([lo, hi, kind]) if it's caught, or nothing. It is dealt whole, as to you unarmoured
+  // (no guard or resistance softens it), and nothing short of a giant gets up from it: as it would hurt you, or as much as
+  // its life if that's more. A giant (heavy) takes what it would deal you, and keeps its feet if that isn't enough. Never
+  // the boss itself.
+  caught(c, blow, from) {
+    let n = 0;
+    for (const k of this.list) { if (k === c || k.dead || k.gone || k.boss) continue; const d = blow(k); if (!d) continue;
+      const raw = rr(d[0], d[1]) * c.dmgK; this.hurt(k, [[k.T.heavy ? raw : Math.max(raw, k.hp + 1), d[2]]], from || c.pos, { by: c }); n++; }
+    return n;
   }
   kill(c) {
     c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton');
@@ -331,6 +345,8 @@ export class Creatures {
           if (c.state === 'throw') { if (T.bow) this.loose(c); else this.throwThorn(c); }
           else { const front = Math.abs(angDiff(toP, c.yaw)) < (T.heavy ? 1 : 0.75), walled = !P.dead && front && this.walled(c, pp, d); c.blowAt = { e: c.atkE, hit: front && d < T.reach + T.r + 0.6 && !P.dead && !walled, walled };
             const fall = c.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), c.boss ? T.reach * 0.8 : 3);
+            // (a boss's blow strikes down whatever else stands in front of it within its reach, as it would you: caught)
+            if (c.boss) this.caught(c, (k) => Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < (T.heavy ? 1 : 0.75) && Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < T.reach + T.r + 0.6 && T.dmg, fall);
             if (c.blowAt.hit) g.combat.hitPlayer(c, T.dmg); else if (T.heavy) { dust(fall, c.boss ? 12 : 18, undefined, c.boss ? 0.6 : 0.35); addShake(c.boss ? 0.7 * this.near(c) : 0.3); }
             if (T.heavy) g.sound?.('slam', { at: fall, big: c.boss });   // (a giant's or the Minotaur's blow comes down like a slam, hit or miss)
             if (c.boss) clawFx(c, fall.clone().setY(c.pos.y + 0.2));   // (a boss's common blow, the Chimera's claws: their tears through the air, bossblows.js)

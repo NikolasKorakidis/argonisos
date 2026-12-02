@@ -419,7 +419,9 @@ export class Trial {
           burst(p.clone().setY(p.y + 0.5), { color: 0x7d7062, n: 34, speed: 9, size: 0.3, life: 1.8, grav: 16, up: 8 }); spark(p.clone().setY(p.y + 0.4), 12); const k0 = near(p, 40); FX.slamFx(p);
           addShake(0.5 + 0.5 * k0); punch(Math.max(0.35, k0), { x: P.pos.x - p.x, z: P.pos.z - p.z }); g.sound?.('slam', { at: p, big: true });
           // (the wave's force falls off from where the blade bit: all of it within core, a quarter at its edge; jump it and it passes under you)
-          const dd = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (dd < C.r && P.onGround !== false) { const k = dd < C.core ? 1 : 1 - 0.75 * (dd - C.core) / (C.r - C.core); g.combat.hitPlayer(c, [C.dmg[0] * k, C.dmg[1] * k, C.dmg[2]], { from: p }); } }
+          const wave = (dd) => { if (dd >= C.r) return null; const k = dd < C.core ? 1 : 1 - 0.75 * (dd - C.core) / (C.r - C.core); return [C.dmg[0] * k, C.dmg[1] * k, C.dmg[2]]; };
+          const dd = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (dd < C.r && P.onGround !== false) g.combat.hitPlayer(c, wave(dd), { from: p });
+          g.creatures.caught(c, (k) => wave(Math.max(0, Math.hypot(k.pos.x - p.x, k.pos.z - p.z) - k.T.r)), p); m.at = p; }   // (and on whatever else it reaches: creatures.js caught; at: where it bit, for the tests)
         if (m.e < m.dur) return 'slam';
         if (c.enraged && c.type === 'minotaur' && Math.random() < 0.6) { c.next = 'sweep'; c.cd.sweep = Math.min(c.cd.sweep, 0); }
         return over(true);
@@ -429,7 +431,8 @@ export class Trial {
         if (!m.arc && m.e >= m.hit - 0.12) { m.arc = true; FX.sweepFx(c, C.reach, C.arc); g.sound?.('bossSwing', { at: at(2).addScaledVector(fwd(), 5) }); }   // (the labrys's arc through the air, drawn as it swings)
         if (!m.hit0 && m.e >= m.hit) { m.hit0 = true; const inArc = d < C.reach + T.r * 0.3 && Math.abs(angDiff(toP, c.yaw)) < C.arc;
           dust(at(0.3).addScaledVector(fwd(), C.reach * 0.6), 8, 0x8a7a64, 0.6); g.sound?.('slam', { at: at(2).addScaledVector(fwd(), 5) });
-          if (inArc && !P.dead) { if (P.sneaking) { if (!this.duckTold) { this.duckTold = true; g.hud.toast('You duck under the labrys'); } } else g.combat.hitPlayer(c, T.dmg); } }
+          if (inArc && !P.dead) { if (P.sneaking) { if (!this.duckTold) { this.duckTold = true; g.hud.toast('You duck under the labrys'); } } else g.combat.hitPlayer(c, T.dmg); }
+          g.creatures.caught(c, (k) => Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < C.reach + T.r * 0.3 && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < C.arc && T.dmg); }   // (and whatever else is in its arc)
         return m.e >= m.dur ? over(false) : 'sweep';
       }
       case 'throw': {  // tears up a block of the ruin and hurls it, from his free hand as the swing comes forward; its shadow shows where it will come down
@@ -459,6 +462,9 @@ export class Trial {
           c.ctl = { want: m.v, face: m.dir, turn: 4, acc: 99, dec: 99 }; FX.chargeFx(c, m.v, dt);
           const dx = P.pos.x - c.pos.x, dz = P.pos.z - c.pos.z, ahead = dx * Math.sin(m.dir) + dz * Math.cos(m.dir), side = Math.abs(dx * Math.cos(m.dir) - dz * Math.sin(m.dir));
           if (!m.gored && !P.dead && m.v > 4 && ahead > -1 && ahead < T.r + C.horns && side < T.r * 0.5 + C.wide) { const r = g.combat.hitPlayer(c, C.dmg); if (r !== 'dodged') m.gored = true; }   // (the ram's gore: docs/plans/balance.md)
+          // (and whatever else is in his way, each once: what he gores doesn't stop him)
+          if (m.v > 4) g.creatures.caught(c, (k) => { if (m.gores?.has(k)) return null; const kx = k.pos.x - c.pos.x, kz = k.pos.z - c.pos.z, a = kx * Math.sin(m.dir) + kz * Math.cos(m.dir), s = Math.abs(kx * Math.cos(m.dir) - kz * Math.sin(m.dir));
+            if (!(a > -1 - k.T.r && a < T.r + C.horns + k.T.r && s < T.r * 0.5 + C.wide + k.T.r)) return null; (m.gores ||= new Set()).add(k); return C.dmg; });
           const wall = g.colliders.pick(c.pos.x, c.pos.z, Math.sin(m.dir), Math.cos(m.dir), T.r + 1.2, SOLID);
           // (held up: going under a third of the pace he runs at. creatures.js's stuck counts anything under 3 m/s, and a
           // charge sets off at 2: setting off with a shoulder brushing a brazier, he read as crashed and was spent at once)
@@ -493,7 +499,13 @@ export class Trial {
         if (!m.hit0 && m.e >= m.hit) { m.hit0 = true;
           // (the venom only if the sting went in: not rolled clear of, not taken on the guard)
           if (m.k === 'sting' && d < 14) { if (landed(g.combat.hitPlayer(c, [52, 72, 'pierce']))) P.stats.add('poisoned', 6); } else if (m.k === 'claw' && d < T.reach + 1.5 && Math.abs(angDiff(toP, c.yaw)) < 1) g.combat.hitPlayer(c, [22, 32, 'slash']);
-          const paw = c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5'); if (paw) { if (m.k === 'sting') FX.stingFx(paw.clone(), d < 14 ? P.pos.clone().setY(P.pos.y + 1) : paw.clone().addScaledVector(fwd(), -6)); else FX.clawFx(c, paw.clone().setY(c.pos.y + 0.2));
+          const paw = c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5');
+          // (and whatever else it meets: the claws all in front within their reach; the sting whatever stands on its way
+          // from the tail's tip to where it strikes, you or the ground behind it)
+          if (m.k === 'claw') g.creatures.caught(c, (k) => Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < T.reach + 1.5 && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < 1 && [22, 32, 'slash']);
+          else { const tip = paw?.clone() || at(T.h * 0.8).addScaledVector(fwd(), -T.r), to = d < 14 ? P.pos.clone().setY(P.pos.y + 1) : tip.clone().addScaledVector(fwd(), -6), line = new THREE.Line3(tip, to), q = new THREE.Vector3(), mid = new THREE.Vector3();
+            g.creatures.caught(c, (k) => { mid.copy(k.pos).setY(k.pos.y + k.T.h * 0.5); return line.closestPointToPoint(mid, true, q).distanceTo(mid) < k.T.r + k.T.h * 0.5 + 0.5 && [52, 72, 'pierce']; }, tip); }
+          if (paw) { if (m.k === 'sting') FX.stingFx(paw.clone(), d < 14 ? P.pos.clone().setY(P.pos.y + 1) : paw.clone().addScaledVector(fwd(), -6)); else FX.clawFx(c, paw.clone().setY(c.pos.y + 0.2));
             dust(paw.setY(c.pos.y + 0.2), 6, 0x7a6c5c, 0.8); g.sound?.('slam', { at: paw, big: true }); } }
         if (!m.swung && m.e >= m.hit - 0.3) { m.swung = true; g.sound?.(m.k === 'sting' ? 'sting' : 'bossSwing', { at: c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5') || c.pos }); }
         return m.e >= m.dur ? over(false) : m.k;
@@ -509,14 +521,16 @@ export class Trial {
           m.burn = (m.burn || 0) - dt; if (m.burn <= 0) { m.burn = 0.3; FX.scorch(gp, { r: rr(1.2, 1.8), glow: 4 }); }
           askLight(mouth.clone().addScaledVector(f, 8), 40, 30, 0xff8a30, undefined, false);
           m.tick = (m.tick || 0) - dt;
-          if (m.tick <= 0) { m.tick = 0.25; if (d < 26 && Math.abs(angDiff(toP, c.yaw)) < 0.45 && landed(g.combat.hitPlayer(c, [9, 13, 'fire']))) P.stats.add('burning', 3); } }
+          if (m.tick <= 0) { m.tick = 0.25; if (d < 26 && Math.abs(angDiff(toP, c.yaw)) < 0.45 && landed(g.combat.hitPlayer(c, [9, 13, 'fire']))) P.stats.add('burning', 3);
+            g.creatures.caught(c, (k) => { const kd = Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z); return kd < 26 + k.T.r && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < 0.45 + Math.atan2(k.T.r, Math.max(kd, 0.1)) && [9, 13, 'fire']; }, mouth); } }   // (and whatever else is in the fire)
         return m.t <= 0 ? over(true) : 'breath';
       case 'pounce':   // crouched to spring, its landing glowing on the ground under you, then the leap
         if (m.ph === 0) { FX.crouchFx(c); c.ctl = { want: 0, face: toP }; m.to = P.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(toP), 0, Math.cos(toP)), -5); m.mark ||= mark(m.to, { r: T.r + 4.5, color: 0xff6a30 }); m.mark.m.position.set(m.to.x, this.g.creatures.groundAt(m.to.x, m.to.z, m.to.y) + 0.12, m.to.z); m.mark.set(Math.min(1, m.e / m.hit) * 0.7);
           if (m.t <= 0) { m.ph = 1; m.t = 1; m.from = c.pos.clone(); g.sound?.('roar', { boss: true, at: c.pos }); FX.leapFx(at(0.1)); } return 'crouch'; }
         if (m.ph === 1) { const k = 1 - Math.max(0, m.t) / 1; c.ctl = { want: 0, face: Math.atan2(m.to.x - m.from.x, m.to.z - m.from.z), snap: true, at: m.from.clone().lerp(m.to, k), air: Math.sin(k * Math.PI) * 6 };
           if (m.t <= 0) { const k0 = near(c.pos); m.ph = 2; m.t = 0.5; m.mark.done(); ring(at(0.1), { reach: T.r + 8, time: 0.4 }); FX.landFx(at(0.1), T.r + 8); addShake(0.6 + 0.4 * k0); punch(0.9 * k0, { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z }); g.sound?.('slam', { at: c.pos, big: true }); dust(at(0.2), 20, 0x7a6c5c, 1.1);
-            if (P.pos.distanceTo(c.pos) < T.r + 4.5) g.combat.hitPlayer(c, [40, 50, 'slash']); } return 'leap'; }
+            if (P.pos.distanceTo(c.pos) < T.r + 4.5) g.combat.hitPlayer(c, [40, 50, 'slash']);
+            g.creatures.caught(c, (k) => k.pos.distanceTo(c.pos) - k.T.r < T.r + 4.5 && [40, 50, 'slash']); } return 'leap'; }   // (and whatever else it comes down on)
         c.ctl = { want: 0 }; return m.t <= 0 ? over(true) : 'leap';
     }
     return over(false);

@@ -22,6 +22,58 @@ const RESET = (boss, site) => `g.arena.reset(); await frames(5); const T = g.tri
     && g.colliders.groups.has('ruin:${site}') && !g.colliders.groups.has('rubble:${site}') && !left && T.bar.classList.contains('hidden') && /Lay the tribute|altar asks/.test(T.interactable(u.at.clone()).label);
   return ok || JSON.stringify({ boss: !!T.boss, dying: !!T.dying, down: T.st.down, broken: R.broken, meshes: R.wholeMeshes.length, debris: R.debrisG.visible, ruin: g.colliders.groups.has('ruin:${site}'), left, label: T.interactable(u.at.clone())?.label });`;
 
+// in the page: each of the boss's blows that hurts (trial.js runMove) made in turn, with creatures set in its way and one
+// just out of it (the user, 2 Dec: "if any of the bosses' attacks hit the skeletons or any other enemies or living animals
+// around, they kill them"). The AI held (the arena's peaceful AI) and the beast turned to its most open way, each blow is
+// forced and run a frame at a time (a charge and a pounce carried along as they would carry it); then those in it are
+// struck down by it (creatures.js caught), each for at least what it would deal you, a giant (which keeps its feet) for
+// just that; the one out of it is untouched, and so is the beast. you: where you stand; in, out: [kind, metres ahead, to
+// the side]; a sting's victims stand on its way from the tail's tip to you (u: how far along)
+const CAUGHT = (boss) => `const A = g.arena, T = g.trial, c = T.boss, Cs = g.creatures, { MOVE } = await import('/src/game/trial.js'); if (!c) return 'no boss';
+  const was = { god: A.A.god, freeze: A.A.freeze }; A.set('god', true); A.set('freeze', true); await until(() => !(c.intro > 0) && c.fall === undefined, 10000); T.calm(); await frames(3);
+  let yaw = c.yaw, open = -1; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, d = Cs.clearTo(c, a, 30); if (d > open + 0.5) { open = d; yaw = a; } }
+  const o0 = c.pos.clone(), f = new V(Math.sin(yaw), 0, Math.cos(yaw)), sd = new V(f.z, 0, -f.x), at = (a, s) => [o0.x + f.x * a + sd.x * s, o0.z + f.z * a + sd.z * s];
+  const DMG = { slam: MOVE.slam.dmg, sweep: c.T.dmg, throw: [24, 34], charge: MOVE.charge.dmg, claw: [22, 32], sting: [52, 72], breath: [9, 13], pounce: [40, 50] };
+  const BL = ${JSON.stringify(boss === 'minotaur' ? [
+    { k: 'slam', w: 0.95, you: [-22, 0], in: [['skeleton', 6.5, 0], ['deer', 6.5, 2.2], ['hog', 8, -2], ['giant', 5, -5]], out: [['fox', 30, 0]] },
+    { k: 'sweep', w: 1, you: [-16, 8], in: [['skeleton', 5, 0], ['deer', 6, 2.5], ['hog', 7, -2.5]], out: [['fox', -6, 0]] },
+    { k: 'throw', w: 0.65, you: [26, 0], in: [['skeleton', 23, 0], ['deer', 22, 0.6], ['hog', 23.5, -0.5]], out: [['fox', 22, 8]] },
+    { k: 'charge', w: 1.3, you: [45, 0], in: [['skeleton', 7, 0], ['deer', 11, 0.8], ['hog', 15, -0.8]], out: [['fox', 11, 7]] }]
+  : [
+    { k: 'claw', w: 0.7, you: [-30, 10], in: [['skeleton', 6, 0], ['deer', 6, 2], ['hog', 7, -2], ['dryad', 5, 1]], out: [['fox', 3, 10]] },
+    { k: 'sting', w: 0.8, you: [-11, 4], in: [['skeleton', 0.8], ['deer', 0.86], ['dryad', 0.89], ['hog', 0.93]], out: [] },
+    { k: 'breath', w: 0.8, you: [-30, 10], in: [['skeleton', 12, 0], ['deer', 16, 1], ['hog', 20, -1], ['dryad', 14, -1]], out: [['fox', 12, 9]] },
+    { k: 'pounce', w: 0.75, you: [24, 0], in: [['skeleton', 19, 3], ['deer', 22, -3], ['hog', 15, 4], ['dryad', 19, -5]], out: [['fox', 19, 13]] }])};
+  const bad = [], seen = {}, h0 = Cs.hurt;
+  for (const b of BL) {
+    for (const q of [...Cs.list]) if (!q.boss) Cs.remove(q);
+    c.pos.copy(o0); c.move = null; c.state = 'chase'; c.hitT = 0; c.tired = 0; c.yaw = yaw; c.body.obj.rotation.y = yaw; c.body.obj.updateMatrixWorld(true);
+    const [yx, yz] = at(...b.you); P.spawn(yx, yz); P.hv.set(0, 0, 0); await frames(3);
+    const spawn = ([kind, x, z]) => { const v = Cs.spawn(kind, x, z, { level: 0, summoned: kind === 'skeleton' }); v.state = 'idle'; return v; };
+    let ins, outs;
+    if (b.k === 'sting') { const tip = c.body.point('tail11'), ch = P.pos.clone().setY(P.pos.y + 1); ins = b.in.map(([kind, u]) => { const p = tip.clone().lerp(ch, u); return [kind, p.x, p.z]; }); outs = [['fox', ch.x + sd.x * 8, ch.z + sd.z * 8]]; }
+    else { ins = b.in.map(([kind, a, s]) => [kind, ...at(a, s)]); outs = b.out.map(([kind, a, s]) => [kind, ...at(a, s)]); }
+    const vs = ins.map(spawn), os = outs.map(spawn), hp0 = os.map((v) => v.hp), bh = c.hp, log = new Map();
+    Cs.hurt = function (v, list, from, o = {}) { if (o.by) log.set(v, { n: list[0][0], by: o.by === c }); return h0.call(this, v, list, from, o); };
+    const m = { k: b.k, ph: 0, ...(b.k === 'charge' ? { ph: 1, v: 2, run: 0, from: c.pos.clone(), dir: yaw } : {}), ...T.timed(c, b.k, b.w) }; c.move = m;
+    for (let i = 0; i < 900 && c.move === m; i++) { await frames(1); const dt = 1 / 60;
+      if (m.k === 'charge' && m.ph === 1) c.pos.addScaledVector(new V(Math.sin(m.dir), 0, Math.cos(m.dir)), m.v * dt);
+      T.runMove(c, m, dt, c.pos.distanceTo(P.pos), Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z));
+      if (c.ctl?.at) { c.pos.x = c.ctl.at.x; c.pos.z = c.ctl.at.z; }
+      c.pos.y = Cs.groundAt(c.pos.x, c.pos.z, c.pos.y + 2); }
+    c.move = null; await until(() => !g.combat.thorns.length, 5000); await until(() => vs.every((v) => v.dead || v.T.heavy), 2000); Cs.hurt = h0;
+    for (const v of vs) { const e = log.get(v); let k = 1;
+      if (b.k === 'slam') { const S = MOVE.slam, dd = Math.max(0, Math.hypot(v.pos.x - m.at.x, v.pos.z - m.at.z) - v.T.r); k = dd < S.core ? 1 : 1 - 0.75 * (dd - S.core) / (S.r - S.core); }
+      const lo = DMG[b.k][0] * k * c.dmgK - 1e-6, hi = DMG[b.k][1] * k * c.dmgK + 1e-6;
+      if (!e || !e.by) bad.push(b.k + ': the ' + v.type + ' in it was not struck');
+      else if (v.T.heavy ? v.dead || e.n < lo || e.n > hi : !v.dead || e.n < lo) bad.push(b.k + ': the ' + v.type + ' struck for ' + e.n.toFixed(1) + ' (' + lo.toFixed(1) + '-' + hi.toFixed(1) + ' to you), ' + (v.dead ? 'dead' : 'standing')); }
+    os.forEach((v, i) => { if (v.dead || v.hp !== hp0[i] || log.has(v)) bad.push(b.k + ': the ' + v.type + ' out of it was struck'); });
+    if (c.hp !== bh || c.dead) bad.push(b.k + ': the beast struck itself');
+    seen[b.k] = vs.map((v) => v.type + ' ' + (log.get(v)?.n.toFixed(0) ?? '-') + (v.dead ? ' †' : '')).join(', ');
+  }
+  for (const q of [...Cs.list]) if (!q.boss) Cs.remove(q); c.pos.copy(o0); c.move = null; A.set('freeze', was.freeze); A.set('god', was.god); await frames(3);
+  return { bad, seen };`;
+
 export default {
   name: 'Fight arena',
   viewport: { w: 1280, h: 720, query: 'arena', setup: false },
@@ -73,7 +125,9 @@ export default {
     for (const [boss, site] of [['minotaur', 'labyrinth'], ['chimera', 'chimera']]) {
       for (const round of [1, 2]) {
         await t.step(`${boss} ${round}: called at its altar, it comes down, breaks its arena and brings the storm`, SUMMON(boss, site));
-        if (round === 1) { await t.wait(4000); await t.shot(`${boss}-fight`); }
+        if (round === 1) { await t.wait(4000); await t.shot(`${boss}-fight`);
+          const r = await t.eval(CAUGHT(boss)); if (typeof r === 'string') t.check(`${boss}: its blows fall on the creatures caught in them`, false, r);
+          else { t.metric(`${boss}: what its blows dealt the creatures caught in them (†: killed)`, r.seen); t.check(`${boss}: its blows strike down the creatures caught in them (a giant takes what you would), the one out of each untouched, the beast unhurt`, !r.bad.length, r.bad.join('; ')); } }
         await t.step(`${boss} ${round}: struck down, the kill read${round === 1 ? ', and Zeus takes the body' : ''}`, KILL(boss, round === 1));
         await t.step(`${boss} ${round}: the fight reset, its arena standing again, the altar ready to call it`, RESET(boss, site));
       }
