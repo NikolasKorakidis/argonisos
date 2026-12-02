@@ -3,7 +3,8 @@
 // doorways (navTarget); its dead keep their posts, one destroyed is back the next day, and none once it has fallen; the
 // Minotaur's coming brings the whole of it down on the card (no draw or shader more than standing), leaving a few stubs,
 // rubble along every wall it had and great blocks as cover; and the fight arena stands it up again. Pictures of the gate,
-// a corridor, a dead end, the arena, the maze from above, the collapse half way and the ruin.
+// a corridor, a dead end, the arena, the maze from above (the free camera, high on its own and 250 m off, as from a hill:
+// the player's mist lies round the camera, so the maze stands past it in clear air), the collapse half way and the ruin.
 // (Built from the packs where they are; the maze itself, its walls and its fall are its own, so this runs without them.)
 const SETUP = `localStorage.removeItem('argonisos.world.v1'); g.save = () => false; AG.S.peaceful = true; AG.S.timeScale = 0; AG.S.still = true; AG.S.time = 0.33; AG.setWeather('clear'); AG.snapWeather(); g.weatherRain = () => 0;
   for (const c of [...g.creatures.list]) g.creatures.remove(c); g.owl.update = () => {}; g.owl.o.g.visible = false;
@@ -59,13 +60,13 @@ export default {
     await shot('corridor', `${MID} const c = g.structures.lab.maze.path[12], [x, z, a] = mid(c); AG.teleport(x, z, a + Math.PI / 2, 0.1); P.camDist = 6; return true;`);
     await shot('dead-end', `${MID} const M = g.structures.lab.maze, c = M.deadEnds[2], o = M.other(c.nb.find((e) => e.open), c), [x, z] = mid(c), [ox, oz] = mid(o), px = x * 0.35 + ox * 0.65, pz = z * 0.35 + oz * 0.65; AG.teleport(px, pz, Math.atan2(px - x, pz - z), 0.08); P.camDist = 5; return true;`);
     await shot('arena', `const L = g.structures.lab, a = L.maze.door.at, x = L.c.x + Math.cos(a) * 21, z = L.c.z + Math.sin(a) * 21; AG.teleport(x, z, Math.atan2(x - L.c.x, z - L.c.z), 0.15); P.camDist = 7; return true;`);
-    await shot('above', `const L = g.structures.lab.c; P.spawn(L.x, L.z + 8); window._over([L.x + 70, L.y + 125, L.z + 95, L.x, L.y, L.z]); return true;`, 4000);
+    await shot('above', `const L = g.structures.lab.c, F = new V(L.x + 150, L.y + 180, L.z + 200); g.setFly(true); AG.fly.pos.copy(F); AG.fly.yaw = Math.atan2(F.x - L.x, F.z - L.z); AG.fly.pitch = -Math.atan2(F.y - L.y, Math.hypot(F.x - L.x, F.z - L.z)); return true;`, 4000);
     t.metric('drawn (draws, millions of triangles)', cost);
     t.check('within the draw and triangle budgets standing, from its gate and inside it (650 draws, 3.5M triangles)', Object.values(cost).every((c) => c.draws <= 650 && c.tris <= 3.5), JSON.stringify(cost));
 
     // its guards: ten of the dead at their posts while you're about the maze; one destroyed stays down that day and is
     // back the next, never rising where you can see it
-    await t.step('its dead keep their posts while you\'re about the maze', `window._over(null); const L = g.structures.lab; P.stats.god = true; P.spawn(L.c.x, L.c.z + 5); AG.S.peaceful = false; g.trial.labT = 0;
+    await t.step('its dead keep their posts while you\'re about the maze', `window._over(null); g.setFly(false); const L = g.structures.lab; P.stats.god = true; P.spawn(L.c.x, L.c.z + 5); AG.S.peaceful = false; g.trial.labT = 0;
       const n = await until(() => g.creatures.list.filter((c) => c.labPost !== undefined && !c.dead).length >= L.posts.length, 8000); const gs = g.creatures.list.filter((c) => c.labPost !== undefined);
       window._g0 = gs.map((c) => c.labPost); return (n && gs.every((c) => c.type === 'skeleton' && Math.hypot(c.pos.x - L.posts[c.labPost].x, c.pos.z - L.posts[c.labPost].z) < 3)) || JSON.stringify({ n: gs.length, posts: L.posts.length });`);
     await t.step('…one destroyed stays down that day (the others back as you return), and is back at its post the next', `const L = g.structures.lab, k = g.creatures.list.find((c) => c.labPost !== undefined && !c.dead), i = k.labPost; g.creatures.hurt(k, [[1e6, 'force']], null);
@@ -89,15 +90,15 @@ export default {
     t.check('it comes down whole within half a minute, its walls gone but for a few stubs well under their height', fall.done && !fall.standing && fall.debris && fall.stubs > 10 && fall.stubs < 120 && fall.stubH < fall.h / 2, JSON.stringify(fall));
     t.check('…rubble heaped along every wall it had (low: he strides over it), and great blocks thrown down as cover, each too tall for him to stride over', fall.lumps > 500 && fall.blocks >= 16 && fall.blockH > 3.6, JSON.stringify(fall));
     t.check('…drawn within the budgets as it falls, and no shader made for it (it falls on the card)', fall.mid.draws <= 650 && fall.mid.tris <= 3.5 && fall.programs === 0, JSON.stringify(fall));
-    await t.step('a picture: the ruin and its great blocks', `const L = g.structures.lab; window._over(null); AG.S.still = true; const b = g.colliders.groups.get('rubble:labyrinth').filter((k) => !k.low).sort((p, q) => Math.hypot(p.x - L.c.x, p.z - L.c.z) - Math.hypot(q.x - L.c.x, q.z - L.c.z))[0];
+    await t.step('a picture: the ruin and its great blocks', `const L = g.structures.lab; window._over(null); g.setFly(false); AG.S.still = true; const b = g.colliders.groups.get('rubble:labyrinth').filter((k) => !k.low).sort((p, q) => Math.hypot(p.x - L.c.x, p.z - L.c.z) - Math.hypot(q.x - L.c.x, q.z - L.c.z))[0];
       const a = Math.atan2(b.z - L.c.z, b.x - L.c.x), x = b.x + Math.cos(a) * 12, z = b.z + Math.sin(a) * 12; AG.teleport(x, z, Math.atan2(x - b.x, z - b.z), 0.08); P.camDist = 8; return true;`);
     await SETTLE(t); await t.shot('ruin', { hud: false });
-    await t.step('a picture: the ruin from above', `const L = g.structures.lab.c; P.spawn(L.x, L.z + 8); window._over([L.x + 70, L.y + 125, L.z + 95, L.x, L.y, L.z]); return true;`);
+    await t.step('a picture: the ruin from above', `const L = g.structures.lab.c, F = new V(L.x + 150, L.y + 180, L.z + 200); g.setFly(true); AG.fly.pos.copy(F); AG.fly.yaw = Math.atan2(F.x - L.x, F.z - L.z); AG.fly.pitch = -Math.atan2(F.y - L.y, Math.hypot(F.x - L.x, F.z - L.z)); return true;`);
     await SETTLE(t, 4000); await t.shot('ruin-above', { hud: false });
 
     // and stood up again (the fight arena's reset), its walls back and their colliders, nothing of the ruin showing, and
     // its dead back at their posts
-    await t.step('the fight arena stands it up again, and it falls again', `window._over(null); const S = g.structures, R = S.ruins.labyrinth, L = S.lab; if (!S.restore('labyrinth')) return 'not restored';
+    await t.step('the fight arena stands it up again, and it falls again', `window._over(null); g.setFly(false); const S = g.structures, R = S.ruins.labyrinth, L = S.lab; if (!S.restore('labyrinth')) return 'not restored';
       const up = !R.broken && !L.broken && R.wholeMeshes.length > 0 && R.wholeMeshes.every((m) => m.parent && m.castShadow) && !R.debrisG.visible && g.colliders.groups.has('ruin:labyrinth') && !g.colliders.groups.has('rubble:labyrinth') && S.navTarget(new V(L.c.x + 60, 0, L.c.z), new V(L.c.x, 0, L.c.z + 3)) !== null;
       const again = S.ruin('labyrinth', { live: false }), down = R.broken && !R.wholeMeshes.length && R.debrisG.visible; S.restore('labyrinth'); S.keep = false;
       return (up && again && down) || JSON.stringify({ up, again, down });`);

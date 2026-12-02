@@ -46,27 +46,31 @@ const CHUNK = 4, CW = (2 * (LAB_R + 8)) / CHUNK;
 // the great blocks thrown down as cover ([radius, angle, size, relief?]), placed by their own dice in the fight's reach
 const BOULDERS = 16, RELIEFS = 6;
 
-// ---- the stone: big squared blocks in courses two metres high, each its own tone, the joints dark, chipped at
-// the corners, streaked where the rain runs down (a texture ST metres across, laid on in metres: box)
+// ---- the stone: clean dressed ashlar (the coordinator, 2 Dec: "clean, weathered ashlar… coursed blocks with crisp
+// joints, gentle tonal variation per block, edge wear, a few cracks, moss low down and in the joints. No large noise
+// blobs"). Courses two metres high, blocks two to four metres long, each its own even tone a touch lighter at its top;
+// joints narrow and dark (the moss low down is in the vertex colours: box); the arrises worn pale with a few small chips out of them; a fine grain, a
+// crack now and then, faint rain streaks. A texture ST metres across, laid on in metres (box).
 const ST = 8;
 function canvasTex(w, h, seed, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, seeded(seed));
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const wallTex = canvasTex(512, 512, 911, (g, W, Hh, r) => {
-  g.fillStyle = '#4c473f'; g.fillRect(0, 0, W, Hh); const rows = 4, h = Hh / rows;
+  g.fillStyle = '#3c3a32'; g.fillRect(0, 0, W, Hh); const rows = 4, h = Hh / rows, J = 2;   // (the joints: dark)
   for (let row = 0; row < rows; row++) { let x = -r() * 160;
-    while (x < W) { const w = 150 + r() * 200, v = 168 + r() * 36, warm = r() * 8, y = row * h;
-      for (const dx of [0, -W, W]) {
-        const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgb(${v + 6},${v + 3 - warm * 0.3},${v - 6 - warm})`); gr.addColorStop(1, `rgb(${v - 14},${v - 17},${v - 24 - warm})`);
-        g.fillStyle = gr; g.fillRect(x + dx + 2, y + 2, w - 4, h - 4);
-        g.fillStyle = 'rgba(255,248,232,.12)'; g.fillRect(x + dx + 2, y + 2, w - 4, 3);   // (the top edge catching the light)
-        g.fillStyle = 'rgba(48,42,34,.45)'; for (const [cx, cy] of [[x + dx + 2, y + 2], [x + dx + w - 2, y + 2], [x + dx + 2, y + h - 2], [x + dx + w - 2, y + h - 2]]) if (r() < 0.4) { const s = 5 + r() * 12; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (cx > x + dx + w / 2 ? -s : s), cy); g.lineTo(cx, cy + (cy > y + h / 2 ? -s : s)); g.fill(); }   // (chipped corners)
+    while (x < W) { const w = 120 + r() * 140, v = 152 + r() * 36, warm = 2 + r() * 8, y = row * h;
+      for (const dx of [0, -W, W]) { const x0 = x + dx + J, y0 = y + J, bw = w - 2 * J, bh = h - 2 * J;
+        const gr = g.createLinearGradient(0, y0, 0, y0 + bh); gr.addColorStop(0, `rgb(${v + 6 + warm},${v + 4},${v - 4 - warm})`); gr.addColorStop(1, `rgb(${v - 8 + warm},${v - 10},${v - 17 - warm})`);
+        g.fillStyle = gr; g.fillRect(x0, y0, bw, bh);
+        g.fillStyle = 'rgba(250,244,228,.16)'; g.fillRect(x0, y0, bw, 2); g.fillRect(x0, y0, 2, bh);   // (the arrises worn pale)
+        g.fillStyle = 'rgba(60,54,44,.18)'; g.fillRect(x0, y0 + bh - 2, bw, 2); g.fillRect(x0 + bw - 2, y0, 2, bh);
+        g.fillStyle = '#4a4a3c'; for (let k = 0; k < 4; k++) if (r() < 0.55) { const s = 2 + r() * 4, ex = r() < 0.5, px = ex ? x0 + r() * bw : (r() < 0.5 ? x0 : x0 + bw - s), py = ex ? (r() < 0.5 ? y0 : y0 + bh - s) : y0 + r() * bh; g.fillRect(px, py, ex ? s * 2 : s, ex ? s : s * 2); }   // (small chips out of the edges)
       }
-      for (let i = 0; i < 10; i++) { const d = r() < 0.6; g.fillStyle = d ? `rgba(70,62,50,${r() * 0.06})` : `rgba(240,232,214,${r() * 0.05})`; const px = x + r() * w, py = y + r() * h, s = 6 + r() * 18; for (const dx of [0, -W, W]) { g.beginPath(); g.arc(px + dx, py, s, 0, 7); g.fill(); } }   // (a broad mottle, no fine grain: in texels it read as camouflage)
-      if (r() < 0.22) { g.strokeStyle = 'rgba(52,44,36,.6)'; g.lineWidth = 1.6; let cx = x + r() * w, cy = y + 4; g.beginPath(); g.moveTo(cx, cy); while (cy < y + h - 4) { cx += (r() - 0.5) * 16; cy += 8 + r() * 14; g.lineTo(cx, cy); } g.stroke(); }   // (a crack down a block)
+      for (let i = 0; i < 160; i++) { const px = x + J + r() * (w - 2 * J), py = y + J + r() * (h - 2 * J), d = r() < 0.5; g.fillStyle = d ? `rgba(80,72,60,${0.05 + r() * 0.06})` : `rgba(235,228,212,${0.04 + r() * 0.05})`; for (const dx of [0, -W, W]) g.fillRect(px + dx, py, 1 + r() * 2, 1 + r() * 2); }   // (a fine grain)
+      if (r() < 0.12) { g.strokeStyle = 'rgba(58,52,44,.7)'; g.lineWidth = 1; let cx = x + 10 + r() * (w - 20), cy = y + J; g.beginPath(); g.moveTo(cx, cy); while (cy < y + h * (0.4 + r() * 0.6) - J) { cx += (r() - 0.5) * 8; cy += 5 + r() * 9; g.lineTo(cx, cy); } g.stroke(); }   // (a crack)
       x += w; } }
-  for (let k = 0; k < 14; k++) { const x = r() * W, w = 10 + r() * 40, gr = g.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, `rgba(60,54,46,${0.08 + r() * 0.1})`); gr.addColorStop(1, 'rgba(60,54,46,0)'); g.fillStyle = gr; g.fillRect(x, 0, w, Hh * (0.4 + r() * 0.6)); }   // (rain streaks)
+  for (let k = 0; k < 10; k++) { const x = r() * W, w = 6 + r() * 18, gr = g.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, `rgba(70,64,54,${0.05 + r() * 0.05})`); gr.addColorStop(1, 'rgba(70,64,54,0)'); g.fillStyle = gr; g.fillRect(x, 0, w, Hh * (0.3 + r() * 0.5)); }   // (faint rain streaks)
 });
 // the carved panels, each 4 m square: a charging bull in low relief in a moulded frame (left half), and the double axe
 // over the horns of consecration with rosettes in the corners (right half); the relief's edges lit from up and left
@@ -123,7 +127,10 @@ function labFall(mat) {
   mat.onBeforeCompile = (sh, r) => { base?.call(mat, sh, r); sh.uniforms.uFallT = FALL_U; sh.vertexShader = FALL_VERT + '\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', FALL_NORMAL).replace('#include <begin_vertex>', FALL_POS); };
   mat.customProgramCacheKey = () => key; return mat;
 }
-const stoneMat = (map, o = {}) => labFall(pixelate(wettable(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.93, color: 0xbcb6aa, envMapIntensity: 0.45, ...o }), { dark: 0.66, gloss: 0.28 }), 'stone'));
+// (its texels twice as fine as the world's and gentler, as the summit's crag is (structures.js SMAT.crag, fine): at the
+// world's own the 'stone' look's patches came out as blotches a metre across over the ashlar)
+const PX_FINE = { dense: 2, j: 0.14, b: 0.12, blot: 3, edge: 0.12 };
+const stoneMat = (map, o = {}) => labFall(pixelate(wettable(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.93, color: 0xbcb6aa, envMapIntensity: 0.45, ...o }), { dark: 0.66, gloss: 0.28 }), 'stone', PX_FINE));
 export const LMAT = {
   wall: stoneMat(wallTex),
   relief: stoneMat(reliefTex),
@@ -157,7 +164,7 @@ function box(w, h, d, x, y0, z, tx, tz, { taper = 0, tint = 1, moss = 1 } = {}) 
     if (Math.abs(_n.y) > 0.7) uv.setXY(i, _v.x / ST, _v.z / ST);
     else if (Math.abs(_n.x * tx + _n.z * tz) > 0.7) uv.setXY(i, (_v.x * nx + _v.z * nz) / ST, _v.y / ST);
     else uv.setXY(i, (_v.x * tx + _v.z * tz) / ST + tint * 3.7, _v.y / ST);
-    const damp = 0.72 + 0.28 * Math.min(1, Math.max(0, _v.y / 3)), m = moss * Math.max(0, vnoise(_v.x * 0.09, _v.z * 0.09) * 1.8 - 1.0) * (_v.y < 3 ? 1 - _v.y / 3 : _v.y > H - 2 ? 0.7 : 0), k = tint * damp;
+    const damp = 0.8 + 0.2 * Math.min(1, Math.max(0, _v.y / 2.5)), m = moss * (0.35 + 0.3 * vnoise(_v.x * 0.6, _v.z * 0.6)) * (1 - Math.min(1, Math.max(0, _v.y / 1.6))), k = tint * damp;   // (damp and moss only low down, along the foot)
     col[i * 3] = k * (1 - 0.42 * m); col[i * 3 + 1] = k * (1 - 0.12 * m); col[i * 3 + 2] = k * (1 - 0.5 * m);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
@@ -199,7 +206,7 @@ export function buildLabyrinth(St, ctx, K) {
   // top; fall: its fall's direction (nx, nz: the side its top goes) and when it starts (t0), or null for a stub's lower
   // part standing; stub: the height it is left standing to (its upper part falls)
   const wallRun = (x0, z0, x1, z1, o) => {
-    const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, tint = 0.86 + dr() * 0.24, hh = o.h ?? H;
+    const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, tint = 0.92 + dr() * 0.14, hh = o.h ?? H;
     let { nx, nz } = o; const fyaw = Math.atan2(-nx, nz);   // (the axis the top turns about to go nx, nz)
     add('keep', mx, mz, LMAT.wall, box(L + 0.12, PLINTH, T + 0.5, mx, 0, mz, tx, tz, { tint: tint * 0.9 }));
     coarse.push(box(L, hh, T, mx, 0, mz, tx, tz, { tint, moss: 0 }));
@@ -233,7 +240,7 @@ export function buildLabyrinth(St, ctx, K) {
     // its rubble, heaped where it came down: blocks of its own stone lying every way, over two low mounds of broken stone
     const heapT = o.t0 + 0.4 + rd(0, 0.3), up = 2.4, rise = (g, x, z, dt) => add('debris', x, z, LMAT.wall, fallOn(g, { a: [x, 0, z], b: [x, 0, z], t0: heapT + dt, dur: 0.55, mode: 2, yaw: 0, ang: 0, arc: up }));
     for (let b = 0; b < 7; b++) { const w = rd(0.9, 2.3), hb = rd(0.6, 1.3), db = rd(0.8, 1.6), u = rd(-L / 2, L / 2), off = rd(1.0, 6.5), x = mx + tx * u + nx * off, z = mz + tz * u + nz * off, yaw = rd(0, TAU);
-      rise(box(w, hb, db, 0, -hb * 0.3, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * rd(0.85, 1.05) }).rotateX(rd(-0.5, 0.5)).rotateZ(rd(-0.45, 0.45)).translate(x, 0, z), x, z, b * 0.05); }
+      rise(box(w, hb, db, 0, -hb * 0.3, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * rd(0.85, 1.05), moss: 0.25 }).rotateX(rd(-0.5, 0.5)).rotateZ(rd(-0.45, 0.45)).translate(x, 0, z), x, z, b * 0.05); }
     for (const sd of [-1, 1]) { const off = rd(1.8, 3.6), u = sd * L * rd(0.18, 0.3), x = mx + tx * u + nx * off, z = mz + tz * u + nz * off, yaw = Math.atan2(tz, tx) + rd(-0.35, 0.35);
       rise(box(L * rd(0.45, 0.6), rd(0.5, 0.95), rd(2.4, 4), 0, -0.2, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * 0.8, moss: 0 }).rotateZ(rd(-0.12, 0.12)).translate(x, 0, z), x, z, 0); }
     { const off = 2.6, x = mx + nx * off, z = mz + nz * off; lump(x, z, Math.min(2.2, L * 0.35), 0.9); if (L > 4.5) lump(x + tx * L * 0.35, z + tz * L * 0.35, 1.2, 0.8); }
@@ -368,7 +375,7 @@ export function buildLabyrinth(St, ctx, K) {
     const w0 = tops.reduce((b, w) => { const d = Math.hypot((w.x0 + w.x1) / 2 - fx, (w.z0 + w.z1) / 2 - fz), db = Math.hypot((b.x0 + b.x1) / 2 - fx, (b.z0 + b.z1) / 2 - fz); return d < db ? w : b; }, tops[0]);
     const sx = (w0.x0 + w0.x1) / 2, sz = (w0.z0 + w0.z1) / 2, L = Math.hypot(w0.x1 - w0.x0, w0.z1 - w0.z0), tx = (w0.x1 - w0.x0) / L, tz = (w0.z1 - w0.z0) / L;
     const bw = rel ? 4.2 : rd(4.4, 5.4), bh = rel ? 4.2 : rd(4.0, 4.6), bd = rel ? 1.1 : rd(4.0, 4.6), y0 = H;
-    const g = rel ? reliefSlab(bw, bh, bd, sx, y0, sz, tx, tz, i) : box(bw, bh, bd, sx, y0, sz, tx, tz, { tint: rd(0.88, 1.06), moss: 0.6 });
+    const g = rel ? reliefSlab(bw, bh, bd, sx, y0, sz, tx, tz, i) : box(bw, bh, bd, sx, y0, sz, tx, tz, { tint: rd(0.9, 1.04), moss: 0 });
     const ang = rel ? rd(0.25, 0.45) * (dr() < 0.5 ? 1 : -1) : (dr() < 0.5 ? 1 : -1) * rd(Math.PI / 2 - 0.2, Math.PI / 2 + 0.15), yaw = rd(0, TAU), f = { a: [sx, y0 + bh / 2, sz], b: [fx, 0, fz], t0: 0.15 + (Math.hypot(sx, sz) - LAB.arena) / WAVE + rd(0, 0.4), dur: rd(1.4, 1.9), mode: 3, yaw, ang, arc: rd(2, 5) };
     const rest = landed(g, f); rest.computeBoundingBox(); const lift = -rest.boundingBox.min.y - (rel ? 0.15 : 0.35); f.b[1] = lift; const fin = landed(g, f); fin.computeBoundingBox();
     add('whole', sx, sz, rel ? LMAT.relief : LMAT.wall, fallOn(g, f)); add('debris', fx, fz, rel ? LMAT.relief : LMAT.wall, fallOn(fin, { a: [fx, 0, fz], b: [fx, 0, fz], t0: f.t0 + f.dur, dur: 0.02, mode: 2, yaw: 0, ang: 0, arc: 0 }));
@@ -474,7 +481,7 @@ function labrysStandard(P, K, x, z, rot) {
 }
 // a fragment of the carved frieze: a slab, its face the panel's picture, the rest the wall's stone
 function reliefSlab(w, h, d, x, y0, z, tx, tz, i) {
-  const g = box(w, h, d, x, y0, z, tx, tz, { tint: 0.95, moss: 0.4 }), n = g.attributes.normal, uv = g.attributes.uv, nx = -tz, nz = tx, p = g.attributes.position, pick = i % 2 ? 0 : 0.5;
+  const g = box(w, h, d, x, y0, z, tx, tz, { tint: 0.95, moss: 0 }), n = g.attributes.normal, uv = g.attributes.uv, nx = -tz, nz = tx, p = g.attributes.position, pick = i % 2 ? 0 : 0.5;
   for (let k = 0; k < uv.count; k++) { _n.fromBufferAttribute(n, k); if (_n.x * nx + _n.z * nz > 0.7) { const u = ((p.getX(k) - x) * tx + (p.getZ(k) - z) * tz) / w + 0.5, v = (p.getY(k) - y0) / h; uv.setXY(k, pick + u * 0.5, v); } else uv.setXY(k, 0.004, 0.5); }   // (the edges in the panel's plain margin)
   return g;
 }

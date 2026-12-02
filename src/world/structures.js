@@ -372,9 +372,15 @@ export class Structures {
   // a site broken (or put back) drops its far version, made again when next wanted from what stands then
   dropFar(g) { const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = undefined; }
   // the top of the tallest site building within r of pos (for the mist's ceiling), or -Infinity
+  // (measured to the site's edge, not its middle: the Labyrinth's outer wall stands 96 m from its middle, and measured
+  // from there its walls were left out from 30 m off them, the mist's ceiling under their tops: half each wall misted
+  // and half clear read as glass)
   tallestNear(pos, r) {
     let top = -Infinity;
-    for (const g of this.groups) { if (Math.hypot(g.position.x - pos.x, g.position.z - pos.z) > r + 30) continue; g.userData.top ??= new THREE.Box3().setFromObject(g).max.y; top = Math.max(top, g.userData.top); }
+    for (const g of this.groups) {
+      if (g.userData.top === undefined) { const b = new THREE.Box3().setFromObject(g); g.userData.top = b.max.y; g.userData.reach = Math.max(0, Math.max(b.max.x - g.position.x, g.position.x - b.min.x, b.max.z - g.position.z, g.position.z - b.min.z) - 30); }
+      if (Math.hypot(g.position.x - pos.x, g.position.z - pos.z) - g.userData.reach > r + 30) continue; top = Math.max(top, g.userData.top);
+    }
     return top;
   }
   w(ctx, x, z, y = 0) { const c = Math.cos(ctx.rot), sn = Math.sin(ctx.rot); return new THREE.Vector3(ctx.s.x + x * c + z * sn, ctx.s.y + y, ctx.s.z - x * sn + z * c); }
