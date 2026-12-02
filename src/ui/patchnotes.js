@@ -4,6 +4,30 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-32', name: 'Patch 32', title: 'Home Comforts', date: '2 December 2026',
+    intro: 'Furnish your house, close your roof, hang your gates, and keep out of a boss\'s way: its blows fall on everything near it.',
+    sections: [
+      { t: 'Building', icon: 'hammer', items: [
+        '<b>Furniture.</b> Twenty-six new pieces in the hammer\'s Furniture tab once you have a workbench: tables and chairs, stools and benches, a cupboard and shelves, barrels, crates, baskets and a washing line; marble tables, a dining couch, painted amphorae and storage jars, a loom, rugs and a bronze brazier that burns resin. Set things on tables, crates and rugs; they turn to line up with what they stand on.',
+        '<b>Roof ridges.</b> A ridge for every pitch of thatch roof, in the Roofs tab right after the panels: it snaps onto the line where two slopes meet back to back and closes the gap along the top.',
+        '<b>A stockade gate.</b> The same height and look as the stockade wall, it takes a wall\'s place in a row, and both leaves swing open together.',
+        '<b>Gates that fit.</b> The left and right gates are now field gates the height of a fence. They snap into a gap in a fence, between posts or stockade walls, or to each other as a double gate that opens together.',
+        '<b>One size for everything.</b> Doors, walls, fences and floors from every set of pieces are now the same size as ours: the tall doors and walls are brought down to the hero\'s height and the small doors raised.',
+        '<b>Nothing grows through what you build.</b> Grass, flowers and the little plants vanish under every piece you place, right to its edge, and grow back where they were when you take it down.',
+      ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>A shield on your back</b> now lies flat against it, lower down and in the middle of the back, outside your armour, with your cape tucked under it.',
+        '<b>The tower shield</b> is held at your left side, strapped along your forearm with your fist on its grip, and stays there as you run, sprint, block and strike.',
+      ] },
+      { t: 'Bosses', icon: 'bull', items: [
+        '<b>Stay out of a boss\'s way, and keep others in it.</b> Every blow of the Minotaur and the Chimera now strikes any creature caught in it: skeletons, the forest\'s beasts and the wild animals. Only the giants can live through one.',
+      ] },
+      { t: 'Words', icon: 'owl', items: [
+        'The island is <b>Argonisos</b>: a new game begins "You wake up by a river in Argonisos", and the map and the Owl call it so.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-31', name: 'Patch 31', title: 'The Labyrinth', date: '2 December 2026',
     intro: 'A Labyrinth worth getting lost in, skeletons that hunt, nights that pass under the stars, and trees that fall hard.',
     sections: [
