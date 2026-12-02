@@ -20,13 +20,15 @@ export function savedLook() { try { return JSON.parse(localStorage.getItem(KEY) 
 // its marble precinct and the meadow cleared round it; 6: a fifth fewer trees in the meadows' woods, new trees in the
 // hills, the mushrooms gone and tomato bushes in the meadows, Patch 20; 7: Olympos's cliff bands, its own trees, rocks
 // and high ground, Patch 24; 8: the meadows' flowers, a third of them, in patches, which moves the places of everything
-// laid out after them in a cell, the tomato bushes and the river's plane trees among them) an older save keeps
-// everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 8;
+// laid out after them in a cell, the tomato bushes and the river's plane trees among them; 9: the Labyrinth's great maze
+// on its broad flat ground, the meadow and its woods cleared round it) an older save keeps everything else but lets the
+// trees and pickups come back.
+const WORLD_LAYOUT = 9;
 export function save(g) {
   const P = g.player, S = g.S;
   // (saved on the death screen: as you'll wake, at your bed with the pack in the grave, Zeus's Favour on you and no food)
-  const dead = P.dead || P.stats.dead, wake = dead ? S.bed || g.spawnAt || P.pos : null, Y = wake && wake !== P.pos ? undefined : P.pos.y;
+  // (and in bed, beside it where he'll get up: game/acts.js restSpot)
+  const dead = P.dead || P.stats.dead, rest = !dead && g.acts?.restSpot, wake = dead ? S.bed || g.spawnAt || P.pos : rest, Y = rest ? rest.y : wake && wake !== P.pos ? undefined : P.pos.y;
   const stats = P.stats.toJSON(); if (dead) Object.assign(stats, { health: BASE.health, stamina: BASE.stamina, food: [], cond: { zeusBuff: 90 } });
   const data = {
     v: 1, world: WORLD_LAYOUT, at: Date.now(),

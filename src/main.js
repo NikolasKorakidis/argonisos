@@ -94,7 +94,7 @@ const baseDeath = player.stats.onDeath;
 player.stats.onDeath = () => { baseDeath(); hud.death(true, player.stats.deathPenalty()); game.onDeath?.(); setTimeout(respawn, 5500); };
 function respawn() {
   hud.death(false);
-  const bed = S.bed || SPAWN; player.revive(bed.x, bed.z); snapWeather();
+  const bed = S.bed || SPAWN; player.revive(bed.x, bed.z); snapWeather(); game.acts.wakeAtBed(S.bed);   // (in the bed, and up off its clear side: game/acts.js)
   hud.toast('Zeus lifts you up again. <b>Zeus\'s Favour</b> carries you for a while.');
 }
 // hotbar: 1-9 and 0 use the item in that slot (equip a tool or weapon, choose arrows, eat food)

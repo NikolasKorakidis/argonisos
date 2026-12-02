@@ -22,7 +22,9 @@ export default {
       const ok = f.state.lit, out = !f2.state.lit; B.remove(f2, false); return (ok && out) || (ok ? 'the fire under the hole stayed lit in the rain' : 'the hearth fire went out');`);
     await t.step('sleeping in a bed inside the farmhouse works', `${FARM} const [bed, why] = aimPut('bed', -2.3, -1.3); if (!bed) return 'not placed: ' + why;
       const toasts = []; const t0 = g.hud.toast; g.hud.toast = (m) => toasts.push(m); g.hud.sleep = (cb) => cb(); AG.S.time = 0.8; const day = AG.S.day;
-      B.sleep(bed); g.hud.toast = t0; return (AG.S.day === day + 1 && !!AG.S.bed) || 'day ' + AG.S.day + ' (was ' + day + '): ' + toasts.join(' | ');`);
+      B.sleep(bed); await until(() => AG.S.day === day + 1 && !g.acts.cine && !g.acts.pose, 30000); g.hud.toast = t0;   // (the night passes as a picture of its own now, some ten seconds: game/night.js)
+      const inside = g.build.sheltered(P.pos.clone().setY(P.pos.y + 0.3)) && Math.hypot(P.pos.x - bed.pos.x, P.pos.z - bed.pos.z) < 2.6;
+      return (AG.S.day === day + 1 && !!AG.S.bed && inside) || 'day ' + AG.S.day + ' (was ' + day + '), woke inside ' + inside + ': ' + toasts.join(' | ');`);
     // the patch: aim into the hole from the yard and from under it; the ghost must land on the hole's edges, allowed
     await t.step('a roof patch snaps into the hole', `${FARM} const A = g.structures.anchorsNear(at(2.5, 0).x, at(2.5, 0).z, 6); if (A.length < 6) return A.length + ' anchors';
       const mid = at(2.5, 0.5, 3), res = [];

@@ -751,12 +751,15 @@ export class Build {
       const f = k < 1 ? k : b, arc = ring.children[1]; arc.geometry = RING[Math.min(RING.length - 1, Math.floor(f * (RING.length - 1)))]; arc.material = k < 1 ? ringMat : ringHot;   // (amber while it cooks, red as it chars)
     });
   }
+  // The bed: E sets where you wake after a fall (beside it, on its clear side: acts.js wakeSpot; bx, bz the bed itself, so
+  // the waking can find it again), and under a roof once evening comes you sleep the night through (acts.js sleep: the
+  // clock is run on to the morning there, and rest() given at dawn)
   sleep(p) {
-    const g = this.g, S = g.S; S.bed = { x: p.pos.x + Math.sin(p.rot) * 1.4, z: p.pos.z + Math.cos(p.rot) * 1.4 };
+    const g = this.g, S = g.S, at = g.acts?.wakeSpot(p, g.player.pos) ?? { x: p.pos.x + Math.sin(p.rot) * 1.4, z: p.pos.z + Math.cos(p.rot) * 1.4 }; S.bed = { x: at.x, z: at.z, bx: p.pos.x, bz: p.pos.z };
     if (!this.sheltered(p.pos.clone().setY(p.pos.y + 0.3))) { g.hud.toast('Your spawn point is set. You need a roof over the bed to sleep.'); return; }
     if (S.time < 0.68) { g.hud.toast('Your spawn point is set. You can only sleep once evening comes.'); return; }
-    const night = () => { S.time = 0.01; S.day++; g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
-    if (g.acts) g.acts.sleep(p, night); else g.hud.sleep?.(night);   // (lying down on it, getting up again: game/acts.js)
+    const rest = () => { g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
+    if (g.acts) g.acts.sleep(p, rest); else g.hud.sleep?.(() => { S.time = 0.03; S.day++; rest(); });   // (lying down on it, the night, getting up again: game/acts.js)
   }
   // ---- chest window: click an item to move it between the chest and your pack
   buildChestPanel() {
