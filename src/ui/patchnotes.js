@@ -4,6 +4,32 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-31', name: 'Patch 31', title: 'The Labyrinth', date: '2 December 2026',
+    intro: 'A Labyrinth worth getting lost in, skeletons that hunt, nights that pass under the stars, and trees that fall hard.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>The Labyrinth, rebuilt.</b> It is now a vast round maze nearly two hundred metres across, its walls twice the Minotaur\'s height, carved with bulls and double axes, with a great horned gate. Its corridors wind past dead ends and loops to the arena at its heart, where the altar waits. You can\'t see over its walls: expect to get lost.',
+        '<b>Its dead keep watch.</b> Ten skeletons, archers among them, guard its corridors and chambers. One you destroy stays down that day and is back the next.',
+        '<b>When the Minotaur comes,</b> the whole Labyrinth falls: wall after wall topples outward from the centre in a storm of dust, leaving a field of rubble, a few broken stubs, and great carved blocks thrown down to hide behind as he hunts you.',
+      ] },
+      { t: 'Skeletons', icon: 'sword', items: [
+        '<b>Skeletons hunt smarter.</b> They find their way round walls and through mazes, see you (less at night or when you sneak) and hear you sprint, call the others, and search where they last saw you before going back to their post.',
+        '<b>They fight in turns.</b> Only two or three press you at once while the rest circle; between blows they keep their distance with their shields up. Shields stop blows from the front, not from behind, and a heavy blow breaks their guard.',
+        '<b>New: the Skeleton Archer.</b> It keeps its distance, backs away as you close in, and only shoots with a clear line. Block, parry or roll under its arrows.',
+      ] },
+      { t: 'Sleep and waking', icon: 'moon', items: [
+        '<b>Nights pass under the sky.</b> When you sleep, the camera rises out of your house and the night turns to dawn over a few seconds, whatever the weather, while a saying of the ancient Greeks shows on the screen. Then you wake.',
+        '<b>You wake beside your bed.</b> You now always get up slowly on the open side of your bed, inside your house: no more waking up through the wall. The same after a fall.',
+        '<b>A new trial begins asleep</b> in the grass by the river: you wake, sit up and get to your feet before the island is yours.',
+      ] },
+      { t: 'Trees', icon: 'tree', items: [
+        '<b>Felled trees fall flat and pop into their log</b> the moment they land, in a burst of chips and leaves, instead of shrinking away.',
+        '<b>Logs match their trees.</b> A big tree leaves a big log, and bigger logs give more wood.',
+        '<b>Mind where it falls.</b> A falling tree crushes whatever it lands on: even a small one can kill you early on, and only a well-fed, well-armoured hero lives through the biggest. Animals caught under one are killed.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-30', name: 'Patch 30', title: 'The Workbench', date: '1 December 2026',
     intro: 'A new title on the top of Olympos; building starts at the workbench, with hundreds of new pieces; a tower shield like a door, proper swimming, dust at your feet, flowers in patches and a new start by the river; and far views that hold steady.',
     sections: [
