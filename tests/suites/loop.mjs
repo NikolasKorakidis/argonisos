@@ -25,6 +25,7 @@ export default {
     await t.step('9 make a crude axe at the bench', `P.spawn(window._wb.x - 2, window._wb.z); g.give('stone', 10); C.discover(true); C.make('crudeAxe'); g.guide.update(1); return g.guide.cur >= 9 || 'axe ' + inv.count('crudeAxe') + ': ' + C.blocker(C.list().find((r) => r.key === 'crudeAxe'));`);
     await t.step('10 fell a tree with the axe, then split the log', `
       const { SPECIES } = await import('/src/world/flora.js');
+      await until(() => AG.veg.near.size && [...AG.veg.near.values()].every((c) => c.items), 60000);   // (the cells round the bench laid out: steps 5 to 9 jump some 350 m and come here within a second or two, before the workers have laid out its trees)
       let tree; for (const c of AG.veg.near.values()) { if (!c.items) continue; for (let o = 0, i = 0; o < c.items.length; o += 7, i++) { const sp = SPECIES[c.items[o]]; if (sp.res === 'tree' && sp.name !== 'titan' && c.items[o + 6] > 0.8 && !AG.veg.removed.has(c.cx + ',' + c.cz + ',' + i) && Math.hypot(c.items[o + 2] - P.pos.x, c.items[o + 4] - P.pos.z) < 60) { tree = { x: c.items[o + 2], z: c.items[o + 4], r: sp.col * c.items[o + 6] }; break; } } if (tree) break; }
       if (!tree) return 'no tree near'; P.spawn(tree.x, tree.z - tree.r - 0.8); P.yaw = 0;
       const axe = g.ITEMS.crudeAxe, n0 = g.harvest.stumps.length; let hits = 0; while (g.harvest.stumps.length === n0 && hits < 60) { if (!g.harvest.strike(axe)) return 'the axe hit nothing (' + hits + ' hits)'; hits++; }
