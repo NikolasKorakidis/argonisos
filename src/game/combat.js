@@ -117,14 +117,15 @@ export class Combat {
     return true;
   }
   // ---- a creature's blow lands on the player (from: where it came from, if not the creature: a thorn). Returns what
-  // came of it: 'dodged', 'blocked' (all of it soaked), or the damage taken
-  hitPlayer(c, [lo, hi, kind], { from } = {}) {
+  // came of it: 'dodged', 'blocked' (all of it soaked), or the damage taken. sure: no guard holds it (a falling tree,
+  // harvest.js crush: a shield doesn't stop a trunk; a roll still takes you clear)
+  hitPlayer(c, [lo, hi, kind], { from, sure } = {}) {
     const g = this.g, P = g.player, S = P.stats; let dmg = rr(lo, hi) * c.dmgK * (g.resists?.(kind) ? 0.5 : 1);   // (armour that resists the kind: half of it)
     if (P.dodging) return 'dodged';   // (rolled clear: player.js)
     const src = from || c.pos;
     // blocking: facing the attacker with a weapon or shield raised
     const facing = Math.abs(angDiff(Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z), P.yaw)) < 1.2;
-    if (P.blocking && facing) {
+    if (P.blocking && facing && !sure) {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard)
       const bonus = this.parryBonus(), parry = this.blockT < PARRY_WINDOW && bonus > 0, blk = this.blockValue() * S.damageK('blocking') * this.blessK() * (parry ? bonus : 1);
       const soaked = Math.min(dmg, blk), cost = 5 + soaked * 0.5;

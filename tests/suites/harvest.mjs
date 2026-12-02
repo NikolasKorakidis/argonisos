@@ -23,6 +23,19 @@ const TIMBER = `const F = await import('/src/world/flora.js'); const { groundAt 
   const firstHit = (A, dx, dz) => { const f = { x: A.x, z: A.z, y: A.y, dx, dz, ...A.T }; f.obs = H.fallObstacles(f); for (let th = 0; th < 1.7; th += 0.01) { const h = H.fallHit(f, th); if (h) return h; } return null; };`;
 // places to look: from the layout, far apart, trees (or open ground) on the ground wanted
 const areas = (test) => `${TIMBER} const out = []; for (let r = 0; r < 900 && out.length < 6; r += 24) for (let a = 0; a < 6.28 && out.length < 6; a += 24 / Math.max(r, 24)) { const x = P.pos.x + Math.cos(a) * r, z = P.pos.z + Math.sin(a) * r; if (groundAt(x, z) < 3 || !(${test})(x, z) || out.some((o) => Math.hypot(o[0] - x, o[1] - z) < 150)) continue; out.push([x, z]); } return out;`;
+// Falling trees (the player, 2 Dec): one crashes down and pops into its log at once, a log as thick as its trunk, and it
+// hurts whoever it comes down on. A tree near the player with level, open ground to fall on (the way it falls: fx, fz),
+// the sizes it was chosen by first (order); each felled with its fall watched (in game time: when it first struck
+// something, land; when it popped, pop; the smallest its scale ever was)
+const FALLEN = `${TIMBER}
+  const level = (A, fx, fz) => { const g0 = groundAt(A.x, A.z); for (let q = 1; q < A.T.tall; q++) if (Math.abs(groundAt(A.x + fx * q, A.z + fz * q) - g0) > 0.7) return false; return true; };
+  const reaches = (A, fx, fz) => { const f = { x: A.x, z: A.z, y: A.y, dx: fx, dz: fz, ...A.T }; f.obs = H.fallObstacles(f); for (let th = 0; th < 2.2; th += 0.01) { const h = H.fallHit(f, th); if (h) return !!h.ground; } return true; };
+  const pickTree = (order, ok = () => true) => { const all = live(P.pos.x, P.pos.z, 120).filter((A) => ok(A) && grad(A.x, A.z).g < 0.15).sort(order);
+    for (const A of all.slice(0, 30)) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, fx = Math.sin(a), fz = Math.cos(a); if (level(A, fx, fz) && reaches(A, fx, fz)) return { ...A, fx, fz, sp: F.SPECIES[A.ref.sp] }; } return null; };
+  const fellIt = async (A) => { const f = H.fell(A.c, A.sp, { x: A.fx, z: A.fz }), w = { scale: 1, t: 0 }, up = H.update;
+    H.update = function (dt) { up.call(this, dt); w.t += Math.min(dt, 0.05); w.scale = Math.min(w.scale, f.pivot.scale.x); if (w.land === undefined && f.met.size) w.land = w.t; if (w.pop === undefined && !H.falling.includes(f)) w.pop = w.t; };
+    await until(() => w.pop !== undefined, 20000); H.update = up; return w; };
+  const under = (A, k = 0.5) => ({ x: A.x + A.fx * A.T.tall * k, z: A.z + A.fz * A.T.tall * k });`;
 async function goFind(t, name, where, find) {
   for (const [x, z] of await t.eval(areas(where))) {
     await t.eval(`P.spawn(${x}, ${z}); return true;`); await t.page.waitForFunction(() => AG.terrain.pending === 0 && [...AG.veg.near.values()].filter((c) => c.items).length > 8, null, { timeout: 90000 }); await t.wait(1500);
@@ -97,6 +110,9 @@ export default {
       await t.step('a log on a slope rolls downhill and comes to rest', `${TIMBER} const s = window._at, l = drop(s.x, s.z, -s.uz, s.ux), y0 = l.mesh.position.y;
         if (!await settle(() => l.asleep)) return 'still rolling after 30 s'; const m = l.mesh.position, down = (m.x - s.x) * s.ux + (m.z - s.z) * s.uz, lift = m.y - groundAt(m.x, m.z); rid(l);
         return (down > 3 && m.y < y0 - 1 && lift > 0.15 && lift < 0.5) || JSON.stringify({ down, drop: y0 - m.y, lift });`);
+      await t.step('…and so does a great tree\'s log, as thick as its trunk', `${TIMBER} const s = window._at, l = drop(s.x, s.z, -s.uz, s.ux, 8, 0.85), y0 = l.mesh.position.y;
+        if (!await settle(() => l.asleep)) return 'still rolling after 30 s'; const m = l.mesh.position, down = (m.x - s.x) * s.ux + (m.z - s.z) * s.uz, lift = m.y - groundAt(m.x, m.z); rid(l);
+        return (down > 3 && m.y < y0 - 1 && lift > 0.5 && lift < 1.1) || JSON.stringify({ down, drop: y0 - m.y, lift });`);
       await t.step('a log stops at a trunk in its way, lying against it', `${TIMBER} const s = window._at, px = s.x + s.ux * 6, pz = s.z + s.uz * 6; g.colliders.addGroup('test:post', [{ x: px, z: pz, r: 0.35, y: groundAt(px, pz) - 1, ref: { test: true } }]);
         const l = drop(s.x, s.z, -s.uz, s.ux); const ok = await settle(() => l.asleep), m = l.mesh.position.clone(), gap = (px - m.x) * s.ux + (pz - m.z) * s.uz; window._post = { gap, ok }; rid(l); g.colliders.removeGroup('test:post');
         return (ok && gap > 0.3 && gap < 0.3 + 0.35 + 0.15) || JSON.stringify(window._post);`);
@@ -117,6 +133,38 @@ export default {
     }
     if (await goFind(t, 'a small tree falling on a bigger one leans on it and leaves it standing', `(x, z) => grad(x, z).g < 0.15`, pair(false))) {
       await t.step('a small tree falling on a bigger one leans on it and leaves it standing', `${fellAt} return (done && gone(s.A) && !gone(s.B) && AG.veg.removed.size - n0 === 1) || JSON.stringify({ done, A: gone(s.A), B: gone(s.B), n: AG.veg.removed.size - n0 });`);
+    }
+    // ---- Falling trees: the pop, the log's size, and what a falling tree does to whoever it comes down on
+    if (await goFind(t, 'a felled tree pops into its log within 0.2 s of crashing down, never shrinking', `(x, z) => grad(x, z).g < 0.08`, `${FALLEN.replace(TIMBER, '')} return pickTree((a, b) => Math.abs(vol(a.T) - 6) - Math.abs(vol(b.T) - 6));`)) {
+      await t.step('a felled tree pops into its log within 0.2 s of crashing down, never shrinking', `${FALLEN} const A = pickTree((a, b) => Math.abs(vol(a.T) - 6) - Math.abs(vol(b.T) - 6)); if (!A) return 'no tree with open ground to fall on';
+        P.spawn(A.x - A.fx * 4, A.z - A.fz * 4); const n0 = H.logs.length, w = await fellIt(A), gap = w.pop - w.land;
+        return (w.scale === 1 && gap >= 0 && gap <= 0.2 && H.logs.length === n0 + 1) || JSON.stringify({ ...w, gap, logs: H.logs.length - n0, sp: A.sp.name });`);
+      await t.step('the log is 80 to 90% of its trunk\'s girth (and looks it), for several species, and a bigger one gives more wood', `${FALLEN} const out = [], seen = new Set();
+        for (let k = 0; k < 5; k++) { const A = pickTree((a, b) => Math.abs(vol(a.T) - 6) - Math.abs(vol(b.T) - 6), (A) => !seen.has(F.SPECIES[A.ref.sp].name)); if (!A) break; seen.add(A.sp.name);
+          P.spawn(A.x - A.fx * 4, A.z - A.fz * 4); const n0 = H.logs.length; await fellIt(A); const l = H.logs.at(-1); if (H.logs.length !== n0 + 1) return 'no log from the ' + A.sp.name;
+          let shown = l.R; if (!l.carved) { const geo = l.mesh.children[0].geometry; geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new V()), p = geo.attributes.position, far = new Float32Array(12 * 16);   // (its outline round its middle, as harvest.js outline measures it)
+            for (let i = 0; i < p.count; i++) { const u = p.getX(i) / sz.x + 0.5; if (u < 0.2 || u >= 0.8) continue; const y = p.getY(i), z = p.getZ(i), q = Math.floor(((u - 0.2) / 0.6) * 12) * 16 + (Math.floor(((Math.atan2(z, y) + Math.PI) / (2 * Math.PI)) * 16) % 16); far[q] = Math.max(far[q], Math.hypot(y, z)); }
+            const d = [...far].filter((x) => x > 0).sort((a, b) => a - b); shown = d[d.length >> 1]; }
+          out.push({ sp: A.sp.name, girth: +A.T.girth.toFixed(2), R: +(l.R / A.T.girth).toFixed(3), shown: +(shown / A.T.girth).toFixed(3), col: +(l.cols[0].r - 0.1 - l.R).toFixed(3), vol: +(Math.PI * l.R * l.R * l.L).toFixed(2), wood: l.wood, hp: l.hp }); }
+        const sized = out.every((o) => o.R >= 0.8 && o.R <= 0.9 && o.shown >= 0.8 && o.shown <= 0.9 && Math.abs(o.col) < 1e-6), byVol = [...out].sort((a, b) => a.vol - b.vol), more = byVol.every((o, i) => !i || o.wood >= byVol[i - 1].wood);
+        return (out.length >= 3 && sized && more) || JSON.stringify(out);`);
+      await t.step('the smallest tree about kills a fresh hero outright', `${FALLEN} const A = pickTree((a, b) => vol(a.T) - vol(b.T)); if (!A) return 'no small tree with open ground to fall on';
+        const S = P.stats; for (const s of inv.slots) if (s?.worn && g.ITEMS[s.id].armor) delete s.worn; S.food = []; S.dead = false; S.health = S.maxHealth; const od = S.onDeath; let died = false; S.onDeath = () => { died = true; };
+        const hp = g.combat.hitPlayer; let got = null; g.combat.hitPlayer = function (...a) { return (got = hp.apply(this, a)); };
+        const at = under(A); P.spawn(at.x, at.z); const w = await fellIt(A); g.combat.hitPlayer = hp; S.onDeath = od; S.dead = false; S.health = S.maxHealth;
+        const least = H.crushDmg({ girth: 0.12, tall: 2 }), C0 = await import('/src/game/combat.js');   // (the smallest a tree can be: through the first set's armour it still kills)
+        return (died && got >= 25 && C0.armorReduce(least, 17) >= 25) || JSON.stringify({ sp: A.sp.name, vol: vol(A.T), died, got, least, maxHealth: S.maxHealth, w });`);
+      await t.step('a great tree takes what the curve says from a hero in full Corinthian with three meals, who lives', `${FALLEN} const A = pickTree((a, b) => vol(b.T) - vol(a.T)); if (!A) return 'no tree with open ground to fall on';
+        const S = P.stats; for (const id of ['corinthianHelmet', 'corinthianArmor', 'corinthianLegs', 'cretanCape']) { g.give(id, 1); const s = inv.slots.find((x) => x?.id === id && !x.worn), o = inv.slots.find((x) => x?.worn === g.ITEMS[id].slot); if (o) delete o.worn; s.worn = g.ITEMS[id].slot; }
+        S.food = []; for (const id of ['cookedFish', 'cookedMeat', 'acorn']) S.food.push({ id, def: g.ITEMS[id].food, t: g.ITEMS[id].food.duration }); S.dead = false; S.health = S.maxHealth; const h0 = S.health;
+        const C0 = await import('/src/game/combat.js'), dmg = H.crushDmg(A.T), want = C0.armorReduce(dmg, g.armor()), top = C0.armorReduce(H.crushDmg({ girth: 1.5, tall: 60 }), g.armor());
+        const at = under(A); P.spawn(at.x, at.z); await fellIt(A); const took = h0 - S.health;
+        for (const s of inv.slots) if (s?.worn && g.ITEMS[s.id].armor) delete s.worn; S.food = []; S.health = S.maxHealth;
+        return (!S.dead && Math.abs(took - want) < 2 && top < h0 && top > h0 - 15) || JSON.stringify({ sp: A.sp.name, vol: vol(A.T), dmg, armor: g.armor(), h0, took, want, top, dead: S.dead });`);
+      await t.step('a deer and a hog under a falling tree are killed', `${FALLEN} const out = []; g.creatures.hold = true;
+        for (const kind of ['deer', 'hog']) { const A = pickTree((a, b) => Math.abs(vol(a.T) - 4) - Math.abs(vol(b.T) - 4)); if (!A) { g.creatures.hold = false; return 'no tree with open ground to fall on'; }
+          P.spawn(A.x - A.fx * 5, A.z - A.fz * 5); const at = under(A, 0.55), c = g.creatures.spawn(kind, at.x, at.z); await fellIt(A); out.push({ kind, sp: A.sp.name, dead: c.dead, hp: Math.round(c.hp) }); g.creatures.remove(c); }
+        g.creatures.hold = false; return out.every((o) => o.dead) || JSON.stringify(out);`);
     }
     // save, then reload the page as a player would: the bush stays cut
     const saved = await t.eval(`const { save } = await import('/src/game/save.js'); return save(g) ? { ...window._bush, tom: window._tom, timber: { ...window._timber, logs: g.harvest.logs.map((l) => [...l.P[0].toArray(), ...l.P[1].toArray()]) } } : null;`);

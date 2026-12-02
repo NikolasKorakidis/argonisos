@@ -4,7 +4,8 @@
 // once a day, and the meadows' tomato bushes for tomatoes, which grow back in a day. Every blow that lands is felt
 // (Valheim's way, tester 14 Nov): the camera kicks by how hard it was (render/fx.js punch), heavy ones hold the swing a
 // moment (player.hitStop), and chips, splinters, stone, sparks or leaves fly by what was struck; the wrong tool only clinks.
-// A felled tree falls with its own weight and leaves a log that rolls down the slopes (Timber, below).
+// A felled tree falls with its own weight, crushing whatever it comes down on (crush), and as it crashes down it pops into
+// a log nearly as thick as its trunk that rolls down the slopes (Timber, below).
 import * as THREE from 'three';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
 import { biomeWeights, hash2, WORLD } from '../world/gen.js';
@@ -38,7 +39,6 @@ function trunkRadius(geo, s) {
   return d[Math.floor(d.length / 2)] * s;
 }
 const treeHP = (name, s) => (name === 'titan' ? 420 : BIG.has(name) ? 110 : SMALL.has(name) ? 40 : 70) * s;   // (a giant of the old forest takes a long while)
-const woodOf = (name, s) => Math.round((BIG.has(name) ? 9 : SMALL.has(name) ? 3 : 6) * s);
 const rockHP = (name, s) => (name === 'boulder' ? 70 : 30) * s;
 // Bushes and the woody things on the ground an axe cuts up for wood (tester, 14 Nov: "hit them a few times, then collect
 // some wood"). A shrub takes blows by its height (under BUSH_H[0] two and one wood, under BUSH_H[1] three and two, taller
@@ -60,29 +60,66 @@ const WOODY_SP = SPECIES.map((s) => WOODY[s.name] || null), BUSH_H = [0.9, 1.6],
 const along = (ox, oz, r, dx, dz) => { const t = ox * dx + oz * dz; if (t < -r) return null; const px = ox - dx * t, pz = oz - dz * t, d2 = px * px + pz * pz, rr = (r + 0.35) ** 2; return d2 > rr ? null : Math.max(0, t - Math.sqrt(rr - d2)); };
 // The log a felled tree leaves: one of the packs' fallen trunks (tools/assets, pLog…), turned to lie along x and centred,
 // then stretched to the log's own length and girth, so its colliders and the grass cleared round it stay as they were.
+// Its girth is what it shows (r: the middle of its outline, sector by sector along its middle), not its box, which its
+// knots and broken ends stick out of: stretched by the box the bark came out two thirds of the log's own width (the
+// player, 2 Dec: "I chop down a big tree, and the wood that shows after is small").
 // Which one from a hash of where the tree stood; the carved cylinder stands in without the pack. (Only the two cut
 // trunks: the others are fallen trees with their root plates, or pale swamp logs, which squashed to a log's girth came
 // out as flat wedges and grey tangles.)
 const LOGS = ['pLog2', 'pLog3'], LOOKS = [];
+// (a centred trunk lying along x, of size s: in each of 12 slices along its middle 60%, the farthest point in each of 16
+// sectors round it; the middle of those)
+function outline(g, s) {
+  const p = g.attributes.position, far = new Float32Array(12 * 16);
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) / s.x + 0.5; if (u < 0.2 || u >= 0.8) continue;
+    const y = p.getY(i), z = p.getZ(i), k = Math.floor(((u - 0.2) / 0.6) * 12) * 16 + (Math.floor(((Math.atan2(z, y) + Math.PI) / (2 * Math.PI)) * 16) % 16);
+    far[k] = Math.max(far[k], Math.hypot(y, z));
+  }
+  const d = [...far].filter((x) => x > 0).sort((a, b) => a - b); return d.length ? d[d.length >> 1] : Math.min(s.y, s.z) / 2;
+}
 const logMat = pixelate(wettable(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.66, gloss: 0.3 }), 'wood');   // (in texels: render/pixel.js)
 LOGS.forEach((f, i) => loadPack(f).then((gl) => {
   const g = bake(gl.scene, true); g.computeBoundingBox(); let s = g.boundingBox.getSize(new THREE.Vector3()); if (s.z > s.x) g.rotateY(Math.PI / 2);
   g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeBoundingBox(); s = g.boundingBox.getSize(new THREE.Vector3());
   const col = g.attributes.color; for (let k = 0; k < col.array.length; k++) col.array[k] *= 0.82;   // (the packs' palettes come out pale in our light)
-  LOOKS[i] = { g, s };
+  LOOKS[i] = { g, s, r: outline(g, s) };
 }).catch(() => {}));
 
 // ---- Timber (tester, 20 Nov: "physics on the trees"). A felled tree turns on its stump's cut (CUT above the ground) the
 // way the last blow sent it, as a pole falls from its foot: slow to start and quicker as it leans, gravity's pull the
 // weaker the taller the tree, a little air drag on the crown (FALL). It stops where some part of it meets the ground
 // (sampled along the trunk with groundAt), a rock, a wall or another tree (fallHit), jolting back a little off a hard
-// landing; its trunk thickens into the crown towards the top (clear), so a crown lands in a neighbour's branches and not
-// only the bare trunk against its bark. Meeting another tree it leans on it, unless it is the bigger of the two by a fifth
-// in trunk (girth squared times height, size), when it breaks that one too and both come down; the second can never
-// break a third (chain). Once still, the crown breaks up and the trunk is left as a log that rolls on from there.
+// knock on anything but the ground; its trunk thickens into the crown towards the top (clear), so a crown lands in a
+// neighbour's branches and not only the bare trunk against its bark. Meeting another tree it leans on it, unless it is
+// the bigger of the two by a fifth in trunk (girth squared times height, size), when it breaks that one too and both come
+// down; the second can never break a third (chain). FALL.pop after it crashes onto the ground (or comes to rest leaning
+// on another tree) it pops into a log, Valheim's way: chips, dust, a shower of its leaves and a thud, and the log bounces
+// and rolls on from there (before, it lay a second and then shrank away; the player, 2 Dec: "I want it to just
+// immediately pop off a little bit, becomes wood").
 const GRAV = 9.8, CUT = 0.35;
-const FALL = { push: 0.3, k: 1.1, drag: 0.08, max: 2.2, step: 0.025, hold: 1, lean: 2, bigger: 1.2 };
+const FALL = { push: 0.3, k: 1.1, drag: 0.08, max: 2.2, step: 0.025, pop: 0.08, bigger: 1.2 };
 const size = (t) => t.girth * t.girth * t.tall;
+// The log it leaves (the player, 2 Dec: "the width of it to be 80–90% as big as the original tree"): LOG.width of the
+// trunk's girth, LOG.length of the tree's height (its bare trunk, about), so a great tree leaves a great log. What it
+// splits into grows with its size, but slowly (wood: 5 at a cubic metre of log, to the power 0.3): a sapling's 3 or 4,
+// a meadow oak's 6 to 10, the greatest olives' and planes' 13; and it takes LOG.hp0 and LOG.hp a piece of wood in blows
+// (a crude axe: 2 blows for a sapling's log, 3 or 4 for most, 5 for the greatest).
+const LOG = { width: 0.85, length: 0.45, min: 2.4, max: 10, hp0: 10, hp: 4 };
+const logWood = (vol) => Math.round(clamp(5 * vol ** 0.3, 2, 16));
+// ---- A falling tree hurts (the player, 2 Dec: "if a tree falls on our hero, it's damaging him; in the early levels it can
+// immediately kill him… if it falls on animals, it kills them immediately"). Valheim's way: a blow on contact, by the
+// tree. Its trunk sweeps down as a capsule (crush: the trunk, and its crown as far out as it meets the ground, fallHit,
+// and CRUSH.reach more for its bark and twigs), and whatever it crosses beyond the cut while it moves at least CRUSH.v
+// m/s there takes one blow. On you, a blunt one no shield holds (a roll still takes you clear), of CRUSH.least for the
+// smallest tree, growing with the trunk (size, girth² × height, to the power CRUSH.p, about its cube root) to
+// CRUSH.most. Through armour (combat.js armorReduce): the smallest (45) kills a fresh hero (25 health) even in the
+// first set (17 armour: 28 gets through); a middling meadow tree (size 6: 119) kills him in that set unless he has eaten
+// well (102), and takes 81 in the Cretan set (38) and 50 in the Corinthian (71); the greatest olives and planes (size
+// 25: 185) leave a hero in full Corinthian with three good meals (125 health) at about 11, and kill any less armoured
+// or less fed. Every beast it comes down on is killed outright; a giant or a boss takes CRUSH.big times the blow (the
+// greatest tree: 555, an eighth of the Minotaur).
+const CRUSH = { v: 2.5, least: 45, m0: 0.25, p: 0.307, most: 190, crown: 0.4, reach: 0.3, big: 3, knock: 5 };
 // A log is a rigid round trunk: its two ends are points held a length apart, each a radius off whatever it touches (the
 // ground at points all along it, the round colliders of trunks, rocks, posts and walls, the stumps, the other logs),
 // moved in substeps short enough that a fast log can't pass through a thin trunk (position-based, as games do it).
@@ -95,6 +132,7 @@ const size = (t) => t.girth * t.girth * t.tall;
 // moment, it sleeps (no more work) and is the splittable log there.
 const ROLL = { mu: 0.6, roll: 0.12, rolling: 0.07, bounce: 0.22, wall: 0.3, wallMu: 0.3, sleepV: 0.06, sleepT: 0.5, maxV: 16, maxStep: 0.1, iters: 3, life: 45, pop: 1.2, hurt: 2.2 };
 const GROUND = { ground: true };   // (what fallHit returns for the ground)
+const _B = new THREE.Vector3(), _T = new THREE.Vector3(), _F = new THREE.Vector3(), _U = new THREE.Vector3();
 const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Vector3(), _t = new THREE.Vector3(), _Q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 const shrink = (x, d) => (x > d ? x - d : x < -d ? x + d : 0);   // (friction: takes up to d off a speed, never past naught)
 // the ground under x, z: its height and slope, into out (h, the height; sx, sz, how it rises per metre along x and z;
@@ -222,10 +260,16 @@ export class Harvest {
   // how far out from its axis the falling tree f reaches s metres up it: its trunk, then into the crown (k: how much of
   // the crown counts; branches give, so only some)
   clear(f, s, k) { return f.girth + f.crown * k * smooth(0.4 * f.tall, f.tall, s); }
+  // Where the falling tree f's axis leaves its cut, into out: it turns over the near lip of the cut (as a felled trunk
+  // does, on its hinge), so its foot moves on by its girth less its cosine and rises its girth's sine
+  base(f, out) { const sn = Math.sin(f.th), cs = Math.cos(f.th), k = f.girth * (1 - cs); return out.set(f.x + f.dx * k, f.y + CUT + f.girth * sn, f.z + f.dz * k); }
   // what the falling tree f, turned th from upright, would be into: the GROUND, one of its obstacles, or nothing (null)
   fallHit(f, th) {
     const sn = Math.sin(th), cs = Math.cos(th), L = f.tall * 0.92, y = f.y + CUT;
-    for (let s = 1; s <= L; s += 0.7) if (y + s * cs - this.clear(f, s, 0.4) < groundAt(f.x + f.dx * s * sn, f.z + f.dz * s * sn)) return GROUND;
+    // (it turns over the near lip of its cut, so its foot rides up its own girth as it goes, base; only what reaches out
+    // further than the trunk, the crown, can meet the ground beneath the lip's line. Turned about its axis, a thick
+    // trunk's foot dug in at once and a great olive stopped a third of the way over, standing)
+    for (let s = 1; s <= L; s += 0.7) if (y + s * cs - (this.clear(f, s, 0.4) - f.girth) * sn < groundAt(f.x + f.dx * (s * sn + f.girth * (1 - cs)), f.z + f.dz * (s * sn + f.girth * (1 - cs)))) return GROUND;
     for (const o of f.obs) {
       if (o.gone) continue; const tt = clamp(o.t, 0, L * sn), D = Math.hypot(o.t - tt, o.e), s = sn > 1e-3 ? Math.min(L, tt / sn) : 0, rho = this.clear(f, s, 0.25);
       if (D >= o.r + rho) continue; const h = y + s * cs; if (h - rho < o.y1 && h + rho > o.y0) return o;
@@ -234,7 +278,7 @@ export class Harvest {
   }
   // A felled tree on its way down, each frame: turning faster as it leans, in steps short enough not to pass through a
   // thin trunk, until something stops it (land: found to within a fraction of a degree); then lying, or leaning, a moment
-  // before its crown breaks up and its trunk is left as a log. True when it's done
+  // until it pops into its log. True when it's done
   topple(f, dt) {
     f.t += dt;
     if (f.state === 'fall') {
@@ -243,27 +287,67 @@ export class Harvest {
         f.w += (FALL.push + ((FALL.k * GRAV) / Math.max(5, f.tall)) * Math.sin(f.th) - FALL.drag * f.w * Math.abs(f.w)) * h;
         const th = clamp(f.th + f.w * h, 0, FALL.max);
         if (f.w <= 0) { f.th = th; continue; }   // (jolted back off what it struck: nothing in its way going up)
-        const hit = this.fallHit(f, th); if (!hit) { f.th = th; if (th >= FALL.max) this.land(f, GROUND); continue; }
+        const hit = this.fallHit(f, th); if (!hit) { f.th = th; this.crush(f); if (th >= FALL.max) this.land(f, GROUND); continue; }
         let lo = f.th, hi = th, got = hit; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2, x = this.fallHit(f, m); if (x) { hi = m; got = x; } else lo = m; }
-        f.th = lo; this.land(f, got);
+        f.th = lo; this.crush(f); this.land(f, got);
       }
     } else if (f.state === 'lean' && f.on.c && !this.live(f.on.c)) { f.state = 'fall'; f.w = 0.2; f.on.gone = true; }   // (what it leant on is gone: on down)
-    else if (f.t > (f.state === 'lean' ? FALL.lean : FALL.hold)) {
-      f.pivot.scale.multiplyScalar(1 - dt * 3); f.pivot.position.y -= dt * 1.5;   // (the crown breaks up)
-      if (f.t > (f.state === 'lean' ? FALL.lean : FALL.hold) + 0.5) {
-        this.g.veg.dropSingle(f.pivot); this.spawnLog(f);   // (its instance buffers freed: vegetation.js)
-        const sn = Math.sin(f.th), m = f.tall * 0.55; dust(new THREE.Vector3(f.x + f.dx * m * sn, f.y + 0.5 + Math.max(0, Math.cos(f.th)) * m, f.z + f.dz * m * sn), 18, 0x6f8a46, 0.45);
-        return true;
-      }
-    }
-    f.pivot.rotation.set(0, 0, 0); f.pivot.rotateOnWorldAxis(f.axis, f.th);
+    else if (f.t > FALL.pop) { this.pop(f); return true; }
+    f.pivot.rotation.set(0, 0, 0); f.pivot.rotateOnWorldAxis(f.axis, f.th); this.base(f, f.pivot.position);
     // (a tree stands sunk into the ground to hide its roots, flora-pack.js, and its model reaches down below the cut:
     // falling, it slides out along its length until its foot is at the cut, so the buried part doesn't swing up behind)
     f.obj.position.y = -CUT + (f.sink + CUT) * smooth(0.3, 1.2, f.th);
     return false;
   }
+  // The fallen tree f, lying or leaning still, pops into its log (spawnLog): the tree gone at once (its instance buffers
+  // freed: vegetation.js), chips and dust all along the log, its leaves and twigs showering down where the crown lay, and
+  // a short wooden thud
+  pop(f) {
+    this.g.veg.dropSingle(f.pivot); const l = this.spawnLog(f), [a, b] = l.P, big = clamp(l.R * 1.6, 0.5, 1.5), p = new THREE.Vector3();
+    for (let k = 0; k <= 3; k++) { p.lerpVectors(a, b, k / 3); impact(p, 'wood', 0.4 * big); dust(p, Math.round(2 + 3 * big), 0x8a7a5c, 0.2 + 0.15 * big); }
+    const sn = Math.sin(f.th), cs = Math.cos(f.th);
+    for (const u of [0.55, 0.72, 0.9]) { const h = f.tall * u, x = f.x + f.dx * h * sn, z = f.z + f.dz * h * sn; impact(p.set(x, Math.max(groundAt(x, z) + 0.6, f.y + CUT + h * cs), z), 'leaves', 1); }
+    dust(p, 8, 0x6f8a46, 0.4);
+    const at = l.mesh.position, P = this.g.player.pos, near = clamp(1 - Math.hypot(at.x - P.x, at.z - P.z) / 25, 0, 1);
+    this.g.sound?.('logThud', { at: at.clone(), k: 0.45 + 0.35 * big }); if (near > 0.05) punch(0.3 * near);
+  }
+  // How hard the falling tree t ({ girth, tall }) strikes whoever it comes down on (CRUSH), before armour
+  crushDmg(t) { return clamp(CRUSH.least * (size(t) / CRUSH.m0) ** CRUSH.p, CRUSH.least, CRUSH.most); }
+  // The falling tree f as it is now: whoever its trunk (and its crown, CRUSH.crown) crosses beyond the cut, where it moves
+  // at least CRUSH.v, takes its blow, once (f.crushed). The trunk as drawn: it slides out along its length as it falls
+  // (topple), so its capsule runs from the cut to its top where the model has got to
+  crush(f) {
+    const len = f.tall * 0.95; if (f.w * len < CRUSH.v) return;
+    const slide = -CUT + (f.sink + CUT) * smooth(0.3, 1.2, f.th), L = len + slide, sn = Math.sin(f.th), cs = Math.cos(f.th);
+    this.base(f, _B); _T.set(_B.x + f.dx * sn * L, _B.y + cs * L, _B.z + f.dz * sn * L);
+    const { player, creatures } = this.g, done = (f.crushed ||= new Set());
+    const meet = (pos, r, h) => {
+      if ((pos.x - f.x) * f.dx + (pos.z - f.z) * f.dz < 0) return null;   // (behind the cut, the chopper's side: it falls away from there)
+      _F.set(pos.x, pos.y, pos.z); _U.set(pos.x, pos.y + h, pos.z); segSeg(_B, _T, _F, _U);
+      const s = SS[0] * L; _q.lerpVectors(_B, _T, SS[0]); _t.lerpVectors(_F, _U, SS[1]);
+      return _q.distanceTo(_t) < this.clear(f, Math.max(0, s - slide), CRUSH.crown) + CRUSH.reach + r && f.w * s >= CRUSH.v ? _q.clone() : null;
+    };
+    if (!player.stats.dead && !done.has(player)) { const at = meet(player.pos, 0.38, 1.8); if (at) { done.add(player); this.crushPlayer(f, at); } }
+    for (const c of creatures?.list || []) {
+      if (c.dead || done.has(c) || Math.hypot(c.pos.x - f.x, c.pos.z - f.z) > f.tall + c.T.r + 2) continue;
+      const at = meet(c.pos, c.T.r, c.T.h); if (!at) continue; done.add(c);
+      // (a beast dies under it, whatever its health; a giant or a boss is struck hard but stands)
+      creatures.hurt(c, [[c.boss || c.T.heavy ? this.crushDmg(f) * CRUSH.big : c.hp * 2 + 50, 'blunt']], at);
+      impact(at, 'wood', 0.6); this.g.sound?.('logThud', { at, k: 1 });
+    }
+  }
+  // the falling tree f comes down on you at at: its blow (no guard holds it), a heavy thud and the view shaken, and you
+  // thrown aside out from under it, the way you stood off its line
+  crushPlayer(f, at) {
+    const { combat, player: P } = this.g, dmg = this.crushDmg(f);
+    if (combat?.hitPlayer({ pos: at, dmgK: 1, T: {} }, [dmg, dmg, 'blunt'], { sure: true }) === 'dodged') return;
+    const e = (P.pos.x - f.x) * f.dz - (P.pos.z - f.z) * f.dx, side = e < 0 ? -1 : 1;
+    if (!P.stats.dead) { P.hv.x += f.dz * side * CRUSH.knock + f.dx * 2; P.hv.z += -f.dx * side * CRUSH.knock + f.dz * 2; P.vel.y = Math.max(P.vel.y, 3.5); P.onGround = false; }
+    this.g.sound?.('logThud', { at, k: 1.2 }); impact(at, 'wood', 0.8); dust(at, 8, 0xa89a78, 0.35); punch(1, { x: f.dx, z: f.dz }); addShake(0.5);
+  }
   // The falling tree f has met the ground or the obstacle hit: a crash the first time (dust, the crash, a kick of the
-  // view by how near you stand), then it jolts back off a hard knock or comes to rest, on the ground or leaning on it.
+  // view by how near you stand), then it lies on the ground (to pop into its log at once), or jolts back off a hard knock
+  // on something else until it comes to rest leaning on it.
   // Another tree it breaks instead if it is the bigger by a fifth (FALL.bigger, size), and not itself knocked down
   land(f, hit) {
     const sn = Math.sin(f.th), cs = Math.cos(f.th), P = this.g.player.pos;
@@ -278,7 +362,7 @@ export class Harvest {
       }
       const near = clamp(1 - Math.hypot(at.x - P.x, at.z - P.z) / 30, 0, 1) * Math.min(1.3, big) * (hit === GROUND ? 1 : 0.5); punch(0.8 * near, { x: f.dx, z: f.dz }); addShake(0.35 * near);
     }
-    if (f.w > 0.7) { f.w *= hit === GROUND ? -0.14 : -0.18; return; }
+    if (f.w > 0.7 && hit !== GROUND) { f.w *= -0.18; return; }   // (on the ground it lies at once: its log takes the bounce, pop)
     f.w = 0; f.state = hit === GROUND ? 'down' : 'lean'; f.on = hit; f.t = 0;
   }
   // The falling tree f, the bigger, breaks the tree o it fell on: that one comes down too, pushed the way f fell and away
@@ -335,14 +419,14 @@ export class Harvest {
     this.roll(dt);
     if ((this.dressT -= dt) <= 0) { this.dressT = 1; if (LOOKS.some(Boolean)) for (const l of this.logs) if (l.carved) this.dress(l); }   // (the packs' logs came in after these were made)
   }
-  // The log a fallen tree leaves: its trunk, as thick as it was and as long as the bare trunk of a tree that tall (about
-  // two fifths of it), lying where the trunk lay; one that came to rest leaning leaves it standing at its foot, leaning
-  // the same way, to topple, slide or stay as it may
+  // The log a fallen tree leaves: its trunk, LOG.width as thick as it was and as long as the bare trunk of a tree that
+  // tall (LOG.length of it), lying where the trunk lay; one that came to rest leaning leaves it standing at its foot,
+  // leaning the same way, to topple, slide or stay as it may. Its wood and the blows it takes by its size (LOG)
   spawnLog(f) { return this.addLog({ ...this.logOf(f), awake: true }); }
   logOf(f) {
-    const len = clamp(f.tall * 0.4, 2.2, 9), R = f.girth, sn = Math.sin(f.th), u = new THREE.Vector3(f.dx * sn, Math.cos(f.th), f.dz * sn), off = f.girth * 1.1 + R + 0.05, up = f.state === 'lean' && f.th < 1.2;
-    const a = up ? new THREE.Vector3(f.x + f.dx * off, 0, f.z + f.dz * off) : new THREE.Vector3(f.x, f.y + CUT, f.z).addScaledVector(u, off); if (up) a.y = groundAt(a.x, a.z) + R;
-    return { a, b: a.clone().addScaledVector(u, len), R, L: len, sp: f.sp.name, s: f.s, look: Math.floor(hash2(f.x * 7.1 + 3.1, f.z * 5.3 - 7.7) * LOGS.length) % LOGS.length, hp: 30 * f.s, wood: woodOf(f.sp.name, f.s) };
+    const len = clamp(f.tall * LOG.length, LOG.min, LOG.max), R = f.girth * LOG.width, wood = logWood(Math.PI * R * R * len), sn = Math.sin(f.th), u = new THREE.Vector3(f.dx * sn, Math.cos(f.th), f.dz * sn), off = f.girth * 1.1 + R + 0.05, up = f.state === 'lean' && f.th < 1.2;
+    const a = up ? new THREE.Vector3(f.x + f.dx * off, 0, f.z + f.dz * off) : this.base(f, new THREE.Vector3()).addScaledVector(u, off); if (up) a.y = groundAt(a.x, a.z) + R;
+    return { a, b: a.clone().addScaledVector(u, len), R, L: len, sp: f.sp.name, s: f.s, look: Math.floor(hash2(f.x * 7.1 + 3.1, f.z * 5.3 - 7.7) * LOGS.length) % LOGS.length, hp: LOG.hp0 + LOG.hp * wood, wood };
   }
   // A log in the world (d: its ends a, b; radius R, length L; sp, s, look, hp, wood; q, how its model is turned, from a
   // save; awake: moving, so its physics runs). Its colliders follow it (low: you can hop over), so it can be split even
@@ -361,7 +445,7 @@ export class Harvest {
   dress(l) {
     for (const o of [...l.mesh.children]) { l.mesh.remove(o); o.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.material !== trunkMat && m.material !== logMat) m.material.dispose(); }); }
     const L = LOOKS[l.look] || LOOKS.find(Boolean), len = l.L, rad = l.R; let m;
-    if (L) m = new THREE.Mesh(L.g.clone().scale(len / L.s.x, (2 * rad) / L.s.y, (2 * rad) / L.s.z), logMat);
+    if (L) m = new THREE.Mesh(L.g.clone().scale(len / L.s.x, rad / L.r, rad / L.r), logMat);
     else {
       m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.08, len, 10).rotateZ(Math.PI / 2), trunkMat);
       const ends = pixelate(new THREE.MeshStandardMaterial({ color: 0xd9b07a, roughness: 0.9 }), 'wood');
