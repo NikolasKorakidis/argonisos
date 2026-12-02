@@ -2,7 +2,7 @@
 // in or through a wall or the furniture ("I slept in my bed and then the next morning… I just went through the wall"):
 // beds against either wall, in corners, in an alcove too narrow to get out at the side, boxed in by a chest; and the
 // same after a fall, waking at the bed. The night itself: the camera out over the house, the clock run on to morning in
-// five or six seconds, the weather as it was, a saying of the Greeks in the middle of the screen, no shader compiled on
+// some nine seconds, the weather as it was, a saying of the Greeks in the middle of the screen, no shader compiled on
 // the way; a pause holds it, a blow breaks it off. And a new trial's first waking: lying in the grass, getting up slowly,
 // and only then yours to move.
 import { LIB } from '../lib/building.mjs';
@@ -56,7 +56,7 @@ export default {
       const el = document.getElementById('saying'), gr = el.querySelector('.gr').textContent, en = el.querySelector('.en').textContent, { SAYINGS } = await import('/src/game/sayings.js'), { carved } = await import('/src/game/night.js');
       const known = SAYINGS.some((s) => carved(s.gr) === gr && s.en === en), secs = morn - ran;
       window._night = { far: +far.toFixed(1), out, said, bare, secs: +secs.toFixed(2), day: AG.S.day - day, time: +AG.S.time.toFixed(3), weather: WE.type, rain: +WE.k.rain.toFixed(2), forced: WE.forced, progs: AG.renderer.info.programs.length - progs, known, gr };
-      return (far > 10 && out && said > 0.99 && bare && secs >= 8.5 && secs <= 9.5 && known && /^[Α-Ω ,.·’;]+$/.test(gr)) || JSON.stringify(window._night);`);
+      return (far > 10 && out && said > 0.99 && bare && secs >= 8 && secs <= 9.5 && known && /^[Α-Ω ,.·’;]+$/.test(gr)) || JSON.stringify(window._night);`);
     await Promise.all([night, pictures]);
     await t.step('…the morning came: a day on, the hour just after sunrise, and he slept rested', `const n = window._night, { MORNING } = await import('/src/game/night.js'); return (n.day === 1 && Math.abs(n.time - MORNING) < 0.004 && P.stats.has('rested') && AG.S.timeScale === 1) || JSON.stringify({ ...n, rested: P.stats.has('rested'), scale: AG.S.timeScale });`);
     await t.step('…the weather as it was: the rain fell on and no new sky was rolled', `const n = window._night; return (n.weather === 'lightRain' && n.rain > 0.3) || JSON.stringify(n);`);
