@@ -138,7 +138,10 @@ export class Build {
     if (g.pickups) g.pickups.under = (x, z, y) => this.covers(x, z, y);
   }
   piece(id) { return id === 'repair' ? this.pieces[0] : PIECE[id]; }
-  get active() { return !!this.sel && this.g.equippedTool('build'); }
+  get active() { return !!this.sel && this.hammer; }
+  // the hammer in hand and in use: not while asleep, getting up or under the night's shot (acts.js held), when its aim,
+  // ghost, support colours and prompts are put away
+  get hammer() { return this.g.equippedTool('build') && !this.g.acts?.held; }
   select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
   // a pack's piece's model, loaded the first time it's wanted: then whatever stands of it and the ghost take it on
   look(def) {
@@ -652,7 +655,7 @@ export class Build {
   }
   damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
-    const on = this.g.equippedTool('build');
+    const on = this.hammer;
     for (const p of this.placed) for (const m of p.mats) { m.emissive.setHex(on ? supportColor(p.support, p.grounded) : 0); m.emissiveIntensity = on ? 0.2 : 0; }
     this.tint = on;
   }
@@ -802,7 +805,7 @@ export class Build {
   flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) for (const m of p.mats) { m.emissive.setHex(0xff2010); m.emissiveIntensity = 0.25 + 0.5 * k; } }
   // ---- per frame
   update(dt) {
-    const g = this.g, hammer = g.equippedTool('build');
+    const g = this.g, hammer = this.hammer;
     if (hammer !== this.tint) this.updateTint();
     this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }

@@ -225,7 +225,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   foot contacts (`footfalls`); the stance widened in motion (`STANCE`); `floorLift` keeps feet-off poses out of the floor · `cape.js` the worn cape (Synty's, fitted to the body, a short rope sim) · `footik.js` foot placement · `stats.js` ·
   `held.js` · `hero-look.js` the hero's painted shader (skin, cloth, leather, metal, hair: one program per kind, the Pixel texture in rest-pose space).
 - `src/game`: `game.js` wires the systems onto `game` · `acts.js` the hero's timed actions (praying, eating, sitting, sleeping,
-  kick, emotes) and what cancels them · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
+  kick, emotes) and what cancels them; in and out of bed off its clear side (`wakeSpot`, the mirrored clips) · `night.js`
+  the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
+  saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu,

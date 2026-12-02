@@ -12,6 +12,7 @@ import { burst, punch } from '../render/fx.js';
 import { smooth } from '../util/math.js';
 import { waterAt } from '../world/river.js';
 import { Night, Rouse, MORNING } from './night.js';
+import { GET_UP } from '../player/hero.js';
 
 // Eating: a slice of the drinking clip (the hand comes up, stays at the mouth, goes down), upper body only, walking at
 // half speed; the food counts once it's done. A strike, the guard raised or a blow this hard breaks it off, the food kept
@@ -91,8 +92,8 @@ const LIE = { R: { sleep: 'sleep', getUp: 'getUp', head: BED.head }, L: { sleep:
 // towards its foot (along); or foot metres beyond its middle at the end; r his own room (player.js RADIUS and a little
 // more; past room metres more, more room counts for nothing), floor how far the floor there may be from the bed's. The
 // getting up (wake): the clip from sitting up (from), at rate, blended in over blend seconds; at free (clip seconds)
-// he's on his feet and let go
-const WAKE = { side: 1.12, along: 0.1, foot: 1.65, r: 0.42, room: 0.15, floor: 0.35, from: 3.9, rate: 1.15, blend: 1.0, free: 6.2 };
+// he's on his feet and let go, the clip fading into the idle meanwhile (hero.js GET_UP)
+const WAKE = { side: 1.12, along: 0.1, foot: 1.65, r: 0.42, room: 0.15, floor: 0.35, from: 3.9, rate: 1.15, blend: 1.0, free: 5.6 };
 // The first waking, in the grass (a new trial): lying asleep lie seconds, then the getting up from lying on his back as he
 // stirs (from), slower, blended in over longer: in all some seven seconds before he's yours
 const ROUSED = { lie: 1.8, from: 3.0, rate: 0.85, blend: 1.3 };
@@ -202,7 +203,7 @@ export class Acts {
   stand() {
     const p = this.pose; if (p?.kind !== 'sit') return;
     p.kind = 'stand'; p.seat.ease = 20; p.seat.eye = 0; this.bare(false); p.h.stop(0.3);
-    p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: 7.0, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: 0.35 });
+    p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: GET_UP.end, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: GET_UP.fade(1.9) });
   }
   // sitting by a burning fire a while rests you, as a night in bed does (for less long)
   sitStep(p, dt) {
@@ -286,7 +287,7 @@ export class Acts {
     p.kind = 'wake'; p.seat.ease = 20; p.t = 0; p.fix = { x: 0, z: 0 };
     // (held until he's let go on his feet; the rest of the clip plays out over a walk begun then, from the waist up)
     const from = o.from ?? WAKE.from, rate = o.rate ?? WAKE.rate;
-    p.wake = this.H.action((p.lie || LIE.R).getUp, { upper: 'auto', layer: true, from, to: 7.2, rate, root: 'move', feet: false, lock: true, lockFor: (WAKE.free - from) / rate + 0.05, blend: o.blend ?? WAKE.blend, fade: 0.4 });
+    p.wake = this.H.action((p.lie || LIE.R).getUp, { upper: 'auto', layer: true, from, to: GET_UP.end, rate, root: 'move', feet: false, lock: true, lockFor: (WAKE.free - from) / rate + 0.05, blend: o.blend ?? WAKE.blend, fade: GET_UP.fade(rate) });
     p.drop = (o.blend ?? WAKE.blend) + 0.05;
   }
   wakeStep(p) {
@@ -295,7 +296,7 @@ export class Acts {
     if (!h.C.ready) { if (p.t > 4.5) this.endPose(); return; }   // (the clip never came)
     // down off the mattress as the hips rise, and carried to the spot beside the bed: the clip's own travel takes him most
     // of the way, and what's left (from where it would leave him) is made up as he stands, so he ends just there
-    const k = smooth(4.5, 5.9, h.time); if (p.top) { s.lift = p.top * (1 - k); s.liftNow = s.lift; }
+    const k = smooth(4.5, WAKE.free, h.time); if (p.top) { s.lift = p.top * (1 - k); s.liftNow = s.lift; }
     if (p.spot) {
       const left = this.travel(h, h.time, WAKE.free), bx = s.x - p.fix.x, bz = s.z - p.fix.z;
       p.fix.x = (p.spot.x - bx - left.x) * k; p.fix.z = (p.spot.z - bz - left.z) * k; s.x = bx + p.fix.x; s.z = bz + p.fix.z;
@@ -320,6 +321,9 @@ export class Acts {
     this.cine = new Rouse(this.g, p); this.cine.pose = p;
     return () => (H.has(LIE.R.sleep) && H.has(LIE.R.getUp)) || performance.now() - t0 > 8000 ? 1 : 0.97;
   }
+  // asleep, getting up, or under a shot over the camera: the hammer's aim, its ghost and the support colours put away
+  // meanwhile, and the E prompts (build.js, game.js)
+  get held() { const k = this.pose?.kind; return !!this.cine || k === 'sleep' || k === 'wake'; }
   // the shot over the camera (the night, the first waking) let go
   endCine() { if (this.cine) { this.cine.end(); this.cine = null; this.bare(false); } }
   // where you'd stand if the game were saved now: lying in bed, beside it, where you'll get up (save.js)
@@ -382,7 +386,7 @@ export class Acts {
       if (p.kind === 'pray') this.prayStep(p, dt);
       else if (p.kind === 'kneel' && p.end !== undefined && p.t >= p.end) this.rise();
       else if (p.kind === 'sit') this.sitStep(p, dt);
-      else if (p.kind === 'stand' && (p.h.time >= 5.7 || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
+      else if (p.kind === 'stand' && (p.h.time >= WAKE.free || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
       else if (p.kind === 'wake') this.wakeStep(p);
       else if (p.kind === 'sleep' && p.wakeAt !== undefined && p.t >= p.wakeAt) this.wake(p, p.rouse ? ROUSED : {});   // (the first waking, a respawn at the bed)
       else if (p.kind === 'sleep' && p.t > 15) this.wake(p);   // (the night should have passed long since)

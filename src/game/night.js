@@ -22,11 +22,11 @@ export const MORNING = 0.03;
 // under the middle of the picture (in a wood, where nothing sees it: over the treetops, looking out over radians down);
 // drifting sideways drift m/s meanwhile. A blow on the sleeper
 // (cut) breaks it off: the clock stops where it got to, and the camera comes down over cut seconds as he gets up
-export const NIGHT = { rise: [0.2, 2.6], clock: [1.2, 6.8], say: [1.6, 2.5, 5.9, 6.8], wake: 7.0, fall: [6.8, 9.2], dist: 15, ups: [7, 10, 14, 19], roof: 3, crown: 4.5, dip: 0.2, over: 0.12, drift: 0.22, cut: 1.4 };
+const NIGHT = { rise: [0.2, 2.6], clock: [1.2, 6.8], say: [1.6, 2.5, 5.9, 6.8], wake: 7.0, fall: [6.8, 9.2], dist: 15, ups: [7, 10, 14, 19], roof: 3, crown: 4.5, dip: 0.2, over: 0.12, drift: 0.22, cut: 1.4 };
 // The first waking (a new trial): a low shot close by his head, from beside him and a little ahead, slowly turning round
 // him (r metres off, h over the ground, turn radians a second), until the getting up has him crouched (from, clip seconds),
-// then easing back into the follow camera as he stands (to)
-export const ROUSE = { r: 2.3, h: 0.55, side: 1.1, turn: 0.05, from: 4.7, to: 6.6 };
+// then easing back into the follow camera over back seconds as he stands
+const ROUSE = { r: 2.3, h: 0.55, side: 1.1, turn: 0.05, from: 4.7, back: 2.2 };
 
 const _fp = new THREE.Vector3(), _fq = new THREE.Quaternion(), _sp = new THREE.Vector3(), _sl = new THREE.Vector3(), _sq = new THREE.Quaternion(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
 const look = (from, at, out) => out.setFromRotationMatrix(_m.lookAt(from, at, _up));
@@ -155,9 +155,10 @@ export class Rouse {
   update(dt) {
     if (this.done) return; this.t += dt; this.phi += ROUSE.turn * dt;
     const w = this.p.wake, gone = this.g.acts.pose !== this.p && !w;
-    // (eased out by the getting up's own time, so a slow machine's frames don't hurry it; with the pose gone, at once)
-    if (w?.C.ready) this.k = Math.min(this.k, 1 - smooth(ROUSE.from, ROUSE.to, w.time)); else if (gone || this.t > 15) this.k = Math.max(0, this.k - dt);
-    if (w && (w.done || (this.g.acts.pose !== this.p && w.time >= ROUSE.to - 0.01))) this.k = Math.max(0, this.k - dt);
+    // (handed back once the getting up has him crouched, over its own seconds; with the pose gone some other way, quickly)
+    if (w?.C.ready && w.time >= ROUSE.from) this.back ??= this.t;
+    if (this.back !== undefined) this.k = Math.min(this.k, 1 - smooth(this.back, this.back + ROUSE.back, this.t));
+    else if (gone || this.t > 15 || w?.done) this.k = Math.max(0, this.k - dt);
     if (this.k <= 0) this.end();
   }
   get hide() { return !this.done && this.k > 0.5; }

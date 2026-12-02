@@ -325,7 +325,12 @@ const ZERO3 = [0, 0, 0];
 // hero's head, back, hands or legs can go under the ground. Some 500 points of what shows are watched (fitBody)
 // and the body lifted by however far the lowest goes under (hero.floorLift). FEET_OFF: the clips the game plays with
 // the feet off the ground (hero.js, game/acts.js), which it lifts so
-export const FEET_OFF = new Set(['roll', 'deathBack', 'deathLeft', 'getUp', 'sit', 'sleep', 'pray']);
+export const FEET_OFF = new Set(['roll', 'deathBack', 'deathLeft', 'getUp', 'sit', 'sleep', 'pray', 'getUpM', 'sleepM']);
+// The getting-up clip (Mixamo "Getting Up") ends with the fists raised, a fighter's guard, from some 5.6 s in: whoever
+// plays it (waking, rising after a fall, standing from sitting) stops it at end, fading out over its last out seconds of
+// the clip (from 5.1 s, as the hips come up; fade: that in seconds at the rate it plays), so he straightens into the calm
+// idle under it (the coordinator, 2 Dec: waking should end relaxed, never in a fighting stance)
+export const GET_UP = { end: 5.9, out: 0.8, fade: (rate) => GET_UP.out / rate };
 const _fa = new THREE.Vector3(), _aimV = new THREE.Vector3();
 export const BOW_DUR = { equip: 0.88, draw: 0.8, lower: 0.3, disarm: 1.0, blend: 0.14, unaim: 0.12 };
 // The dodge (Space with RMB held, or Shift + Space: player.js): how far it goes (m) and how long it takes (s); and its clips,
