@@ -26,7 +26,7 @@ const MAZE = `window._maze = (segs, cx, cz) => { const list = [], T3 = AG.THREE,
 // in the page: you held at (x, z), unhurt (a few of them at once would kill a fresh hero, and the hunt would end); the blows that land on you counted (where from, how far, through a wall?)
 const HOLD = `window._pin = (x, z) => { clearInterval(window._pinT); if (P.dead) P.revive(x, z); P.stats.god = true; P.spawn(x, z); window._pinT = setInterval(() => { P.pos.x = x; P.pos.z = z; P.hv.set(0, 0, 0); P.stats.health = P.stats.maxHealth; }, 50); };
   window._unpin = () => { clearInterval(window._pinT); P.stats.god = false; };
-  if (!window._blows) { window._blows = []; const real = g.combat.hitPlayer.bind(g.combat); g.combat.hitPlayer = (c, dmg, o) => { if (!o?.from && c && !c.boss) { const d = c.pos.distanceTo(P.pos); window._blows.push({ type: c.type, d: +d.toFixed(2), reach: +(c.T.reach + c.T.r + 0.6).toFixed(2), walled: g.creatures.walled(c, P.pos, d) }); } return real(c, dmg, o); }; }
+  if (!window._blows) { window._blows = []; const real = g.combat.hitPlayer.bind(g.combat); g.combat.hitPlayer = (c, dmg, o) => { if (!o?.from && c && !c.boss) { const d = c.pos.distanceTo(P.pos); window._blows.push({ type: c.type, d: +d.toFixed(2), reach: +(c.T.reach + c.T.r + 0.6).toFixed(2), walled: g.creatures.walled(c, P.pos, d), e: +(c.atkE ?? 0).toFixed(2), tense: !!c.body.move?.tense }); } return real(c, dmg, o); }; }
   window._clear = () => { for (const c of [...g.creatures.list]) g.creatures.remove(c); };
   window._sk = (x, z, o = {}) => { const c = g.creatures.spawn('skeleton', x, z, { level: 0, ...o }); return c; };
   window._over ||= (q) => { if (!window._overUp) { const up = P.update.bind(P); window._overUp = up; P.update = function (dt) { const r = up(dt), w = window._overAt; if (w) { AG.camera.position.set(w[0], w[1], w[2]); AG.camera.lookAt(w[3], w[4], w[5]); } return r; }; } window._overAt = q; };`;
@@ -78,17 +78,42 @@ export default {
     t.check('out of the U-shaped trap and round to you within 30 s, never stuck more than 2 s', trap.u?.got > 0 && trap.u.worst <= 2, JSON.stringify(trap.u));
     t.check('through the doorway to you within 30 s, never stuck more than 2 s', trap.door?.got > 0 && trap.door.worst <= 2, JSON.stringify(trap.door));
 
+    // ---- one alone, in the open (the user, 2 Dec: "way too unpredictable"): it walks straight at you, its heading
+    // changing smoothly; it stops at striking distance; its blows come at a steady beat, each after its held wind-up; and
+    // it never backs off from you unless you're right on top of it
+    const steady = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C.clone().add(new V(-60, 0, -30)); window._pin(O.x, O.z); await sleep(300); const c = window._sk(O.x + 9, O.z + 13, { aware: true }); c.state = 'chase'; await until(() => c.body.mixer, 20000);
+      const stopAt = c.T.reach + c.T.r * 0.5, t0 = performance.now(); let y0 = c.yaw, turn = 0, rate = 0, prev = performance.now(), back = 0, starts = [], was = c.state, lastD = c.pos.distanceTo(P.pos), arrived = 0;
+      await until(() => { const now = performance.now(), dt = (now - prev) / 1000; prev = now; const d = c.pos.distanceTo(P.pos);
+        if (!arrived && d < stopAt + 0.3) arrived = (now - t0) / 1000;
+        if (!arrived && now - t0 > 600 && dt > 0) { const dy = Math.abs(Math.atan2(Math.sin(c.yaw - y0), Math.cos(c.yaw - y0))); turn += dy; rate = Math.max(rate, dy / dt); }
+        if (c.state === 'attack' && was !== 'attack') starts.push(now / 1000); was = c.state;
+        if (arrived && c.state === 'chase' && !(c.staggerT > 0) && dt > 0 && (d - lastD) / dt > 0.6 && d > stopAt - 0.8) back++;
+        y0 = c.yaw; lastD = d; return now - t0 > 20000; }, 21000);
+      const gaps = starts.slice(1).map((s, i) => +(s - starts[i]).toFixed(2)); return { arrived: +arrived.toFixed(1), turnDeg: +(turn * 57.3).toFixed(0), maxDegS: +(rate * 57.3).toFixed(0), gaps, spread: gaps.length ? +(Math.max(...gaps) - Math.min(...gaps)).toFixed(2) : null, back };`);
+    t.metric('one alone (s to reach striking distance, the whole turn of its heading and its fastest on the way, s between its blows, back-offs without a reason)', steady);
+    t.check('one alone walks straight at you, its heading changing smoothly (under 30° in all, under 120°/s), and stops at striking distance', steady.arrived > 0 && steady.turnDeg < 30 && steady.maxDegS < 120, JSON.stringify(steady));
+    t.check('…its blows come at a steady beat (at least four, their gaps within 0.4 s of one another), and it never backs off without a reason', steady.gaps.length >= 3 && steady.spread <= 0.4 && steady.back === 0, JSON.stringify(steady));
+
     // ---- a group in the open: six of them about you; they spread round you and take turns, three at most swinging at
     // once (five or more: three may press you), the others circling a few metres out; more than three of them get a turn
     const group = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C.clone().add(new V(-60, 0, 0)); window._pin(O.x, O.z); await sleep(300); P.stats.god = true;
       const cs = [0, 1, 2, 3, 4, 5].map((i) => { const a = i * 1.047, c = window._sk(O.x + Math.cos(a) * 9, O.z + Math.sin(a) * 9, { aware: true }); c.state = 'chase'; return c; }); const n0 = window._blows.length;
-      let most = 0, gap = 99, struck = new Set(), engaged = 0, wd = 0, wn = 0; const t0 = performance.now(); P.camDist = 9;
-      while (performance.now() - t0 < 22000) { const atk = cs.filter((c) => c.state === 'attack'); most = Math.max(most, atk.length); for (const c of atk) struck.add(c); engaged = Math.max(engaged, cs.filter((c) => c.engaged).length);
-        if (performance.now() - t0 > 5000) { for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) gap = Math.min(gap, cs[i].pos.distanceTo(cs[j].pos)); for (const c of cs) if (!c.engaged && c.state === 'chase') { wd += c.pos.distanceTo(P.pos); wn++; } } await frames(1); }
-      P.stats.god = false; return { most, struck: struck.size, engaged, gap: +gap.toFixed(2), blows: window._blows.length - n0, waiting: +(wd / Math.max(1, wn)).toFixed(1) };`);
+      let most = 0, gap = 99, struck = new Set(), engaged = 0, wd = 0, wn = 0, back = 0, flips = 0, fastest = 0; const t0 = performance.now(), ang = cs.map(() => null), dir = cs.map(() => 0), dist = cs.map((c) => c.pos.distanceTo(P.pos)); let prev = t0; P.camDist = 9;
+      const why = []; while (performance.now() - t0 < 22000) { const now = performance.now(), q = now - prev >= 250, dt = q ? (now - prev) / 1000 : 0; if (q) prev = now; const atk = cs.filter((c) => c.state === 'attack'); most = Math.max(most, atk.length); for (const c of atk) struck.add(c); engaged = Math.max(engaged, cs.filter((c) => c.engaged).length);
+        cs.forEach((c, i) => { const d = c.pos.distanceTo(P.pos), a = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z), stopAt = c.T.reach + c.T.r * 0.5;
+          if (now - t0 > 5000 && dt > 0) {
+            if (c.engaged && c.state === 'chase' && !(c.staggerT > 0) && (d - dist[i]) / dt > 0.6 && d > stopAt - 0.8 && d < 4) { back++; if (why.length < 6) why.push({ d: +d.toFixed(2), was: +dist[i].toFixed(2), atkCd: +c.atkCd.toFixed(2), backing: c.backing, free: c.free?.t > 0, shove: c.shove?.t > 0, speed: +c.speed.toFixed(2), wait: !!c.waiting }); }   // (backing off from you, its turn on, though you're not on top of it)
+            if (!c.engaged && c.waiting && c.state === 'chase' && Math.abs(d - 5.5) < 1.2 && ang[i] !== null) { const w = Math.atan2(Math.sin(a - ang[i]), Math.cos(a - ang[i])) / dt; fastest = Math.max(fastest, Math.abs(w)); const sg = Math.abs(w) > 0.05 ? Math.sign(w) : 0; if (sg && dir[i] && sg !== dir[i]) flips++; if (sg) dir[i] = sg; }
+          } else if (!(dt > 0)) return; ang[i] = a; dist[i] = d; });
+        if (now - t0 > 5000) { for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) gap = Math.min(gap, cs[i].pos.distanceTo(cs[j].pos)); for (const c of cs) if (!c.engaged && c.state === 'chase') { wd += c.pos.distanceTo(P.pos); wn++; } } await frames(1); }
+      P.stats.god = false; return { most, struck: struck.size, engaged, gap: +gap.toFixed(2), blows: window._blows.length - n0, waiting: +(wd / Math.max(1, wn)).toFixed(1), back, flips, fastest: +fastest.toFixed(2), why };`);
     await t.shot('group'); t.metric('six about you (most swinging at once, how many had a turn, closest two, blows landed, how far the waiting stand)', group);
     t.check('a group spreads round you and takes turns: no more than three swing at once, and more than three of the six get a turn', group.most <= 3 && group.most >= 1 && group.struck >= 4 && group.engaged <= 3, JSON.stringify(group));
     t.check('…keeping apart (never closer than a metre) and the waiting ones a few metres off', group.gap > 1 && group.waiting > 3.5, JSON.stringify(group));
+    // (the waiting ones hold the ring, drifting slowly round it one way, turning back now and then as they make room for
+    // one another or for one whose turn is over, never darting: measured a quarter second at a time; those whose turn it
+    // is don't back off from you)
+    t.check('…the waiting ones hold a steady ring (under 0.6 rad/s round you, turning back under ten times among them all in 17 s) and none whose turn it is backs off without a reason', group.fastest < 0.6 && group.flips < 10 && group.back === 0, JSON.stringify(group));
 
     // ---- calling the others: three guards at their posts, two of them round a corner with a wall between them and you; the
     // one that sees you cries out and the others come, though they never saw you
@@ -129,31 +154,36 @@ export default {
     t.metric('a wall between (s till its first blow landed round it, swings begun through the wall, all blows in the suite)', wall);
     t.check('with a wall between, it never swings at you through it, but comes round and strikes from your side', wall.walledStart === 0 && wall.landed >= 1 && wall.side < 0, JSON.stringify(wall));
     t.check('no blow in all of this landed through a wall or from beyond reach', wall.bad.length === 0 && wall.all > 0, JSON.stringify(wall.bad));
+    const unread = await t.eval(`return window._blows.filter((b) => b.type === 'skeleton' && (!b.tense || b.e < 0.8));`);
+    t.check('…and every skeleton\'s blow came after its held wind-up (0.8 s at least)', unread.length === 0, JSON.stringify(unread.slice(0, 4)));
 
-    // ---- the shield: one keeping its distance between blows takes your blows from in front on it, most of them; struck
-    // from behind it can't; a heavy blow breaks its guard and it reels
+    // ---- the shield: between its blows, once it's raised (plain to see), it takes every blow from in front; none just
+    // after its swing (open), none from behind; a heavy blow breaks its guard and it reels
     const shield = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C.clone().add(new V(-60, 0, -60)); window._pin(O.x, O.z); await sleep(300); P.stats.god = true; const { ITEMS } = await import('/src/game/items.js');
-      const c = window._sk(O.x, O.z + 3, { aware: true }); c.state = 'chase'; c.hp = c.max = 5000; await until(() => c.body.mixer, 20000); const out = { front: 0, frontBlocked: 0, back: 0, backBlocked: 0 };
-      for (let i = 0; i < 12; i++) { c.atkCd = 3; await until(() => c.guarding && c.state === 'chase', 3000); P.yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); c.yaw = P.yaw + Math.PI; const b0 = c.blocks || 0; const h0 = c.hp;
+      const c = window._sk(O.x, O.z + 3, { aware: true }); c.state = 'chase'; c.hp = c.max = 5000; await until(() => c.body.mixer, 20000); const out = { front: 0, frontBlocked: 0, back: 0, backBlocked: 0, open: 0, openBlocked: 0 };
+      for (let i = 0; i < 4; i++) { c.atkCd = 3; c.recoverE = 0; await frames(2); P.yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); c.yaw = P.yaw + Math.PI; const b0 = c.blocks || 0; g.creatures.hurt(c, ITEMS.lightstoneSword.dmg, P.pos, { knock: 0 }); out.open++; if ((c.blocks || 0) > b0) out.openBlocked++; c.staggerT = 0; await frames(3); }
+      for (let i = 0; i < 12; i++) { c.atkCd = 3; await until(() => c.guarding && c.state === 'chase' && c.body.guardK > 0.8, 3000); P.yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); c.yaw = P.yaw + Math.PI; const b0 = c.blocks || 0; const h0 = c.hp;
         c.pos.set(P.pos.x + Math.sin(P.yaw) * 1.6, c.pos.y, P.pos.z + Math.cos(P.yaw) * 1.6); g.creatures.hurt(c, ITEMS.lightstoneSword.dmg, P.pos, { knock: 0 }); out.front++; if ((c.blocks || 0) > b0) out.frontBlocked++; c.staggerT = 0; await frames(5); }
       for (let i = 0; i < 6; i++) { c.atkCd = 3; c.yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); const b0 = c.blocks || 0; c.guarding = true; g.creatures.hurt(c, ITEMS.lightstoneSword.dmg, P.pos, { knock: 0 }); out.back++; if ((c.blocks || 0) > b0) out.backBlocked++; await frames(3); }
       c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.state = 'chase'; c.guarding = true; c.staggerT = 0; let broke = false; for (let i = 0; i < 8 && !broke; i++) { c.guarding = true; c.staggerT = 0; const b0 = c.blocks || 0; g.creatures.hurt(c, [[60, 'blunt']], P.pos, { knock: 0.3 }); broke = (c.blocks || 0) > b0 && c.staggerT > 0; await frames(2); }
       P.stats.god = false; return { ...out, broke };`);
     t.metric('the shield (blows from in front and how many it took on it, from behind, a heavy blow breaking its guard)', shield);
-    t.check('between its blows its shield takes most blows from in front, none from behind, and a heavy blow on it breaks its guard (it reels)', shield.frontBlocked >= shield.front * 0.4 && shield.backBlocked === 0 && shield.broke, JSON.stringify(shield));
+    t.check('between its blows, once raised, its shield takes every blow from in front; none just after its swing, none from behind; a heavy blow breaks its guard (it reels)', shield.frontBlocked === shield.front && shield.openBlocked === 0 && shield.backBlocked === 0 && shield.broke, JSON.stringify(shield));
 
     // ---- the archer: too close, it backs off to its range and shoots; with a wall between, or one of its own in the way, it
     // holds its arrow (none loosed into a wall or a friend) and comes round until it has a clear line
     const arch = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C.clone().add(new V(70, 0, 40)); window._pin(O.x, O.z - 6); await sleep(300); const K = g.creatures, s0 = K.shots || 0, k0 = K.kinShot || 0;
-      const a = K.spawn('skeletonArcher', O.x, O.z - 2, { aware: true, level: 0 }); a.state = 'chase'; await until(() => a.body.ready, 20000); a.rangedCd = 1.5; const t0 = performance.now(); let far = 0, shotAt = 0;
-      await until(() => { far = Math.max(far, a.pos.distanceTo(P.pos)); if (!shotAt && (K.shots || 0) > s0) shotAt = (performance.now() - t0) / 1000; return performance.now() - t0 > 9000; }, 10000); const out = { backedTo: +far.toFixed(1), shotAt: +shotAt.toFixed(1), shots: (K.shots || 0) - s0, clear: a.shotOk, d: +a.pos.distanceTo(P.pos).toFixed(1) };
+      const a = K.spawn('skeletonArcher', O.x, O.z - 2, { aware: true, level: 0 }); a.state = 'chase'; await until(() => a.body.ready, 20000); a.rangedCd = 1.5; const t0 = performance.now(); let far = 0, shotAt = 0, fast = 0, n = s0, last = a.pos.clone(), prev = t0; const times = [];
+      await until(() => { const now = performance.now(), dt = now - prev >= 250 ? (now - prev) / 1000 : 0; if (dt) prev = now; far = Math.max(far, a.pos.distanceTo(P.pos)); if (dt > 0) { const v = Math.hypot(a.pos.x - last.x, a.pos.z - last.z) / dt; if (v > fast && now - t0 > 600) { fast = v; window._fastAt = { st: a.state, d: +a.pos.distanceTo(P.pos).toFixed(1), dt: +dt.toFixed(3), shove: !!(a.shove?.t > 0), free: !!(a.free?.t > 0) }; } last.copy(a.pos); }
+        if ((K.shots || 0) > n) { n = K.shots; times.push(now / 1000); if (!shotAt) shotAt = (now - t0) / 1000; } return now - t0 > 14000; }, 15000);
+      const gaps = times.slice(1).map((s, i) => +(s - times[i]).toFixed(2)); const out = { backedTo: +far.toFixed(1), fastest: +fast.toFixed(2), fastAt: window._fastAt, walk: +(a.T.speed[0] * 1.25).toFixed(2), shotAt: +shotAt.toFixed(1), shots: (K.shots || 0) - s0, gaps, clear: a.shotOk, d: +a.pos.distanceTo(P.pos).toFixed(1) };
       window._clear(); window._maze([[-14, 0, 14, 0]], O.x, O.z); window._pin(O.x, O.z - 4); await sleep(300); const s1 = K.shots || 0, b = K.spawn('skeletonArcher', O.x, O.z + 10, { aware: true, level: 0 }); b.state = 'chase'; await until(() => b.body.ready, 20000); b.rangedCd = 0;
       let walled = 0; const t1 = performance.now(); await until(() => { if ((K.shots || 0) > s1 + walled && !K.sightLine(b, P.pos)) walled++; return performance.now() - t1 > 15000 || (K.shots || 0) > s1 + 1; }, 16000); out.wall = { walledShots: walled, shots: (K.shots || 0) - s1, side: Math.sign(b.pos.z - O.z), secs: +((performance.now() - t1) / 1000).toFixed(1) };
       window._unmaze(); window._clear(); window._pin(O.x, O.z - 4); await sleep(300); const s2 = K.shots || 0, f = window._sk(O.x, O.z + 3, { post: { yaw: Math.PI } }), c = K.spawn('skeletonArcher', O.x, O.z + 12, { aware: true, level: 0 }); c.state = 'chase'; await until(() => c.body.ready, 20000); c.rangedCd = 0;
       g.creatures.hold = false; const fx = f.pos.clone(), pin = setInterval(() => { f.pos.x = fx.x; f.pos.z = fx.z; f.state = 'idle'; f.t = 99; }, 30); await sleep(9000); clearInterval(pin);
       out.friend = { shots: (K.shots || 0) - s2, kin: (K.kinShot || 0) - k0, held: K.held || 0, moved: +Math.hypot(c.pos.x - O.x, c.pos.z - O.z - 12).toFixed(1) }; return out;`);
     t.metric('the archer (how far it backed off, s to its first shot, shots; a wall between; one of its own in the way)', arch);
-    t.check('an archer too close backs off to its range and shoots', arch.backedTo >= 7.5 && arch.shots >= 1, JSON.stringify(arch));
+    t.check('an archer too close backs off to its range at a walk (no quicker than a brisk one) and shoots at a steady beat (its gaps within 0.4 s)', arch.backedTo >= 7.5 && arch.fastest <= arch.walk && arch.shots >= 2 && Math.max(...arch.gaps) - Math.min(...arch.gaps) <= 0.4, JSON.stringify(arch));
     t.check('…never looses into a wall or one of its own, but moves round until it has a clear line', arch.wall.walledShots === 0 && arch.friend.kin === 0 && (arch.wall.shots >= 1 || arch.friend.shots >= 1), JSON.stringify(arch));
 
     // ---- what it costs: ten skeletons finding their ways through the maze to you (the creatures' whole update, and the

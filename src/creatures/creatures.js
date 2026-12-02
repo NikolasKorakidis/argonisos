@@ -52,7 +52,7 @@ export const TYPES = {
     risen: { hp: 0.8, dmg: 0.6, pace: [0.55, 0.75] } },
   // a skeleton with a bow (bow: its arrows' damage, how far it shoots, the range it keeps, the seconds between shots); no
   // shield, and in close it strikes with the bow
-  skeletonArcher: { name: 'Skeleton Archer', hp: [30, 45], smart: true, speed: [6 * FT, 14 * FT], sight: 30, bow: { dmg: [14, 20, 'pierce'], range: 24, keep: [8, 17], every: [2.4, 3.6] }, dmg: [8, 12, 'blunt'], reach: 1.5, r: 0.4, h: 1.9, mob: [1, 2], weak: ['blunt'], resist: ['pierce', 'poison'], drops: [['sharpBone', 2, 4, 1]], blood: 0xd9cdb0 },
+  skeletonArcher: { name: 'Skeleton Archer', hp: [30, 45], smart: true, speed: [6 * FT, 14 * FT], sight: 30, bow: { dmg: [14, 20, 'pierce'], range: 24, keep: [8, 17], every: 3.2 }, dmg: [8, 12, 'blunt'], reach: 1.5, r: 0.4, h: 1.9, mob: [1, 2], weak: ['blunt'], resist: ['pierce', 'poison'], drops: [['sharpBone', 2, 4, 1]], blood: 0xd9cdb0 },
 };
 // The dead who think (smart: the skeletons), Valheim's way (its skeletons and draugr). They find their way round what
 // stands (nav.js: a flow to you while they hunt you, a path anywhere else), keep a body's width from one another, and:
@@ -62,12 +62,15 @@ export const TYPES = {
 //   hunt you while they see you, and for lose seconds after (round a corner after you); then go to where they last saw
 //   you (and on a little the way you were going), look about there for search seconds, and go back to their post;
 //   at their post stand watch (post.yaw), or walk their round (post.patrol), or wander about it;
-//   fight in turns: two at most (three, of five or more) press you at once (engage), each taking a turn of a blow or
-//   a few (turn) and then standing back a while (rest) if another is waiting; the others circle you a few metres out.
-//   Between its blows one keeps its distance (space), stepping round you with its shield up (guard: the share of blows
-//   from in front it takes on it), and now and then backs off after a blow given or taken (back); from a step or two
-//   out it may lunge in with its blow (lunge). A heavy blow on its shield breaks its guard and it reels.
-const SMART = { view: 1.9, lose: 4.5, call: 22, search: [5, 8], space: [2.6, 3.4], turn: [1, 3], rest: [2.5, 4.5], back: 0.35, lunge: 0.35, gap: [1.2, 2.4] };
+//   fight simply and the same way every time, so each blow can be read and timed (the user, 2 Dec: "way too
+//   unpredictable"): in turns, two at most (three, of five or more) pressing you at once (engage), each taking a turn
+//   of turn blows and then standing back rest seconds if another is waiting; the others hold a ring ring metres out,
+//   drifting slowly round it one way (drift, rad/s), facing you. One whose turn it is walks straight at you, stops at
+//   striking distance, winds up (its BLOWS tense hold and cry), strikes, and recovers: cycle seconds from one blow to
+//   the next, standing its ground, open for open seconds after its swing and then its shield raised (guard), which
+//   then takes every blow from in front (none from behind, none while it swings). It steps back only if you're right
+//   on top of it. A heavy blow on its shield breaks its guard and it reels.
+const SMART = { view: 1.9, lose: 4.5, call: 22, search: [5, 8], turn: 2, rest: 3.5, cycle: 3, open: 0.7, ring: 5.5, drift: 0.12 };
 // How far you are heard, in metres: walking, sprinting, sneaking (less again the better you sneak), and fighting (a
 // swing, a blow struck or met on your guard)
 const NOISE = { walk: 8, sprint: 18, sneak: 2.5, fight: 16 };
@@ -191,14 +194,14 @@ export class Creatures {
     const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
     let broke = false;
     if (c.T.smart && c.T.block && !reeling && !opts.ranged && from) {
-      // one that thinks takes a blow from in front on its shield: most of them while it holds it up (guarding, between its
-      // own blows), a few otherwise, none while it swings or stands unaware; a heavy one (a club's or a mace's, the dead's
-      // bane, or one three times its block) breaks its guard and it reels; else its answer comes quickly
+      // one that thinks takes a blow from in front on its shield while it holds it up (guarding, between its own blows,
+      // once it's raised), none while it swings or stands unaware; a heavy one (a club's or a mace's, the dead's bane, or
+      // one three times its block) breaks its guard and it reels
       const front = Math.abs(angDiff(Math.atan2(from.x - c.pos.x, from.z - c.pos.z), c.yaw)) < 1.2, up = was === 'chase' || was === 'alert' || was === 'search';
-      if (front && up && Math.random() < (c.guarding ? c.T.guard : 0.25)) {
-        const raw = total; total = Math.max(0, total - c.T.block * (c.guarding ? 1.5 : 1)); c.blocks = (c.blocks || 0) + 1;
+      if (front && up && c.guarding && (c.body.guardK ?? 0) > 0.8) {   // (only once it's up, plain to see: models.js raise)
+        const raw = total; total = Math.max(0, total - c.T.block * 1.5); c.blocks = (c.blocks || 0) + 1;
         burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), 0.4), { color: 0xd8d0c0, n: 9, speed: 2.4 }); this.g.sound?.('boneRattle', { at: c.pos, k: 0.6 });
-        if (raw >= c.T.block * 3 || dmgList.some(([n, kind]) => kind === 'blunt' && n > 0)) broke = true; else c.atkCd = Math.min(c.atkCd, rr(0.25, 0.6));
+        if (raw >= c.T.block * 3 || dmgList.some(([n, kind]) => kind === 'blunt' && n > 0)) broke = true;
       }
     } else if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
@@ -212,8 +215,8 @@ export class Creatures {
     if (opts.knock && from && Math.random() < opts.knock && !c.T.heavy) { const d = c.pos.clone().sub(from).setY(0).normalize(); c.shove = { x: d.x * 0.9, z: d.z * 0.9, t: 0.22, d: 0.22 }; }
     if (c.T.passive) { c.state = 'flee'; c.t = rr(5, 8); }
     else if (c.state !== 'attack') { c.state = 'chase'; c.retreat = false; }
-    // (one that thinks knows where you are now, cries out to the others if it hadn't been hunting you, and may back off a step)
-    if (c.T.smart && c.hp > 0 && byYou) { c.seenT = 0; c.lastSeen.copy(P); if (was !== 'chase' && was !== 'attack' && was !== 'throw' && !c.summoned) this.call(c, P); if (!c.boss && !broke && Math.random() < SMART.back) c.backT = rr(0.6, 1); }
+    // (one that thinks knows where you are now, and cries out to the others if it hadn't been hunting you)
+    if (c.T.smart && c.hp > 0 && byYou) { c.seenT = 0; c.lastSeen.copy(P); if (was !== 'chase' && was !== 'attack' && was !== 'throw' && !c.summoned) this.call(c, P); }
     if (c.T.fury) for (const k of [c, ...this.kin(c)]) k.angered = true;   // (hurt one and the whole family stops minding the fire)
     this.rouse(c);   // (its family joins in)
     if (broke && c.hp > 0) this.stagger(c, from, 1.2);
@@ -324,7 +327,6 @@ export class Creatures {
         // before the blow); the blow lands as the clip's does, if you're still within reach and in front of it
         const toP = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z); c.atkE += dt; want = 0; face = c.atkE < c.hitAt - (c.state === 'throw' ? 0.1 : T.heavy ? COMMIT * 1.4 : COMMIT) ? toP : c.yaw;
         if (c.state === 'throw' && !c.hitDone && !T.bow) g.combat.charge?.(c, c.atkE / c.hitAt);   // (the glow gathering in her hand)
-        if (c.lunge && !c.hitDone && c.atkE < c.hitAt - 0.15 && d > T.reach * 0.7 + T.r) want = c.lunge;   // (a lunge: stepping in through its wind-up)
         if (!c.hitDone && c.atkE >= c.hitAt) { c.hitDone = true;
           if (c.state === 'throw') { if (T.bow) this.loose(c); else this.throwThorn(c); }
           else { const front = Math.abs(angDiff(toP, c.yaw)) < (T.heavy ? 1 : 0.75), walled = !P.dead && front && this.walled(c, pp, d); c.blowAt = { e: c.atkE, hit: front && d < T.reach + T.r + 0.6 && !P.dead && !walled, walled };
@@ -333,7 +335,7 @@ export class Creatures {
             if (T.heavy) g.sound?.('slam', { at: fall, big: c.boss });   // (a giant's or the Minotaur's blow comes down like a slam, hit or miss)
             if (c.boss) clawFx(c, fall.clone().setY(c.pos.y + 0.2));   // (a boss's common blow, the Chimera's claws: their tears through the air, bossblows.js)
             this.hitBuildings(c); } }
-        if (c.atkE >= c.atkT) { c.state = 'chase'; if (T.smart) { c.lunge = 0; if (Math.random() < SMART.back) c.backT = rr(0.5, 0.9); } }   // (one that thinks may step back after its blow)
+        if (c.atkE >= c.atkT) { c.state = 'chase'; c.recoverE = 0; }   // (recovering: open a moment, then its shield up: hunt)
       }
       // rising out of the ground (a boss's dead): sunk at first, clawing its way up over RISE seconds, the earth bursting
       if (c.rise > 0) { c.rise -= dt; const k = 1 - Math.max(0, c.rise) / RISE; c.ctl = c.rise > 0 ? { want: 0, face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), air: -T.h * 1.05 * (1 - k) ** 1.6 } : null; special = c.rise > 0 ? 'rise' : null;
@@ -388,7 +390,7 @@ export class Creatures {
   // ---- one that thinks (TYPES smart: SMART). What it wants this frame, { want: its speed, face: the heading it goes };
   // c.look where it faces if that's not where it goes (stepping round you, backing off), c.guarding while its shield is up
   think(c, dt, d, P, pp) {
-    const st0 = c.state; c.look = undefined; c.guarding = false; c.seenT += dt; c.turnRest = Math.max(0, (c.turnRest || 0) - dt); c.backT = Math.max(0, (c.backT || 0) - dt);
+    const st0 = c.state; c.look = undefined; c.guarding = false; c.seenT += dt; c.turnRest = Math.max(0, (c.turnRest || 0) - dt); c.backing = false;
     if ((c.senseT = (c.senseT ?? Math.random() * 0.2) - dt) <= 0) { c.senseT = 0.2; this.sense(c, d, P, pp); }
     const watching = calm(c) || st0 === 'search' || st0 === 'return';
     // seen: a moment's stare, a cry, the others of its kind roused (call), then the hunt; heard: off to see what it was
@@ -456,34 +458,59 @@ export class Creatures {
     if (!way && c.navNone && !c.summoned) { if (c.seenT > 0.5) { c.seenT = SMART.lose + 0.01; return { want: 0, face: c.yaw }; } return { want: 0, face: toP }; }
     let face = Math.atan2(wp.x - c.pos.x, wp.z - c.pos.z); if (!way) face = this.avoid(c, face, Math.min(d - T.reach, 3), dt);   // (no grid to go by: round what's in front of it)
     if (T.bow) return this.shoot(c, dt, d, P, pp, toP, face, run, direct);
-    // not its turn: round you a few metres out once it has found its way to you, facing you as it goes, shield up
-    if (!c.engaged && direct && !(c.rise > 0)) { const w = this.circle(c, pp, dt); c.guarding = true; if (d < HOLD[1] + 2) { c.look = toP; w.want = Math.min(w.want, 1.8); } return w; }
+    // not its turn: holding its place on the ring once it has found its way to you, shield up
+    if (!c.engaged && direct && !(c.rise > 0)) { c.waiting = true; return this.ring(c, pp, dt, d, toP); }
+    c.waiting = false;
     if (!direct && d > T.r + 1) return { want: run, face: this.apart(c, face) };   // (round what stands between it and you)
-    if ((c.atkCd > 0 || c.backT > 0) && !(c.rise > 0)) return this.space(c, dt, d, toP);
-    // its blow: within reach with nothing between, or now and then from a step or two out, a lunge
+    // its turn: straight at you, stopping at striking distance; its blow once it's ready and nothing stands between;
+    // between blows it stands its ground facing you, open a moment after its swing (open), then its shield raised. It
+    // follows you at a walk if you step away, and steps back only if you're right on top of it (backing)
     const stopAt = T.reach + T.r * 0.5;
-    if (d < stopAt + 1.8 && !(c.rise > 0) && !this.walled(c, pp, d)) {
-      if (d < stopAt) { this.strike(c); return { want: 0, face: toP }; }
-      if ((c.lungeRoll ??= Math.random()) < SMART.lunge && Math.abs(angDiff(toP, c.yaw)) < 0.6) { this.strike(c); c.lunge = run * 0.75; return { want: 0, face: toP }; }
+    if (c.atkCd > 0 || c.rise > 0) {
+      c.recoverE = (c.recoverE ?? 9) + dt; c.guarding = c.recoverE > SMART.open && !(c.rise > 0);
+      if (d > stopAt + 1.2) return { want: T.speed[1] * 0.5 * (c.pace ?? 1), face: this.apart(c, face) };
+      if (d < stopAt - 0.8) { c.backing = true; c.look = toP; return { want: 1, face: toP + Math.PI }; }
+      return { want: 0, face: toP };
     }
+    if (d < stopAt && !this.walled(c, pp, d)) { this.strike(c); return { want: 0, face: toP }; }
     return { want: d < stopAt + c.speed * 0.25 ? 0 : run, face: this.apart(c, face) };
   }
-  // ---- an archer (TYPES bow): it keeps its range (bow.keep), backing off as you close in while there's room behind it
-  // (cornered, it strikes with its bow), stepping a little to one side or the other between shots, and shoots only along
-  // a clear line to you, no wall and none of its own in the way (clearShot); else it comes on by the way to you until it
-  // has one. Its draw is the tell: the bow raised and drawn, held a moment, then loosed at where you stand then (loose)
+  // Waiting its turn: its own place on a ring SMART.ring metres round you, taken where it came in and drifting slowly round
+  // one way (spin), never darting; facing you as it goes. Too far, it walks in to the ring; too close (its turn just over),
+  // it walks back out to it. A place in a wall or behind one: it stands where it is till the ring comes round
+  ring(c, pp, dt, d, toP) {
+    const T = c.T, walk = T.speed[1] * 0.45 * (c.pace ?? 1); c.guarding = true; c.look = toP;
+    if (c.slot === undefined || !c.wasWaiting) c.slot = Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z); c.wasWaiting = true;
+    const R = (c.ringR ||= SMART.ring + (c.summoned ? 0 : rr(-0.5, 0.5)));
+    if (d > R + 2.5) { c.look = undefined; return { want: walk * 1.4, face: this.apart(c, toP) }; }
+    if (d < R - 1.8) return { want: walk, face: toP + Math.PI };
+    // (its place eases away from another's too near it on the ring, slowly, so they spread round you rather than jostle)
+    let push = 0; for (const o of this.list) if (o !== c && o.waiting && !o.dead && o.slot !== undefined && o.wasWaiting) { const da = angDiff(c.slot, o.slot); if (Math.abs(da) < 0.5) push += Math.sign(da || c.spin) * (0.5 - Math.abs(da)); }
+    const next = c.slot + (c.spin * SMART.drift + Math.max(-0.25, Math.min(0.25, push * 0.8))) * dt, tx = pp.x + Math.sin(next) * R, tz = pp.z + Math.cos(next) * R;
+    if (this.nav.fits(c, tx, tz) && this.nav.open(c, tx, tz)) c.slot = next;
+    // (it walks to its place once it has fallen a little behind it, and stands when there: no shuffling on the spot)
+    const sx = pp.x + Math.sin(c.slot) * R - c.pos.x, sz = pp.z + Math.cos(c.slot) * R - c.pos.z, l = Math.hypot(sx, sz); c.ringGo = l > (c.ringGo ? 0.3 : 0.8);
+    return c.ringGo ? { want: Math.min(walk, 0.4 + l), face: Math.atan2(sx, sz) } : { want: 0, face: toP };
+  }
+  // ---- an archer (TYPES bow): it keeps its range (bow.keep), backing off at a walk as you close in while there's room
+  // behind it (cornered, it strikes with its bow), standing to shoot at a steady beat, and only along a clear line to you,
+  // no wall and none of its own in the way (clearShot); else it comes on by the way to you until it has one. Its draw is
+  // the tell: the bow raised and drawn, held a moment, then loosed at where you stand then (loose)
   shoot(c, dt, d, P, pp, toP, face, run) {
     const T = c.T, B = T.bow; c.look = toP;
     if ((c.shotT = (c.shotT || 0) - dt) <= 0) { c.shotT = 0.2; c.shotOk = d < B.range && this.clearShot(c, pp); }
     if (d < T.reach + T.r * 0.5 && c.atkCd <= 0 && !this.walled(c, pp, d)) { this.strike(c); return { want: 0, face: toP }; }   // (you're on it: a blow with the bow)
     const room = (a, m = 1.5) => { const x = c.pos.x + Math.sin(a) * m, z = c.pos.z + Math.cos(a) * m; return this.nav.fits(c, x, z) && this.nav.open(c, x, z) && this.clearTo(c, a, m + 0.2, null) >= m && !this.crowded(c, x, z); };
-    if (d < B.keep[0]) for (const a of [toP + Math.PI, toP + Math.PI + 0.7 * c.spin, toP + Math.PI - 0.7 * c.spin, toP + c.spin * 1.6]) if (room(a)) return { want: T.speed[1] * 0.55, face: this.apart(c, a) };   // (too close: away from you if there's room, else off to one side)
-    // (no clear line from close in: a few steps to one side for one, not on into you; else on until it has one)
-    if (!c.shotOk && d < B.keep[0] + 3) { for (const a of [toP + c.spin * Math.PI / 2, toP - c.spin * Math.PI / 2]) if (room(a, 1.2)) { c.spin = Math.sign(angDiff(a, toP)) || 1; return { want: 1.6, face: this.apart(c, a) }; } }
+    // (a way to step that it keeps while it's open, the first of these that is: never a new one every frame)
+    const keep = (k, list) => { if (c[k] !== undefined && room(toP + c[k])) return toP + c[k]; for (const o of list) if (room(toP + o)) { c[k] = o; return toP + o; } c[k] = undefined; return null; };
+    // too close: back off at a walk, facing you, straight away from you if it can, else a little to one side
+    if (d < B.keep[0]) { const a = keep('backOff', [Math.PI, Math.PI + 0.7 * c.spin, Math.PI - 0.7 * c.spin]); if (a !== null) { c.backing = true; return { want: T.speed[0] * 1.1, face: a }; } } else c.backOff = undefined;
+    // no clear line from close in: a few steps to one side for one, not on into you; else on until it has one
+    if (!c.shotOk && d < B.keep[0] + 3) { const a = keep('sideOff', [c.spin * Math.PI / 2, -c.spin * Math.PI / 2]); if (a !== null) return { want: T.speed[0], face: a }; } else c.sideOff = undefined;
     if (!c.shotOk || d > B.keep[1]) { c.look = undefined; return { want: run, face: this.apart(c, face) }; }
-    if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = rr(...B.every); this.strike(c, 'throw'); return { want: 0, face: toP }; }
-    if ((c.spinT = (c.spinT || 0) - dt) <= 0) { c.spinT = rr(1.2, 2.6); c.spin = Math.random() < 0.5 ? -1 : 1; c.shuffle = Math.random() < 0.6; }
-    const side = toP + c.spin * Math.PI / 2; return c.shuffle && room(side, 1.2) ? { want: 1, face: side } : { want: 0, face: toP };
+    // in range with a clear line: it stands and shoots, one draw every bow.every seconds
+    if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = B.every; this.strike(c, 'throw'); return { want: 0, face: toP }; }
+    return { want: 0, face: toP };
   }
   // a clear line for an arrow from c to you: nothing solid between (sightLine) and none of the others within an arm's
   // length of it
@@ -517,20 +544,6 @@ export class Creatures {
       if (!stop) for (const k of Co.near(p.x, p.z, 1)) if (Math.hypot(k.x - p.x, k.z - p.z) < k.r && (k.h === undefined || (p.y > (k.y ?? -1e9) && p.y < (k.y ?? 0) + k.h))) { stop = true; break; }
       if (stop) { a.stuck = 4; this.g.sound?.('arrowThud', { at: p.clone() }); }
     }
-  }
-  // Between its blows it keeps its distance (c.space, its own), shield up and facing you, stepping round you one way or
-  // the other (changing its mind every few seconds, or when a wall or another stands in the way), backing off when you
-  // press it or after a blow (backT), coming back in when you step away
-  space(c, dt, d, toP) {
-    const T = c.T, sp = (c.space ||= rr(...SMART.space)); c.look = toP; c.guarding = true;
-    if ((c.spinT = (c.spinT || 0) - dt) <= 0) { c.spinT = rr(1.5, 3.5); if (Math.random() < 0.4) c.spin = -c.spin; }
-    let face, want;
-    if (c.backT > 0 || d < sp - 0.6) { face = toP + Math.PI; want = 1.6; }
-    else if (d > sp + 0.9) { face = toP; want = Math.min(T.speed[1] * 0.6, 2.6); }
-    else { face = toP + c.spin * (Math.PI / 2 - (d - sp) * 0.5); want = 0.9; }
-    const ax = c.pos.x + Math.sin(face) * 1.3, az = c.pos.z + Math.cos(face) * 1.3;
-    if (!this.nav.fits(c, ax, az) || !this.nav.open(c, ax, az) || this.clearTo(c, face, 1.4, null) < 1 || this.crowded(c, ax, az)) { if (d < sp + 0.9) { c.spin = -c.spin; c.spinT = rr(1, 2); } want = 0; }
-    return { want, face: this.apart(c, face) };
   }
   // ---- looking where it heard you or lost you: there by its path, then a while looking about (a few steps this way and
   // that, a turn of its head), then back to its post
@@ -580,7 +593,7 @@ export class Creatures {
   avoid(c, face, look, dt) {
     c.sideT = Math.max(0, (c.sideT || 0) - dt); if (!c.sideT) c.side = 0; if (look < 0.8) return face;
     const open = (a) => this.clearTo(c, a, look, null) >= look - 0.3; if (open(face)) return face;
-    const sides = c.side ? [c.side, -c.side] : Math.random() < 0.5 ? [1, -1] : [-1, 1];
+    const sides = c.side ? [c.side, -c.side] : [c.spin || 1, -(c.spin || 1)];
     for (const off of [0.5, 1, 1.5, 2.1]) for (const s of sides) if (open(face + s * off)) { c.side = s; c.sideT = 1.5; return face + s * off; }
     return face;
   }
@@ -588,8 +601,8 @@ export class Creatures {
   // out, not in a file treading on one another's heels)
   apart(c, face) {
     let sx = 0, sz = 0;
-    for (const o of this.list) { if (o === c || o.dead || o.T.heavy) continue; const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, R = c.T.r + o.T.r + 0.9, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), k = (R - d) / (R * d); sx += dx * k; sz += dz * k; }
-    return sx || sz ? Math.atan2(Math.sin(face) + sx * 1.4, Math.cos(face) + sz * 1.4) : face;
+    for (const o of this.list) { if (o === c || o.dead || o.T.heavy) continue; const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, R = c.T.r + o.T.r + 0.6, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), k = (R - d) / (R * d); sx += dx * k; sz += dz * k; }
+    return sx || sz ? Math.atan2(Math.sin(face) + sx * 0.8, Math.cos(face) + sz * 0.8) : face;
   }
   crowded(c, x, z) { for (const o of this.list) if (o !== c && !o.dead && Math.hypot(o.pos.x - x, o.pos.z - z) < c.T.r + o.T.r + 0.2) return true; return false; }
   // Stuck (wanting to go, but hardly moving for half a second: c.jam): your building in its way, it strikes it; else a
@@ -598,6 +611,8 @@ export class Creatures {
   unjam(c, want, dt, face) {
     const moved = Math.hypot(c.pos.x - c.lastP.x, c.pos.z - c.lastP.z), busy = c.ctl || c.state === 'attack' || c.staggerT > 0 || c.rise > 0 || c.hitT > 0;
     c.jam = !busy && want > 0.5 && moved < Math.max(c.speed, 0.5) * dt * 0.3 ? (c.jam || 0) + dt : Math.max(0, (c.jam || 0) - dt * 2); if (c.jam < 0.5) return;
+    // (held up by one of its own in front: it waits for it, rather than darting off another way)
+    if (this.crowded(c, c.pos.x + Math.sin(face) * 0.9, c.pos.z + Math.cos(face) * 0.9)) { c.jam = 0.3; return; }
     const wall = this.g.colliders.pick(c.pos.x, c.pos.z, Math.sin(c.yaw), Math.cos(c.yaw), c.T.r + 1.2, (k) => k.ref?.piece);
     if (wall && c.atkCd <= 0 && c.state === 'chase') { this.strike(c); c.jam = 0; return; }
     if (c.route) c.route.at = 0; if (c.nav) c.nav.at = 0;
@@ -622,7 +637,8 @@ export class Creatures {
     // ...those already swinging keep it; of the others that think, those that haven't just had a turn (turnRest) come
     // before those that have; then the nearest by the way they must go (one with a wall between counts as further). Two at
     // most, three when five or more of the others that think are after you. (Archers keep their distance and take no turn: shoot)
-    const n = free && hs.length >= 5 ? 3 : ENGAGE, key = (c) => (c.state === 'attack' ? -1e3 : 0) + (!c.summoned && c.turnRest > 0 ? 500 : 0) + c.pos.distanceTo(pp) + (c.nav?.ok && !c.navDirect ? 12 : 0);
+    // (the ones whose turn it is keep it against one a little nearer, so no two swap back and forth)
+    const n = free && hs.length >= 5 ? 3 : ENGAGE, key = (c) => (c.state === 'attack' ? -1e3 : 0) + (!c.summoned && c.turnRest > 0 ? 500 : 0) + c.pos.distanceTo(pp) + (c.nav?.ok && !c.navDirect ? 12 : 0) - (c.engaged ? 3 : 0);
     for (const c of hs) c.turnKey = key(c); hs.sort((a, b) => a.turnKey - b.turnKey); hs.forEach((c, i) => { c.engaged = !charging && i < n; });
   }
   // ...the others circle you, each at its own place on a ring a few metres out (slot, drifting round its own way: spin,
@@ -724,9 +740,9 @@ export class Creatures {
     c.state = kind; c.atkE = 0; c.hitAt = q.hit; c.atkT = q.dur; c.hitDone = false; c.blowAt = null;
     // (one that thinks waits longer between its blows, keeping its distance meanwhile, and after its turn's blows stands back
     // a while if another is waiting: SMART turn, rest)
-    if (kind === 'attack' && T.smart) { c.blows = (c.blows || 0) + 1; if (c.blows >= (c.turnLen ||= ri(...SMART.turn))) { c.blows = 0; c.turnLen = ri(...SMART.turn); c.turnRest = rr(...SMART.rest); } }
+    if (kind === 'attack' && T.smart && !c.summoned) { c.blows = (c.blows || 0) + 1; if (c.blows >= SMART.turn) { c.blows = 0; c.turnRest = SMART.rest; } }
     if (kind === 'throw' && T.bow) { this.g.sound?.('windup', { at: c.pos, type: c.type }); if (this.near(c) > 0.6) this.g.sound?.('bowDraw'); return q; }   // (an archer's draw: its tell, the bow's creak heard close by)
-    if (kind === 'attack') { c.atkCd = q.dur + (T.heavy ? rr(1, 1.6) : T.smart && !c.summoned ? rr(...SMART.gap) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
+    if (kind === 'attack') { c.atkCd = T.smart && !c.summoned ? Math.max(SMART.cycle, q.dur + 0.8) : q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
     return q;
   }
   // A blow parried (combat.js): the one that struck thrown back from where you stand (from), its blow broken off, reeling
