@@ -477,7 +477,7 @@ export class Creatures {
   }
   // Waiting its turn: its own place on a ring SMART.ring metres round you, taken where it came in and drifting slowly round
   // one way (spin), never darting; facing you as it goes. Too far, it walks in to the ring; too close (its turn just over),
-  // it walks back out to it. A place in a wall or behind one: it stands where it is till the ring comes round
+  // it walks back out to it
   ring(c, pp, dt, d, toP) {
     const T = c.T, walk = T.speed[1] * 0.45 * (c.pace ?? 1); c.guarding = true; c.look = toP;
     if (c.slot === undefined || !c.wasWaiting) c.slot = Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z); c.wasWaiting = true;
@@ -487,7 +487,8 @@ export class Creatures {
     // (its place eases away from another's too near it on the ring, slowly, so they spread round you rather than jostle)
     let push = 0; for (const o of this.list) if (o !== c && o.waiting && !o.dead && o.slot !== undefined && o.wasWaiting) { const da = angDiff(c.slot, o.slot); if (Math.abs(da) < 0.5) push += Math.sign(da || c.spin) * (0.5 - Math.abs(da)); }
     const next = c.slot + (c.spin * SMART.drift + Math.max(-0.25, Math.min(0.25, push * 0.8))) * dt, tx = pp.x + Math.sin(next) * R, tz = pp.z + Math.cos(next) * R;
-    if (this.nav.fits(c, tx, tz) && this.nav.open(c, tx, tz)) c.slot = next;
+    // (a place in a wall or behind one from it: its place moves on round past it, a little quicker, the same way, while it stands)
+    const free = this.nav.fits(c, tx, tz) && this.nav.open(c, tx, tz); c.slot = free ? next : next + c.spin * 0.8 * dt; if (!free) return { want: 0, face: toP };
     // (it walks to its place once it has fallen a little behind it, and stands when there: no shuffling on the spot)
     const sx = pp.x + Math.sin(c.slot) * R - c.pos.x, sz = pp.z + Math.cos(c.slot) * R - c.pos.z, l = Math.hypot(sx, sz); c.ringGo = l > (c.ringGo ? 0.3 : 0.8);
     return c.ringGo ? { want: Math.min(walk, 0.4 + l), face: Math.atan2(sx, sz) } : { want: 0, face: toP };
@@ -611,8 +612,10 @@ export class Creatures {
   unjam(c, want, dt, face) {
     const moved = Math.hypot(c.pos.x - c.lastP.x, c.pos.z - c.lastP.z), busy = c.ctl || c.state === 'attack' || c.staggerT > 0 || c.rise > 0 || c.hitT > 0;
     c.jam = !busy && want > 0.5 && moved < Math.max(c.speed, 0.5) * dt * 0.3 ? (c.jam || 0) + dt : Math.max(0, (c.jam || 0) - dt * 2); if (c.jam < 0.5) return;
-    // (held up by one of its own in front: it waits for it, rather than darting off another way)
-    if (this.crowded(c, c.pos.x + Math.sin(face) * 0.9, c.pos.z + Math.cos(face) * 0.9)) { c.jam = 0.3; return; }
+    // (held up by one of its own in front: it waits for it a moment, rather than darting off another way; one standing
+    // in its way for good, it goes round after all)
+    if (this.crowded(c, c.pos.x + Math.sin(face) * 0.9, c.pos.z + Math.cos(face) * 0.9) && (c.heldT = (c.heldT || 0) + dt) < 2) { c.jam = 0.3; return; }
+    c.heldT = 0;
     const wall = this.g.colliders.pick(c.pos.x, c.pos.z, Math.sin(c.yaw), Math.cos(c.yaw), c.T.r + 1.2, (k) => k.ref?.piece);
     if (wall && c.atkCd <= 0 && c.state === 'chase') { this.strike(c); c.jam = 0; return; }
     if (c.route) c.route.at = 0; if (c.nav) c.nav.at = 0;
