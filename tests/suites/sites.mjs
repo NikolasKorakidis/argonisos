@@ -12,9 +12,11 @@
 // the rock is, and the two crags of the rim that stood in its place left out; and again for the top made solid, the
 // alpine pack's shelves in the rim's crags' places, the bedrock breaking through, the ruin and its ridge: solids, tops,
 // colliders and groups changed, the rest as before; and again on 2 December for the Labyrinth's great maze, its walls,
-// gate, arena, dressing and guards' posts, and its fall: solids, uses, colliders and groups changed, the rest as before)
+// gate, arena, dressing and guards' posts, and its fall: solids, uses, colliders and groups changed, the rest as before;
+// and again the same day for the Labyrinth moved across the river, its walls uneven and its ruin clear: its tops (the
+// altar's dais) moved with it)
 const FINGERPRINT = {
-  solids: '2046272b', tops: '116f119c', uses: '2dcaeb04', colliders: '14739d53', plants: 'a0d2be97', groups: '376221f9',
+  solids: '5c2a4b57', tops: '8ff9593f', uses: '22c41095', colliders: '9226b78e', plants: 'a0d2be97', groups: '8d6fb3dd',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh

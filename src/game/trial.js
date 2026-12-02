@@ -88,11 +88,12 @@ const END = { lie: 2.9, glow: 0.35, lead: 0.3 };   // (lead: how long before the
 // the block of stone in the Minotaur's hand as he winds up a throw
 const ROCK_GEO = new THREE.DodecahedronGeometry(1.3, 0), ROCK_MAT = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true });
 const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3, pomegranate: 10 } };
-// The Labyrinth's guards (labGuards): ten of its dead, one at each of its posts (world/labyrinth.js), there whenever you
+// The Labyrinth's guards (labGuards): six of its dead (the user, 2 Dec: "spawn a little bit less"), two of them archers,
+// one at each of its posts (world/labyrinth.js, spread as far apart as the maze lets them), there whenever you
 // come within NEAR metres of a post while the maze stands, but never rising within SEEN metres of you; their levels (★)
 // by post. One you destroy stays down until the next day dawns, then keeps its post again (Valheim's way: a place's guards
 // come back in time); once the Minotaur's coming has brought the maze down none keeps a post (his own dead rise for him)
-const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 0, 1, 0, 2, 0, 1, 0], archers: [2, 5, 8] };   // (archers: the posts that hold a skeleton archer)
+const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 2, 0, 1], archers: [1, 4] };   // (archers: the posts that hold a skeleton archer)
 const BOSS_NAME = { minotaur: 'the Minotaur', chimera: 'the Chimera' }, BOSS_HIS = { minotaur: 'his', chimera: 'its' }, BOSS_HEAD = { minotaur: 'Head', chimera: 'head' };
 const big = (s) => s[0].toUpperCase() + s.slice(1);
 export const POWERS = {

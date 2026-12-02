@@ -13,9 +13,9 @@ import { seeded } from '../util/math.js';
 // how thick the walls are; door: a doorway between two rings; gate: the way in through the outer wall; arc: a cell's length
 // along its ring; h: the walls' height, twice the Minotaur's (10.5 m); pad: the flat ground under it all and how
 // far out the land is eased back to its own (sites.js)
-export const LAB = { arena: 26, ring: 10, rings: 7, wall: 2.2, door: 5.2, gate: 8.5, arc: 12, h: 21, pad: [101, 136], seed: 139 };
+export const LAB = { arena: 26, ring: 10, rings: 7, wall: 2.2, door: 5.2, gate: 8.5, arc: 12, h: 21, pad: [101, 136], seed: 206 };
 export const LAB_R = LAB.arena + LAB.ring * LAB.rings;   // (the outer wall's radius: 96 m, 192 m across)
-const TAU = Math.PI * 2, JAMB = 1.6, LOOPS = 20, LOOP_KEEP = 0.7, HALLS = 3, POSTS = 10;
+const TAU = Math.PI * 2, JAMB = 1.6, LOOPS = 20, LOOP_KEEP = 0.7, HALLS = 3, POSTS = 6;
 const wrap = (a) => ((a % TAU) + TAU) % TAU;
 
 // The maze for a gate looking out at angle gateA (site-local: x = cos, z = sin). Returns { cells, rings, edges, gate,
@@ -74,12 +74,13 @@ export function layMaze(gateA, seed = LAB.seed, { loops = LOOPS, keep = LOOP_KEE
   const path = [ac]; for (let c = ac; c !== gc;) { const e = c.nb.find((q) => q.open && d[other(q, c).id] === d[c.id] - 1); c = other(e, c); path.push(c); }
   path.reverse();
   const deadEnds = cells.filter((c) => c !== gc && c !== ac && c.nb.filter((e) => e.open).length === 1);
-  // the guards' posts: deep in, spread out (at least three steps apart by the maze's ways), the dead ends and chambers
+  // the guards' posts: deep in, spread out (as many steps apart by the maze's ways as six will go), the dead ends and chambers
   // first, then the ways' meeting places; none within two steps of the gate
   const posts = [], cand = [...halls.map((h) => h.cells[0]), ...deadEnds.filter((c) => c.k < 6), ...cells.filter((c) => c.nb.filter((e) => e.open).length >= 3)];
   for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
   cand.sort((a, b) => (halls.some((h) => h.cells[0] === b) ? 1 : 0) - (halls.some((h) => h.cells[0] === a) ? 1 : 0));
-  for (const c of cand) { if (posts.length >= POSTS) break; if (d[c.id] < 3 || posts.includes(c)) continue; const dc = bfs(c); if (posts.every((p) => dc[p.id] >= 3)) posts.push(c); }
+  // (as far apart as they will go: you meet them one or two at a time)
+  for (let gap = 8; gap >= 3 && posts.length < POSTS; gap--) for (const c of cand) { if (posts.length >= POSTS) break; if (d[c.id] < 3 || posts.includes(c)) continue; const dc = bfs(c); if (posts.every((p) => dc[p.id] >= gap)) posts.push(c); }
   return { cells, rings, edges, gate: { cell: gc, at: gAt }, door: { cell: ac, at: aAt }, path, deadEnds, halls, posts, steps: d[ac.id], other };
 }
 

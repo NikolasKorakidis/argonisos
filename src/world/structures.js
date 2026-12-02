@@ -950,7 +950,7 @@ export class Structures {
     this.finish(ctx, { x: 0, z: -0.8, w: 7.8, d: 7.9 });
   }
   // ---- the Labyrinth: the Minotaur's great maze round his arena (labyrinth.js builds it, maze.js lays it out)
-  labyrinth(s) { buildLabyrinth(this, this.site(s, 0), { SMAT, uvBox, steps, column, rr }); }
+  labyrinth(s) { buildLabyrinth(this, this.site(s, 0), { SMAT, uvBox, steps, column, rr, mergeByMat }); }
   // A waypoint for something inside the Labyrinth making for a point elsewhere in it: through the maze's doorways, by its
   // own ways (labyrinth.js labNav). Null when the way is open, and always once a boss has broken it open (ruin): it
   // comes straight for you, round what still stands (creatures.js steer).

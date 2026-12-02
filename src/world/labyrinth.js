@@ -1,23 +1,27 @@
 // ---- The Labyrinth (the user, 2 Dec: "an epic structure… a very big, God of War style labyrinth… double the size of the
-// Minotaur… an actual labyrinth, so I need to get lost a little bit in there"). The maze of maze.js built in the old
-// Cretan stone: walls of big squared blocks twice the Minotaur's height (LAB.h), each length on a low plinth with a
-// string course a third and two thirds of the way up and a cornice, a block or two standing proud of its face and its top
-// broken here and there; pilasters at every doorway and wherever a wall meets another, buttresses round the outside of
-// the outer wall; carved panels of charging bulls and double axes (the labrys) let into the walls; moss creeping up from
-// their feet, ivy hanging from their tops in places. A towering gate, two battered pylons under a lintel and the horns
-// of consecration over it, a bull's skull on its face and bronze double axes on their poles before it; the same, smaller,
-// at the one door of the round arena in the middle, where the altar stands open to the sky. Braziers at the ways'
-// meeting places, bones, shattered shields and helmets in the dead ends, broken statues and bulls' skulls in the
-// chambers, a low mist down in the corridors and the sun's light falling into them.
-//   What the Minotaur's coming does (Structures.ruin, through this site's anim): the whole maze comes down, from the
-// arena outwards like a wave, every length of wall in three tiers, the top first, each toppling away from the middle
-// (a wall between two cells of a ring to one side) and sinking into the rubble that heaps up at its foot, dust billowing
-// out over it all, a long rumble and the ground shaking as each comes down near you. All of it on the card: each block
-// carries where it starts, where it lands, how it turns and when (labFall: aFa, aFb, aFc), and one clock (uFallT) moves
-// them all, so the collapse costs no more draws than the maze standing. What is left: the plinths' lines on the floor,
-// a few stubs of wall (STANDS) and the gate's and the arena door's pylons, rubble everywhere, and great blocks thrown
-// down off the walls' tops and the fragments of its reliefs, cover to hide behind and lead him round, too tall for him
-// to stride over. The guards (trial.js) keep their posts (posts) until it falls.
+// Minotaur… an actual labyrinth, so I need to get lost a little bit in there"; and later the same day "a little more
+// uneven, the walls and everything, and when the labyrinth is destroyed I want the floor to be fully even and the
+// boulders and everything to be more concrete"). The maze of maze.js built in the old Cretan stone: walls of big
+// squared blocks twice the Minotaur's height (LAB.h), no two lengths alike: each its own height (broken, stepped tops),
+// its own thickness, its tiers leaning a little this way or that and bulging, blocks standing proud and gaps where blocks
+// have gone, a cornice only here and there, a few lengths slumped and cracked, rubble at their feet, the floor's slabs
+// cracked, tilted and sunk; pilasters at every doorway and wherever a wall meets another, buttresses round the outside of
+// the outer wall; carved panels of charging bulls and double axes (the labrys) let into the walls; moss along their feet,
+// ivy hanging from their tops in places. A towering gate, two battered pylons under a lintel and the horns of
+// consecration over it, a bull's skull on its face and bronze double axes on their poles before it; the same, smaller, at
+// the one door of the round arena in the middle, where the altar stands open to the sky. Braziers at the ways' meeting
+// places, bones, shattered shields and helmets in the dead ends, broken statues and bulls' skulls in the chambers, a low
+// mist down in the corridors and the sun's light falling into them.
+//   What the Minotaur's coming does (Structures.ruin, through this site's anim): the whole maze comes down, from the arena
+// outwards like a wave, every length of wall in three tiers, the top first, each toppling away from the middle (a wall
+// between two cells of a ring to one side) and sinking away, dust billowing out over it all, a long rumble and the
+// ground shaking as each comes down near you. All of it on the card: each block carries where it starts, where it lands,
+// how it turns and when (labFall: aFa, aFb, aFc), and one clock (uFallT) moves them all, so the collapse costs no more
+// draws than the maze standing. What is left is a clean field to fight on: the paved floor, even everywhere, a scatter
+// of flat chips; at the edge a few stubs of the outer walls (STANDS) and the gate's pylons; and COVER great pieces thrown
+// down off the walls' tops, whole lengths of wall and great dressed blocks and fragments of the carved frieze, sitting
+// square on the floor, each big enough to hide behind and too tall for him to stride over, spaced to lead him round. The
+// braziers and the chambers' statues go with the walls. The guards (trial.js) keep their posts (posts) until it falls.
 //   Drawn in CHUNKS of the plan, each one mesh for each material, so what is out of view is left out (and the far
 // version, past FAR_SITE, a plain block for each length: farAs).
 import * as THREE from 'three';
@@ -32,6 +36,7 @@ import { addShake, rumble, burst } from '../render/fx.js';
 import { LIGHT } from './sky.js';
 import { WEATHER } from './weather.js';
 import { clearGrass } from './grass.js';
+import { RIVER } from './river.js';
 
 const H = LAB.h, T = LAB.wall, TAU = Math.PI * 2;
 // the tiers a length of wall comes down in (from, to, metres up), the plinth's height, the cornice's
@@ -39,12 +44,16 @@ const TIERS = [[0.3, 7], [7, 13.5], [13.5, H - 0.8]], PLINTH = 0.3, CORNICE = 0.
 // the collapse: how fast its wave runs out from the arena (m/s), how long each tier takes to come down (s), how far out
 // it lands (m) and how far over it turns (rad), top tier first
 const WAVE = 13, FALL = [[0.95, 1.15], [1.1, 1.4], [1.3, 1.7]], OUT = [[1.5, 3], [3.5, 6], [6, 9.5]], TURN = [[0.5, 0.85], [0.9, 1.3], [1.25, 1.65]];
-// the lengths that stand through it (a few stubs, cover in the ruin; ring boundary and angle, picked as the nearest
-// length there) and how high each is left
-const STANDS = [[1, 0.6], [2, 2.3], [3, 4.0], [4, 5.5], [2, 3.4], [5, 1.4], [3, 0.2], [6, 3.0], [4, 2.0], [5, 4.6], [1, 5.0]];
+// how uneven: a length's height below and above the walls' (m), its thickness either way, its tiers' lean (rad) and
+// bulge (m), the share of lengths slumped and how far, the share with a cornice
+const ROUGH = { low: 2.4, high: 0.6, thick: [-0.2, 0.3], lean: 0.018, bulge: 0.14, slump: 0.1, sag: [1, 2.5], cornice: 0.65 };
+// the lengths that stand through it, all at the edge (the outer wall's and the ring inside it: ring boundary and angle,
+// picked as the nearest length there), each left 6.5 to 10 m high
+const STANDS = [[7, 0.3], [7, 2.0], [7, 3.2], [7, 4.4], [7, 5.5], [6, 1.0], [6, 2.6], [6, 3.9], [6, 5.0]];
 const CHUNK = 4, CW = (2 * (LAB_R + 8)) / CHUNK;
-// the great blocks thrown down as cover ([radius, angle, size, relief?]), placed by their own dice in the fight's reach
-const BOULDERS = 16, RELIEFS = 6;
+// the cover left in the ruin: how many pieces and of what (block: a great dressed block; wall: a whole length of wall
+// come down upright; frieze: a fragment of the carved panels), how far apart at the least and how far from the middle
+const COVER = { kinds: ['block', 'wall', 'block', 'frieze', 'block', 'wall', 'block', 'block', 'wall', 'frieze', 'block', 'wall', 'block', 'block'], apart: 20, r: [32, 78] };
 
 // ---- the stone: clean dressed ashlar (the coordinator, 2 Dec: "clean, weathered ashlar… coursed blocks with crisp
 // joints, gentle tonal variation per block, edge wear, a few cracks, moss low down and in the joints. No large noise
@@ -154,8 +163,11 @@ MIST.map = mistTex;
 const _v = new THREE.Vector3(), _n = new THREE.Vector3();
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w; };
-function box(w, h, d, x, y0, z, tx, tz, { taper = 0, tint = 1, moss = 1 } = {}) {
+// (open: the faces never seen left out, 'b' its underside on the floor or a course below, 't' its top under the next
+// course: a third of a wall's triangles)
+function box(w, h, d, x, y0, z, tx, tz, { taper = 0, tint = 1, moss = 1, open = '' } = {}) {
   const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), p = g.attributes.position;
+  if (open) { const ix = g.index.array, keep = []; for (const gr of g.groups) if (!(gr.materialIndex === 3 && open.includes('b')) && !(gr.materialIndex === 2 && open.includes('t'))) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(ix[i]); g.setIndex(keep); g.clearGroups(); }
   if (taper) for (let i = 0; i < p.count; i++) if (p.getY(i) > h / 2) { p.setX(i, p.getX(i) * (1 - taper)); p.setZ(i, p.getZ(i) * (1 - taper)); }
   g.rotateY(Math.atan2(-tz, tx)).translate(x, y0, z); if (taper) g.computeVertexNormals();
   const nm = g.attributes.normal, uv = g.attributes.uv, col = new Float32Array(p.count * 3), nx = -tz, nz = tx;
@@ -191,59 +203,71 @@ function ivy(w, drop, x, z, tx, tz, nx, nz, seed) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.computeVertexNormals(); return g;
 }
 
+let FLOOR = null;
 // ---- the site (structures.js labyrinth(): St the Structures, ctx the site, K its kit: SMAT, mergeByMat, crater, rr…)
 export function buildLabyrinth(St, ctx, K) {
   const s = ctx.s, P = ctx.P, pack = hasPiece('plWall'), dr = seeded(4517), lr = (a, b) => a + dr() * (b - a), ruinR = seeded(4519), rd = (a, b) => a + ruinR() * (b - a);
   if (!pack) for (let n = oldDice(); n > 0; n--) K.rr(0, 1);   // (the old maze's draws from the shared dice, without the pack: the places after it keep theirs)
-  const gateA = Math.atan2(-s.z, -s.x), M = layMaze(gateA), { walls, doors } = mazeWalls(M), RU = St.ruinOf('labyrinth', ctx);
+  // (its gate looks towards the footbridge, the way you come to it from where you wake; else the island's middle)
+  const B0 = RIVER.bridge, gateA = B0 ? Math.atan2(B0.z - s.z, B0.x - s.x) : Math.atan2(-s.z, -s.x), M = layMaze(gateA), { walls, doors } = mazeWalls(M), RU = St.ruinOf('labyrinth', ctx);
   const into = (list, fn) => { const keep = St.solids; St.solids = list; fn(); St.solids = keep; };
   const lump = (x, z, r, h = 1, low = true) => { const p = St.w(ctx, x, z); RU.rubble.push({ x: p.x, z: p.z, r, y: p.y, h, low }); };
   // what is built, by set (keep: stays; whole: falls; debris: comes when it falls), chunk of the plan and material
   const B = new Map(), add = (set, x, z, mat, g) => { const ci = Math.min(CHUNK - 1, Math.max(0, Math.floor((x + LAB_R + 8) / CW))), cj = Math.min(CHUNK - 1, Math.max(0, Math.floor((z + LAB_R + 8) / CW))), k = set + '|' + (ci + cj * CHUNK) + '|' + mat.name;
     (B.get(k) || B.set(k, { set, mat, gs: [] }).get(k)).gs.push(g); };
-  const coarse = [], lands = [], dusts = [];
-  // A length of wall from (x0, z0) to (x1, z1): plinth, three tiers, string courses, cornice, proud blocks, a broken
-  // top; fall: its fall's direction (nx, nz: the side its top goes) and when it starts (t0), or null for a stub's lower
-  // part standing; stub: the height it is left standing to (its upper part falls)
+  const coarse = [], lands = [], dusts = [], W = LMAT.wall;
+  // (what goes without moving at the moment t: sinks away into the dust where it stands; the plinths, the floor's
+  // slabs, the stones at the walls' feet)
+  const sink = (g, x, z, t) => add('whole', x, z, W, fallOn(g, { a: [x, 0, z], b: [x, 0, z], t0: t, dur: 0.25, mode: 1, yaw: 0, ang: 0, arc: 0 }));
+  const wave = (x, z) => 0.15 + (Math.hypot(x, z) - LAB.arena) / WAVE;
+  // A length of wall from (x0, z0) to (x1, z1): plinth, three tiers (each leaning a little, the middle one bulging),
+  // string courses, blocks standing proud and gaps where blocks have gone, a cornice or a broken top; o: { nx, nz: the
+  // side its top falls to, t0: when it starts, h: its height, t: its thickness, stub: the height it is left standing to
+  // (its upper part falls), slump: its top sagged and cracked, relief, ivy }
   const wallRun = (x0, z0, x1, z1, o) => {
-    const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, tint = 0.92 + dr() * 0.14, hh = o.h ?? H;
-    let { nx, nz } = o; const fyaw = Math.atan2(-nx, nz);   // (the axis the top turns about to go nx, nz)
-    add('keep', mx, mz, LMAT.wall, box(L + 0.12, PLINTH, T + 0.5, mx, 0, mz, tx, tz, { tint: tint * 0.9 }));
-    coarse.push(box(L, hh, T, mx, 0, mz, tx, tz, { tint, moss: 0 }));
-    const top = hh - CORNICE, W = LMAT.wall;
+    const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, tint = 0.92 + dr() * 0.14, hh = o.h ?? H, Tw = o.t ?? T;
+    const { nx, nz } = o, fyaw = Math.atan2(-nx, nz), axis = new THREE.Vector3(tx, 0, tz);   // (fyaw: the axis the top turns about to go nx, nz)
+    { const g = box(L + 0.12, PLINTH, Tw + 0.5, mx, 0, mz, tx, tz, { tint: tint * 0.9, open: 'b' }); if (o.stub) add('keep', mx, mz, W, g); else sink(g, mx, mz, o.t0 + 0.7); }
+    coarse.push(box(L, hh, Tw, mx, 0, mz, tx, tz, { tint, moss: 0 }));
+    // (stones fallen at its feet, shin-high at most)
+    for (let b = 0, n = 1 + Math.floor(lr(0, 3)); b < n; b++) { const sd = dr() < 0.5 ? 1 : -1, u = lr(-L / 2, L / 2), off = sd * (Tw / 2 + lr(0.3, 1.1)), x = mx + tx * u - tz * off, z = mz + tz * u + tx * off, yaw = lr(0, TAU), hb = lr(0.22, 0.45);
+      const g = box(lr(0.4, 1.1), hb, lr(0.4, 0.9), 0, -hb * 0.15, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * lr(0.85, 1), moss: 0.4 }).rotateZ(lr(-0.2, 0.2)).translate(x, 0, z); if (o.stub) add('keep', x, z, W, g); else sink(g, x, z, o.t0 + 0.8); }
+    const sag = o.slump ? lr(...ROUGH.sag) : 0, top = hh - CORNICE - sag, cornice = !sag && dr() < ROUGH.cornice;
     TIERS.forEach(([y0, y1], q) => {
       if (q === 2) y1 = top;
+      const lean = lr(-ROUGH.lean, ROUGH.lean) + (q === 2 && sag ? (dr() < 0.5 ? 1 : -1) * 0.05 : 0), bulge = q === 1 ? lr(-ROUGH.bulge, ROUGH.bulge) : 0;
+      // (a tier's parts leaned about the foot of its face and bulged out along the wall's normal)
+      const set = (g, ya) => g.translate(-mx, -ya, -mz).applyMatrix4(_r.makeRotationAxis(axis, lean)).translate(mx - tz * bulge, ya, mz + tx * bulge);
       const parts = [], stubbed = o.stub && y1 <= o.stub + 0.01, cut = o.stub && !stubbed && y0 < o.stub;   // (a stub: the tiers below its height stay, the one it breaks in is split)
-      const lay = (ya, yb, list) => { list.push([box(L + 0.02, yb - ya, T, mx, ya, mz, tx, tz, { tint }), W]);
-        if (yb - ya > 3 && dr() < 0.8) { const w = lr(1.4, Math.min(3.2, L * 0.6)), u = lr(-L / 2 + w / 2, L / 2 - w / 2), y = lr(ya + 0.4, yb - 1.8); list.push([box(w, lr(1.1, 1.6), T + lr(0.2, 0.34), mx + tx * u, y, mz + tz * u, tx, tz, { tint: tint * lr(0.9, 1.08) }), W]); }   // (a block standing proud)
-        if (q > 0 && ya === y0) list.push([box(L + 0.06, 0.42, T + 0.34, mx, ya - 0.21, mz, tx, tz, { tint: tint * 1.05 }), W]); };   // (the string course)
-      if (stubbed || !o.fall) { lay(y0, y1, parts); for (const [g, m] of parts) add('keep', mx, mz, m, g); return; }
+      const lay = (ya, yb, list) => { list.push([box(L + 0.02, yb - ya, Tw, mx, ya, mz, tx, tz, { tint, open: q < 2 && yb === y1 ? 'bt' : 'b' }), W]);
+        for (let b = 0; b < 2; b++) if (yb - ya > 3 && dr() < 0.6) { const w = lr(1.4, Math.min(3.2, L * 0.6)), u = lr(-L / 2 + w / 2, L / 2 - w / 2), y = lr(ya + 0.4, yb - 1.8); list.push([box(w, lr(1.1, 1.8), Tw + lr(0.18, 0.4), mx + tx * u, y, mz + tz * u, tx, tz, { tint: tint * lr(0.88, 1.08), open: 'b' }), W]); }   // (a block standing proud)
+        if (yb - ya > 3 && dr() < 0.4) { const w = lr(1.2, 2.6), u = lr(-L / 2 + w / 2, L / 2 - w / 2), y = lr(ya + 0.3, yb - 2); list.push([box(w, lr(0.9, 1.8), Tw + 0.04, mx + tx * u, y, mz + tz * u, tx, tz, { tint: tint * 0.42, moss: 0, open: 'bt' }), W]); }   // (a block gone: a dark gap in the face)
+        if (q > 0 && ya === y0) list.push([box(L + 0.06, 0.42, Tw + 0.34, mx, ya - 0.21, mz, tx, tz, { tint: tint * 1.05, open: 'b' }), W]); };   // (the string course)
+      if (stubbed) { lay(y0, y1, parts); for (const [g, m] of parts) add('keep', mx, mz, m, set(g, y0)); return; }
       if (cut) { const kept = []; lay(y0, o.stub, kept);
-        for (let b = 0; b < 3; b++) { const w = lr(1.2, 2.4), u = lr(-L / 2 + w / 2, L / 2 - w / 2); kept.push([box(w, lr(0.8, 2.2), T - 0.1, mx + tx * u, o.stub, mz + tz * u, tx, tz, { tint }), W]); }   // (its broken top: a few blocks still in place)
-        for (const [g, m] of kept) add('keep', mx, mz, m, g); y0 = o.stub; }
+        for (let b = 0; b < 3; b++) { const w = lr(1.2, 2.4), u = lr(-L / 2 + w / 2, L / 2 - w / 2); kept.push([box(w, lr(0.8, 2.2), Tw - 0.1, mx + tx * u, o.stub, mz + tz * u, tx, tz, { tint }), W]); }   // (its broken top: a few blocks still in place)
+        for (const [g, m] of kept) add('keep', mx, mz, m, set(g, y0)); y0 = o.stub; }
       lay(y0, y1, parts);
-      if (q === 2) { parts.push([box(L + 0.14, CORNICE, T + 0.6, mx, top, mz, tx, tz, { tint: tint * 1.04 }), W]);
-        for (let b = 0, n = Math.floor(lr(0, 3)); b < n; b++) { const w = lr(1.2, 2.6), u = lr(-L / 2 + w / 2, L / 2 - w / 2); parts.push([box(w, lr(0.7, 1.7), T - 0.2, mx + tx * u, hh, mz + tz * u, tx, tz, { tint }), W]); }   // (the top broken, a few blocks higher)
-        if (o.ivy) parts.push([ivy(L * lr(0.5, 0.9), lr(3, 9), mx, mz, tx, tz, nx * o.ivy, nz * o.ivy, Math.floor(dr() * 1e6)), LMAT.ivy]); }
+      if (q === 2) {
+        if (cornice) parts.push([box(L + 0.14, CORNICE, Tw + 0.6, mx, top, mz, tx, tz, { tint: tint * 1.04, open: 'b' }), W]);
+        for (let b = 0, n = Math.floor(lr(0, 3)) + (cornice ? 0 : 2); b < n; b++) { const w = lr(1.2, 2.6), u = lr(-L / 2 + w / 2, L / 2 - w / 2); parts.push([box(w, lr(0.6, 1.9), Tw - 0.2, mx + tx * u, cornice ? hh : top, mz + tz * u, tx, tz, { tint }), W]); }   // (the top broken, a few blocks higher)
+        if (sag) { const u = lr(-L / 3, L / 3); parts.push([box(0.22, y1 - y0, Tw + 0.05, mx + tx * u, y0, mz + tz * u, tx, tz, { tint: 0.32, moss: 0 }), W]); }   // (the crack down the slumped part)
+        if (o.ivy) parts.push([ivy(L * lr(0.5, 0.9), lr(3, 9), mx, mz, tx, tz, nx * o.ivy, nz * o.ivy, Math.floor(dr() * 1e6)).translate(0, top + CORNICE - H, 0), LMAT.ivy]); }
       // (a panel of the carved frieze let into a face, in the middle tier)
-      if (q === 1 && o.relief) { const pw = 3.6, ox = mx - nx * o.relief * (T / 2 + 0.06), oz = mz - nz * o.relief * (T / 2 + 0.06), g = new THREE.BoxGeometry(pw, pw, 0.24).translate(0, pw / 2, 0).rotateY(Math.atan2(-tz, tx)).translate(ox, 8.6, oz), uv = g.attributes.uv, pick = dr() < 0.55 ? 0 : 0.5;
+      if (q === 1 && o.relief) { const pw = 3.6, ox = mx - nx * o.relief * (Tw / 2 + 0.06), oz = mz - nz * o.relief * (Tw / 2 + 0.06), g = new THREE.BoxGeometry(pw, pw, 0.24).translate(0, pw / 2, 0).rotateY(Math.atan2(-tz, tx)).translate(ox, 8.6, oz), uv = g.attributes.uv, pick = dr() < 0.55 ? 0 : 0.5;
         for (let i = 0; i < uv.count; i++) uv.setX(i, pick + uv.getX(i) * 0.5);
         g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(tint), 3)); parts.push([g, LMAT.relief]); }
       // the fall: this tier's middle tipping over away from the middle and coming down OUT metres off, sinking away
       const d = rd(...OUT[q]), t0 = o.t0 + (2 - q) * 0.22 + rd(0, 0.25), dur = rd(...FALL[q]);
       const f = { a: [mx, (y0 + y1) / 2, mz], b: [mx + nx * d, Math.max(1, (y1 - y0) * 0.25), mz + nz * d], t0, dur, mode: 1, yaw: fyaw, ang: rd(...TURN[q]), arc: 0 };
-      for (const [g, m] of parts) add('whole', mx, mz, m, fallOn(g, f));
+      for (const [g, m] of parts) add('whole', mx, mz, m, fallOn(set(g, y0), f));
       if (q === 2) { lands.push({ t: t0 + dur, x: mx + nx * d, z: mz + nz * d, k: Math.min(1.4, L / 5) }); dusts.push({ t: t0 + dur * 0.85, x: mx, z: mz, nx, nz, L, tx, tz }); }
       if (q === 1) dusts.push({ t: t0 + dur * 0.9, x: mx, z: mz, nx, nz, L: L * 0.7, tx, tz, low: true });
     });
-    if (!o.fall) return;
-    // its rubble, heaped where it came down: blocks of its own stone lying every way, over two low mounds of broken stone
-    const heapT = o.t0 + 0.4 + rd(0, 0.3), up = 2.4, rise = (g, x, z, dt) => add('debris', x, z, LMAT.wall, fallOn(g, { a: [x, 0, z], b: [x, 0, z], t0: heapT + dt, dur: 0.55, mode: 2, yaw: 0, ang: 0, arc: up }));
-    for (let b = 0; b < 7; b++) { const w = rd(0.9, 2.3), hb = rd(0.6, 1.3), db = rd(0.8, 1.6), u = rd(-L / 2, L / 2), off = rd(1.0, 6.5), x = mx + tx * u + nx * off, z = mz + tz * u + nz * off, yaw = rd(0, TAU);
-      rise(box(w, hb, db, 0, -hb * 0.3, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * rd(0.85, 1.05), moss: 0.25 }).rotateX(rd(-0.5, 0.5)).rotateZ(rd(-0.45, 0.45)).translate(x, 0, z), x, z, b * 0.05); }
-    for (const sd of [-1, 1]) { const off = rd(1.8, 3.6), u = sd * L * rd(0.18, 0.3), x = mx + tx * u + nx * off, z = mz + tz * u + nz * off, yaw = Math.atan2(tz, tx) + rd(-0.35, 0.35);
-      rise(box(L * rd(0.45, 0.6), rd(0.5, 0.95), rd(2.4, 4), 0, -0.2, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * 0.8, moss: 0 }).rotateZ(rd(-0.12, 0.12)).translate(x, 0, z), x, z, 0); }
-    { const off = 2.6, x = mx + nx * off, z = mz + nz * off; lump(x, z, Math.min(2.2, L * 0.35), 0.9); if (L > 4.5) lump(x + tx * L * 0.35, z + tz * L * 0.35, 1.2, 0.8); }
+    // (and a flat chip or two of it left on the paving where it came down: nothing to trip over)
+    if (o.stub) return;
+    for (let b = 0, n = Math.floor(lr(0, 2.6)); b < n; b++) { const u = lr(-L / 2, L / 2), off = rd(1.5, 7), x = mx + tx * u + nx * off, z = mz + tz * u + nz * off, yaw = lr(0, TAU), hb = lr(0.08, 0.18);
+      add('debris', x, z, W, fallOn(box(lr(0.6, 1.5), hb, lr(0.5, 1.2), 0, 0, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * 0.9, moss: 0 }).translate(x, 0.04, z), { a: [x, 0, z], b: [x, 0, z], t0: o.t0 + 1.2, dur: 0.5, mode: 2, yaw: 0, ang: 0, arc: 0.4 })); }
   };
   // ---- the walls, each length knowing its stand, its fall and its dress
   const standAt = STANDS.map(([k, a]) => walls.filter((w) => w.k === k).reduce((b, w) => (Math.abs(Math.atan2(Math.sin(w.a - a), Math.cos(w.a - a))) < Math.abs(Math.atan2(Math.sin(b.a - a), Math.cos(b.a - a))) ? w : b), walls.find((w) => w.k === k)));
@@ -251,50 +275,51 @@ export function buildLabyrinth(St, ctx, K) {
     const L = Math.hypot(w.x1 - w.x0, w.z1 - w.z0); if (L < 0.4) continue;
     const mx = (w.x0 + w.x1) / 2, mz = (w.z0 + w.z1) / 2, R = Math.hypot(mx, mz);
     let nx, nz; if (w.radial) { const s2 = dr() < 0.5 ? 1 : -1; nx = -Math.sin(w.a) * s2; nz = Math.cos(w.a) * s2; } else { nx = mx / R; nz = mz / R; }   // (a ring's walls fall outward, those across a ring to one side)
-    const stub = standAt.includes(w) ? rd(6.5, 10) : 0, outer = w.k === LAB.rings, t0 = 0.15 + (R - LAB.arena) / WAVE + rd(0, 0.7);
-    const o = { nx, nz, fall: true, t0, stub, h: outer ? H + 2 : H, relief: !outer && w.k > 0 && dr() < 0.22 ? (dr() < 0.5 ? 1 : -1) : 0, ivy: dr() < 0.2 ? (dr() < 0.5 ? 1 : -1) : 0 };
+    const stub = standAt.includes(w) ? rd(6.5, 10) : 0, outer = w.k === LAB.rings, t0 = wave(mx, mz) + rd(0, 0.7);
+    const o = { nx, nz, t0, stub, h: (outer ? H + 2 : H) - (stub ? 0 : lr(-ROUGH.high, ROUGH.low)), t: T + lr(...ROUGH.thick), slump: !outer && !stub && dr() < ROUGH.slump,
+      relief: !outer && w.k > 0 && dr() < 0.22 ? (dr() < 0.5 ? 1 : -1) : 0, ivy: dr() < 0.2 ? (dr() < 0.5 ? 1 : -1) : 0 };
     wallRun(w.x0, w.z0, w.x1, w.z1, o);
     // (its colliders: the whole height while it stands; a stub's own, as high as it's left, for good)
-    const p0 = [w.x0, w.z0], p1 = [w.x1, w.z1]; into(RU.walls, () => St.wall(ctx, ...p0, ...p1, o.h, T / 2));
-    if (stub) St.wall(ctx, ...p0, ...p1, stub, T / 2);
+    const p0 = [w.x0, w.z0], p1 = [w.x1, w.z1]; into(RU.walls, () => St.wall(ctx, ...p0, ...p1, o.h, o.t / 2));
+    if (stub) St.wall(ctx, ...p0, ...p1, stub, o.t / 2);
     // the outer wall's buttresses, battered, stepping out at their feet
-    if (outer && L > 3) { const x = mx + nx * (T / 2 + 1.3), z = mz + nz * (T / 2 + 1.3), tx = (w.x1 - w.x0) / L, tz = (w.z1 - w.z0) / L, tint = 0.9 + dr() * 0.15, t0b = t0 + 0.3;
-      add('keep', x, z, LMAT.wall, box(3.4, 1.2, 3.2, x, 0, z, tx, tz, { tint }));
-      const g = box(2.6, H + 1, 2.6, x, 1.2, z, tx, tz, { taper: 0.25, tint }), f = { a: [x, (H + 1) / 2, z], b: [x + nx * 7, 1.5, z + nz * 7], t0: t0b, dur: rd(1.3, 1.6), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1.2, 1.5), arc: 0 };
-      add('whole', x, z, LMAT.wall, fallOn(g, f)); coarse.push(box(2.6, H + 1, 2.6, x, 0, z, tx, tz, { moss: 0 })); into(RU.walls, () => St.solid(ctx, x, z, 1.5, H)); }
+    if (outer && L > 3) { const x = mx + nx * (T / 2 + 1.3), z = mz + nz * (T / 2 + 1.3), tx = (w.x1 - w.x0) / L, tz = (w.z1 - w.z0) / L, tint = 0.9 + dr() * 0.15, t0b = t0 + 0.3, bh = H + 1 - lr(0, 2.5);
+      const g0 = box(3.4, 1.2, 3.2, x, 0, z, tx, tz, { tint }); if (stub) add('keep', x, z, W, g0); else sink(g0, x, z, t0b + 0.8);
+      const g = box(2.6, bh, 2.6, x, 1.2, z, tx, tz, { taper: 0.25, tint }), f = { a: [x, bh / 2, z], b: [x + nx * 7, 1.5, z + nz * 7], t0: t0b, dur: rd(1.3, 1.6), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1.2, 1.5), arc: 0 };
+      add('whole', x, z, W, fallOn(g, f)); coarse.push(box(2.6, bh, 2.6, x, 0, z, tx, tz, { moss: 0 })); into(RU.walls, () => St.solid(ctx, x, z, 1.5, H)); }
   }
   // pilasters: either side of every doorway, and wherever a wall across a ring meets a ring's wall, a tall square pier on
   // a base with a capital, falling with the walls
   const pier = (x, z, w, ax, az, t0, nx, nz, h = H + 0.6) => {
-    const tint = 0.92 + dr() * 0.14; add('keep', x, z, LMAT.wall, box(w + 0.5, 0.9, w + 0.5, x, 0, z, ax, az, { tint: tint * 0.9 }));
+    const tint = 0.92 + dr() * 0.14; h -= lr(0, 1.8); sink(box(w + 0.5, 0.9, w + 0.5, x, 0, z, ax, az, { tint: tint * 0.9 }), x, z, t0 + 0.9);
     const shaft = box(w, h - 2.1, w, x, 0.9, z, ax, az, { tint }), cap = box(w + 0.6, 1.2, w + 0.6, x, h - 1.2, z, ax, az, { tint: tint * 1.05 });
     const f = { a: [x, h / 2, z], b: [x + nx * rd(5, 8), 1.2, z + nz * rd(5, 8)], t0: t0 + rd(0, 0.3), dur: rd(1.3, 1.7), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1.2, 1.6), arc: 0 };
-    add('whole', x, z, LMAT.wall, fallOn(shaft, f)); add('whole', x, z, LMAT.wall, fallOn(cap, f)); coarse.push(box(w, h, w, x, 0, z, ax, az, { moss: 0 }));
+    add('whole', x, z, W, fallOn(shaft, f)); add('whole', x, z, W, fallOn(cap, f)); coarse.push(box(w, h, w, x, 0, z, ax, az, { moss: 0 }));
     into(RU.walls, () => St.solid(ctx, x, z, w * 0.62, h));
   };
-  for (const d of doors) { if (d.kind !== 'door') continue; const tx = -Math.sin(d.a), tz = Math.cos(d.a), R = d.R, t0 = 0.15 + (R - LAB.arena) / WAVE;
+  for (const d of doors) { if (d.kind !== 'door') continue; const tx = -Math.sin(d.a), tz = Math.cos(d.a), R = d.R, t0 = wave(d.x, d.z);
     for (const sd of [-1, 1]) { const x = d.x + tx * sd * (d.w / 2 + 0.75), z = d.z + tz * sd * (d.w / 2 + 0.75); pier(x, z, 1.9, tx, tz, t0, d.x / R, d.z / R); } }
-  for (const e of M.edges) if (e.kind === 'radial' && !e.open) for (const R of [e.r0, e.r1]) { if (R < LAB.arena + 0.1) continue; const x = Math.cos(e.ang) * R, z = Math.sin(e.ang) * R; pier(x, z, 2.5, -Math.sin(e.ang), Math.cos(e.ang), 0.15 + (R - LAB.arena) / WAVE, Math.cos(e.ang), Math.sin(e.ang), R >= LAB_R - 0.1 ? H + 2.6 : H + 0.6); }
+  for (const e of M.edges) if (e.kind === 'radial' && !e.open) for (const R of [e.r0, e.r1]) { if (R < LAB.arena + 0.1) continue; const x = Math.cos(e.ang) * R, z = Math.sin(e.ang) * R; pier(x, z, 2.5, -Math.sin(e.ang), Math.cos(e.ang), wave(x, z), Math.cos(e.ang), Math.sin(e.ang), R >= LAB_R - 0.1 ? H + 2.6 : H + 0.6); }
 
-  // ---- the gate and the arena's door: two battered pylons, a lintel, the horns of consecration over it; the pylons' feet
-  // stand through the fall, the rest comes down outward
+  // ---- the gate and the arena's door: two battered pylons, a lintel, the horns of consecration over it; the gate's pylons'
+  // feet stand through the fall, at the edge of the ruin; the arena's door comes down whole, so the middle is clear
   const portal = (d, big) => {
-    const a = d.a, nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, R = d.R, pw = big ? 6.5 : 4.6, pd = big ? 8.5 : 5.5, open = d.w, lin = big ? H - 3.4 : H - 4.4, ph = lin + 4.4, t0 = 0.15 + (R - LAB.arena) / WAVE + 0.4, stub = big ? 9 : 7.5;
+    const a = d.a, nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, pw = big ? 6.5 : 4.6, pd = big ? 8.5 : 5.5, open = d.w, lin = big ? H - 3.4 : H - 4.4, ph = lin + 4.4, t0 = wave(d.x, d.z) + 0.4, stub = big ? 9 : 1.4;
     for (const sd of [-1, 1]) {
       const x = d.x + tx * sd * (open / 2 + pw / 2) + nx * (big ? 1.5 : 0), z = d.z + tz * sd * (open / 2 + pw / 2) + nz * (big ? 1.5 : 0), tint = 0.95;
-      add('keep', x, z, LMAT.wall, box(pw + 1, 1.4, pd + 1, x, 0, z, tx, tz, { tint: tint * 0.88 }));
-      add('keep', x, z, LMAT.wall, box(pw, stub - 1.4, pd, x, 1.4, z, tx, tz, { tint, taper: 0.03 }));
+      const base = box(pw + 1, 1.4, pd + 1, x, 0, z, tx, tz, { tint: tint * 0.88 }); if (big) add('keep', x, z, W, base); else sink(base, x, z, t0 + 0.9);
+      if (big) add('keep', x, z, W, box(pw, stub - 1.4, pd, x, 1.4, z, tx, tz, { tint, taper: 0.03 }));
       const g = box(pw * 0.97, ph - stub, pd * 0.97, x, stub, z, tx, tz, { tint, taper: 0.1 }), f = { a: [x, (ph + stub) / 2, z], b: [x + nx * rd(7, 10) + tx * sd * 3, 2, z + nz * rd(7, 10) + tz * sd * 3], t0, dur: 1.7, mode: 1, yaw: Math.atan2(-nx, nz), ang: 1.4, arc: 0 };
-      add('whole', x, z, LMAT.wall, fallOn(g, f)); coarse.push(box(pw, ph, pd, x, 0, z, tx, tz, { moss: 0 }));
-      St.solid(ctx, x - tx * sd * pw * 0.25, z - tz * sd * pw * 0.25, pw * 0.48, stub); St.solid(ctx, x + tx * sd * pw * 0.2, z + tz * sd * pw * 0.2, pw * 0.48, stub);
+      add('whole', x, z, W, fallOn(g, f)); coarse.push(box(pw, ph, pd, x, 0, z, tx, tz, { moss: 0 }));
+      if (big) { St.solid(ctx, x - tx * sd * pw * 0.25, z - tz * sd * pw * 0.25, pw * 0.48, stub); St.solid(ctx, x + tx * sd * pw * 0.2, z + tz * sd * pw * 0.2, pw * 0.48, stub); }
       into(RU.walls, () => St.solid(ctx, x, z, pw * 0.6, ph));
       // (a carved panel on each pylon's outer face, in the part that stands)
       if (big) { const g2 = new THREE.BoxGeometry(3.6, 3.6, 0.24).translate(0, 1.8, 0).rotateY(Math.atan2(-tz, tx)).translate(x + nx * (pd / 2 + 0.1), 3, z + nz * (pd / 2 + 0.1)), uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5); g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g2.attributes.position.count * 3).fill(0.95), 3)); add('keep', x, z, LMAT.relief, g2); }
     }
     // the lintel and the horns over it, and the labrys band along its face
     const lx = d.x + nx * (big ? 1.5 : 0), lz = d.z + nz * (big ? 1.5 : 0), span = open + pw * 2, f = { a: [lx, lin + 2, lz], b: [lx + nx * 6, 1.6, lz + nz * 6], t0: t0 - 0.1, dur: 1.5, mode: 1, yaw: Math.atan2(-nx, nz), ang: 0.5, arc: 1.5 };
-    add('whole', lx, lz, LMAT.wall, fallOn(box(span, 3.6, pd + 0.6, lx, lin, lz, tx, tz, { tint: 1.02 }), f));
-    add('whole', lx, lz, LMAT.wall, fallOn(box(span + 1, 0.8, pd + 1.2, lx, lin + 3.6, lz, tx, tz, { tint: 1.06 }), f));
+    add('whole', lx, lz, W, fallOn(box(span, 3.6, pd + 0.6, lx, lin, lz, tx, tz, { tint: 1.02 }), f));
+    add('whole', lx, lz, W, fallOn(box(span + 1, 0.8, pd + 1.2, lx, lin + 3.6, lz, tx, tz, { tint: 1.06 }), f));
     coarse.push(box(span, 4.4, pd, lx, lin, lz, tx, tz, { moss: 0 }));
     { const g = new THREE.BoxGeometry(span * 0.8, 2.2, 0.24).translate(0, 1.1, 0).rotateY(Math.atan2(-tz, tx)).translate(lx + nx * (pd / 2 + 0.35), lin + 0.7, lz + nz * (pd / 2 + 0.35)), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + uv.getX(i) * 0.5 * (span * 0.8 / 4), 0.35 + uv.getY(i) * 0.5); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); add('whole', lx, lz, LMAT.relief, fallOn(g, f)); }
     // the horns of consecration: a stepped base and two horns rising and curling out, in the same stone
@@ -304,10 +329,10 @@ export function buildLabyrinth(St, ctx, K) {
     const horns = new THREE.ExtrudeGeometry(sh, { depth: 2.4 * S, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -1.2 * S).rotateY(Math.atan2(-tz, tx)).translate(lx, lin + 4.4, lz);
     const hp = horns.attributes.position, hn = horns.attributes.normal, huv = horns.attributes.uv, hc = new Float32Array(hp.count * 3).fill(1.04); for (let i = 0; i < hp.count; i++) { _v.fromBufferAttribute(hp, i); _n.fromBufferAttribute(hn, i); huv.setXY(i, (Math.abs(_n.y) > 0.7 ? _v.x : _v.x * tx + _v.z * tz) / ST, (Math.abs(_n.y) > 0.7 ? _v.z : _v.y) / ST); }
     horns.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-    add('whole', lx, lz, LMAT.wall, fallOn(horns, { ...f, a: [lx, lin + 7, lz], b: [lx + nx * 9, 2, lz + nz * 9], t0: t0 - 0.25, dur: 1.8, ang: 1.6 }));
+    add('whole', lx, lz, W, fallOn(horns, { ...f, a: [lx, lin + 7, lz], b: [lx + nx * 9, 2, lz + nz * 9], t0: t0 - 0.25, dur: 1.8, ang: 1.6 }));
     // (a bull's skull, bleached and huge, on the lintel's face; bronze double axes on their poles before the gate)
     const skull = 'all/polygonvikings/sm-prop-cow-skull-01';
-    if (hasPiece(skull)) for (const [g] of piece(skull, 0, 0, 0, 0, big ? 4.2 : 3)) add('whole', lx, lz, LMAT.wall, fallOn(skullStone(g.rotateX(Math.PI / 2).rotateY(Math.atan2(nx, nz)).translate(lx + nx * (pd / 2 + 0.5), lin + 1.8, lz + nz * (pd / 2 + 0.5))), f));   // (its brow to the sky turned to face out, flat on the lintel)
+    if (hasPiece(skull)) for (const [g] of piece(skull, 0, 0, 0, 0, big ? 4.2 : 3)) add('whole', lx, lz, W, fallOn(skullStone(g.rotateX(Math.PI / 2).rotateY(Math.atan2(nx, nz)).translate(lx + nx * (pd / 2 + 0.5), lin + 1.8, lz + nz * (pd / 2 + 0.5))), f));   // (its brow to the sky turned to face out, flat on the lintel)
     if (big) for (const sd of [-1, 1]) { const x = d.x + nx * 9 + tx * sd * (open / 2 + 3), z = d.z + nz * 9 + tz * sd * (open / 2 + 3); labrysStandard(P, K, x, z, Math.atan2(nx, nz)); St.solid(ctx, x, z, 0.5, 11); }
   };
   for (const d of doors) if (d.kind === 'gate') portal(d, true); else if (d.kind === 'arena') portal(d, false);
@@ -318,7 +343,7 @@ export function buildLabyrinth(St, ctx, K) {
     for (const sd of [-1, 1]) { const bx = d.x + nx * 5 + tx * sd * (LAB.gate / 2 + 1.6), bz = d.z + nz * 5 + tz * sd * (LAB.gate / 2 + 1.6); brazier(St, ctx, P, K, pack, bx, bz, 0.85); } }
 
   // ---- the arena: the altar on its stepped dais, its fires, a ring of columns inside the wall (some broken), statues
-  // fallen, the carved frieze round the wall's inner face (in its walls above), bulls' skulls on posts
+  // fallen, the carved frieze round the wall's inner face (in its walls above)
   let top;
   if (pack) { P.push(...pieceAt('plDais', 0, 0, 0)); top = 1.05; for (let i = 0; i < 3; i++) { const k = 2.625 - i * 0.583; St.top(ctx, -k, k, -k, k, 0.35 * (i + 1)); } }
   else { top = K.steps(P, 5, 5, 3, 0.35, 0, K.SMAT.stone); P.push([K.uvBox(2.2, 1.0, 1.4).translate(0, top + 0.5, 0), K.SMAT.marble]); St.stepTops(ctx, 5, 5, 3, 0.35); }
@@ -334,13 +359,26 @@ export function buildLabyrinth(St, ctx, K) {
   for (const [k, R, a, rot, r] of [['broken1', 18.5, 1.9, 2.2, 0.45], ['broken4', 17.4, 3.4, 3.6, 0.4], ['broken3', 19.2, 4.9, 1.2], ['broken6', 16.8, 0.4, 1.7]]) { const pk = sitePropAt(k, 1.4); if (!pk) break; P.push([pk[0].rotateY(rot).translate(Math.cos(a) * R, 0.08, Math.sin(a) * R), pk[1]]); if (r) St.solid(ctx, Math.cos(a) * R, Math.sin(a) * R, r, 2); }
   St.crater(RU, [0, -7], 24, 9091);
 
-  // ---- the maze's floor: worn flagstones from the outer wall in
-  { const fl = new THREE.CircleGeometry(LAB_R + 1, 120).rotateX(-Math.PI / 2).translate(0, 0.04, 0), fu = fl.attributes.uv, fp = fl.attributes.position; for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 2.4, fp.getZ(i) / 2.4); P.push([fl, K.SMAT.flags]); }
-  // ---- dressing the corridors: braziers at the ways' meeting places, bones, broken shields and helmets in the dead ends,
-  // a broken statue and a bull's skull on a plinth in each chamber, mist low down, the sun's light falling in
+  // ---- the maze's floor: worn flagstones from the outer wall in, even (what is left when it falls); over it while the
+  // maze stands, slabs of their own, cracked, tilted and sunk, two or three to a cell, going with the walls
+  // (its own material, the sites' flagstones drawn a little forward of the ground under them: from a few hundred metres
+  // the depth can't tell four centimetres apart and the meadow's green came through in streaks)
+  { const fl = new THREE.CircleGeometry(LAB_R + 1, 120).rotateX(-Math.PI / 2).translate(0, 0.05, 0), fu = fl.attributes.uv, fp = fl.attributes.position; for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 2.4, fp.getZ(i) / 2.4);
+    FLOOR ||= pixelate(wettable(new THREE.MeshStandardMaterial({ map: K.SMAT.flags.map, roughness: 0.95, color: K.SMAT.flags.color, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { dark: 0.66, gloss: 0.26 }), 'stone'); P.push([fl, FLOOR]); }
   const mid = (c) => [(c.a0 + c.a1) / 2, (c.r0 + c.r1) / 2], at = (c, da = 0, dr2 = 0) => { const [a, r] = mid(c); return [Math.cos(a + da / r) * (r + dr2), Math.sin(a + da / r) * (r + dr2)]; };
+  for (const c of M.cells) for (let k = 0, n = 2 + Math.floor(lr(0, 2)); k < n; k++) {
+    const [x, z] = at(c, lr(-4.5, 4.5), lr(-2.8, 2.8)), yaw = lr(0, TAU), t = wave(x, z) + 0.9;
+    sink(box(lr(1.0, 1.9), 0.16, lr(1.0, 1.9), 0, -0.08, 0, Math.cos(yaw), Math.sin(yaw), { tint: lr(0.95, 1.2), moss: 0, open: 'b' }).rotateX(lr(-0.06, 0.06)).rotateZ(lr(-0.06, 0.06)).translate(x, lr(-0.03, 0.05), z), x, z, t);
+    if (dr() < 0.35) { const [cx, cz] = at(c, lr(-4.5, 4.5), lr(-2.8, 2.8)), cy = lr(0, TAU); sink(box(lr(1.2, 3), 0.03, 0.07, cx, 0.045, cz, Math.cos(cy), Math.sin(cy), { tint: 0.3, moss: 0, open: 'b' }), cx, cz, t); }   // (a crack across the paving)
+  }
+  // ---- dressing the corridors: braziers at the ways' meeting places, bones, broken shields and helmets in the dead ends,
+  // a broken statue and a bull's skull on a plinth in each chamber, mist low down, the sun's light falling in. The
+  // braziers and the chambers' statues go with the walls (PP, propsG: hidden once it has fallen, their colliders with the
+  // walls', their fires out), so the ruin's floor is clear; the bones and the shields lie flat and stay
+  const PP = [], propsG = new THREE.Group(), vanLights = []; ctx.grp.add(propsG);
+  const vanFire = () => { const f = St.flames.at(-1); f.removeFromParent(); propsG.add(f); vanLights.push(St.lights.at(-1)); };
   const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)));
-  for (let i = 0, n = 0; i < meets.length && n < 16; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); brazier(St, ctx, P, K, pack, x, z, 0.8); n++; }
+  for (let i = 0, n = 0; i < meets.length && n < 16; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.8)); vanFire(); n++; }
   const BN = ['all/pnb-swamp-marshland/sm-prop-bone-pile-01', 'all/pnb-swamp-marshland/sm-prop-bone-ribcage-01', 'all/pnb-swamp-marshland/sm-prop-bone-pile-02', 'all/pnb-swamp-marshland/sm-prop-bone-skull-01'];
   const SH = ['all/greekwarfare/shield-hoplon-sparta', 'all/greekwarfare/shield-hoplon-athens', 'all/greekwarfare/shield-hoplon-corinth-a'], HELM = 'all/polygonancientempire/sm-chr-attach-helmet-01', SPEAR = 'all/polygonancientempire/sm-wep-spear-01';
   M.deadEnds.forEach((c, i) => {
@@ -349,16 +387,17 @@ export function buildLabyrinth(St, ctx, K) {
     for (let k = 0; k < 3; k++) { const b = BN[(i + k) % 3], u = lr(-2.5, 2.5); if (hasPiece(b)) P.push(...piece(b, x + sx * u, 0.06, z + sz * u, lr(0, TAU), lr(1.6, 2.1))); }
     if (hasPiece(BN[3])) for (let k = 0; k < 2; k++) P.push(...piece(BN[3], x + sx * lr(-2, 2) - bx * lr(0.5, 2), 0.06, z + sz * lr(-2, 2) - bz * lr(0.5, 2), rot + lr(-1, 1), 1.6));
     const shield = SH[i % 3]; if (hasPiece(shield)) for (let k = 0; k < 2; k++) { const half = (i + k) % 2 ? [[-9, 0, -9, 9, -9, 9]] : null, u = lr(-3, 3), lean = k ? -Math.PI / 2 + lr(-0.2, 0.2) : -0.35;   // (one leant on the wall, one lying; half of some cut away, split by a blow)
-      for (const [gg, m] of piece(shield, 0, 0, 0, 0, 1.3, half)) P.push([gg.rotateX(lean).rotateY(rot + lr(-0.4, 0.4)).translate(x + sx * u + bx * (k ? -lr(0.5, 2) : 1.2), k ? 0.14 : 0.82, z + sz * u + bz * (k ? -lr(0.5, 2) : 1.2)), m]); }
+      for (const [gg, m] of piece(shield, 0, 0, 0, 0, 1.3, half)) (k ? P : PP).push([gg.rotateX(lean).rotateY(rot + lr(-0.4, 0.4)).translate(x + sx * u + bx * (k ? -lr(0.5, 2) : 1.2), k ? 0.14 : 0.82, z + sz * u + bz * (k ? -lr(0.5, 2) : 1.2)), m]); }   // (the one leant on the wall goes with it)
     if (hasPiece(HELM)) P.push(...piece(HELM, x + sx * lr(-2, 2) - bx, 0.05, z + sz * lr(-2, 2) - bz, lr(0, TAU), 1.4).map(([g, m]) => [g.rotateZ(1.4).translate(0, 0.2, 0), m]));
     if (hasPiece(SPEAR)) P.push(...piece(SPEAR, 0, 0, 0, 0, 1.2).map(([g, m]) => [g.rotateZ(Math.PI / 2 - 0.08).rotateY(lr(0, TAU)).translate(x - bx * lr(1, 3), 0.08, z - bz * lr(1, 3)), m]));
   });
   M.halls.forEach((h, i) => {
     const R = h.r, a = h.at, x = Math.cos(a) * R, z = Math.sin(a) * R, k = ['broken2', 'broken5', 'broken7'][i % 3], pk = sitePropAt(k, 1.5);
-    if (pk) { P.push([pk[0].rotateY(a).translate(x, 0.08, z), pk[1]]); St.solid(ctx, x, z, 0.7, 2.4); }
-    const sx = x + Math.cos(a) * 3, sz = z + Math.sin(a) * 3; P.push([K.uvBox(1.6, 1.4, 1.6).rotateY(-a).translate(sx, 0.7, sz), K.SMAT.marble]); St.solid(ctx, sx, sz, 1.0, 1.4);
-    const skull = 'all/polygonvikings/sm-prop-cow-skull-01'; if (hasPiece(skull)) P.push(...piece(skull, sx, 1.42, sz, -a + Math.PI / 2, 2.2));
+    if (pk) { PP.push([pk[0].rotateY(a).translate(x, 0.08, z), pk[1]]); into(RU.walls, () => St.solid(ctx, x, z, 0.7, 2.4)); }
+    const sx = x + Math.cos(a) * 3, sz = z + Math.sin(a) * 3; PP.push([K.uvBox(1.6, 1.4, 1.6).rotateY(-a).translate(sx, 0.7, sz), K.SMAT.marble]); into(RU.walls, () => St.solid(ctx, sx, sz, 1.0, 1.4));
+    const skull = 'all/polygonvikings/sm-prop-cow-skull-01'; if (hasPiece(skull)) PP.push(...piece(skull, sx, 1.42, sz, -a + Math.PI / 2, 2.2));
   });
+  for (const m of K.mergeByMat(PP)) propsG.add(m);
   // (the mist: soft sprites lying low along the corridors; the shafts: tall slanting cards in a few of them)
   { const pts = []; M.cells.forEach((c, i) => { if (hash(c.k * 13.1, c.i * 7.7) > 0.3) return; const [x, z] = at(c, (hash(i, 2) - 0.5) * 6, (hash(i, 4) - 0.5) * 3); pts.push(x, 0.35 + hash(i, 5) * 0.4, z); });
     const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), MIST); mist.renderOrder = 2; mist.frustumCulled = false; ctx.grp.add(mist); }
@@ -366,22 +405,36 @@ export function buildLabyrinth(St, ctx, K) {
     for (const q of [0, Math.PI / 2]) shafts.push(new THREE.PlaneGeometry(w, H * 1.15).translate(0, H * 0.55, 0).rotateZ(tilt).rotateY(lean + q).translate(x, 0, z)); });
   const shaftMesh = shafts.length ? new THREE.Mesh(mergeGeometries(shafts), SHAFT) : null; if (shaftMesh) { shaftMesh.renderOrder = 5; shaftMesh.castShadow = shaftMesh.receiveShadow = false; ctx.grp.add(shaftMesh); }
 
-  // ---- the great blocks thrown down off the walls' tops in the fall: cover round the arena and out over the field. Each
-  // starts as a crowning block on the length of wall nearest its spot, is thrown down off it as that length goes, and
-  // lies where it lands, half sunk, too tall for him to stride over (a resting copy shown as it lands: mode 3 and 2)
-  const tops = walls.filter((w) => !w.radial && w.k >= 1 && w.k < LAB.rings);
-  for (let i = 0; i < BOULDERS + RELIEFS; i++) {
-    const rel = i >= BOULDERS, a = gateA + 0.6 + i * 2.39996 + rd(-0.2, 0.2), R = rel ? rd(30, 62) : i < 4 ? rd(28, 36) : rd(34, 78), fx = Math.cos(a) * R, fz = Math.sin(a) * R;
-    const w0 = tops.reduce((b, w) => { const d = Math.hypot((w.x0 + w.x1) / 2 - fx, (w.z0 + w.z1) / 2 - fz), db = Math.hypot((b.x0 + b.x1) / 2 - fx, (b.z0 + b.z1) / 2 - fz); return d < db ? w : b; }, tops[0]);
-    const sx = (w0.x0 + w0.x1) / 2, sz = (w0.z0 + w0.z1) / 2, L = Math.hypot(w0.x1 - w0.x0, w0.z1 - w0.z0), tx = (w0.x1 - w0.x0) / L, tz = (w0.z1 - w0.z0) / L;
-    const bw = rel ? 4.2 : rd(4.4, 5.4), bh = rel ? 4.2 : rd(4.0, 4.6), bd = rel ? 1.1 : rd(4.0, 4.6), y0 = H;
-    const g = rel ? reliefSlab(bw, bh, bd, sx, y0, sz, tx, tz, i) : box(bw, bh, bd, sx, y0, sz, tx, tz, { tint: rd(0.9, 1.04), moss: 0 });
-    const ang = rel ? rd(0.25, 0.45) * (dr() < 0.5 ? 1 : -1) : (dr() < 0.5 ? 1 : -1) * rd(Math.PI / 2 - 0.2, Math.PI / 2 + 0.15), yaw = rd(0, TAU), f = { a: [sx, y0 + bh / 2, sz], b: [fx, 0, fz], t0: 0.15 + (Math.hypot(sx, sz) - LAB.arena) / WAVE + rd(0, 0.4), dur: rd(1.4, 1.9), mode: 3, yaw, ang, arc: rd(2, 5) };
-    const rest = landed(g, f); rest.computeBoundingBox(); const lift = -rest.boundingBox.min.y - (rel ? 0.15 : 0.35); f.b[1] = lift; const fin = landed(g, f); fin.computeBoundingBox();
-    add('whole', sx, sz, rel ? LMAT.relief : LMAT.wall, fallOn(g, f)); add('debris', fx, fz, rel ? LMAT.relief : LMAT.wall, fallOn(fin, { a: [fx, 0, fz], b: [fx, 0, fz], t0: f.t0 + f.dur, dur: 0.02, mode: 2, yaw: 0, ang: 0, arc: 0 }));
-    const bb = fin.boundingBox, rad = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.42; lump(fx, fz, Math.max(1.6, rad), bb.max.y, false);
-    lands.push({ t: f.t0 + f.dur, x: fx, z: fz, k: 1.5 }); dusts.push({ t: f.t0 + f.dur, x: fx, z: fz, nx: 0, nz: 0, L: 3, tx: 1, tz: 0, boulder: true });
+  // ---- the cover the fall leaves (COVER): whole lengths of wall come down upright, great dressed blocks and fragments of
+  // the carved frieze, each thrown down off the top of the length of wall nearest its spot as that length goes, landing
+  // square on the floor (turned about one of its own edges, so it sits flat on a face), each too tall for him to stride
+  // over and big enough to hide behind, spaced for leading him round; a resting copy shown as it lands (mode 3 and 2),
+  // its colliders a row of solid rounds along its length
+  const tops = walls.filter((w) => !w.radial && w.k >= 1 && w.k < LAB.rings), cover = [], spots = [], off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (let i = 0; spots.length < COVER.kinds.length && i < 400; i++) {
+    const a = gateA + 0.9 + i * 2.39996, R = COVER.r[0] + ((i * 0.6180339) % 1) * (COVER.r[1] - COVER.r[0]), x = Math.cos(a) * R, z = Math.sin(a) * R;
+    if (spots.some(([px, pz]) => Math.hypot(px - x, pz - z) < COVER.apart) || off(a, gateA) * R < 9 || (R < 45 && off(a, M.door.at) * R < 8)) continue;   // (not across the way in from the gate, nor before the arena's door)
+    spots.push([x, z]);
   }
+  spots.forEach(([fx, fz], i) => {
+    const kind = COVER.kinds[i], w0 = tops.reduce((b, w) => (Math.hypot((w.x0 + w.x1) / 2 - fx, (w.z0 + w.z1) / 2 - fz) < Math.hypot((b.x0 + b.x1) / 2 - fx, (b.z0 + b.z1) / 2 - fz) ? w : b), tops[0]);
+    const sx = (w0.x0 + w0.x1) / 2, sz = (w0.z0 + w0.z1) / 2, L = Math.hypot(w0.x1 - w0.x0, w0.z1 - w0.z0), tx = (w0.x1 - w0.x0) / L, tz = (w0.z1 - w0.z0) / L, y0 = H;
+    const [bw, bh, bd] = kind === 'wall' ? [rd(6.5, 8), rd(4.4, 5.4), 2.5] : kind === 'frieze' ? [4.8, 4.8, 1.6] : [rd(4.6, 6), rd(4.2, 5.2), rd(4.2, 5.4)];
+    const g = kind === 'frieze' ? reliefSlab(bw, bh, bd, sx, y0, sz, tx, tz, i) : kind === 'wall' ? wallPiece(bw, bh, bd, sx, y0, sz, tx, tz, rd(0.9, 1.04)) : box(bw, bh, bd, sx, y0, sz, tx, tz, { tint: rd(0.9, 1.04), moss: 0 });
+    // (turned about its length or its depth: a block a quarter turn over onto another face, or barely, a length of wall and
+    // a fragment of the frieze coming down upright, a little out of true)
+    const flip = kind === 'block' && dr() < 0.6, alongX = dr() < 0.5, yaw = alongX ? Math.atan2(tz, tx) : Math.atan2(tx, -tz), ang = (flip ? (dr() < 0.5 ? 1 : -1) * Math.PI / 2 : 0) + rd(-0.035, 0.035);
+    const f = { a: [sx, y0 + bh / 2, sz], b: [fx, 0, fz], t0: wave(sx, sz) + rd(0, 0.4), dur: rd(1.4, 1.8), mode: 3, yaw, ang, arc: rd(2.5, 4.5) };
+    const rest = landed(g, f); rest.computeBoundingBox(); f.b[1] = -rest.boundingBox.min.y + 0.04; const fin = landed(g, f); fin.computeBoundingBox();
+    add('whole', sx, sz, kind === 'frieze' ? LMAT.relief : W, fallOn(g, f)); add('debris', fx, fz, kind === 'frieze' ? LMAT.relief : W, fallOn(fin, { a: [fx, 0, fz], b: [fx, 0, fz], t0: f.t0 + f.dur, dur: 0.02, mode: 2, yaw: 0, ang: 0, arc: 0 }));
+    // (its footprint: its own three edges turned as it lies, the two most level of them across the floor)
+    const Rm = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)), ang), ax = [new THREE.Vector3(tx, 0, tz).multiplyScalar(bw), new THREE.Vector3(0, 1, 0).multiplyScalar(bh), new THREE.Vector3(-tz, 0, tx).multiplyScalar(bd)].map((v) => v.applyMatrix4(Rm));
+    const flat = ax.sort((p, q) => Math.abs(p.y) - Math.abs(q.y)).slice(0, 2).map((v) => ({ l: Math.hypot(v.x, v.z), ux: v.x / Math.hypot(v.x, v.z), uz: v.z / Math.hypot(v.x, v.z) })).sort((p, q) => q.l - p.l);
+    const hl = flat[0].l / 2, hs = flat[1].l / 2, h = fin.boundingBox.max.y, n = Math.max(1, Math.ceil((hl - hs) / (hs * 0.6)) + 1), wpt = St.w(ctx, fx, fz);
+    for (let k = 0; k < n; k++) { const u = n > 1 ? -hl + hs + ((2 * hl - 2 * hs) * k) / (n - 1) : 0; lump(fx + flat[0].ux * u, fz + flat[0].uz * u, hs * 1.05, h, false); }
+    cover.push({ x: wpt.x, z: wpt.z, ux: flat[0].ux, uz: flat[0].uz, hl, hs, h: +h.toFixed(2), kind });
+    lands.push({ t: f.t0 + f.dur, x: fx, z: fz, k: 1.5 }); dusts.push({ t: f.t0 + f.dur, x: fx, z: fz, nx: 0, nz: 0, L: 3, tx: 1, tz: 0, boulder: true });
+  });
 
   // ---- into meshes: each set's buckets merged (the far version: one plain block for each length)
   const meshes = { keep: [], whole: [], debris: [] };
@@ -391,7 +444,7 @@ export function buildLabyrinth(St, ctx, K) {
     const m = new THREE.Mesh(geo, mat); m.castShadow = set !== 'debris'; m.receiveShadow = true; meshes[set].push(m);
   }
   for (const m of meshes.keep) ctx.grp.add(m);
-  const far = coarse.length ? new THREE.Mesh(mergeGeometries(coarse.map((g) => g.toNonIndexed())), LMAT.wall) : null; for (const g of coarse) g.dispose();
+  const far = coarse.length ? new THREE.Mesh(mergeGeometries(coarse.map((g) => g.toNonIndexed())), W) : null; for (const g of coarse) g.dispose();
   if (far) { far.geometry.computeBoundingSphere(); far.castShadow = far.receiveShadow = true; far.raycast = () => {}; }
   meshes.whole.forEach((m, i) => { m.userData.farAs = i === 0 ? far : null; });
   // the ruin's pace: the landings (sound, shaking), the dust (all of it born at once, each puff waiting its moment: emit)
@@ -413,10 +466,13 @@ export function buildLabyrinth(St, ctx, K) {
         if (d < 55) { addShake(0.22 * (1 - d / 55) * q.k); if (d < 40 && Math.random() < 0.5) burst(w, { color: 0x8f8678, n: 5, speed: 4, size: 0.3, up: 4 }); } }
       if (near && nd < 140 && t - this.heard > 0.16) { this.heard = t; g.sound?.('collapse', { at: near.w, k: 0.7 + 0.5 * near.k }); }
       if (t < END - 1.5) rumble(0.12 + 0.2 * Math.max(0, 1 - Math.abs(Math.hypot(pp.x - s.x, pp.z - s.z) - (LAB.arena + t * WAVE)) / 40));   // (the ground shaking hardest where the wave of it is)
+      if (t > 3 && propsG.visible) this.clear();   // (the braziers and statues gone under the dust as the walls round them come down)
       return t < END;
     },
-    end() { FALL_U.value = 1e5; for (const m of meshes.debris) m.castShadow = true; if (shaftMesh) shaftMesh.visible = false; },
-    reset() { FALL_U.value = -1; for (const m of meshes.whole) m.castShadow = true; for (const m of meshes.debris) m.castShadow = false; if (shaftMesh) shaftMesh.visible = true; },
+    // (what went with the walls: hidden, the fires out)
+    clear() { propsG.visible = false; for (const l of vanLights) { const i = St.lights.indexOf(l); if (i >= 0) St.lights.splice(i, 1); } },
+    end() { FALL_U.value = 1e5; this.clear(); for (const m of meshes.debris) m.castShadow = true; if (shaftMesh) shaftMesh.visible = false; },
+    reset() { FALL_U.value = -1; propsG.visible = true; for (const l of vanLights) if (!St.lights.includes(l)) St.lights.push(l); for (const m of meshes.whole) m.castShadow = true; for (const m of meshes.debris) m.castShadow = false; if (shaftMesh) shaftMesh.visible = true; },
     sound: () => St.g.sound?.('quake', { dur: Math.min(7, END - 1) }),
   };
   St.finishRuin(RU);
@@ -424,14 +480,14 @@ export function buildLabyrinth(St, ctx, K) {
   for (const m of meshes.debris) { m.castShadow = false; RU.debrisG.add(m); }
   RU.anim = anim; RU.onBreak = () => anim.sound();
   St.ticks.push(() => { if (shaftMesh?.visible) SHAFT.opacity = 0.26 * Math.max(0, (LIGHT.day ?? 1) - 0.15) * (1 - WEATHER.k.overcast); });
-  // ---- what the rest of the game asks of it: where its middle is, whether it is broken, its posts for the guards, and
-  // the ways through it for the creatures (navTarget)
+  // ---- what the rest of the game asks of it: where its middle is, whether it is broken, its posts for the guards, the
+  // cover its fall leaves, and the ways through it for the creatures (navTarget)
   // (each post: where its guard stands, facing the way into its cell; every third walks a round of its cell and the next
   // one or two the ways lead to)
   const toW = (c) => { const [x, z] = at(c); return St.w(ctx, x, z); };
   const posts = M.posts.map((c, i) => { const w = toW(c), nb = c.nb.filter((e) => e.open).map((e) => M.other(e, c)), look = nb.length ? toW(nb[0]) : w;
     return { x: w.x, y: w.y, z: w.z, cell: c.id, yaw: Math.atan2(look.x - w.x, look.z - w.z), patrol: i % 3 === 1 && nb.length ? [w, ...nb.slice(0, 2).map(toW)].map((q) => ({ x: q.x, z: q.z })) : null }; });
-  St.lab = { c: St.w(ctx, 0, 0), broken: false, maze: M, posts, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map() };
+  St.lab = { c: St.w(ctx, 0, 0), broken: false, maze: M, posts, cover, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map() };
   St.labyrinthCtx = ctx; St.finish(ctx, { r: LAB_R + 1 });
 }
 // A waypoint for something in the Labyrinth making for a point elsewhere in it: the doorway into the next cell along the
@@ -478,6 +534,13 @@ function labrysStandard(P, K, x, z, rot) {
   P.push([new THREE.CylinderGeometry(0.24, 0.3, 10, 8).translate(x, 5, z), K.SMAT.bronze], [new THREE.CylinderGeometry(0.9, 1.1, 1, 10).translate(x, 0.5, z), K.SMAT.stone]);
   const sh = new THREE.Shape(); sh.moveTo(0.14, -0.7); sh.quadraticCurveTo(1.1, -0.7, 2.3, -1.9); sh.quadraticCurveTo(1.6, 0, 2.3, 1.9); sh.quadraticCurveTo(1.1, 0.7, 0.14, 0.7); sh.closePath();
   for (const s of [1, -1]) P.push([new THREE.ExtrudeGeometry(sh, { depth: 0.2, bevelEnabled: false }).translate(0, 0, -0.1).scale(s, 1, 1).rotateY(rot + Math.PI / 2).translate(x, 8.6, z), K.SMAT.bronze]);
+}
+// a whole length of wall come down upright (cover in the ruin): its squared blocks, a string course across its face and
+// a block or two still on its top, as one piece
+function wallPiece(w, h, d, x, y0, z, tx, tz, tint) {
+  const parts = [box(w, h, d, x, y0, z, tx, tz, { tint, moss: 0 }), box(w + 0.06, 0.42, d + 0.34, x, y0 + h * 0.55, z, tx, tz, { tint: tint * 1.05, moss: 0 })];
+  for (const u of [-w * 0.3, w * 0.22]) parts.push(box(1.6, 0.9, d - 0.2, x + tx * u, y0 + h, z + tz * u, tx, tz, { tint, moss: 0 }));
+  const g = mergeGeometries(parts.map((q) => q.toNonIndexed())); for (const q of parts) q.dispose(); return g;
 }
 // a fragment of the carved frieze: a slab, its face the panel's picture, the rest the wall's stone
 function reliefSlab(w, h, d, x, y0, z, tx, tz, i) {

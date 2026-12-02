@@ -47,10 +47,13 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   // an abandoned farmhouse, 160-260 m out, on flat meadow
   const hs = find({ r0: 160, r1: 260, salt: 2, score: (x, z, h, w, sl) => (w.p > 0.9 ? 0 : -99) - sl * 40 + (far([SITES.temple], x, z, 120) ? 0 : -99) });
   SITES.house = pad(hs, 12, 22, 'house');
-  // the Labyrinth: 380-560 m, on the side of the island away from Valtos; the maze's ground made flat out past its outer
-  // wall (the spot is chosen as it always was, by the land round its middle, so it stands where the old arena stood)
-  const L = find({ r0: 380, r1: 560, a0: -1.9, a1: 0.4, salt: 3, score: (x, z, h, w, sl) => (w.p > 0.85 ? 0 : -99) - sl * 40 });
-  SITES.labyrinth = pad(L, LAB.pad[0], LAB.pad[1], 'labyrinth');
+  // the Labyrinth (the user, 2 Dec: "move the whole labyrinth to the other side of the map by the river, on the other side
+  // of the river, close to the cave on the left. There's a field there that is nothing"): the open meadow across the
+  // river from where you wake, in the river's bend under the north-western hills (the footbridge leads there), its middle
+  // where the field is evenest and 175 m from the water's edge, so neither its flat ground (LAB.pad) nor the river's
+  // valley (layRiver: kept out of LAB.pad[1]) touches the other; the ground made flat at the field's own mean height
+  { const x = -330, z = -620; let h = 0, n = 0; for (let r = 0; r <= LAB.pad[0]; r += 10) for (let a = 0; a < 6.283; a += r ? 10 / r : 7) { h += heightAt(x + Math.cos(a) * r, z + Math.sin(a) * r); n++; }
+    SITES.labyrinth = pad({ x, z }, LAB.pad[0], LAB.pad[1], 'labyrinth', h / n); }
   // five marked olive trees across Pedias
   for (let k = 0; k < 5; k++) {
     const o = find({ r0: 110, r1: 420, a0: k * 1.2566, a1: (k + 1) * 1.2566, salt: 10 + k, n: 120, score: (x, z, h, w, sl) => (w.p > 0.85 ? 0 : -99) - sl * 25 + (far([SITES.temple, SITES.house], x, z, 60) && clearLab(x, z, 60) ? 0 : -99) });
@@ -72,7 +75,7 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   for (let i = 0; i < 2400; i++) {
     const a = (Math.floor(i / 6) / 400) * Math.PI * 2, r = [1150, 1080, 1010, 950, 900, 850][i % 6], x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (biomeWeights(x, z, _w).y < 0.85 || landness(x, z) < 2.2) continue;
-    const d = Math.min(...[SITES.temple, SITES.house, SITES.labyrinth, SITES.chimera, ...SITES.olives, ...SITES.caves].filter(Boolean).map((s) => Math.hypot(s.x - x, s.z - z)));
+    const d = Math.min(...[SITES.temple, SITES.house, SITES.chimera, ...SITES.olives, ...SITES.caves].filter(Boolean).map((s) => Math.hypot(s.x - x, s.z - z)));   // (not the Labyrinth: moved later, 2 Dec, and Olympos stays where it stood)
     if (d > ROOM + 60 && d > best) { best = d; pk = { x, z }; }
   }
   // the abandoned town and the small scenes: placed now, by the land as it is before the mountain rises (and kept off
@@ -127,7 +130,7 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
     { const T = PEAK.towers[0]; if (T) { const s = spot(T.x, T.z, heightAt(T.x, T.z) - 0.4, 3, Math.atan2(SITES.peak.x - T.x, SITES.peak.z - T.z)); s.r = 3; SITES.mtn.push(s); } }
   }
   setDetail(true);   // the ground's small bumps, now that nothing will be placed by its height (see detail() in gen.js)
-  layRiver([SITES.temple, SITES.house, SITES.labyrinth, SITES.chimera, ...SITES.olives, ...SITES.caves, SITES.town, ...SITES.spots, ...SITES.mtn].filter(Boolean).map((s) => [s.x, s.z, s.r * 1.6]));   // (Patch 24) the river, last of all, from the land as it now is: nothing above moves (river.js)
+  layRiver([SITES.temple, SITES.house, SITES.labyrinth, SITES.chimera, ...SITES.olives, ...SITES.caves, SITES.town, ...SITES.spots, ...SITES.mtn].filter(Boolean).map((s) => [s.x, s.z, s.kind === 'labyrinth' ? s.r : s.r * 1.6]));   // (Patch 24) the river, last of all, from the land as it now is: nothing above moves (river.js)
   { const b = RIVER.bridge; if (b) for (let o = -b.len / 2 - 2; o <= b.len / 2 + 2; o += 2) clears.push([b.x + Math.sin(b.rot) * o, b.z + Math.cos(b.rot) * o, 2.6]); }   // (nothing grows on its footbridge's way)
 }
 // Where a new trial wakes you (main.js; the bed's place once you have one): the reviewer, 30 Nov, "the first spawn should be
