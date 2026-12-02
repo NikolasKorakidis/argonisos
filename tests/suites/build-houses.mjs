@@ -1,7 +1,8 @@
 // The island's old houses as shelter (tester, 20 Nov): inside the abandoned farmhouse and the town's roofed houses you can
 // build a fire, a bed and a workbench and use them, as under a roof of your own; each has a hole in its roof where the
 // rain comes in until a roof patch closes it. And nothing grows up through a floor (the same day: flowers poking through
-// new floors): everything on the ground under it goes, and stays gone through a save and a load.
+// new floors): everything on the ground under it is hidden while it stands, and stays hidden through a save and a load
+// (tests/suites/build-grass.mjs: every kind of piece, and all of it growing back when the piece goes).
 export default {
   name: 'Old houses',
   async run(t) {
@@ -52,7 +53,7 @@ export default {
     const FLOWERS = `const { SPECIES, STRIDE, CELL } = await import('/src/world/flora.js'), veg = AG.veg;
       const keep = (sp) => ['tree', 'rock'].includes(SPECIES[sp].res), flower = SPECIES.findIndex((s) => s.name === 'flowers');
       const inside = (p, x, z, m = 0) => { const dx = x - p.pos.x, dz = z - p.pos.z, c = Math.cos(p.rot), s = Math.sin(p.rot); return Math.abs(dx * c - dz * s) <= 1.5 + m && Math.abs(dx * s + dz * c) <= 1.5 + m; };
-      const left = (p) => { const out = []; for (const cell of veg.near.values()) { const it = cell.items; if (!it) continue; for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (keep(it[o]) || it[o + 6] <= 0 || veg.removed.has(cell.cx + ',' + cell.cz + ',' + i)) continue; if (inside(p, it[o + 2], it[o + 4])) out.push(SPECIES[it[o]].name); } } return out; };`;
+      const left = (p) => { const out = []; for (const cell of veg.near.values()) { const it = cell.items; if (!it) continue; for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (keep(it[o]) || it[o + 6] <= 0 || veg.gone(cell.cx + ',' + cell.cz + ',' + i)) continue; if (inside(p, it[o + 2], it[o + 4])) out.push(SPECIES[it[o]].name); } } return out; };`;
     // (the flowers grow only in patches since 30 Nov, flora.js flowerPatch: with none in the cells streamed in, off to the nearest patch the layout has)
     await t.step('a floor on a flowery meadow leaves nothing growing through it', `${FLOWERS} for (const q of [...B.placed]) B.remove(q, false);
       const densest = () => { let best = null; for (const cell of veg.near.values()) { const it = cell.items; if (!it) continue; for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (it[o] !== flower) continue; let n = 0; for (let k = 0; k < it.length / STRIDE; k++) { const q = k * STRIDE; if (!keep(it[q]) && Math.hypot(it[q + 2] - it[o + 2], it[q + 4] - it[o + 4]) < 1.6) n++; } if (!best || n > best.n) best = { n, x: it[o + 2], z: it[o + 4] }; } } return best; };
@@ -68,13 +69,13 @@ export default {
       const under = g.pickups.visible.filter((v) => v.kind !== 'drop' && Math.hypot(v.x - f.pos.x, v.z - f.pos.z) < 1.4); return under.length === 0 || under.map((v) => v.kind).join(', ');`);
     await t.step('…and it stays bare after a save and a load', `${FLOWERS} const S = await import('/src/game/save.js'); const f0 = B.placed.find((q) => q.id === 'floor'); if (!f0) return 'no floor';
       if (!S.save(g)) return 'save failed';
-      for (const q of [...B.placed]) B.remove(q, false); veg.removed.clear(); for (const k of [...veg.near.keys()]) veg.dropCell(veg.near, k);
+      for (const q of [...B.placed]) B.remove(q, false); veg.removed.clear(); veg.covered.clear(); for (const k of [...veg.near.keys()]) veg.dropCell(veg.near, k);
       S.load(g); P.spawn(window._floor.x + 3, window._floor.z);
       for (let i = 0; i < 80 && veg.near.size < 4; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 1500));
       const f = B.placed.find((q) => q.id === 'floor'); localStorage.removeItem('argonisos.world.v1'); if (!f) return 'the floor did not come back';
       const after = left(f); return after.length === 0 || 'grew back: ' + after.join(', ');`);
     // the same with nothing in the save to say so: a cell that streams in under a floor loses its ground cover as it comes
-    await t.step('…even as the ground cover streams back in under it', `${FLOWERS} const f = B.placed.find((q) => q.id === 'floor'); veg.removed.clear(); for (const k of [...veg.near.keys()]) veg.dropCell(veg.near, k);
+    await t.step('…even as the ground cover streams back in under it', `${FLOWERS} const f = B.placed.find((q) => q.id === 'floor'); veg.removed.clear(); veg.covered.clear(); for (const k of [...veg.near.keys()]) veg.dropCell(veg.near, k);
       for (let i = 0; i < 80 && veg.near.size < 4; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 1500));
       const after = left(f); return after.length === 0 || 'grew back: ' + after.join(', ');`);
   },

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { scene, renderer } from '../render/core.js';
 import { windUniform, LIGHT_U, WIND_U } from './trees.js';
 import { GRASS_R, GRASS_END } from './reach.js';
-import { cutList, onCutsChanged, shapeGround } from './groundcut.js';
+import { cutList, cutReach, onCutsChanged, shapeGround } from './groundcut.js';
 import { PRIORITY } from './pool.js';
 import { wettable } from './wetness.js';
 import { ULTRA } from '../render/quality.js';
@@ -339,23 +339,29 @@ let pending = false, lastX = 1e9, lastZ = 1e9, cur = null;
 // the grass's ground texture baked round (x, z) and nothing on its way (after a jump: the title's start waits for it, main.js)
 export const grassAround = (p) => !pending && Math.hypot(p.x - lastX, p.z - lastZ) < 25;
 // Places where grass doesn't grow: under logs, floors, fires and the like. Each is a circle (x, z, r) or a rotated
-// rectangle (x, z, hw, hd, rot); they are stamped into the grass channel of the local ground texture.
+// rectangle (x, z, hw, hd, rot), or a list of them under one key (a building piece's parts); they are stamped into the
+// grass channel of the local ground texture. A shape marked whole has no grass or flowers anywhere over it, even where
+// the texture's texels (0.6 m) blend into the grass beside it: none for a texel past its edge (what you build, reviewer,
+// batch 9: blades and flowers came up through the boards and the walls' feet, blended in from the texels round them).
 const clears = new Map();
-// What has changed since the texture was last stamped: restamp (all of it: the ground was reshaped under a building) or
-// the patches of texels round each clearing that came or went (a pickup taken or come into reach, a stump, a fire). Only
-// those patches are stamped again and sent to the card: stamping the whole texture and sending it again (2.5 MB, on Ultra
-// 8 MB) came about once a second as you walked, as pickups came into reach and left it.
-let restamp = false; const dirty = [];
-onCutsChanged.add(() => { restamp = true; });
-export function clearGrass(key, shape) { const old = clears.get(key); if (old) mark(old); if (shape) { clears.set(key, shape); mark(shape); } else clears.delete(key); }
+// What has changed since the texture was last stamped: the patches of texels round each clearing that came or went (a
+// pickup taken or come into reach, a stump, a fire, a piece built) and round each place the ground was reshaped under a
+// building. Only those patches are stamped again and sent to the card: stamping the whole texture and sending it again
+// (2.5 MB, on Ultra 8 MB) came about once a second as you walked, as pickups came into reach and left it, and with every
+// piece built on the ground and every step of a floor's ghost. (Past MANY patches at once, a save's whole base coming
+// in, the whole texture is stamped once instead.)
+const dirty = [], MANY = 48;
+onCutsChanged.add((was, now) => { for (const c of [was, now]) if (c) mark({ x: c.x, z: c.z, r: cutReach(c) }); });
+export function clearGrass(key, shape) { const old = clears.get(key); if (old) for (const s of old) mark(s); if (shape) { const list = [].concat(shape); clears.set(key, list); for (const s of list) mark(s); } else clears.delete(key); }
 // the texels a clearing reaches, in the current texture (as stamp works them out), clipped to it; null if none
+const edgeOf = (s, k) => (s.whole ? k : 0.1);   // (how far past its edge a clearing has no grass at all, then fades back over 0.5 m)
 function span(c, s, x0r = 0, z0r = 0, x1r = Infinity, z1r = Infinity) {
-  const { N, x0, z0 } = c, k = TEX_SIZE / N, r = s.r ?? Math.hypot(s.hw, s.hd);
-  const i0 = Math.max(0, x0r, Math.floor((s.x - r - 1 - x0) / k)), i1 = Math.min(N - 1, x1r, Math.ceil((s.x + r + 1 - x0) / k));
-  const j0 = Math.max(0, z0r, Math.floor((s.z - r - 1 - z0) / k)), j1 = Math.min(N - 1, z1r, Math.ceil((s.z + r + 1 - z0) / k));
+  const { N, x0, z0 } = c, k = TEX_SIZE / N, r = (s.r ?? Math.hypot(s.hw, s.hd)) + edgeOf(s, k) + 0.9;
+  const i0 = Math.max(0, x0r, Math.floor((s.x - r - x0) / k)), i1 = Math.min(N - 1, x1r, Math.ceil((s.x + r - x0) / k));
+  const j0 = Math.max(0, z0r, Math.floor((s.z - r - z0) / k)), j1 = Math.min(N - 1, z1r, Math.ceil((s.z + r - z0) / k));
   return i0 <= i1 && j0 <= j1 ? [i0, j0, i1, j1] : null;
 }
-function mark(s) { if (!cur || restamp) return; const q = span(cur, s); if (q) dirty.push(q); }
+function mark(s) { if (!cur) return; const q = span(cur, s); if (q) dirty.push(q); }
 // Stamp the clearings and the reshaped ground into the texture, over the rectangle of texels [i0, j0, i1, j1] (all of it
 // by default): each texel is the worker's grass with every clearing and cut over it applied, so a patch stamped again
 // comes out as the whole would
@@ -363,21 +369,21 @@ function stamp(c, R = [0, 0, c.N - 1, c.N - 1]) {
   const { data, N, x0, z0, base } = c, k = TEX_SIZE / N, [I0, J0, I1, J1] = R;
   if (I0 === 0 && J0 === 0 && I1 === N - 1 && J1 === N - 1) data.set(base);   // start from the worker's grass, then cut every clearing into it
   else for (let j = J0; j <= J1; j++) data.set(base.subarray((j * N + I0) * 4, (j * N + I1 + 1) * 4), (j * N + I0) * 4);
-  for (const s of clears.values()) {
-    const q = span(c, s, I0, J0, I1, J1); if (!q) continue; const [i0, j0, i1, j1] = q;
+  for (const list of clears.values()) for (const s of list) {
+    const q = span(c, s, I0, J0, I1, J1); if (!q) continue; const [i0, j0, i1, j1] = q, e = edgeOf(s, k);
     const cs = Math.cos(s.rot || 0), sn = Math.sin(s.rot || 0);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dx = x0 + (i + 0.5) * k - s.x, dz = z0 + (j + 0.5) * k - s.z;
       let d;   // distance outside the shape (negative inside)
       if (s.r !== undefined) d = Math.hypot(dx, dz) - s.r;
       else { const u = Math.abs(dx * cs - dz * sn) - s.hw, v = Math.abs(dx * sn + dz * cs) - s.hd; d = Math.max(u, v); }
-      const f = Math.min(1, Math.max(0, (d - 0.1) / 0.5)), o = (j * N + i) * 4 + 1;   // none at all inside, fading back in just outside the edge
+      const f = Math.min(1, Math.max(0, (d - e) / 0.5)), o = (j * N + i) * 4 + 1;   // none at all inside, fading back in just outside the edge
       const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
     }
   }
   // under and around buildings the blades stand on the reshaped ground (the same rule as the terrain shader)
   for (const c2 of cutList()) {
-    const r = Math.hypot(c2.hw, c2.hd) + c2.shoulder + 3.5, i0 = Math.max(I0, Math.floor((c2.x - r - x0) / k)), i1 = Math.min(I1, Math.ceil((c2.x + r - x0) / k));
+    const r = cutReach(c2), i0 = Math.max(I0, Math.floor((c2.x - r - x0) / k)), i1 = Math.min(I1, Math.ceil((c2.x + r - x0) / k));
     const j0 = Math.max(J0, Math.floor((c2.z - r - z0) / k)), j1 = Math.min(J1, Math.ceil((c2.z + r - z0) / k));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * N + i) * 4; data[o] = shapeGround(base[o], x0 + (i + 0.5) * k, z0 + (j + 0.5) * k, true); }
   }
@@ -393,7 +399,7 @@ function restampDirty(c) {
 }
 export function updateGrass(pool, pos) {
   grassU.uCenter.value.set(pos.x, pos.z);
-  if (restamp && cur) { restamp = false; dirty.length = 0; stamp(cur); cur.tex.needsUpdate = true; }
+  if (dirty.length > MANY && cur) { dirty.length = 0; stamp(cur); cur.tex.needsUpdate = true; }
   else if (dirty.length && cur) restampDirty(cur);
   if (pending || Math.hypot(pos.x - lastX, pos.z - lastZ) < 25) return;
   pending = true; const x0 = Math.round(pos.x) - TEX_SIZE / 2, z0 = Math.round(pos.z) - TEX_SIZE / 2;
@@ -402,7 +408,7 @@ export function updateGrass(pool, pos) {
     const old = grassU.uHeight.value; let t = old;
     if (old?.userData.grass && old.image.width === m.N) t.image.data = m.data;
     else { old?.dispose(); t = new THREE.DataTexture(m.data, m.N, m.N, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.userData.grass = true; }
-    cur = { data: m.data, base: m.base, N: m.N, x0: m.x0, z0: m.z0, tex: t }; dirty.length = 0; restamp = false; stamp(cur); t.needsUpdate = true;
+    cur = { data: m.data, base: m.base, N: m.N, x0: m.x0, z0: m.z0, tex: t }; dirty.length = 0; stamp(cur); t.needsUpdate = true;
     grassU.uHeight.value = t; grassU.uOrigin.value.set(m.x0, m.z0);
     // and how much of Pedias each place is, where the clumps grow instead of the blades (one byte a texel, the same texture refilled)
     const om = grassU.uMeadow.value; if (om?.image.width === m.N) { om.image.data = m.meadow; om.needsUpdate = true; }

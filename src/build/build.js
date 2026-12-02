@@ -95,7 +95,12 @@ function rectsMeet(a, b) {
 }
 // Is a point inside a turned rectangle (from rects)?
 const inRect = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.abs(dx * c - dz * s) <= r.hx && Math.abs(dx * s + dz * c) <= r.hz; };
-const CLEAR_M = 0.5, CLEAR_H = 2.2;   // (the room round a piece kept bare of what grows, and how high over the ground it still clears)
+// (and how far outside it the point lies: 0 inside)
+const rectOut = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - r.hx), Math.max(0, Math.abs(dx * s + dz * c) - r.hz)); };
+// (the room round a piece kept bare of what grows, how high over the ground it still clears, and the grass's own room)
+const CLEAR_M = 0.5, CLEAR_H = 2.2, GRASS_M = 0.15;
+// (a piece with no solid parts or surfaces, as a cooking stand: its carved shape's box, [x0, x1, y0, y1, z0, z1])
+const boxOf = (def) => { const b = new THREE.Box3(); for (const { geo } of def.carved()) { geo.computeBoundingBox(); b.union(geo.boundingBox); } return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; };
 // How far a point is from a piece placed at pos, rot: for a flat piece (a floor, a beam laid level) from the nearest point
 // of its surface, so aiming anywhere on or just past where a tile would lie counts; for anything else from its reference
 // point (a wall's foot, a roof panel's lower edge), which is what you aim with
@@ -367,30 +372,46 @@ export class Build {
     setCut('ghost', { x: f.c.x, z: f.c.z, hw: f.hw, hd: f.hd, rot, y: f.y, fill: this.onGround(def, pos, rot), shape: SHAPE.floor, look: true });
     clearGrass('ghost', { x: f.c.x, z: f.c.z, hw: f.hw + 1.2, hd: f.hd + 1.2, rot });   // (a metre wider than the tile: the tall grass round it would lean over it)
   }
-  // ---- Nothing grows through what you build (tester, 20 Nov: flowers poking up through new floors). The grass map is
-  // cleared above; the flowers, tall grass, bushes, stumps, logs, pebbles and the rest of the ground cover (the vegetation's
-  // own, flora.js groundCover) under a piece, with CLEAR_M round it, are taken away for good with veg.remove, as a felled
-  // tree is, so the save keeps them gone. Only where the piece comes within CLEAR_H of the ground under each one: a floor
-  // on stilts high over a meadow leaves it be. Trees and rocks stay (building over them is your choice); the pickups
-  // under it are hidden while it stands (covers: pickups.js asks).
-  clearsOf(p) { return (p.clears ||= [...rects(p.def.tops, p.pos, p.rot, -CLEAR_M, 'top'), ...rects(p.def.solids, p.pos, p.rot, -CLEAR_M, 'solid')]); }
+  // ---- Nothing grows through what you build (tester, 20 Nov: flowers poking up through new floors; reviewer, batch 9:
+  // grass and flowers through floors, walls, fences and benches), Valheim's way. A piece's footprint is its surfaces and
+  // solid parts, a pack's piece's model's own box with them, and for a piece with neither (a cooking stand) its carved
+  // shape's box: turned rectangles, CLEAR_M wider all round (clearsOf). The grass map has no grass or flowers over them
+  // GRASS_M round the footprint; the flowers, tall grass, bushes, stumps, logs, pebbles and the rest of the ground cover
+  // (the vegetation's own, flora.js groundCover) reaching into them are hidden while it stands (veg.cover, not saved), and
+  // all of it grows back when the piece is taken down or broken. Only where the piece comes within CLEAR_H of the ground
+  // under each one: a floor on stilts high over a meadow leaves it be. Trees and rocks stay (building over them is your
+  // choice); the pickups under it are hidden while it stands (covers: pickups.js asks).
+  clearsOf(p) {
+    if (!p.clears) { const d = p.def, k = d.pack?.box || (!d.solids?.length && !d.tops?.length && boxOf(d)), box = k ? [[(k[0] + k[1]) / 2, (k[2] + k[3]) / 2, (k[4] + k[5]) / 2, k[1] - k[0], k[3] - k[2], k[5] - k[4]]] : [];
+      p.clears = [...rects(d.tops, p.pos, p.rot, -CLEAR_M, 'top'), ...rects(d.solids, p.pos, p.rot, -CLEAR_M, 'solid'), ...rects(box, p.pos, p.rot, -CLEAR_M, 'solid')]; }
+    return p.clears;
+  }
   clearsNear(cx, cz) { const R = []; for (const p of this.near((cx + 0.5) * CELL, (cz + 0.5) * CELL, CELL * 0.75)) R.push(...this.clearsOf(p)); return R; }
   // whether a point (on the ground at y) lies under something built
   covers(x, z, y) { for (const p of this.near(x, z, 4)) for (const r of this.clearsOf(p)) if (r.y0 < y + CLEAR_H && inRect(r, x, z)) return true; return false; }
-  bareUnder(p) {
-    const veg = this.g.veg, R = this.clearsOf(p), cx = Math.floor(p.pos.x / CELL), cz = Math.floor(p.pos.z / CELL);
-    this.g.harvest?.clearStumps((x, z, y) => R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)));   // (and a felled tree's stump: review, Nov, one stood up through a floor)
-    if (!veg) return;
-    for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) { const c = veg.near.get(i + ',' + j); if (c?.items) this.bareCell(c.items, i, j, R, true); }
-  }
-  // (live: the cell's colliders are already made, so a stump's or log's goes with it)
-  bareCell(items, cx, cz, R, live = false) {
-    if (!R.length) return; const veg = this.g.veg, C = this.g.colliders;
-    for (let i = 0; i < items.length / STRIDE; i++) {
-      const o = i * STRIDE, res = SPECIES[items[o]].res; if (res === 'tree' || res === 'rock' || items[o + 6] <= 0) continue;
-      const x = items[o + 2], y = items[o + 3], z = items[o + 4]; if (!R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)) || veg.removed.has(`${cx},${cz},${i}`)) continue;
-      veg.remove(cx, cz, i); if (live && C) for (const c of [...C.near(x, z, 1)]) if (c.ref?.cx === cx && c.ref.cz === cz && c.ref.i === i) C.removeOne(c);
+  // A piece built (on) or gone: the grass cleared under it or let back, and the ground cover round it looked over again
+  bareUnder(p, on = true) {
+    const R = this.clearsOf(p), veg = this.g.veg, low = on ? R.filter((r) => r.y0 < groundAt(r.x, r.z) + CLEAR_H) : [];
+    clearGrass(p.uid, low.length ? low.map((r) => ({ x: r.x, z: r.z, hw: r.hx - CLEAR_M + GRASS_M, hd: r.hz - CLEAR_M + GRASS_M, rot: r.rot, whole: true })) : null);
+    if (on) this.g.harvest?.clearStumps((x, z, y) => R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)));   // (and a felled tree's stump, for good: review, Nov, one stood up through a floor)
+    if (!veg || !R.length) return;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const r of R) { const e = r.hx + r.hz + 2; x0 = Math.min(x0, r.x - e); z0 = Math.min(z0, r.z - e); x1 = Math.max(x1, r.x + e); z1 = Math.max(z1, r.z + e); }   // (2: the widest bush's reach)
+    const near = []; for (const q of this.near((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 6)) near.push(...this.clearsOf(q));   // (what else stands there: taken away, a piece leaves covered what another still stands on)
+    for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+      const key = cx + ',' + cz, c = veg.near.get(key); if (c?.items && this.bareCell(c.items, cx, cz, near, [x0, z0, x1, z1])) veg.onCell?.(key, c.items, cx, cz);   // (a stump's or a log's collider gone or back: the cell's made again)
     }
+  }
+  // The ground cover of a vegetation cell under the rectangles R hidden, and the rest shown (only what lies inside the box
+  // [x0, z0, x1, z1] if given): each hidden where the piece reaches within CLEAR_M of most of its spread (veg.spread, its
+  // model's reach from its foot). True if a stump or log was hidden or shown, whose collider must go or come back.
+  bareCell(items, cx, cz, R, box) {
+    const veg = this.g.veg; let col = false; if (!R.length && !veg.covered.size) return false;
+    for (let i = 0; i < items.length / STRIDE; i++) {
+      const o = i * STRIDE, sp = SPECIES[items[o]]; if (sp.res === 'tree' || sp.res === 'rock' || !(items[o + 6] > 0)) continue;
+      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.7; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
+      if (veg.cover(cx, cz, i, R.some((r) => r.y0 < y + CLEAR_H && Math.abs(x - r.x) < r.hx + r.hz + s && Math.abs(z - r.z) < r.hx + r.hz + s && rectOut(r, x, z) <= s)) && sp.col) col = true;
+    }
+    return col;
   }
   // ---- Pieces on the ground (tester feedback, 19-20 Oct). A wall or flat floor that doesn't rest on another piece stands
   // on the ground: the earth is raised under it (and cut where it's higher: groundcut.js), so on a slope nothing hangs
@@ -552,10 +573,7 @@ export class Build {
   shape(p) {
     const { def, pos, rot } = p, f = this.foot(def, pos, rot), on = f && this.onGround(def, pos, rot, p);
     if (f && (on || !f.wall)) setCut(p.uid, { x: f.c.x, z: f.c.z, hw: f.hw, hd: f.hd, rot, y: f.y, fill: on, shape: f.wall ? SHAPE.wall : SHAPE.floor });
-    // grass doesn't grow through floors and furniture
-    // (always under a floor or wall standing on the ground: the earth raised to it would otherwise grow grass through the boards)
-    const bb = p.boxes.reduce((a, b) => a.union(b), new THREE.Box3()); if (bb.min.y < heightAt(pos.x, pos.z) + 1.2 || on) clearGrass(p.uid, { x: pos.x, z: pos.z, hw: (def.tops?.[0] ? Math.abs(def.tops[0].x1 - def.tops[0].x0) / 2 : (def.solids?.[0]?.[3] ?? 1) / 2) + 0.35, hd: (def.tops?.[0] ? Math.abs(def.tops[0].z1 - def.tops[0].z0) / 2 : (def.solids?.[0]?.[5] ?? 1) / 2) + 0.35, rot });
-    this.bareUnder(p); if (this.g.pickups) this.g.pickups.dirty = true;   // (and the flowers, bushes, stumps and stones under it go)
+    this.bareUnder(p); if (this.g.pickups) this.g.pickups.dirty = true;   // (nothing grows through it, and the stones under it go)
   }
   addColliders(p) {
     const list = [];
@@ -570,7 +588,7 @@ export class Build {
   // Its neighbours lose it and their support is settled again at the next recompute
   remove(p, refund) {
     this.g.scene.remove(p.obj); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
-    this.g.colliders.removeGroup(p.uid); clearGrass(p.uid, null); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
+    this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
     const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
     for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
     for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)

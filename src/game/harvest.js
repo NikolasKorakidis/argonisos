@@ -645,7 +645,7 @@ export class Harvest {
       const it = veg.near.get(cx + ',' + cz)?.items; if (!it) continue;
       for (let o = 0, i = 0; o < it.length; o += STRIDE, i++) {
         if (!WOODY_SP[it[o]] || !(it[o + 6] > 0)) continue;
-        const ox = it[o + 2] - pos.x, oz = it[o + 4] - pos.z; if (ox * ox + oz * oz > R * R || Math.abs(it[o + 3] - pos.y) > 2.2 || veg.removed.has(`${cx},${cz},${i}`)) continue;
+        const ox = it[o + 2] - pos.x, oz = it[o + 4] - pos.z; if (ox * ox + oz * oz > R * R || Math.abs(it[o + 3] - pos.y) > 2.2 || veg.gone(`${cx},${cz},${i}`)) continue;
         const { r } = this.woodySize(it[o], it[o + 1], it[o + 6]), t = along(ox, oz, r, dir.x, dir.z);
         if (t !== null && t < reach && (!best || t < best.t)) best = { cx, cz, i, sp: it[o], v: it[o + 1], s: it[o + 6], x: it[o + 2], y: it[o + 3], z: it[o + 4], r, t };
       }
@@ -712,7 +712,7 @@ export class Harvest {
       for (let o = 0, i = 0; o < it.length; o += STRIDE, i++) {
         if (it[o] !== sp || !(it[o + 6] > 0)) continue;
         const ox = it[o + 2] - P.pos.x, oz = it[o + 4] - P.pos.z, d = Math.hypot(ox, oz) - 0.45 * it[o + 6]; if (d > 1.5 || ox * fx + oz * fz < -0.3 || Math.abs(it[o + 3] - P.pos.y) > 2) continue;
-        const id = `${cx},${cz},${i}`; if (veg.removed.has(id) || (best && best.d < d)) continue;
+        const id = `${cx},${cz},${i}`; if (veg.gone(id) || (best && best.d < d)) continue;
         best = { cx, cz, i, id, x: it[o + 2], y: it[o + 3], z: it[o + 4], d, ready: !this.bare.has(id) };
       }
     }
