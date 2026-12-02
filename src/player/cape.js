@@ -11,8 +11,6 @@ export const CAPE_MODEL = 'all/polygonancientempire/sk-chr-attach-cape-01';
 // where the cape's bones sit, as fractions of its length from the top: the shoulder blades, the small of the back, the knees
 const JOINTS = [0, 0.14, 0.42, 0.7];
 const DRAG = 0.8, GRAV = 9.8, LEG_R = 0.085, GAP = 0.03;
-// (under a shield hung on the back the rope keeps this far in front of the shield's inside: the cloth hangs out behind it)
-const SHIELD_GAP = 0.08;
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _b = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const DOWN = new THREE.Vector3(0, -1, 0), _sc = new THREE.Vector3();
@@ -42,7 +40,6 @@ export class Cape {
     const P0 = geo.attributes.position; this.front = -Infinity;
     for (let i = 0; i < P0.count; i++) if (Math.abs(P0.getX(i)) < 0.08 && P0.getY(i) < -0.04 && P0.getY(i) > -0.3) this.front = Math.max(this.front, P0.getZ(i));
     if (!Number.isFinite(this.front)) { geo.computeBoundingBox(); this.front = geo.boundingBox.max.z; }
-    geo.computeBoundingBox(); this.depth = this.front - geo.boundingBox.min.z;   // (how far it stands out behind its front, folds and all: a shield on the back goes outside that, hero.js placeBack)
     this.len = want;
     // bones: a chain down the middle of it, hung in a group that rides the chest bone
     this.group = new THREE.Group(); B.mixamorigSpine2.add(this.group);
@@ -97,9 +94,11 @@ export class Cape {
     const inv = _m.copy(R.matrixWorld).invert(), loc = (b, out) => out.setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv), B = this.B;
     const torso = ['mixamorigHips', 'mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2'].map((n) => loc(B[n], new THREE.Vector3()));
     const legs = ['Left', 'Right'].map((s) => ['UpLeg', 'Leg', 'Foot'].map((n) => loc(B[`mixamorig${s}${n}`], new THREE.Vector3())));
-    // (a shield hung on the back, hero.js slingShield: the rope kept in front of its inside over its height, between it and
-    // the back, as if strapped down under it)
-    const sh = this.shield, sc = sh && sh.o.parent && loc(sh.o, _sc), y0 = sc ? sc.y + sh.mid - sh.h : 0, y1 = sc ? sc.y + sh.mid + sh.h : 0, zIn = sc ? sc.z + sh.inner + SHIELD_GAP : 0;
+    // (a shield hung on the back, hero.js placeBack, was laid against the cape as it hangs at rest: under it the cape is
+    // strapped down so, each point of the rope down to the shield's lower edge kept where it rests on the back, riding the
+    // chest with the shield, and the rest of it hangs from there)
+    const sh = this.shield, sc = sh?.o.parent && loc(sh.o, _sc), held = P.map((p, i) => { if (!sc || !i) return null; const r = new THREE.Vector3(0, -(JOINTS[i + 1] ?? 1) * L, 0).applyMatrix4(this.group.matrixWorld); return _w.copy(r).applyMatrix4(inv).y > sc.y + sh.mid - sh.h - 0.05 ? r : null; });
+    for (let i = 1; i < P.length; i++) if (held[i]) { P[i].copy(held[i]); Q[i].copy(held[i]); }
     const behind = (y) => {   // the farthest back anything reaches at height y
       let z = Infinity;
       const along = (a, b, r) => { if ((y - a.y) * (y - b.y) > 0) return; const t = (y - a.y) / ((b.y - a.y) || 1e-4); z = Math.min(z, a.z + (b.z - a.z) * t - r); };
@@ -107,14 +106,12 @@ export class Cape {
       for (const l of legs) { along(l[0], l[1], LEG_R); along(l[1], l[2], LEG_R * 0.8); }
       return z;
     };
-    // (under a tall shield, from the shoulders to the knees, the cape is strapped down flat: it hangs straight, no swing)
-    if (sh && sh.h > 0.6) for (let i = 1; i < P.length; i++) { P[i].copy(P[i - 1]).addScaledVector(DOWN, seg[i - 1]); Q[i].copy(P[i]); }
     for (let it = 0; it < 3; it++) {
       for (let i = 1; i < P.length; i++) {   // (each stretch keeps its length, pulled from the point above)
+        if (held[i]) continue;
         _v.subVectors(P[i], P[i - 1]); const d = _v.length() || 1e-4; P[i].copy(P[i - 1]).addScaledVector(_v, seg[i - 1] / d);
         _w.copy(P[i]).applyMatrix4(inv); const zb = behind(_w.y) - GAP;
         if (_w.z > zb) { _w.z = zb; P[i].copy(_w).applyMatrix4(R.matrixWorld); }
-        else if (sc && _w.y > y0 && _w.y < y1 && _w.z < zIn) { _w.z = Math.min(zIn, zb); P[i].copy(_w).applyMatrix4(R.matrixWorld); }
       }
     }
     // turn each bone so it points at the next point down

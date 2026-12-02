@@ -144,14 +144,25 @@ export default {
     const TW = `const bx = size(o), sz = bx.getSize(new V()), mid = (bx.max.y + bx.min.y) / 2, q = o.getWorldQuaternion(new AG.THREE.Quaternion()), a = new V(0, 1, 0).applyQuaternion(q), face = new V(0, 0, -1).applyQuaternion(q), c = o.getWorldPosition(new V());
       const look = new V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), top = c.y + a.y * (mid + sz.y / 2) - P.pos.y, low = c.y + a.y * (mid - sz.y / 2) - P.pos.y, ahead = c.clone().sub(P.pos).dot(look);
       const out = { h: +sz.y.toFixed(2), w: +sz.x.toFixed(2), tilt: +(a.angleTo(up) * 57.3).toFixed(1), face: +(face.angleTo(look) * 57.3).toFixed(1), top: +top.toFixed(2), low: +low.toFixed(2), ahead: +ahead.toFixed(2) };`;
+    // (held: the left wrist behind the shield's inside, within 2 to 15 cm, and inside its outline; side: how far its middle
+    // is to the hero's left)
+    const HELD = `const held = () => { const o = P.hero.upright, bx = size(o), w = o.worldToLocal(P.hero.bones.mixamorigLeftHand.getWorldPosition(new V())), d = w.z - bx.max.z, c = o.getWorldPosition(new V()).sub(P.pos);
+      return { held: d > 0.02 && d < 0.15 && Math.abs(w.x - (bx.max.x + bx.min.x) / 2) < (bx.max.x - bx.min.x) / 2 && w.y > bx.min.y && w.y < bx.max.y, wrist: [w.x, w.y, d].map((v) => +v.toFixed(2)), side: +(c.x * Math.cos(P.yaw) - c.z * Math.sin(P.yaw)).toFixed(2) }; };`;
     await t.step('26 the tower shield stands like a door: 1.6 to 1.8 m tall, about 0.8 m wide, upright and square to the front in the guard, from the knees to over the head', `${SH} inv.slots.fill(null); g.inv.onChange?.(); P.spawn(-220, 360);
       for (const id of ['lightstoneSword', 'crudeTowerShield']) { g.give(id); eq(id); } const o = await until(() => P.hero.upright?.parent && P.hero.guardK > 0.95 && P.hero.upright, 8000); if (!o) return 'no tower shield held: ' + P.hero.armL.children.length;
-      await frames(20); ${TW}
-      return (sz.y >= 1.6 && sz.y <= 1.8 && sz.x >= 0.7 && sz.x <= 0.9 && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 && top > 1.95 && low < 0.6) || JSON.stringify(out);`);
+      await frames(20); ${TW} ${HELD} Object.assign(out, held());
+      return (sz.y >= 1.6 && sz.y <= 1.8 && sz.x >= 0.7 && sz.x <= 0.9 && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 && top > 1.95 && low < 0.6 && out.held && out.side > 0.08) || JSON.stringify(out);`);
+    // (and the arm holds it whatever the body does, Valheim's way: the forearm strapped behind its inside, the fist on its
+    // grip, in a sprint and a swing as in the guard, and it never back in the body)
+    await t.step('26 the tower shield stays strapped to the forearm and gripped, clear of the body, sprinting and striking', `${SH} const { input } = await import('/src/input.js'); const o = P.hero.upright; ${HELD} const bad = [];
+      const watch = async (what, n) => { for (let i = 0; i < n; i++) { await frames(3); const h = held(), ahead = o.getWorldPosition(new V()).sub(P.pos).dot(new V(Math.sin(P.yaw), 0, Math.cos(P.yaw))); if (!h.held || ahead < 0.25) bad.push({ what, ...h, ahead: +ahead.toFixed(2) }); } };
+      input.keys.KeyW = true; input.keys.ShiftLeft = true; await frames(30); await watch('sprint', 20); input.keys.ShiftLeft = false; await watch('run', 12); input.keys.KeyW = false; await frames(30);
+      for (let k = 0; k < 2; k++) { input.clicks.push(0); input.lmb = true; await frames(2); input.lmb = false; await watch('strike', 10); }
+      return !bad.length || JSON.stringify(bad.slice(0, 3)) + ' (' + bad.length + ' bad)';`);
     // (Valheim's block holds a tower shield's face square to the front, before the body, from the shins to the head)
     await t.step('26 blocking, the tower shield\'s face looks where the hero does (within 20°), before him from the shins to over the head', `${SH} const { input } = await import('/src/input.js'); input.rmb = true; await until(() => P.blocking && P.hero.blockK > 0.95, 4000); await frames(20); const o = P.hero.upright;
-      ${TW} const k = P.hero.blockK; input.rmb = false; await frames(5);
-      return (k > 0.9 && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 && top > 1.9 && low < 0.5) || JSON.stringify({ ...out, k });`);
+      ${TW} ${HELD} Object.assign(out, held()); const k = P.hero.blockK; input.rmb = false; await frames(5);
+      return (k > 0.9 && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 && top > 1.9 && low < 0.5 && out.held) || JSON.stringify({ ...out, k });`);
     await t.step('26 a shield taken off hangs on the back, outside the armour and the cape; another taken up, or it out of the pack, and it is gone', `${SH} for (const id of ['crudeShield', 'corinthianArmor', 'cretanCape']) g.give(id); eq('corinthianArmor'); eq('cretanCape');
       const out = {}, onBack = () => { const o = P.hero.slung; if (!o?.parent) return null; const d = o.getWorldPosition(new V()).sub(P.pos); return { behind: +(-d.dot(fwd)).toFixed(2), y: +d.y.toFixed(2) }; };
       eq('crudeTowerShield'); out.tower = await until(() => onBack(), 4000) && onBack(); out.towerId = g._bid;
@@ -160,5 +171,26 @@ export default {
       inv.slots[inv.slots.findIndex((s) => s?.id === 'crudeShield')] = null; g.inv.onChange(); await frames(2); out.dropped = !P.hero.slung;
       const ok = (q) => q && q.behind > 0.1 && q.behind < 0.45 && q.y > 0.5 && q.y < 1.7;
       return (ok(out.tower) && out.towerId === 'crudeTowerShield' && out.held && ok(out.round) && out.roundId === 'crudeShield' && out.round.y > out.tower.y && out.dropped) || JSON.stringify(out);`);
+    // (the reviewer, 2 Dec: it stood off the back, up at the shoulders. Now it lies against what it covers, the body, the
+    // armour or the cape, its rim nowhere more than 3.5 cm off it and nothing more than 2 cm through it, across the back's
+    // width (the arms swing by under a wide one's wings); a round one with its middle 50 to 75% of the way up from the hips
+    // to the neck: on the middle of the back)
+    await t.step('26 a shield on the back lies against the back, the armour or the cape, round ones on the middle of the back, the man and the woman', `${SH}
+      const only = async (id) => { for (let i = 0; i < inv.slots.length; i++) { const s = inv.slots[i]; if (s && /Shield$/.test(s.id) && s.id !== id) inv.slots[i] = null; } if (!inv.count(id)) g.give(id); g.inv.onChange(); const s = () => inv.slots.find((x) => x?.id === id); if (!s().worn) eq(id); await frames(3); if (s().worn) eq(id); return until(() => P.hero.slung?.parent && g._bid === id, 4000); };   // (the shield last carried is the one on the back)
+      const put = (id, on) => { if (!inv.count(id)) g.give(id); if (!!inv.slots.find((s) => s?.id === id).worn !== on) eq(id); };
+      const lies = () => { const h = P.hero, o = h.slung, T = AG.THREE, c = o.clone(); c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.set(1, 1, 1); c.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(c), m = bx.getCenter(new V()), hw = (bx.max.x - bx.min.x) / 2, hh = (bx.max.y - bx.min.y) / 2, tall = hh > 0.6, v = new V();
+        const out = (x, y) => (tall ? Math.max(Math.abs(x / hw), Math.abs(y / hh)) : Math.hypot(x / hw, y / hh));
+        let rim = -Infinity; c.traverse((q) => { if (!q.isMesh) return; const A = q.geometry.attributes.position; for (let i = 0; i < A.count; i++) { v.fromBufferAttribute(A, i).applyMatrix4(q.matrixWorld); if (out(v.x - m.x, v.y - m.y) > 0.75) rim = Math.max(rim, v.z); } });
+        const toL = new T.Matrix4().copy(o.matrixWorld).invert(), meshes = Object.entries(h.parts).filter(([n, q]) => q.visible && q.isSkinnedMesh && /^(base_(body|legs)|wear_.*(Armor|Legs))$/.test(n)).map(([, q]) => q); if (h.cape?.group.visible) meshes.push(h.cape.mesh);
+        let gap = Infinity, at = null; for (const q of meshes) { const A = q.geometry.attributes.position; for (let i = 0; i < A.count; i++) { q.getVertexPosition(i, v); v.applyMatrix4(q.matrixWorld).applyMatrix4(toL); if (out(v.x - m.x, v.y - m.y) < 0.92 && Math.abs(v.x - m.x) < 0.22 && v.z - rim < gap) { gap = v.z - rim; at = [v.x - m.x, v.y - m.y].map((x) => +x.toFixed(2)); } } }
+        const iv = new T.Matrix4().copy(h.root.matrixWorld).invert(), y = (p) => p.applyMatrix4(iv).y, hips = y(h.bones.mixamorigHips.getWorldPosition(new V())), neck = y(h.bones.mixamorigNeck.getWorldPosition(new V())), mid = y(m.clone().applyMatrix4(o.matrixWorld));
+        return { gap: +gap.toFixed(3), at, up: +((mid - hips) / (neck - hips)).toFixed(2), tall }; };
+      const res = {}, bad = [], { BODIES } = await import('/src/player/hero.js');
+      for (const body of ['man', 'woman']) { await P.hero.setLook({ ...P.hero.look, body, hair: BODIES[body].hair }); await frames(10);
+        for (const [arm, cape] of [[false, false], [true, false], [true, true]]) { put('corinthianArmor', arm); put('cretanCape', cape); await frames(5);
+          for (const id of ['crudeShield', 'peltaShield', 'crudeTowerShield']) { if (!(await only(id))) { bad.push(body + ' ' + id + ' not slung'); continue; } await until(() => P.hero.guardK < 0.02 && !P.equip, 4000); await frames(20); const r = lies(), k = body + (arm ? '+armour' : '') + (cape ? '+cape' : '') + ' ' + id; res[k] = r;
+            if (r.gap < -0.02 || r.gap > 0.035 || (!r.tall && (r.up < 0.5 || r.up > 0.75))) bad.push(k + ' ' + JSON.stringify(r)); } } }
+      await P.hero.setLook({ ...P.hero.look, body: 'man', hair: BODIES.man.hair }); put('corinthianArmor', false); put('cretanCape', false);
+      return !bad.length || bad.slice(0, 4).join('; ') + ' (' + bad.length + ' bad)';`);
   },
 };

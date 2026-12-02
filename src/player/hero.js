@@ -211,15 +211,21 @@ export const GRIP = { at: [0, 10.6, 4.1], tilt: -1.8, curl: 1.0 };
 // A shield is strapped to the left forearm (bone space: +y elbow to wrist, the body's side +z): its middle this far down
 // the forearm, its back this far out from the bone, on the outside of the arm, so the arm never passes through it
 export const STRAP = { along: 15, out: 5 };
-// A shield taken off hangs on the upper back (hero.slingShield, Valheim's way): its middle at the chest bone's height, or
-// lower for a tall one so its top comes no higher than top metres over that bone (about the crown of the head); its inside
-// gap metres off the back, or off the cape (cape.depth more, the cloth's own depth) when one is worn; a round one leant
-// tilt radians
-const BACK = { top: 0.45, gap: 0.02, tilt: 0.12, hem: 0.05 };
-// The tower shield carried (hero.carry): its inside at least front metres ahead of the hero's middle and ahead metres in
-// front of the forearm; in the block drawn across his body by across of the way to his middle, its grip blockY metres up
-// (the raised arm would lift it clear of his legs: so it covers him from the shins to over the head)
-const CARRY = { front: 0.32, ahead: 0.06, across: 0.6, blockY: 0.9 }, _cm = new THREE.Matrix4(), _cm2 = new THREE.Matrix4();
+// A shield taken off hangs on the back (hero.slingShield, Valheim's way): its middle drop of the back's height (the hips
+// to the neck) below the chest bone, in the middle of the back, or a tall one's top top metres over that bone (about the
+// crown of the head: lower, it would drag at the heels); the plane of its rim laid against what it covers (the body, the
+// armour worn, the cape as it hangs at rest), leant up to lean radians to touch it above and below, gap metres off; a
+// round one turned tilt radians
+const BACK = { top: 0.45, drop: 0.15, gap: 0.012, lean: 0.35, tilt: 0.12 };
+// The tower shield carried (hero.carry), Valheim's way: at the left side, close to the arm. Its inside's middle at its grip
+// (in the hero's frame, metres: left, up, ahead) or follow of the way from there to where the clip's forearm would
+// strap it (so it goes with the arm, in a stride or a swing, without flailing), never back in the body (at least front
+// ahead of the hero's middle and clear ahead of the left shoulder); its face turned turn radians out to the left (square
+// in the block); in the block drawn across him by across of the way to his middle, its grip blockY metres up (so it
+// covers him from the shins to over the head). The arm is strapped behind it: the forearm laid along its inside, arm
+// metres back from it (the strap), the wrist at its grip, the elbow down and out (pole), the fist turned to grip it
+const CARRY = { at: [0.26, 1.12, 0.27], follow: 0.35, front: 0.25, clear: 0.12, turn: 0.2, across: 0.6, blockY: 1.02, arm: 0.06, pole: [0.5, -1, 0] }, _cm = new THREE.Matrix4(), _cm2 = new THREE.Matrix4();
+const _ik = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new THREE.Vector3()), _iq = new THREE.Quaternion();
 // The run and sprint clips put each foot down across the line under the body (the run's right foot most, the sprint's
 // left), a catwalk stride on our long-legged heroes, each planted shin leaning in over a flat foot (the ankle seen to
 // buckle): in motion each thigh turns out this far (radians, [left, right] at full stride, the run's and the sprint's),
@@ -454,6 +460,17 @@ export class Hero {
     for (const g of [this.back, this.backBow, this.backShield]) B.mixamorigSpine2.add(g);
     // (the chest bone as it rests, in the hero's own frame: what's hung on the back is placed from it, slingShield)
     this.root.updateMatrixWorld(true); this.chestRest = new THREE.Matrix4().copy(this.root.matrixWorld).invert().multiply(B.mixamorigSpine2.matrixWorld);
+    // (and the back as it rests, which a shield hung there is laid against: how tall it is, the hips to the neck, and the
+    // points of the body and of each piece of armour behind the chest bone, in the hero's frame)
+    const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert(), yOf = (b) => _ab[0].setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv).y;
+    this.backSpan = B.mixamorigNeck && B.mixamorigHips ? yOf(B.mixamorigNeck) - yOf(B.mixamorigHips) : 0.6; this.backPts = {};
+    const cz = _ab[1].setFromMatrixPosition(this.chestRest).z;
+    for (const [n, m] of Object.entries(this.parts)) {
+      if (!m.isSkinnedMesh || !/^(base_(body|legs|head)|wear_)/.test(n)) continue;   // (not the hair: it hangs where it will)
+      const P = m.geometry.attributes.position, pts = [];
+      for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, _ab[0]); _ab[0].applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (_ab[0].z < cz && Math.abs(_ab[0].x) < 0.5) pts.push(_ab[0].x, _ab[0].y, _ab[0].z); }
+      this.backPts[n] = new Float32Array(pts);
+    }
     this.placeBack();
     for (const g of held) for (const o of g.children) o.scale.setScalar(1 / this.s);
     this.back.position.set(2, 8, -16); this.backBow.position.set(-2, 2, -17); this.backBow.rotation.set(0, 0, 0.6);
@@ -534,13 +551,24 @@ export class Hero {
   placeBack() {
     const o = this.slung; if (this.cape) this.cape.shield = null; if (!o || !this.chestRest) return;
     const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); o.updateMatrixWorld(true);   // (measured in its own frame)
-    const box = new THREE.Box3().setFromObject(o); par?.add(o); const h = box.max.y - box.min.y, tall = h > 1.2, cape = this.cape?.group.visible;
-    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), armour = this.cape && this.wearing?.body && this.parts?.['wear_' + this.wearing.body];
-    const back = (armour ? this.cape.backArmour : this.cape?.backBare ?? -0.13) - BACK.gap - (cape ? this.cape.depth + (tall ? BACK.hem : 0) : 0);   // (a tall one reaches down past the hem, which hangs out further)
-    const at = new THREE.Vector3(0, Math.min(chest.y, chest.y + BACK.top - h / 2) - (box.max.y + box.min.y) / 2, chest.z + back - box.max.z);   // (its inside, +z, against the back)
-    const want = new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), tall ? 0 : BACK.tilt), new THREE.Vector3(1, 1, 1));
+    const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), hw = (box.max.x - box.min.x) / 2, hh = (box.max.y - box.min.y) / 2, tall = hh > 0.6;
+    const out = (x, y) => (tall ? Math.max(Math.abs(x / hw), Math.abs(y / hh)) : Math.hypot(x / hw, y / hh));   // (how far out a point lies across it: 1 at the edge)
+    // (its rim: the inside's farthest in round its edge; the grip in its middle may sink into the back, unseen behind it)
+    let rim = -Infinity; o.traverse((m) => { if (!m.isMesh) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const v = _ab[0].fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); if (out(v.x - c.x, v.y - c.y) > 0.75) rim = Math.max(rim, v.z); } });
+    par?.add(o); if (!Number.isFinite(rim)) rim = box.max.z;
+    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), y = tall ? chest.y + BACK.top - hh : chest.y - BACK.drop * (this.backSpan || 0.6);
+    // what it covers there, as the hero rests: the points of the body and the armour shown, and of the cape worn
+    const pts = []; for (const [n, A] of Object.entries(this.backPts || {})) if (this.parts[n]?.visible) pts.push(A);
+    if (this.cape?.group.visible) { const C = this.cape, M = _cm.compose(C.group.position, C.group.quaternion, C.group.scale).premultiply(this.chestRest), P = C.mesh.geometry.attributes.position, A = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) _ab[0].fromBufferAttribute(P, i).applyMatrix4(M).toArray(A, i * 3); pts.push(A); }
+    const ys = [], zs = []; for (const A of pts) for (let i = 0; i < A.length; i += 3) if (out(A[i], A[i + 1] - y) < 1) { ys.push(A[i + 1] - y); zs.push(A[i + 2]); }
+    // (its plane z = a + b (y - middle), as near the back as it goes: the lean that lets it closest in, touching above and below)
+    let a = chest.z + (this.cape?.backBare ?? -0.13), b = 0;
+    if (ys.length) { a = -Infinity; for (let k = -BACK.lean; k <= BACK.lean + 1e-6; k += 0.01) { let at = Infinity; for (let i = 0; i < ys.length; i++) at = Math.min(at, zs[i] - k * ys[i]); if (at > a + 1e-4) { a = at; b = k; } } }
+    a -= BACK.gap; const lean = Math.atan(b), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, tall ? 0 : BACK.tilt));
+    const mid = new THREE.Vector3(0, y, a - (rim - c.z) / Math.cos(lean)), at = mid.clone().sub(c.clone().applyQuaternion(q));   // (its middle, and so where its own origin goes)
+    const want = new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1));
     new THREE.Matrix4().copy(this.chestRest).invert().multiply(want).decompose(o.position, o.quaternion, o.scale);
-    if (this.cape) this.cape.shield = { o, h: h / 2, mid: (box.max.y + box.min.y) / 2, inner: box.max.z };
+    if (this.cape) this.cape.shield = { o, h: hh, mid: y - at.y };   // (how far its middle lies above its origin, in the hero's frame, and half its height)
   }
   // Sling something across the back (scaled out of bone space like the hand items)
   sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
@@ -555,15 +583,39 @@ export class Hero {
     obj.rotation.set(0, 0, Math.PI); const back = new THREE.Box3().setFromObject(obj).max.z;   // (turned upright as the arm hangs; how deep its back is, in bone units)
     this.armL.add(obj); obj.position.set(0, S.along, -S.out - back); if (S.upright) { this.upright = obj; obj.userData.carry = { along: S.along, inner: back * this.s }; }
   }
-  // The tower shield carried, Valheim's way: upright and square to the front whatever the arm does (idle, the guard, the
-  // block, a swing, a run), its painted face the way the hero faces; where the forearm holds it, but never back in the
-  // body: its inside at least CARRY.front ahead of the hero's middle and CARRY.ahead in front of the forearm, and in the
-  // block drawn in across him (CARRY.across of the way to his middle), so it covers him from the shins to the head
+  // The tower shield carried (CARRY): upright, its painted face the way the hero faces, whatever the arm does (idle, the
+  // guard, the block, a swing, a run), and the left arm bent to hold it (reachLeft)
   carry(o) {
-    this.armL.updateWorldMatrix(true, false); const c = o.userData.carry, p = _ab[0].set(0, c.along, 0).applyMatrix4(this.armL.matrixWorld).applyMatrix4(_cm.copy(this.root.matrixWorld).invert());
-    p.x *= 1 - CARRY.across * this.blockK; p.y = lerp(p.y, CARRY.blockY, this.blockK); p.z = Math.max(p.z + CARRY.ahead, CARRY.front) + c.inner;
-    _cm.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI), _ab[1].set(1, 1, 1)).premultiply(this.root.matrixWorld).premultiply(_cm2.copy(this.armL.matrixWorld).invert());
-    _cm.decompose(o.position, o.quaternion, o.scale);
+    this.armL.updateWorldMatrix(true, false); const c = o.userData.carry, inv = _cm.copy(this.root.matrixWorld).invert(), k = this.blockK;
+    const arm = _ab[0].set(0, c.along, 0).applyMatrix4(this.armL.matrixWorld).applyMatrix4(inv), sh = this.bones.mixamorigLeftArm.getWorldPosition(_ab[1]).applyMatrix4(inv);
+    const p = _ab[2].fromArray(CARRY.at).lerp(arm, CARRY.follow), turn = CARRY.turn * (1 - k);
+    p.x *= 1 - CARRY.across * k; p.y = lerp(p.y, CARRY.blockY, k); p.z = Math.max(p.z, CARRY.front, sh.z + CARRY.clear);   // (its inside's middle at the grip)
+    const face = _ik[6].set(Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(this.root.quaternion), grip = _ik[5].copy(p).addScaledVector(_ab[0].set(Math.sin(turn), 0, Math.cos(turn)), -CARRY.arm).applyMatrix4(this.root.matrixWorld);
+    const plane = grip.dot(face);   // (the forearm's plane, behind its inside)
+    p.addScaledVector(_ab[0], c.inner);   // (its origin, the depth of its back ahead of its inside)
+    const world = _cm2.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI + turn), _ab[1].set(1, 1, 1)).premultiply(this.root.matrixWorld);
+    this.reachLeft(grip, face, plane, _ab[0].fromArray(CARRY.pole).normalize().applyQuaternion(this.root.quaternion));
+    this.armL.updateWorldMatrix(true, false); world.premultiply(_cm.copy(this.armL.matrixWorld).invert()).decompose(o.position, o.quaternion, o.scale);
+  }
+  // Bend the left arm so its wrist comes to t (world; as near as the arm reaches) with the elbow in the plane across f
+  // (a world direction) at f-distance at (or as near it as it goes: so the forearm lies flat behind a shield), on the
+  // pole's side (a world direction); the hand turned on along the forearm, its palm to f
+  reachLeft(t, f, at, pole) {
+    const B = this.bones, up = B.mixamorigLeftArm, fore = B.mixamorigLeftForeArm, hand = B.mixamorigLeftHand; if (!up || !fore || !hand) return;
+    const a = up.getWorldPosition(_ik[0]), b = fore.getWorldPosition(_ik[1]), w = hand.getWorldPosition(_ik[2]);
+    const l1 = a.distanceTo(b), l2 = b.distanceTo(w), d = _ik[3].subVectors(t, a), n = clamp(d.length(), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.999); d.normalize();
+    const along = (l1 * l1 + n * n - l2 * l2) / (2 * n), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+    // (round the circle the elbow may lie on: u the way most across f, v square to it; the point at the plane, on the pole's side)
+    const u = _ik[4].copy(f).addScaledVector(d, -f.dot(d)), uf = u.length(); if (uf < 1e-4) return; u.divideScalar(uf);
+    const v = _ik[7].crossVectors(d, u), cos = clamp((at - a.dot(f) - along * d.dot(f)) / Math.max(1e-4, out * uf), -1, 1), sin = Math.sqrt(1 - cos * cos) * (v.dot(pole) < 0 ? -1 : 1);
+    const elbow = u.multiplyScalar(cos * out).addScaledVector(v, sin * out).addScaledVector(d, along).add(a);
+    turnWorld(up, _iq.setFromUnitVectors(b.sub(a).normalize(), _ik[2].subVectors(elbow, a).normalize())); up.updateMatrixWorld(true);
+    const to = _ik[2].copy(d).multiplyScalar(n).add(a).sub(elbow).normalize();
+    turnWorld(fore, _iq.setFromUnitVectors(hand.getWorldPosition(_ik[1]).sub(elbow).normalize(), to)); fore.updateMatrixWorld(true);
+    // (the hand on along the forearm, then turned about it, its palm, +z, as near to f as it goes)
+    const hy = _ik[1].set(0, 1, 0).applyQuaternion(hand.getWorldQuaternion(_sb)); turnWorld(hand, _iq.setFromUnitVectors(hy, to)); hand.updateMatrixWorld(true);
+    const pz = _ik[1].set(0, 0, 1).applyQuaternion(hand.getWorldQuaternion(_sb)), fz = _ik[0].copy(f).addScaledVector(to, -f.dot(to));
+    if (fz.lengthSq() > 1e-6) { pz.addScaledVector(to, -pz.dot(to)).normalize(); fz.normalize(); turnWorld(hand, _iq.setFromAxisAngle(to, Math.atan2(_ik[3].crossVectors(pz, fz).dot(to), pz.dot(fz)))); hand.updateMatrixWorld(true); }
   }
   // A base-layer action on the mixer (made the first time its clip is in). idleAt: a held frame of it (the old idle);
   // synced: its time set by the shared step (the cycles), not by the mixer
