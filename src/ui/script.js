@@ -3,7 +3,7 @@
 const K = (k) => `<span class="kbd">${k}</span>`;
 export const SCRIPT = `
 <h3>The idea</h3>
-<p>There is no quest log. You are set down on Nisos and the trial is simple: <b>defeat the beasts that rule each open land and bring their heads to Zeus.</b> Everything else (gathering, crafting, building, hunting) is how you grow strong enough to do it. Each head makes you stronger and opens the next step. The loop: <i>explore → find the clues → gather the tribute → call the beast → win → offer its head → get stronger → go further.</i></p>
+<p>There is no quest log. You are set down on Argonisos and the trial is simple: <b>defeat the beasts that rule each open land and bring their heads to Zeus.</b> Everything else (gathering, crafting, building, hunting) is how you grow strong enough to do it. Each head makes you stronger and opens the next step. The loop: <i>explore → find the clues → gather the tribute → call the beast → win → offer its head → get stronger → go further.</i></p>
 
 <h3>1 · Waking up</h3>
 <ul>
