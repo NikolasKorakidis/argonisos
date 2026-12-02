@@ -34,7 +34,7 @@ const FALLEN = `${TIMBER}
     for (const A of all.slice(0, 30)) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, fx = Math.sin(a), fz = Math.cos(a); if (level(A, fx, fz) && reaches(A, fx, fz)) return { ...A, fx, fz, sp: F.SPECIES[A.ref.sp] }; } return null; };
   const fellIt = async (A) => { const f = H.fell(A.c, A.sp, { x: A.fx, z: A.fz }), w = { scale: 1, t: 0 }, up = H.update;
     H.update = function (dt) { up.call(this, dt); w.t += Math.min(dt, 0.05); w.scale = Math.min(w.scale, f.pivot.scale.x); if (w.land === undefined && f.met.size) w.land = w.t; if (w.pop === undefined && !H.falling.includes(f)) w.pop = w.t; };
-    await until(() => w.pop !== undefined, 20000); H.update = up; return w; };
+    await until(() => w.pop !== undefined, 20000); H.update = up; await until(() => H.logs.every((l) => l.asleep), 30000); return w; };   // (and its log come to rest: the save after these steps finds them all still)
   const under = (A, k = 0.5) => ({ x: A.x + A.fx * A.T.tall * k, z: A.z + A.fz * A.T.tall * k });`;
 async function goFind(t, name, where, find) {
   for (const [x, z] of await t.eval(areas(where))) {
@@ -158,9 +158,10 @@ export default {
         const S = P.stats; for (const id of ['corinthianHelmet', 'corinthianArmor', 'corinthianLegs', 'cretanCape']) { g.give(id, 1); const s = inv.slots.find((x) => x?.id === id && !x.worn), o = inv.slots.find((x) => x?.worn === g.ITEMS[id].slot); if (o) delete o.worn; s.worn = g.ITEMS[id].slot; }
         S.food = []; for (const id of ['cookedFish', 'cookedMeat', 'acorn']) S.food.push({ id, def: g.ITEMS[id].food, t: g.ITEMS[id].food.duration }); S.dead = false; S.health = S.maxHealth; const h0 = S.health;
         const C0 = await import('/src/game/combat.js'), dmg = H.crushDmg(A.T), want = C0.armorReduce(dmg, g.armor()), top = C0.armorReduce(H.crushDmg({ girth: 1.5, tall: 60 }), g.armor());
-        const at = under(A); P.spawn(at.x, at.z); await fellIt(A); const took = h0 - S.health;
+        const hp = g.combat.hitPlayer; let took = null, left = null; g.combat.hitPlayer = function (...a) { took = hp.apply(this, a); left = S.health; return took; };   // (what it took, and what was left, as it struck: he heals after)
+        const at = under(A); P.spawn(at.x, at.z); await fellIt(A); g.combat.hitPlayer = hp; const armor = g.armor();
         for (const s of inv.slots) if (s?.worn && g.ITEMS[s.id].armor) delete s.worn; S.food = []; S.health = S.maxHealth;
-        return (!S.dead && Math.abs(took - want) < 2 && top < h0 && top > h0 - 15) || JSON.stringify({ sp: A.sp.name, vol: vol(A.T), dmg, armor: g.armor(), h0, took, want, top, dead: S.dead });`);
+        return (!S.dead && left > 0 && Math.abs(took - want) < 0.5 && top < h0 && top > h0 - 15) || JSON.stringify({ sp: A.sp.name, vol: vol(A.T), dmg, armor, h0, took, left, want, top, dead: S.dead });`);
       await t.step('a deer and a hog under a falling tree are killed', `${FALLEN} const out = []; g.creatures.hold = true;
         for (const kind of ['deer', 'hog']) { const A = pickTree((a, b) => Math.abs(vol(a.T) - 4) - Math.abs(vol(b.T) - 4)); if (!A) { g.creatures.hold = false; return 'no tree with open ground to fall on'; }
           P.spawn(A.x - A.fx * 5, A.z - A.fz * 5); const at = under(A, 0.55), c = g.creatures.spawn(kind, at.x, at.z); await fellIt(A); out.push({ kind, sp: A.sp.name, dead: c.dead, hp: Math.round(c.hp) }); g.creatures.remove(c); }
