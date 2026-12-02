@@ -11,9 +11,10 @@
 // summit's crag, where the hero stands on the title screen at the top's edge facing the sunset, its top a floor where
 // the rock is, and the two crags of the rim that stood in its place left out; and again for the top made solid, the
 // alpine pack's shelves in the rim's crags' places, the bedrock breaking through, the ruin and its ridge: solids, tops,
-// colliders and groups changed, the rest as before)
+// colliders and groups changed, the rest as before; and again on 2 December for the Labyrinth's great maze, its walls,
+// gate, arena, dressing and guards' posts, and its fall: solids, uses, colliders and groups changed, the rest as before)
 const FINGERPRINT = {
-  solids: 'aa447007', tops: '116f119c', uses: '67a640ce', colliders: '7a1b6b90', plants: 'a0d2be97', groups: '2b73f535',
+  solids: '2046272b', tops: '116f119c', uses: '2dcaeb04', colliders: '14739d53', plants: 'a0d2be97', groups: '376221f9',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
