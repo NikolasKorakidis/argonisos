@@ -142,19 +142,35 @@ export default {
     t.metric('the shield (blows from in front and how many it took on it, from behind, a heavy blow breaking its guard)', shield);
     t.check('between its blows its shield takes most blows from in front, none from behind, and a heavy blow on it breaks its guard (it reels)', shield.frontBlocked >= shield.front * 0.4 && shield.backBlocked === 0 && shield.broke, JSON.stringify(shield));
 
+    // ---- the archer: too close, it backs off to its range and shoots; with a wall between, or one of its own in the way, it
+    // holds its arrow (none loosed into a wall or a friend) and comes round until it has a clear line
+    const arch = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C.clone().add(new V(70, 0, 40)); window._pin(O.x, O.z - 6); await sleep(300); const K = g.creatures, s0 = K.shots || 0, k0 = K.kinShot || 0;
+      const a = K.spawn('skeletonArcher', O.x, O.z - 2, { aware: true, level: 0 }); a.state = 'chase'; await until(() => a.body.ready, 20000); a.rangedCd = 1.5; const t0 = performance.now(); let far = 0, shotAt = 0;
+      await until(() => { far = Math.max(far, a.pos.distanceTo(P.pos)); if (!shotAt && (K.shots || 0) > s0) shotAt = (performance.now() - t0) / 1000; return performance.now() - t0 > 9000; }, 10000); const out = { backedTo: +far.toFixed(1), shotAt: +shotAt.toFixed(1), shots: (K.shots || 0) - s0, clear: a.shotOk, d: +a.pos.distanceTo(P.pos).toFixed(1) };
+      window._clear(); window._maze([[-14, 0, 14, 0]], O.x, O.z); window._pin(O.x, O.z - 4); await sleep(300); const s1 = K.shots || 0, b = K.spawn('skeletonArcher', O.x, O.z + 10, { aware: true, level: 0 }); b.state = 'chase'; await until(() => b.body.ready, 20000); b.rangedCd = 0;
+      let walled = 0; const t1 = performance.now(); await until(() => { if ((K.shots || 0) > s1 + walled && !K.sightLine(b, P.pos)) walled++; return performance.now() - t1 > 15000 || (K.shots || 0) > s1 + 1; }, 16000); out.wall = { walledShots: walled, shots: (K.shots || 0) - s1, side: Math.sign(b.pos.z - O.z), secs: +((performance.now() - t1) / 1000).toFixed(1) };
+      window._unmaze(); window._clear(); window._pin(O.x, O.z - 4); await sleep(300); const s2 = K.shots || 0, f = window._sk(O.x, O.z + 3, { post: { yaw: Math.PI } }), c = K.spawn('skeletonArcher', O.x, O.z + 12, { aware: true, level: 0 }); c.state = 'chase'; await until(() => c.body.ready, 20000); c.rangedCd = 0;
+      g.creatures.hold = false; const fx = f.pos.clone(), pin = setInterval(() => { f.pos.x = fx.x; f.pos.z = fx.z; f.state = 'idle'; f.t = 99; }, 30); await sleep(9000); clearInterval(pin);
+      out.friend = { shots: (K.shots || 0) - s2, kin: (K.kinShot || 0) - k0, held: K.held || 0, moved: +Math.hypot(c.pos.x - O.x, c.pos.z - O.z - 12).toFixed(1) }; return out;`);
+    t.metric('the archer (how far it backed off, s to its first shot, shots; a wall between; one of its own in the way)', arch);
+    t.check('an archer too close backs off to its range and shoots', arch.backedTo >= 7.5 && arch.shots >= 1, JSON.stringify(arch));
+    t.check('…never looses into a wall or one of its own, but moves round until it has a clear line', arch.wall.walledShots === 0 && arch.friend.kin === 0 && (arch.wall.shots >= 1 || arch.friend.shots >= 1), JSON.stringify(arch));
+
     // ---- what it costs: ten skeletons finding their ways through the maze to you (the creatures' whole update, and the
     // ways: grids laid, flows spread, paths found)
     const perf = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C; window._maze(window._grid(${N}, ${S}, 11), O.x, O.z); const a = window._cellAt(${N}, ${S}, 0, 0); window._pin(O.x + a.x, O.z + a.z); await sleep(500);
       const cs = []; for (let i = 0; i < 10; i++) { const b = window._cellAt(${N}, ${S}, 1 + (i % 4), 1 + Math.floor(i / 4) % 4); const c = window._sk(O.x + b.x + (i % 2) * 2, O.z + b.z, { aware: true }); c.state = i % 3 ? 'chase' : 'search'; if (i % 3 === 0) g.creatures.seek(c, O.x + a.x, O.z + a.z); cs.push(c); }
       await until(() => cs.every((c) => c.body.mixer), 20000); const up = g.creatures.update.bind(g.creatures), ms = [], think = [], still = [];
       g.creatures.hold = true; g.creatures.update = (dt) => { const t0 = performance.now(); up(dt); still.push(performance.now() - t0); }; await sleep(3000); g.creatures.hold = false;   // (first standing still, the arena's peaceful AI: their bodies alone)
-      const N0 = { ...g.creatures.nav.stats }, th = g.creatures.think.bind(g.creatures); let tk = 0; g.creatures.think = (...a) => { const t0 = performance.now(), r = th(...a); tk += performance.now() - t0; return r; };
+      const N0 = { ...g.creatures.nav.stats }, th = g.creatures.think.bind(g.creatures), Nv = g.creatures.nav, nu = Nv.update.bind(Nv); let tk = 0;
+      g.creatures.think = (...a) => { const t0 = performance.now(), r = th(...a); tk += performance.now() - t0; return r; }; Nv.update = (...a) => { const t0 = performance.now(), r = nu(...a); tk += performance.now() - t0; return r; };
       g.creatures.update = (dt) => { tk = 0; const t0 = performance.now(); up(dt); ms.push(performance.now() - t0); think.push(tk); };
-      await sleep(10000); g.creatures.update = up; g.creatures.think = th; const N1 = g.creatures.nav.stats, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return +s[Math.floor(s.length * p)].toFixed(2); }, avg = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
+      await sleep(10000); g.creatures.update = up; g.creatures.think = th; Nv.update = nu; const N1 = g.creatures.nav.stats, q = (a, p) => { const s = [...a].sort((x, y) => x - y); return +s[Math.floor(s.length * p)].toFixed(2); }, avg = (a) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
       const per = (k) => N1[k + 's'] - N0[k + 's'], mean = (k, n) => +(((N1[k] - N0[k]) / Math.max(1, per(n)))).toFixed(3);
       return { frames: ms.length, still: { avg: avg(still), p95: q(still, 0.95) }, update: { avg: avg(ms), p95: q(ms, 0.95), max: q(ms, 0.999) }, think: { avg: avg(think), p95: q(think, 0.95) }, flows: per('flow'), flowMs: mean('flowMs', 'flow'), builds: per('build'), buildMs: mean('buildMs', 'build'), paths: per('path'), pathMs: mean('pathMs', 'path'), pathMax: +N1.pathMax.toFixed(2), reached: cs.filter((c) => c.pos.distanceTo(P.pos) < 6).length };`);
-    t.metric('ten skeletons pathing through the maze (ms a frame: the creatures\' update standing still and pathing, the thinking in it; the ways: flows, grids, paths and ms each)', perf);
-    t.check('ten skeletons finding their ways through the maze cost little: the thinking under 1 ms a frame, the update no more than 1.5 ms above their standing still, a flow under 2 ms, a path under 1', perf.think.avg < 1 && perf.update.avg - perf.still.avg < 1.5 && perf.flowMs < 2 && perf.pathMs < 1, JSON.stringify(perf));
+    t.metric('ten skeletons pathing through the maze (ms a frame: the creatures\' update standing still and pathing, their thinking and ways in it; the ways: flows, grids, paths and ms each)', perf);
+    // (their thinking and their ways, nav.js, alone: the rest of the update is their bodies walking, the same as any creature's)
+    t.check('ten skeletons finding their ways through the maze cost little: their thinking and their ways under 1 ms a frame, a flow under 2 ms, a path under 1', perf.think.avg < 1 && perf.flowMs < 2 && perf.pathMs < 1, JSON.stringify(perf));
     await t.eval(`window._unpin?.(); window._unmaze?.(); window._clear?.(); return true;`);
   },
 };

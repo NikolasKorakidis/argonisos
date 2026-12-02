@@ -475,7 +475,9 @@ export class Creatures {
     if (d < T.reach + T.r * 0.5 && c.atkCd <= 0 && !this.walled(c, pp, d)) { this.strike(c); return { want: 0, face: toP }; }   // (you're on it: a blow with the bow)
     const room = (a, m = 1.5) => { const x = c.pos.x + Math.sin(a) * m, z = c.pos.z + Math.cos(a) * m; return this.nav.fits(c, x, z) && this.nav.open(c, x, z) && this.clearTo(c, a, m + 0.2, null) >= m && !this.crowded(c, x, z); };
     if (d < B.keep[0]) for (const a of [toP + Math.PI, toP + Math.PI + 0.7 * c.spin, toP + Math.PI - 0.7 * c.spin, toP + c.spin * 1.6]) if (room(a)) return { want: T.speed[1] * 0.55, face: this.apart(c, a) };   // (too close: away from you if there's room, else off to one side)
-    if (!c.shotOk || d > B.keep[1]) { c.look = undefined; return { want: run, face: this.apart(c, face) }; }   // (on until it has a clear shot)
+    // (no clear line from close in: a few steps to one side for one, not on into you; else on until it has one)
+    if (!c.shotOk && d < B.keep[0] + 3) { for (const a of [toP + c.spin * Math.PI / 2, toP - c.spin * Math.PI / 2]) if (room(a, 1.2)) { c.spin = Math.sign(angDiff(a, toP)) || 1; return { want: 1.6, face: this.apart(c, a) }; } }
+    if (!c.shotOk || d > B.keep[1]) { c.look = undefined; return { want: run, face: this.apart(c, face) }; }
     if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = rr(...B.every); this.strike(c, 'throw'); return { want: 0, face: toP }; }
     if ((c.spinT = (c.spinT || 0) - dt) <= 0) { c.spinT = rr(1.2, 2.6); c.spin = Math.random() < 0.5 ? -1 : 1; c.shuffle = Math.random() < 0.6; }
     const side = toP + c.spin * Math.PI / 2; return c.shuffle && room(side, 1.2) ? { want: 1, face: side } : { want: 0, face: toP };
@@ -508,7 +510,7 @@ export class Creatures {
       let hit = false; if (!P.dead && !a.passed) for (let k = 1; k <= 3 && !hit; k++) { const q = prev.clone().lerp(p, k / 3), y = Math.max(pp.y + 0.35, Math.min(pp.y + 1.75, q.y)); hit = Math.hypot(q.x - pp.x, q.z - pp.z) < 0.45 && Math.abs(q.y - y) < 0.3; }
       if (hit) { if (this.g.combat.hitPlayer(a.c, a.dmg, { from: prev }) === 'dodged') a.passed = true; else { done(i); continue; } }
       let stop = p.y < heightAt(p.x, p.z) || a.life <= 0;
-      if (!stop) for (const o of this.list) if (o !== a.c && !o.dead && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.T.r + 0.15 && p.y > o.pos.y && p.y < o.pos.y + o.T.h) { stop = true; break; }
+      if (!stop) for (const o of this.list) if (o !== a.c && !o.dead && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.T.r + 0.15 && p.y > o.pos.y && p.y < o.pos.y + o.T.h) { stop = true; this.kinShot = (this.kinShot || 0) + 1; break; }   // (counted: it should never come to this, clearShot)
       if (!stop) for (const k of Co.near(p.x, p.z, 1)) if (Math.hypot(k.x - p.x, k.z - p.z) < k.r && (k.h === undefined || (p.y > (k.y ?? -1e9) && p.y < (k.y ?? 0) + k.h))) { stop = true; break; }
       if (stop) { a.stuck = 4; this.g.sound?.('arrowThud', { at: p.clone() }); }
     }
