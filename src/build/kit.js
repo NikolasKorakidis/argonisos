@@ -20,6 +20,7 @@ import { stony } from '../world/rock.js';
 import { pixelate } from '../render/pixel.js';
 import { clamp } from '../util/math.js';
 import { PACK_PIECES } from './pack-pieces.js';
+import { PEAKS } from './pieces.js';
 
 // the box RPGPP's piece of that id is drawn in (pack-pieces.js); squash: its heights times k, for our low 6×1.5 pitch,
 // which is the 6×3 panel laid lower (RPGPP has no such pitch)
@@ -66,8 +67,10 @@ const KIT = {
   // roof tops: that same lower part of the panel up each side, as far as the ridge line, and the ridge's saddle and log
   // over them, raised to it)
   short63: { file: 'kRoof63', ...roof('6x3'), keep: 1.5 }, short65: { file: 'kRoof65', ...roof('6x5'), keep: 1.5 }, short94: { file: 'kRoof94', ...roof('9x4'), keep: 1.5 }, short615: { file: 'kRoof63', ...roof('6x3', 0.5), keep: 1.5 },
-  topS63: peak('kRoof63', '6x3', 3, 3, 1.5), top63: peak('kRoof63', '6x3', 3, 3, 3), topS65: peak('kRoof65', '6x5', 3, 5, 1.5), top65: peak('kRoof65', '6x5', 3, 5, 3),
-  topS94: peak('kRoof94', '9x4', 4.5, 4, 1.5), top94: peak('kRoof94', '9x4', 4.5, 4, 3), topS615: peak('kRoof63', '6x3', 3, 1.5, 1.5, 0.5), top615: peak('kRoof63', '6x3', 3, 1.5, 3, 0.5),
+  // (a roof top of every width, pieces.js PEAKS: the panel's lower part as far up as half the width, clip, or the panel
+  // course on course where half the width is more than its run: courses)
+  ...Object.fromEntries([['63', 'kRoof63', '6x3', 3, 3], ['65', 'kRoof65', '6x5', 3, 5], ['94', 'kRoof94', '9x4', 4.5, 4], ['615', 'kRoof63', '6x3', 3, 1.5, 0.5]]
+    .flatMap(([k, file, pitch, run, rise, sq]) => PEAKS.map((g) => [g === 3 ? 'top' + k : g === 1.5 ? 'topS' + k : `top${k}x${g * 10}`, peak(file, pitch, run, rise, g, sq)]))),
   // (the gable ends 9 m across: RPGPP's 9×4 gable and its cap raised or laid lower to the pitch, as the low one is; the
   // steepest, 9×7.5, its 6×5 one half as big again every way, which keeps its logs' shape)
   end63w: end('kEnd94', 'kTrim94', '9x4', 4.5 / 4), end615w: end('kEnd94', 'kTrim94', '9x4', 2.25 / 4), end65w: end('kEnd65', 'kTrim65', '6x5', 1.5, 1.5),
@@ -201,6 +204,13 @@ function clip(geo, z0) {
   }
   const g = new THREE.BufferGeometry(); A.forEach(([n, a], k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(out[k]), a.itemSize))); g.computeBoundingSphere(); return g;
 }
+// (a slope len up from its eave made of a fitted panel R.run up the slope: the panel course on course, each laid a little
+// proud of the one under it as build.js lift lays them, the top one cut to what's left; one course, cut, for a narrow top)
+function courses(geo, len, R) {
+  const tan = R.rise / R.run, out = [];
+  for (let e = 0; e < len - 1e-3; e += R.run) out.push(clip(geo, -Math.min(R.run, len - e)).translate(0, e * tan + (e ? 0.05 / Math.cos(Math.atan(tan)) : 0), -e));
+  return mergeAll(out);
+}
 // (the stockade's model in two leaves, at x 0: each of its pieces (a log, a rail, by the faces joined to each other)
 // whole on the side its middle is, but one that reaches across most of the gap, a rail, cut along it by each face's middle)
 function leaves(geo) {
@@ -227,7 +237,7 @@ export function loadKit(pieces) {
     let src = null; gl.scene.traverse((m) => { if (m.isMesh && !src) src = m.material; }); const wood = !THATCH(K), raw = bake(gl.scene), solid = wood && !K.whole ? close(raw) : raw, mat = matFor(src, wood);   // (made solid: close, underside)
     const geo = fit(K.under ? underside(solid) : solid, K); if (K.ridge) return { geo: ridgeStrip(geo, K.ridge), mat, wood };
     if (K.keep) return { geo: clip(geo, -K.keep), mat, wood };
-    if (K.peak) { const P = K.peak, up = clip(geo, -P.run).translate(0, 0, P.run), out = mergeAll([up, up.clone().rotateY(Math.PI), ridgeStrip(geo, P.R).translate(0, P.h, 0)]); out.computeBoundingSphere(); return { geo: out, mat, wood }; }
+    if (K.peak) { const P = K.peak, up = courses(geo, P.run, P.R).translate(0, 0, P.run), out = mergeAll([up, up.clone().rotateY(Math.PI), ridgeStrip(geo, P.R).translate(0, P.h, 0)]); out.computeBoundingSphere(); return { geo: out, mat, wood }; }
     return K.split ? leaves(geo).map((g, leaf) => ({ geo: g, mat, wood, leaf })) : { geo, mat, wood };
   });
   return Promise.all(pieces.filter((p) => KIT[p.id]).map((p) => Promise.all([KIT[p.id], KIT[p.id].trim, ...(KIT[p.id].also || [])].filter(Boolean).map(look)).then((m) => { p.meshes = m.flat(); }).catch(() => {})))

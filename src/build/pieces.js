@@ -120,10 +120,12 @@ const veil = (x0, x1, ax, h, n = 8) => Array.from({ length: n }, (_, i) => { con
 // two runs, meeting back to back where the ridge goes on. A house of another width (the user, Dec: three 3 m walls make
 // a gable 9 m across, and a 6×3 panel up from each side leaves a 3 m opening along the top that no ridge or panel would
 // close) is closed as a thatcher would: the slopes go on up at the same pitch until they meet. A short panel (1.5 m up
-// the slope) brings a slope up by half a step, a panel stacks onto the top of the one below, and a roof top closes what is
-// left between two slopes, 1.5 or 3 m across, in one piece: both slopes carried on up to their ridge, saddle and all.
-// So any house on the 1.5 m grid can be roofed at any pitch: 9 m across at 45° is a panel a side and the 3 m top, 7.5 m
-// the 1.5 m top, 4.5 m a short panel a side and the 1.5 m top, 12 m two panels a side and the ridge.
+// the slope) brings a slope up by half a step, a panel stacks onto the top of the one below, and the roof top closes what
+// is left between two slopes in one piece: both slopes carried on up to their ridge, saddle and all. One roof top for each
+// pitch in the hammer's menu (the user, Dec: a 1.5 m and a 3 m one to choose between was one choice too many, and the
+// wrong one went nowhere); aimed into an opening it becomes the one of its widths (PEAKS) that fills it (build.js
+// opening), and its cost goes by that width. So any house on the 1.5 m grid can be roofed at any pitch: 9 m across at 45°
+// is a panel a side and the top, 4.5 m a short panel a side and the top, 12 m two panels a side and the ridge.
 // (rafters along both sides: a centimetre proud of the thatch's ends, a little below its underside and short of its eave
 // and ridge, so no rafter face lies in a thatch face, where they flickered against each other)
 const rafters = (run, rise) => [-1, 1].map((sd) => part(box(0.2, 0.2, Math.hypot(run, rise) + 0.26, sd * (W / 2 - 0.09), 0, 0).translate(0, 0.05, -(Math.hypot(run, rise) + 0.3) / 2 + 0.3).rotateX(Math.atan2(rise, run)), MAT.beam));
@@ -147,6 +149,9 @@ function topDef(id, name, peak, a, mats, hp, desc) {
     snaps: [-run, run].flatMap((z) => [[-W / 2, 0, z], [W / 2, 0, z], [0, 0, z]]).concat([[-W / 2, h, 0], [W / 2, h, 0], [0, h, 0]]), solids: [],
     tops: [run, -run].map((z) => ({ x0: -1.5, x1: 1.5, z0: z, z1: 0, y0: 0.25, y1: h + 0.25 })), roof: true };
 }
+// (the widths of opening a roof top closes: every one a player leaves with whole panels at any pitch, less than two runs,
+// and a step more; wider than that, the slopes are carried on up with panels first)
+export const PEAKS = [1.5, 3, 4.5, 6, 7.5, 9];
 // [span, rise, key, size, low (the name's tail), the panel's cost and hit points, the gable end's, and the rise of a gable
 // 9 m across at that pitch (the 9×4's own end is 9 m across)]
 const ROOF_SETS = [
@@ -155,6 +160,7 @@ const ROOF_SETS = [
   [9, 4, '94', '9×4', '', [{ wood: 4, rope: 2 }, 500], [{ wood: 6, rope: 4 }, 400], null],
   [6, 1.5, '615', '6×1.5', ' (low)', [{ wood: 2, rope: 1 }, 400], [{ wood: 2, rope: 1 }, 250], [2.25, { wood: 3, rope: 2 }, 300]],
 ];
+const topId = (k, g) => (g === 3 ? 'top' + k : g === 1.5 ? 'topS' + k : `top${k}x${g * 10}`);
 function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], wide]) {
   const run = span / 2, a = Math.atan2(rise, run), of = `Thatch Roof ${size}${low}`, R = RIDGE, top = (R.lift + R.t) / Math.cos(a) + 0.05, rr = R.leg * Math.cos(a);
   return [
@@ -167,10 +173,12 @@ function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], wide]) {
     { id: 'ridge' + k, name: `Thatch Roof Ridge ${size}${low}`, cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400, roofPitch: a, ridge: true, desc: `Caps the top where two ${of} panels meet back to back. Where they stop short of each other, a Thatch Roof Top closes it.`,
       parts: () => ridgeParts(a), snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0]], solids: [],
       tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: rr, y0: top, y1: top - rr * Math.tan(a) }, { x0: -1.5, x1: 1.5, z0: 0, z1: -rr, y0: top, y1: top - rr * Math.tan(a) }], roof: true },
-    topDef('topS' + k, `Thatch Roof Top ${size}, 1.5 m gap${low}`, 1.5, a, { wood: 2, rope: 1 }, 400, `Closes a 1.5 m gap along the top between two ${of} slopes: they go on up to a ridge. Aim into the gap.`),
-    topDef('top' + k, `Thatch Roof Top ${size}, 3 m gap${low}`, 3, a, { wood: 3, rope: 2 }, 500, `Closes a 3 m gap along the top between two ${of} slopes (a house 9 m across, a panel up each side): they go on up to a ridge. Aim into the gap.`),
+    // (the 3 m one is the menu's, and keeps the old 3 m top's id, as the 1.5 m one keeps its own, so saves load as they
+    // were; the rest are its widths, never in the menu: variant)
+    ...PEAKS.map((g) => Object.assign(topDef(topId(k, g), `Thatch Roof Top ${size}${low}`, g, a, { wood: 1 + g / 1.5, rope: 1 + Math.floor(g / 3) }, 350 + Math.round((50 * g) / 1.5),
+      `Closes the opening along the top between two ${of} slopes, 1.5 to 9 m across: aim into it and it takes its width (its cost goes by the width). The slopes go on up to a ridge.`), g === 3 ? { peaks: PEAKS.map((w) => topId(k, w)) } : { variant: 'top' + k })),
     endDef('end' + k, `Wooden Roof End ${size}${low}`, span, rise, emats, ehp),
-    ...(wide ? [endDef(`end${k}w`, `Wooden Roof End 9×${wide[0]}${low}`, 9, wide[0], wide[1], wide[2], `The gable end of a house 9 m across under ${of} slopes, with the Thatch Roof Top ${size}, 3 m gap at the top.`)] : []),
+    ...(wide ? [endDef(`end${k}w`, `Wooden Roof End 9×${wide[0]}${low}`, 9, wide[0], wide[1], wide[2], `The gable end of a house 9 m across under ${of} slopes, with the Thatch Roof Top ${size}${low} at the top.`)] : []),
   ];
 }
 export const PIECES = [

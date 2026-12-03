@@ -52,6 +52,8 @@ const AIM_HOLD = 0.4;
 // over the ground the line to it keeps (m), how quickly it eases back out once the way clears (1/s; in, it comes at once), and how close to the hero's
 // middle it may come before he is hidden from it, and how far it must go again before he's back (m)
 const CAM = { r: 0.25, over: 0.35, out: 3.5, hide: [0.55, 0.7] }, HIDE_LAYER = 6;
+// (the nearest the camera comes in to the shoulder, looking up: updateCamera)
+const CAM_IN = 1.4;
 // Stunned (a boss's roar, a guard broken): no moving, jumping or striking; the hero reels (the big stagger played slow and
 // whole) and sways dazed on his feet, and the view swims: blurred, greyed and wavering (DAZE: its blur in px, how much
 // colour goes and how far it wavers, in degrees), easing in at once and out over its last moments
@@ -320,7 +322,14 @@ export class Player {
     const off = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(this.camYaw) * Math.cos(pitch)).multiplyScalar(dist);
     // where the camera would be with nothing in the way: over the ground where it stands and over the river's water, never
     // under it
-    const want = target.clone().add(off), wc = waterAt(want.x, want.z); want.y = Math.max(want.y, groundAt(want.x, want.z) + 0.5, wc > 0.05 ? wc + 0.3 : -0.6);
+    // Looking up, the camera swinging down behind the hero comes in towards his shoulder along its own line rather than
+    // riding up over the ground, Valheim's way, so the view keeps the pitch asked of it: raised, it looked up at no more
+    // than some 25° however far the mouse went, and a roof's top 6 m up could not be aimed at from anywhere in reach (the
+    // user, Dec: building a roof). No nearer than CAM_IN to the shoulder; past that, raised as before
+    const floorAt = (p) => { const wc = waterAt(p.x, p.z); return Math.max(groundAt(p.x, p.z) + 0.5, wc > 0.05 ? wc + 0.3 : -0.6); };
+    const want = target.clone().add(off);
+    for (let i = 0; i < 2 && off.y < -1e-3 && want.y < floorAt(want); i++) { const k = clamp((target.y - floorAt(want)) / -off.y, Math.min(1, CAM_IN / dist), 1); want.copy(target).addScaledVector(off, k); }
+    want.y = Math.max(want.y, floorAt(want));
     // That point followed smoothly (camW), then the camera put on the line from the shoulder to it, in front of the first
     // solid thing between (CAM: a hill, a wall, a roof, a rock, a trunk; never leaves): in at once when something comes
     // between, out again eased as it clears, so brushing past a trunk is one quick step in and a glide back, no pumping

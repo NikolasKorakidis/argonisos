@@ -46,27 +46,28 @@ const ROOFS = [
 // (STAND's I) A house S across x (walls along z at x ±S/2, two a side, 6 m deep; its gables of 3 m and 1.5 m walls) and its roof of
 // the set k put up by aiming, as a player builds it in normal play, with a workbench by it: whole panels up each side
 // while one fits, stacked course on course, short ones while more than 3 m is left, then into the opening along the top
-// the roof top that closes it (1.5 or 3 m), or the ridge where the slopes meet. Each piece is aimed at its middle (the
+// the roof top, which takes the opening's width, or the ridge where the slopes meet (one: a single course a side, the top
+// closing whatever's left). Each piece is aimed at its middle (the
 // slopes from outside, or from inside: inside; the top from beyond each gable, or from inside; turned a quarter from how
 // it goes: turn) and clicked down; a piece that won't go where it belongs says where it went instead. Then rays straight
 // up from inside, everywhere under the roof, each meeting the roof (open: how many didn't)
-const ROOF = `const click = (id) => { const before = new Set(B.placed); I.clicks.push(0); B.update(0.016); I.clicks.length = 0; return B.placed.find((q) => !before.has(q) && q.id === id); };
+const ROOF = `const click = () => { const before = new Set(B.placed); I.clicks.push(0); B.update(0.016); I.clicks.length = 0; return B.placed.find((q) => !before.has(q)); };
   const house = (S) => { put('workbench', 0, 0, -9); for (const z of [-1.5, 1.5]) { put('wall', -S / 2, 0, z, Math.PI / 2); put('wall', S / 2, 0, z, Math.PI / 2); } let x = -S / 2; while (x < S / 2 - 0.01) { const w = S / 2 - x >= 3 ? 3 : 1.5; for (const z of [-3, 3]) put(w === 3 ? 'wall' : 'wallNarrow', x + w / 2, 0, z); x += w; } };
-  const build = (id, rot, want, aims) => { const out = []; for (const [cam, target, stand] of aims) { const r = aim(id, rot, cam, target, stand); if (r && !r.why && Math.hypot(r.at[0] - want[0], r.at[1] - want[1], r.at[2] - want[2]) < 0.05) return click(id) || id + ' aimed but not placed';
+  const build = (id, rot, want, aims) => { const out = []; for (const [cam, target, stand] of aims) { const r = aim(id, rot, cam, target, stand); if (r && !r.why && Math.hypot(r.at[0] - want[0], r.at[1] - want[1], r.at[2] - want[2]) < 0.05) return click() || id + ' aimed but not placed';
       out.push('aimed at ' + target.map((v) => v.toFixed(1)) + ' from ' + cam.map((v) => v.toFixed(1)) + ' → ' + (r ? r.at.map((v) => v.toFixed(2)) + (r.why ? ' (' + r.why + ')' : '') : 'no ghost')); }
     return id + ' for ' + want.map((v) => v.toFixed(2)) + ': ' + out.join(' | '); };
   const roofUp = (k, S, opts = {}) => { const pid = opts.panel || 'roof' + k, panel = B.piece(pid), run0 = -panel.snaps[3][2], tan = panel.snaps[3][1] / run0, log = [], plan = [];
     let left = S / 2, y = 3, x = S / 2;
-    while (left >= run0 - 0.01) { plan.push([pid, run0]); left -= run0; }
-    while (left * 2 > 3.01) { plan.push(['short' + k, 1.5]); left -= 1.5; }
+    if (opts.one) { plan.push([pid, run0]); left -= run0; } else if (left < run0 - 0.01) { plan.push(['short' + k, 1.5]); left -= 1.5; while (left * 2 > 3.01) { plan.push(['short' + k, 1.5]); left -= 1.5; } } else { while (left >= run0 - 0.01) { plan.push([pid, run0]); left -= run0; }
+      while (left * 2 > 3.01) { plan.push(['short' + k, 1.5]); left -= 1.5; } }
     for (const [id, run] of plan) { for (const sd of [-1, 1]) for (const z of [-1.5, 1.5]) { const mid = [sd * (x - run / 2), y + (run * tan) / 2, z];
         const p = build(id, sd * Math.PI / 2, [sd * x, y, z], opts.inside ? [[[-sd * Math.min(2, S / 2 - 0.5), 1.3, -z * 1.6], mid], [[-sd * 0.5, 1.6, z - 1.2], mid]] : [[[sd * (S / 2 + 8), mid[1] + 3, z + 1], mid], [[sd * (S / 2 + 6), mid[1] + 1.5, z - 1.5], mid]]);
         if (typeof p === 'string') return p; log.push(p); }
       x -= run; y += run * tan; }
     if (opts.open) return { log, y };
-    const gap = 2 * left, last = gap < 0.01 ? 'ridge' + k : gap < 1.51 ? 'topS' + k : 'top' + k, h = (gap / 2) * tan;
+    const gap = 2 * left, last = gap < 0.01 ? 'ridge' + k : 'top' + k, h = (gap / 2) * tan;
     for (const z of [-1.5, 1.5]) { const mid = [0, y + h / 2, z], aims = opts.inside ? [[[0.6, 1.3, -z * 1.6], mid], [[-0.8, 1.6, z - 1.2], mid]] : [[[1, mid[1] + 2, Math.sign(z) * 11], mid, [1, 0, Math.sign(z) * 7]], [[S / 2 + 7, mid[1] + 3, z + 1], mid]];
-      const p = build(last, (opts.turn ?? 0) + Math.PI / 2, [0, y, z], aims); if (typeof p === 'string') return p; log.push(p); }
+      const p = build(last, (opts.turn ?? 0) + Math.PI / 2, [0, y, z], aims); if (typeof p === 'string') return p; if (gap > 0.01 && Math.abs(p.def.peak - gap) > 0.01) return 'the top for ' + gap + ' m came out ' + p.def.peak + ' m'; log.push(p); }
     return { log, last, y: y + h };
   };
   const open = (S) => { const T = AG.THREE, rc = new T.Raycaster(), meshes = []; for (const p of B.placed) if (p.def.cat === 'Roofs') p.inner.traverse((m) => { if (m.isMesh && m.visible) meshes.push(m); }); AG.scene.updateMatrixWorld(true);
@@ -77,6 +78,16 @@ const ROOF = `const click = (id) => { const before = new Set(B.placed); I.clicks
       if (typeof r === 'string') { bad.push(tag + r); continue; } B.recompute(); const o = open(S), weak = r.log.filter((p) => !B.placed.includes(p) || p.support < 0.3);
       if (o || weak.length) bad.push(tag + o + ' rays up to the sky, ' + weak.length + ' not held up'); else n++; }
     return bad.length ? bad.length + '/' + list.length + ': ' + bad.slice(0, 3).join(' || ') : true; };`;
+// The player's own camera (the user, Dec: aimed as a player aims, the ghost went down onto the walls): the hero standing at
+// stand (house space x, z), the mouse turned until the crosshair is on target, as near as the camera lets it (how near:
+// look's answer); and the user's house, 9 m along x and 3 m deep, three walls along each long side, one at each end, a
+// Thatch Roof 6×3 up from each end wall, leaving 3 m open along the top
+const LOOK = `const look = (stand, target, dist = 5.5) => { const s = W(stand[0], 0, stand[1]), T = W(...target), f = new V(), yawOf = (v) => Math.atan2(-v.x, -v.z), settle = () => { P.updateCamera(1); P.updateCamera(1); AG.camera.updateMatrixWorld(); };
+    P.spawn(s.x, s.z); P.camDist = dist; P.camYaw = yawOf(T.clone().sub(P.pos)); P.camPitch = 0.3;
+    for (let i = 0; i < 40; i++) { settle(); AG.camera.getWorldDirection(f); const d = T.clone().sub(AG.camera.position).normalize(); P.camYaw += Math.atan2(Math.sin(yawOf(d) - yawOf(f)), Math.cos(yawOf(d) - yawOf(f))); P.camPitch = Math.max(-1.25, Math.min(1, P.camPitch + Math.asin(d.y) - Math.asin(f.y))); }
+    settle(); AG.scene.updateMatrixWorld(true); AG.camera.getWorldDirection(f); return T.clone().sub(AG.camera.position).cross(f).length(); };
+  const ghostAt = (id, stand, target) => { B.select(id); B.rot = R + Math.PI / 2; B.lastSnap = null; B.freeShown = false; const miss = look(stand, target), r = B.placeGhost(); return r && { id: r.def?.id || id, at: local(r.pos), why: r.why, miss, offered: r.offered, shown: B.ghost.visible }; };
+  const user = () => { put('workbench', 0, 0, -9); for (const x of [-3, 0, 3]) { put('wall', x, 0, -1.5); put('wall', x, 0, 1.5); } put('wall', -4.5, 0, 0, Math.PI / 2); put('wall', 4.5, 0, 0, Math.PI / 2); };`;
 
 export default {
   name: 'Building where you look',
@@ -99,7 +110,7 @@ export default {
 
     // ---- 2. where the crosshair is, the camera pulled in
     await t.step('backed against a wall inside a house (the camera pulled in to the hero), a roof panel aimed at the far wall\'s top goes on it', `${LIB} ${STAND} AG.S.freeBuild = true; floors(); walls(); B.select('roof63'); B.rot = Math.PI; const bad = [];
-      for (const [x, yaw, pitch] of [[0, 0, 0.32], [-1, 0.05, 0.28], [1, -0.08, 0.36], [0.5, 0, 0.45]]) { standAt(x, 2.65, yaw, pitch); await frames(30); B.lastSnap = null; const a = B.aim(), r = B.placeGhost(); if (P.camD > 1.5) { bad.push('camera not pulled in: ' + P.camD.toFixed(2)); continue; }
+      for (const [x, yaw, pitch] of [[0, 0, 0.2], [-1, 0.05, 0.17], [1, -0.08, 0.22], [0.5, 0, 0.12]]) { standAt(x, 2.65, yaw, pitch); await frames(30); B.lastSnap = null; const a = B.aim(), r = B.placeGhost(); if (P.camD > 1.5) { bad.push('camera not pulled in: ' + P.camD.toFixed(2)); continue; }
         if (!a || !r || r.why || Math.abs(r.pos.y - H.y - 3) > 0.05 || Math.abs(local(r.pos)[2] + 3) > 0.05 || Math.abs(local(r.pos)[0] - local(a.p)[0]) > 1.6) bad.push(JSON.stringify({ x, cross: a && local(a.p).map((v) => +v.toFixed(2)), ghost: r && local(r.pos).map((v) => +v.toFixed(2)), why: r?.why })); }
       drop(); return bad.length === 0 || bad.join(' | ');`);
     await t.step('…and with the camera pulled in, no piece snaps beside the camera or just in front of the hero while the aim lands further off (500 aims, every kind of piece)', `${LIB} ${STAND} for (const q of [...B.placed]) B.remove(q, false); floors(); walls(); put('roof63', -1.5, 3, -3, Math.PI); put('roof63', 1.5, 3, 3, 0);
@@ -116,7 +127,7 @@ export default {
 
     // ---- 3. roofs into gaps
     for (const [name, code] of ROOFS) await t.step(name, `${LIB} ${STAND} ${HOUSE} AG.S.freeBuild = true; ${code}`);
-    await t.step('(a gap two panels wide, aimed into by a player)', `${LIB} ${STAND} ${HOUSE} house(); put('roof63', -4.5, 3, -3, Math.PI); put('roof63', 4.5, 3, -3, Math.PI); B.select('roof63'); B.rot = Math.PI; standAt(-1.5, -9, Math.PI + 0.1, 0.25, 6); P._cam = P.updateCamera; P.updateCamera = () => {}; await frames(20);
+    await t.step('(a gap two panels wide, aimed into by a player)', `${LIB} ${STAND} ${HOUSE} house(); put('roof63', -4.5, 3, -3, Math.PI); put('roof63', 4.5, 3, -3, Math.PI); B.select('roof63'); B.rot = Math.PI; standAt(-1.5, -9, Math.PI + 0.1, 0.32, 6); P._cam = P.updateCamera; P.updateCamera = () => {}; await frames(20);
       const r = B.placeGhost(); return (r && !r.why && Math.hypot(...local(r.pos).map((v, i) => v - [-1.5, 3, -3][i])) < 0.05) || JSON.stringify(r && { at: local(r.pos), why: r.why });`);
     await shot('roof-gap');
     await t.eval(`${LIB} ${STAND} P.updateCamera = P._cam; drop(); return true;`);
@@ -126,6 +137,38 @@ export default {
       return roofs(['63', '65', '94', '615'].flatMap((k) => [[k, 9, {}], [k, 9, { inside: true }], [k, 9, { turn: Math.PI / 2 }]]));`);
     await t.step('…and every other width on the 1.5 m grid, 3 to 12 m, at 45°, 42° and the low pitch: short panels, panels stacked course on course, the 1.5 m top, the ridge', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
       return roofs(['63', '94', '615'].flatMap((k) => [3, 4.5, 6, 7.5, 10.5, 12].flatMap((S) => [[k, S, {}], [k, S, { inside: true }]])));`);
+    await t.step('openings of every width a roof top closes, 1.5 to 9 m, left by one course of whole panels a side: the one top takes the width of each', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
+      return roofs([...[7.5, 9, 10.5, 12, 13.5, 15].map((S) => ['63', S, { one: true }]), ...[10.5, 12, 13.5, 15, 16.5].map((S) => ['94', S, { one: true }]), ...[9, 12, 15].map((S) => ['615', S, { one: true }])]);`);
+    await t.step("the user's house (9 by 3 m, a Thatch Roof 6×3 up from each end wall), as the user built it, aiming with the player's own camera: from the ground outside 6 to 10 m off and from inside, the Thatch Roof Top 6×3 hovers in the gap where the crosshair is, at its 3 m width (and so does the old 1.5 m top's id); a Thatch Roof 6×3 or a ridge held there offers the top, saying so; one click closes it", `${LIB} ${STAND} ${ROOF} ${LOOK} drop(); AG.S.freeBuild = false; g.give('wood', 300); g.give('rope', 300); user();
+      const bad = [], panels = [[-1, -4.5, -7], [1, 4.5, -7]];
+      for (const [sd, x, z] of panels) { const tg = [sd * 3, 4.5, 0]; B.select('roof63'); B.rot = R + sd * Math.PI / 2; B.lastSnap = null; look([x + sd * 4, z], tg); const r = B.placeGhost(); if (!r || r.why || Math.hypot(...local(r.pos).map((v, i) => v - [x, 3, 0][i])) > 0.05) return 'the panel on the end wall: ' + JSON.stringify(r && { at: local(r.pos), why: r.why }); click(); }
+      const stands = [[0, -7], [0, -10], [2, -6], [-8, -6], [-3, 0.5], [0, -0.5]], targets = [[0, 6.3, 0], [0.7, 6.3, 0.5], [-0.8, 6.6, -0.6]];
+      for (const id of ['top63', 'topS63', 'roof63', 'ridge63']) for (const st of stands) for (const tg of targets) { const r = ghostAt(id, st, tg);
+        if (!r || r.why || r.id !== 'top63' || !r.shown || Math.hypot(r.at[0], r.at[1] - 6, r.at[2]) > 0.05 || (id !== 'top63' && id !== 'topS63' && !r.offered)) bad.push(id + ' from ' + st + ' at ' + tg + ' → ' + JSON.stringify(r && { ...r, at: r.at.map((v) => +v.toFixed(2)), miss: +r.miss.toFixed(2) })); }
+      ghostAt('roof63', [0, -7], [0, 6.3, 0]); B.update(0.016); const said = document.getElementById('prompt').textContent;
+      if (!/Place Thatch Roof Top 6×3: it closes the gap/.test(said)) bad.push('the prompt said ' + said);
+      ghostAt('top63', [0, -7], [0, 6.3, 0]); const before = inv.count('wood'), p = click(); B.recompute();
+      const rays = (() => { AG.scene.updateMatrixWorld(true); const T = AG.THREE, rc = new T.Raycaster(), ms = []; for (const q of B.placed) if (q.def.cat === 'Roofs') q.inner.traverse((m) => { if (m.isMesh && m.visible) ms.push(m); }); let miss = 0; for (let x = -4.3; x <= 4.3; x += 0.25) for (let z = -1.3; z <= 1.3; z += 0.37) { rc.set(W(x, 2, z), new V(0, 1, 0)); if (!rc.intersectObjects(ms, false).length) miss++; } return miss; })();
+      if (!p || p.id !== 'top63' || p.support < 0.3 || before - inv.count('wood') !== 3 || rays) bad.push('clicked: ' + JSON.stringify({ id: p?.id, at: p && local(p.pos), rot: p && norm(p.rot - R), sup: p?.support, wood: before - inv.count('wood'), rays, roofs: B.placed.filter((q) => q.def.cat === 'Roofs').map((q) => q.id + '@' + local(q.pos).map((v) => v.toFixed(1))) }));
+      drop(); return bad.length === 0 || bad.length + ': ' + bad.slice(0, 4).join(' || ');`);
+    await t.step("the same house, before: the panels up and the gap open, seen from the ground", `${LIB} ${STAND} ${ROOF} ${LOOK} drop(); AG.S.freeBuild = true; user(); put('roof63', -4.5, 3, 0, -Math.PI / 2); put('roof63', 4.5, 3, 0, Math.PI / 2);
+      const i = inv.slots.findIndex((q) => q?.id === 'hammer'); if (i >= 0 && inv.slots[i].worn) g.useSlot(i); AG.setWeather('clear'); AG.snapWeather(); look([1.5, -8], [0, 5.5, 0]); P._cam = P.updateCamera; P.updateCamera = () => {}; await frames(150); return true;`);
+    await shot('user-house-open');
+    await t.step("…the Thatch Roof Top 6×3 held, aimed into the gap from there: its ghost in the gap", `${LIB.replace(/for \(const q of \[\.\.\.B\.placed\]\) B\.remove\(q, false\);/, '')} ${STAND} ${ROOF} ${LOOK} P.updateCamera = P._cam; g.give('hammer'); if (!g.equippedTool('build')) g.useSlot(inv.slots.findIndex((q) => q?.id === 'hammer')); await frames(30);
+      const r = ghostAt('top63', [1.5, -8], [0, 6.3, 0]); P.updateCamera = () => {}; await frames(20); return (r && !r.why && B.ghost.visible) || JSON.stringify(r);`);
+    await shot('user-house-top-ghost');
+    await t.step("…clicked: closed", `${LIB.replace(/for \(const q of \[\.\.\.B\.placed\]\) B\.remove\(q, false\);/, '')} ${STAND} ${ROOF} ${LOOK} const p = click(); drop(); const i = inv.slots.findIndex((q) => q?.id === 'hammer'); if (i >= 0 && inv.slots[i].worn) g.useSlot(i); await frames(150); return (p?.id === 'top63') || 'placed ' + p?.id;`);
+    await shot('user-house-closed');
+    await t.eval(`P.updateCamera = P._cam; return true;`);
+    await t.step('an opening too wide for one top (12 m, panels 3 m up each side of an 18 m house) shows the top there in red, saying why; a panel held there stacks a course as before', `${LIB} ${STAND} ${ROOF} ${LOOK} drop(); AG.S.freeBuild = true; house(18); for (const z of [-1.5, 1.5]) { put('roof63', -9, 3, z, -Math.PI / 2); put('roof63', 9, 3, z, Math.PI / 2); }
+      const r = aim('top63', Math.PI / 2, [1, 8, -11], [0, 7, -1.5], [1, 0, -7]), shown = B.ghost.visible, p = aim('roof63', Math.PI / 2, [12, 7.5, -0.5], [4.5, 7.5, -1.5]); drop();
+      return (r && (r.why || '').startsWith('Too wide for one roof top (12.0 m)') && shown && Math.abs(r.at[1] - 6) < 0.01 && p && !p.why && Math.hypot(p.at[0] - 6, p.at[1] - 6, p.at[2] + 1.5) < 0.05) || JSON.stringify({ r, p });`);
+    await t.step('free placement (Q) aimed through the gap between the slopes puts the piece in the gap, between them, not on the ground beyond nor on either slope; and it goes up there', `${LIB} ${STAND} ${ROOF} ${LOOK} drop(); AG.S.freeBuild = true; user(); put('roof63', -4.5, 3, 0, -Math.PI / 2); put('roof63', 4.5, 3, 0, Math.PI / 2); const bad = [];
+      for (const [st, tg] of [[[0, -7], [0, 6.3, 0]], [[2, -6], [0.7, 6.3, 0.5]], [[-3, 0.5], [0, 6.3, 0]], [[-8, -6], [0, 6.3, 0]]]) { B.select('top63'); B.rot = R + Math.PI / 2; B.free = true; B.freeShown = false; look(st, tg); const r = B.placeGhost();
+        if (!r || r.why || Math.hypot(local(r.pos)[0], local(r.pos)[1] - 6) > 0.05) bad.push(st + ' → ' + JSON.stringify(r && { at: local(r.pos).map((v) => +v.toFixed(2)), why: r.why })); }
+      const p = click(); drop(); return (bad.length === 0 && p?.id === 'top63') || JSON.stringify({ bad, placed: p?.id });`);
+    await t.step("the camera looks up as far as the mouse asks (it comes in towards the shoulder rather than riding up over the ground): pitched up all the way, the crosshair points some 55° up", `${LIB} ${STAND} drop(); standAt(0, -12, 0, 1); const f = AG.camera.getWorldDirection(new V()), up = Math.asin(f.y), over = AG.camera.position.y - AG.heightAt(AG.camera.position.x, AG.camera.position.z);
+      return (up > 0.9 && over > 0.4) || JSON.stringify({ up, over });`);
     await t.step("the 6 m house closes as before, two panels and the ridge; and on RPGPP's thatch and shingle panels too (the ridge was refused there as already built), and the roof top between them", `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
       return roofs([['63', 6, {}], ['63', 6, { inside: true }], ['63', 6, { panel: 'ag.roof-02b-6x3x3-half' }], ['63', 6, { panel: 'ag.roof-01a-6x3x3-half' }], ['63', 9, { panel: 'ag.roof-02b-6x3x3-half' }], ['65', 6, { panel: 'ag.roof-02b-6x5x3-half' }]]);`);
     await t.step('the panels as they stood before: a gap 3 m across along the top of a 9 m house, the sky through it (what the user saw)', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = true; house(9); const r = roofUp('63', 9, { open: true }); if (typeof r === 'string') return r; const o = open(9);
@@ -136,10 +179,10 @@ export default {
       for (const q of [...B.placed]) B.remove(q, false); house(9); const r9 = roofUp('63', 9); if (typeof r9 === 'string') return r9; const top = B.placed.filter((p) => p.id === 'top63');
       return (first.length === 4 && first.every((p) => lift(p) === 0) && up.length === 4 && up.every((p) => lift(p) > 0.05 && lift(p) < 0.1) && ridge.every((p) => lift(p) === 0) && top.length === 2 && top.every((p) => lift(p) > 0.05) && /Already built/.test(why || '') && /Already built/.test(whyS || ''))
         || JSON.stringify({ first: first.map(lift), up: up.map(lift), ridge: ridge.map(lift), top: top.map(lift), why, whyS });`);
-    await t.step("in the hammer's Roofs tab each pitch's pieces come together, in the order they go up: panel, short panel, ridge, the two roof tops, the gable ends", `const { PIECES } = await import('/src/build/pieces.js'); const roofs = PIECES.filter((p) => p.cat === 'Roofs' && !p.pack).map((p) => p.id);
-      const want = ['63', '65', '94', '615'].flatMap((k) => ['roof', 'short', 'ridge', 'topS', 'top', 'end'].map((s) => s + k).concat(k === '94' ? [] : ['end' + k + 'w']));
-      const names = ['short63', 'topS63', 'top63', 'end63w'].map((id) => PIECES.find((p) => p.id === id).name);
-      return (JSON.stringify(roofs.slice(0, want.length)) === JSON.stringify(want) && JSON.stringify(names) === JSON.stringify(['Short Thatch Roof 6×3', 'Thatch Roof Top 6×3, 1.5 m gap', 'Thatch Roof Top 6×3, 3 m gap', 'Wooden Roof End 9×4.5'])) || JSON.stringify({ roofs, names });`);
+    await t.step("in the hammer's Roofs tab each pitch's pieces come together, in the order they go up: panel, short panel, ridge, one roof top (its widths not in the menu; the old 1.5 and 3 m tops' ids still load), the gable ends", `const { PIECES } = await import('/src/build/pieces.js'); const roofs = PIECES.filter((p) => p.cat === 'Roofs' && !p.pack).map((p) => p.id);
+      const menu = B.pieces.filter((p) => p.cat === 'Roofs' && !p.pack).map((p) => p.id), want = ['63', '65', '94', '615'].flatMap((k) => ['roof', 'short', 'ridge', 'top', 'end'].map((s) => s + k).concat(k === '94' ? [] : ['end' + k + 'w']));
+      const names = ['short63', 'top63', 'end63w'].map((id) => PIECES.find((p) => p.id === id).name), widths = PIECES.find((p) => p.id === 'top63').peaks.map((id) => PIECES.find((p) => p.id === id).peak), old = ['topS63', 'top63', 'topS615', 'top94'].every((id) => PIECES.some((p) => p.id === id));
+      return (JSON.stringify(menu.slice(0, want.length)) === JSON.stringify(want) && JSON.stringify(names) === JSON.stringify(['Short Thatch Roof 6×3', 'Thatch Roof Top 6×3', 'Wooden Roof End 9×4.5']) && JSON.stringify(widths) === '[1.5,3,4.5,6,7.5,9]' && old) || JSON.stringify({ menu, names, widths, old });`);
     // (the 9 m house closed, its gable ends 9 m across: outside, and looking up into the top from inside)
     await t.step('(the 9 m house, closed)', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = true; house(9); const r = roofUp('63', 9); if (typeof r === 'string') return r; put('end63w', 0, 3, -3); put('end63w', 0, 3, 3); drop();
       const i = inv.slots.findIndex((q) => q?.id === 'hammer'); if (i >= 0 && inv.slots[i].worn) g.useSlot(i); AG.setWeather('clear'); AG.snapWeather(); P._cam = P.updateCamera; P.updateCamera = () => {}; const sp = W(-2, 0, -12); P.spawn(sp.x, sp.z);
