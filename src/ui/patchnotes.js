@@ -4,6 +4,19 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-33', name: 'Patch 33', title: 'Where You Look', date: '3 December 2026',
+    intro: 'Building goes where you aim, roofs close up, every piece is true to its size, and a free hand on Q for the rest.',
+    sections: [
+      { t: 'Building', icon: 'hammer', items: [
+        '<b>Free placement on Q.</b> With a piece in hand, Q turns snapping off: the piece follows your aim smoothly onto the ground, on top of what you\'ve built, out from a wall or under a ceiling. The mouse wheel turns it a little at a time, hold R and move the mouse to turn it freely, and tap R for an eighth turn. Q again to snap. (Q still kicks when you aren\'t placing anything.)',
+        '<b>It goes where you look.</b> Pieces snap where the crosshair points, even with your back to a wall and the camera pulled in close, instead of just in front of you.',
+        '<b>Roofs close up.</b> A roof panel snaps into a gap between panels that aren\'t joined yet, along a row, beside a gable and round a corner, and fills it exactly whichever way you turned it. Aimed at open sky with nothing to snap to, no ghost hangs in the air.',
+        '<b>See a workbench\'s reach before you place it.</b> While you choose where a workbench goes, a ring shows the 20 metres round it that it will let you build in.',
+        '<b>Every piece is true to its size.</b> Pieces of the same size from either set are now exactly the same size and meet edge to edge, side by side or stacked: walls, floors, posts, stockades, door frames and roofs. Roofs keep their eaves and rest on the walls. A few pieces were named wrongly and now say their real size (some fences, floors, door walls and a balcony).',
+      ] },
+    ],
+  },
+  {
     id: 'patch-32', name: 'Patch 32', title: 'Home Comforts', date: '2 December 2026',
     intro: 'Furnish your house, close your roof, hang your gates, and keep out of a boss\'s way: its blows fall on everything near it.',
     sections: [
