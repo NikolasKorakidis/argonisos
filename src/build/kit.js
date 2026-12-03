@@ -6,6 +6,12 @@
 // box: [x0, x1, y0, y1, z0, z1] in the piece's frame (walls along x, floors' tops at y 0, roofs rising towards -z);
 // the model is turned a quarter if it lies the other way, half round if a slope rises the wrong way, and stretched to
 // the box (uniform: kept in proportion, set on the floor at the middle of the box instead).
+// The kit's models are RPGPP's (the team's pack, built on our 3 m grid), and RPGPP's own pieces are in the game beside
+// ours: a piece of ours whose model is one of theirs is drawn exactly as that one is (twin: its box from
+// tools/assets/pack-pieces.mjs, the pack's own size, laid out from its pivot), so our Wooden Wall 3×3 and their Log Wall
+// 3×3 I are one size side by side (the user, Dec: two "3×3" walls from the two sets weren't). Until Dec our walls were
+// drawn 3.3 m wide and 0.3 thick (theirs 3 × 0.46), our stockade 4.1 m tall (theirs 4.72), our roofs squeezed into a box
+// of their own, our post 0.26 m thick (theirs 0.44).
 import * as THREE from 'three';
 import { loadPack, bake, loadTex } from '../assets.js';
 import { wettable } from '../world/wetness.js';
@@ -13,51 +19,53 @@ import { woody, woodFrame, wetKept } from '../world/wood.js';
 import { stony } from '../world/rock.js';
 import { pixelate } from '../render/pixel.js';
 import { clamp } from '../util/math.js';
+import { PACK_PIECES } from './pack-pieces.js';
 
-// (a wall's logs end rounded, short of the corner: drawn half the wall's thickness longer at each end, so they reach the
-// outer face of the wall across the corner and overlap their neighbours in a row, and 4 cm down into the floor, so no
-// daylight shows through the corners, the joints or under the bottom log; the door frame only 2 cm, or its opening
-// would grow wider than the door)
-const wall = (h, w = 1.65) => [-w, w, -0.04, h, -0.15, 0.15];
-const roof = (run, rise) => ({ box: [-1.5, 1.5, -0.45 * rise / run, rise + 0.3, -run - 0.05, 0.45], slope: true });
-// a gable end: the triangle of logs, and over its sloping edges the thatch's end cap (the kit's "roof end"), sized like the
-// roof panels it closes (out to their eaves, up to their top) and centred on the gable, so it caps the panels' cut ends
-const end = (file, trim, run, rise) => ({ file, box: [-run, run, 0, rise, -0.15, 0.15], trim: { file: trim, box: [-run - 0.45, run + 0.45, -0.45 * rise / run, rise + 0.3, -0.4, 0.4] } });
+// the box RPGPP's piece of that id is drawn in (pack-pieces.js); squash: its heights times k, for our low 6×1.5 pitch,
+// which is the 6×3 panel laid lower (RPGPP has no such pitch)
+const TWIN = new Map(PACK_PIECES.map((r) => [r[0], r[6]]));
+const twin = (id, squash = 1) => { const b = TWIN.get(id); if (!b) throw new Error('no RPGPP piece ' + id); return [b[0], b[1], b[2] * squash, b[3] * squash, b[4], b[5]]; };
+// a gable end: the triangle of logs, and over its sloping edges the thatch's end cap (the kit's "roof end"), as RPGPP's
+// gable and cap of that pitch are drawn
+const end = (file, trim, pitch, k = 1) => ({ file, box: twin(`ag.roof-end-01-${pitch}-wall-a`, k), trim: { file: trim, box: twin(`ag.roof-02-${pitch}x3-end-01`, k) } });
+const roof = (pitch, k = 1) => ({ box: twin(`ag.roof-02b-${pitch}x3-half`, k), slope: true });
 const KIT = {
-  wall: { file: 'kWall', box: wall(3) }, wallHalf: { file: 'kWallLow', box: wall(1) }, doorframe: { file: 'kDoorWall', box: wall(3, 1.52) },
+  wall: { file: 'kWall', box: twin('ag.wall-01-3x3-a') }, wallHalf: { file: 'kWallLow', box: twin('ag.wall-01-3x1-a') }, doorframe: { file: 'kDoorWall', box: twin('ag.door-frame-05') },
   door: { file: 'kDoor', box: [0, 1.36, 0, 2.28, -0.05, 0.05], whole: true },   // (the carved door's box, then made to the frame's opening: hang; whole as it comes, close)
-  beamV: { file: 'kBeam', box: [-0.13, 0.13, 0, 3, -0.13, 0.13] },
-  beamH: { file: 'kBeamH', box: [-1.5, 1.5, -0.13, 0.13, -0.13, 0.13] },   // (a squared beam, lying as it comes)
+  beamV: { file: 'kBeam', box: twin('ag.support-beam-int-01a-3m') },
+  beamH: { file: 'kBeamH', box: [-1.5, 1.5, -0.13, 0.13, -0.13, 0.13] },   // (a squared beam, lying as it comes: RPGPP's is 2.15 m, drawn along our 3 m)
   beamD: { file: 'kBeamD', lay: 'd', box: [-1.06, 1.06, 0, 2.12, -0.13, 0.13] },   // (the 4 m post: tilted, it keeps a slimmer section than the 3 m one)
-  floor: { file: 'kFloor', box: [-1.5, 1.5, -0.1, 0, -1.5, 1.5], whole: true, under: true },   // (its boards' tops given an underside, not closed: underside)
-  roof63: { file: 'kRoof63', ...roof(3, 3) }, roof65: { file: 'kRoof65', ...roof(3, 5) }, roof94: { file: 'kRoof94', ...roof(4.5, 4) },
-  end63: end('kEnd63', 'kTrim63', 3, 3), end65: end('kEnd65', 'kTrim65', 3, 5), end94: end('kEnd94', 'kTrim94', 4.5, 4),
+  floor: { file: 'kFloor', box: twin('ag.floor-01b-3x3'), whole: true, under: true },   // (its boards' tops given an underside, not closed: underside)
+  roof63: { file: 'kRoof63', ...roof('6x3') }, roof65: { file: 'kRoof65', ...roof('6x5') }, roof94: { file: 'kRoof94', ...roof('9x4') },
+  end63: end('kEnd63', 'kTrim63', '6x3'), end65: end('kEnd65', 'kTrim65', '6x5'), end94: end('kEnd94', 'kTrim94', '9x4'),
+  // (our two stairs keep their own flights, 1.5 m up over 2 and 3 m up over 4, steeper than RPGPP's Entrance Steps and
+  // Stairs 3 m, whose models they are: 2 m wide, where theirs are 2.5 and 2.24)
   stairs: { file: 'kStairsShort', box: [-1, 1, 0, 1.5, -2, 0], slope: true }, stairsLong: { file: 'kStairs', box: [-1, 1, 0, 3, -4, 0], slope: true },
-  fence: { file: 'kFence', box: [-1, 1, 0, 1.2, -0.12, 0.12] }, stockade: { file: 'kStockade', box: [-2, 2, 0, 4.1, -0.22, 0.22] },
+  fence: { file: 'kFence', box: [-1, 1, 0, 1.2, -0.12, 0.12] }, stockade: { file: 'kStockade', box: twin('ag.stockade-01d-4x4') },
   awning: { file: 'kAwning', box: [-1.5, 1.5, 0, 0.67, -1.5, 0.1], slope: true },
   // (the field gates: the meadow pack's own field gate, as tall as our fence and a little over; batch 9, they were the
   // RPGPP stockade gate's leaves squeezed to 2.4 m. The stockade's gate: the stockade itself in two leaves, split)
   gateL: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [0, 2, 0, 1.4, -0.08, 0.08] }, gateR: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [-2, 0, 0, 1.4, -0.08, 0.08] },
-  stockadeGate: { file: 'kStockade', box: [-2, 2, 0, 4.1, -0.22, 0.22], split: true },
+  stockadeGate: { file: 'kStockade', box: twin('ag.stockade-01d-4x4'), split: true },
   workbench: { file: 'kWorkbench', box: [-1, 1, 0, 0.98, -0.45, 0.45] }, campfire: { file: 'kCampfire', box: [-0.7, 0.7, 0, 0.5, -0.7, 0.7], uniform: true },
   bed: { file: 'kBed', box: [-0.55, 0.55, 0, 0.6, -1.05, 1.05], uniform: true },   // (a low pallet bed: in proportion it's lower than the bed you lie on)
   cookingStand: { file: 'kCookStand', box: [-0.85, 0.85, 0, 1.12, -0.45, 0.45], uniform: true },   // (the fish rack at half its size, its bar where the meat hangs)
   chest: { file: 'kChest', box: [-0.5, 0.5, 0, 0.7, -0.3, 0.3], uniform: true }, torchStand: { file: 'kTorchStand', box: [-0.15, 0.15, 0, 1.62, -0.15, 0.15], uniform: true },
   // (the pieces added in Patch 23: the kit's window wall, narrow wall and half gable, the thatch panel and gable end laid
   // to a low pitch, and the packs' cut logs as log beams and posts, in their own vertex colours: vc)
-  wallWindow: { file: 'all/rpgpp-ag/rpgpp-ag-wall-01-3x3-window-a', box: wall(3) }, wallNarrow: { file: 'all/rpgpp-ag/rpgpp-ag-wall-01-1-5x3-a', box: wall(3, 0.9) },
-  wallTri: { file: 'all/rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-half-a', box: [-1.5, 1.65, 0, 3, -0.15, 0.15] },
-  roof615: { file: 'kRoof63', ...roof(3, 1.5) }, end615: end('kEnd63', 'kTrim63', 3, 1.5),
+  wallWindow: { file: 'all/rpgpp-ag/rpgpp-ag-wall-01-3x3-window-a', box: twin('ag.wall-01-3x3-window-a') }, wallNarrow: { file: 'all/rpgpp-ag/rpgpp-ag-wall-01-1-5x3-a', box: twin('ag.wall-01-1-5x3-a') },
+  wallTri: { file: 'all/rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-half-a', box: twin('ag.roof-end-01-6x3-wall-half-a') },
+  roof615: { file: 'kRoof63', ...roof('6x3', 0.5) }, end615: end('kEnd63', 'kTrim63', '6x3', 0.5),
   beamLog: { file: 'pLog2', vc: true, lay: 'x', box: [-1.5, 1.5, -0.2, 0.2, -0.2, 0.2] }, postLog: { file: 'pLog2', vc: true, lay: 'y', box: [-0.24, 0.24, 0, 3, -0.24, 0.24] },
   // (the ridges: the top of the thatch panel of their pitch, cut off and laid over both panels' tops, and a log along it)
-  ridge63: ridge('kRoof63', 3, 3), ridge65: ridge('kRoof65', 3, 5), ridge94: ridge('kRoof94', 4.5, 4), ridge615: ridge('kRoof63', 3, 1.5),
+  ridge63: ridge('kRoof63', '6x3', 3, 3), ridge65: ridge('kRoof65', '6x5', 3, 5), ridge94: ridge('kRoof94', '9x4', 4.5, 4), ridge615: ridge('kRoof63', '6x3', 3, 1.5, 0.5),
 };
 // A ridge's look: its pitch's panel fitted as the panel is (roof), then only its top strip kept, keep metres of it back
 // from the ridge, raised lift (vertically) onto the panels' thatch, which stands 0.3 m over the ridge line there, and laid on
 // both slopes (ridgeStrip); and the cut log of the log beam along the top, over where the two strips cross
-function ridge(file, run, rise) {
+function ridge(file, pitch, run, rise, k = 1) {
   const R = { run, rise, keep: 0.8 * Math.cos(Math.atan2(rise, run)) + 0.1, lift: 0.32 }, y = 0.3 + R.lift;
-  return { file, ...roof(run, rise), ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
+  return { file, ...roof(pitch, k), ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
 }
 
 const size = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };

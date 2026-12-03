@@ -335,7 +335,10 @@ function packDef([id, file, cat, name, tpl, turn, fit, p, m, x]) {
     case 'floor': d.snaps = grid9(w, h, 0); d.tops = [flat(w, h, 0)]; d.roof = true; break;
     case 'deck': d.snaps = [...grid9(w, h, 0), [0, p[2], 0], ...[-1, 1].flatMap((i) => [-1, 1].map((k) => [(i * w) / 2, p[2], (k * h) / 2]))]; d.tops = [flat(w, h, 0)]; break;
     case 'stairs': { const [sw, run, rise] = p; d.snaps = [[-sw / 2, 0, 0], [sw / 2, 0, 0], [-sw / 2, rise, -run], [sw / 2, rise, -run], [0, 0, 0], [0, rise, -run]]; d.aimAt = [[0, 0, 0], [0, rise, -run]]; d.tops = [{ x0: -sw / 2, x1: sw / 2, z0: 0, z1: -run, y0: 0, y1: rise }]; break; }
-    case 'post': case 'ladder': d.snaps = [[0, 0, 0], [0, w, 0], [0, w / 2, 0]]; d.solids = [[0, w / 2, 0, Math.max(0.2, p[1]), w, Math.max(0.2, p[2])]]; break;
+    // (its solids where its model is: a corner's two arms reach out one way each from its foot, so it's a solid along
+    // each, as thick as it is on its near side, not one block over the corner of the room)
+    case 'post': case 'ladder': { d.snaps = [[0, 0, 0], [0, w, 0], [0, w / 2, 0]]; const [x0, x1, , , z0, z1] = fit, hx = Math.max(0.1, Math.min(-x0, x1)), hz = Math.max(0.1, Math.min(-z0, z1));
+      d.solids = [[(x0 + x1) / 2, w / 2, 0, Math.max(0.2, x1 - x0), w, 2 * hz], [0, w / 2, (z0 + z1) / 2, 2 * hx, w, Math.max(0.2, z1 - z0)]]; break; }
     case 'beam': d.snaps = [[-w / 2, 0, 0], [w / 2, 0, 0], [0, 0, 0]]; d.tops = [{ x0: -w / 2, x1: w / 2, z0: -p[2] / 2, z1: p[2] / 2, y: p[1] / 2 }]; break;
     case 'fence': d.snaps = [[-w / 2, 0, 0], [w / 2, 0, 0], [-w / 2, h, 0], [w / 2, h, 0]]; d.solids = [[0, h / 2, 0, w, h, 0.2]]; break;
     case 'door': d.door = { w, h }; d.snaps = [[0, 0, 0], [w, 0, 0]]; d.solids = [[w / 2, h / 2, 0, w, h, 0.12]]; break;

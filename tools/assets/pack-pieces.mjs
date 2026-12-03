@@ -3,10 +3,11 @@
 // From the pack catalogue (everything.mjs: pack/all/catalogue.json, every model on its own) it picks the building pieces
 // (leaving out whole buildings and props), names each one's role by its pack and name (a wall, a floor, a roof panel, a
 // gable, stairs, a door...: TEMPLATES below), measures each model in a page as the game will load it (its bounds, which way
-// a slope rises, a doorway's opening) and fits it to our build grid: RPGPP_AG is already on our 3 m grid; Ancient
-// Empire's 2.5 m grid is stretched to 3 m across (its storeys stay 3 m high); Vikings' houses are stretched across by 1.2
-// as well and rounded to the 1.5 m grid. Heights are kept as the packs made them (their people are our hero's size, so
-// their doors, fences and steps are already his), but for a door shorter than ours (DOOR_H), raised to it.
+// a slope rises, a doorway's opening, a roof's underside) and fits it to our build grid by one rule (piece, below; the
+// standard in docs/plans/pack-pieces.md): RPGPP_AG is on our 3 m grid at 1:1; Ancient Empire's 2.5 m grid is stretched
+// to 3 m across (its storeys stay 3 m high); Vikings' houses are stretched across by 1.2 as well and rounded to the 1.5 m
+// grid. Heights are kept as the packs made them (their people are our hero's size, so their doors, fences and steps are
+// already his), but for a door shorter than ours (DOOR_H), raised to it.
 // Writes src/build/pack-pieces.js (the pieces, read by build/pieces.js) and docs/plans/pack-pieces.md (the reviewer's
 // list, with each piece's picture: icons.mjs p_<id>).
 import fs from 'node:fs';
@@ -145,6 +146,13 @@ function classify(pack, raw) {
   return { kind: 'Trims', tpl: 'deco', m };
 }
 
+// the sizes RPGPP's names give (its models are named by their size on its grid, as our pieces are): dims "3x3", a length "3m"
+function sizes(pack, raw) {
+  if (pack !== 'rpgpp-ag') return {};
+  const n = raw.toLowerCase(), d = n.match(/_(\d+(?:\.\d)?)x(\d+(?:\.\d)?)(?:x(\d+(?:\.\d)?))?(?=_|$)/), l = n.match(/_(\d+(?:\.\d)?)m(?=_|$)/);
+  return { ...(d && { dims: d.slice(1).filter(Boolean).map(Number) }), ...(l && { len: +l[1] }) };
+}
+
 // ---- the page: each model measured as the game loads it (assets.js loadPack): its turned bounds, and for a doorway the
 // opening, found by rays through the wall's plane on a 5 cm grid
 async function page() {
@@ -187,51 +195,109 @@ async function page() {
       }
       if (best && best.w > 0.4 && best.h > 1.2) open = best;
     }
-    return { size: S(), turn: turn % 4, apex, open, mats: [...new Set((() => { const a = []; gl.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) a.push(mt.name); }); return a; })())] };
+    // a slope's underside: every 0.1 m along z (across x for a gable's cap), how high the first face is from below, the
+    // second lowest of five rays spread along the other way (not a dormer's arch over the middle), so the thatch's
+    // underside can be found where it crosses the wall (piece below): [z, y] pairs, none where nothing is overhead
+    let under = null;
+    if (['roof', 'ridge', 'rafter', 'trim'].includes(t)) {
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P.flat(), 3));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), up = new THREE.Vector3(0, 1, 0), k = t === 'trim' ? 0 : 2, j = 2 - k; mesh.updateMatrixWorld(true); under = [];
+      for (let a = Math.ceil(lo[k] * 10) / 10; a <= hi[k]; a += 0.1) {
+        const ys = []; for (let i = 1; i <= 5; i++) { o.set(0, lo[1] - 1, 0); o.setComponent(k, a); o.setComponent(j, lo[j] + ((hi[j] - lo[j]) * i) / 6); rc.set(o, up); rc.far = hi[1] - lo[1] + 2; const h = rc.intersectObject(mesh, false)[0]; if (h) ys.push(h.point.y); }
+        if (ys.length >= 3) { ys.sort((p, q) => p - q); under.push([+a.toFixed(2), +ys[1].toFixed(3)]); }
+      }
+    }
+    return { size: S(), lo: [...lo], hi: [...hi], turn: turn % 4, apex, open, under, mats: [...new Set((() => { const a = []; gl.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) a.push(mt.name); }); return a; })())] };
   };
   window.ready = true;
 }
 
 // ---- the pieces
 const r2 = (v) => Math.round(v * 100) / 100;
-const qz = (v, q) => Math.max(q, Math.round(v / q) * q);
-const qh = (v) => (v >= 1 ? Math.max(1, Math.round(v * 2) / 2) : Math.max(0.1, Math.round(v * 10) / 10));
 const pretty = (pack, name) => {
   const s = name.replace(PACKS[pack].strip, '').replace(/_optimized$/i, ' (light)').replace(/_snow$/i, ' (snow)').replace(/(\d)\.5/g, '$1½').replace(/(\d)x(?=\d)/g, '$1×').replace(/_/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
-// a piece from a measured model: [id, file, kind, name, template, quarter turns, box, params, material, extra]
-function piece(it, c, me) {
-  const P = PACKS[c.pack], [sh, sv] = P.s, q = c.big && P.qBig ? P.qBig : P.q, [x, y, z] = [me.size[0] * sh, me.size[1] * sv, me.size[2] * sh];
+// A piece from a measured model: [id, file, kind, name, template, quarter turns, box, params, material, extra]. The rule
+// (docs/plans/pack-pieces.md, "One size for all"): a model keeps its pack's own scale (P.s: RPGPP 1:1, the others 1.2
+// across), and each piece has a module, its size on our grid, which is what snaps and what its name says. Along an axis
+// the module frames the model's whole extent (a wall's width and height, a floor, a post's height, a fence's length,
+// stairs' rise and run) the model fills it, stretched or squeezed by at most LIM (an RPGPP post of 2.9 m to its 3 m
+// storey), else the module is the model's own size to the decimetre; along an axis where the pack's model reaches past
+// its module by design (a roof's eaves and its ridge, a gable's edges, a stockade's points, a corner post's arms, log
+// ends and rails) it is laid out from the model's own pivot, which the packs put on a grid point (a roof's ridge end, a
+// gable's foot), and nothing is squeezed in; across the rest (a wall's thickness, a door's) it is as the pack made it,
+// its pivot at the piece's own. The packs' roofs leave room under the thatch for rafters (half a metre where it crosses
+// the wall's line), which our walls don't need: roofs, their caps and rafters are set down by it (drop), so the thatch
+// rests on the wall as ours always has.
+const LIM = 0.1;
+const roofing = (name) => (/roof_01/i.test(name) ? 's' : /roof_02/i.test(name) ? 't' : '');   // (RPGPP's roofs 01 shingle, 02 thatch)
+function piece(it, c, me, drops = {}) {
+  const P = PACKS[c.pack], [sh, sv] = P.s, q = c.big && P.qBig ? P.qBig : P.q, S3 = [sh, sv, sh];
+  const L = me.lo.map((v, k) => v * S3[k]), H = me.hi.map((v, k) => v * S3[k]), ext = (k) => H[k] - L[k], [x, y, z] = [0, 1, 2].map(ext);
   const nm = c.nominal || [], o = me.open, t = c.tpl === 'tri' && !nm.length && me.apex !== null && Math.abs(me.apex) < 0.3 ? 'gable' : c.tpl;
-  let box, p, extra = {};
-  const C = (w, h, d, y0 = 0) => [-w / 2, w / 2, y0, y0 + h, -d / 2, d / 2];
+  // a module for a size: the one wanted (the pack's name) if the model is within LIM of it, else the grid's (q; a height
+  // of a metre or more on half metres, under it on decimetres), else the model's own to the decimetre
+  const mod = (s, want, g = q) => { if (want && Math.abs(want / s - 1) <= LIM) return want; const n = Math.max(g, Math.round(s / g) * g); return Math.abs(n / s - 1) <= LIM ? n : Math.max(0.1, Math.round(s * 10) / 10); };
+  const modH = (s, want) => mod(s, want, s >= 1 ? 0.5 : 0.1);
+  // per axis, how the model's (scaled) coordinate becomes the piece's: v * k + off
+  const A = [null, null, null];
+  const fill = (k, N, from) => { A[k] = { k: N / ext(k), off: from - L[k] * (N / ext(k)) }; return N; };   // (its extent made [from, from + N])
+  const frame = (k, N, from, a) => {   // (its module [a, a + N], from the pivot, laid at [from, from + N]; a: where the pivot is in it, else the best fit)
+    if (a === undefined) a = [-N, -N / 2, 0].map((c0) => [c0, Math.abs(L[k] - c0) + Math.abs(H[k] - c0 - N)]).sort((u, v) => u[1] - v[1])[0][0];
+    A[k] = { k: 1, off: from - a }; return a;
+  };
+  const native = (k, at = 0) => { A[k] = { k: 1, off: L[k] <= 1e-3 && H[k] >= -1e-3 ? at : at - (L[k] + H[k]) / 2 }; };   // (its pivot at the piece's, else its middle)
+  const base = (k, at = 0) => { A[k] = { k: 1, off: at - L[k] }; };   // (its lowest point at)
+  const centre = (k) => { A[k] = { k: 1, off: -(L[k] + H[k]) / 2 }; };
+  let p, extra = {}, drop = 0;
+  // the thatch's underside where it crosses the wall line at model z (or x) w: how far the pack's roof stands off it
+  const under = (w) => { const u = me.under || []; let best = null; for (const [a, yy] of u) if (Math.abs(a - w) <= 0.16 && (best === null || Math.abs(a - w) < Math.abs(best[0] - w))) best = [a, yy]; return best ? Math.max(0, best[1] * sv) : null; };
+  // (a height its name gives: filled if the model is within LIM of it, else from the pivot, the rest standing over it)
+  const rise = (want) => { if (Math.abs(want / y - 1) <= LIM) return fill(1, want, 0); frame(1, want, 0, 0); return want; };
+  const pitch = nm.length ? `${nm[0]}x${nm[1]}` : '';
   switch (t) {
-    case 'wall': { const w = qz(x, q), h = qh(y); box = C(w, h, Math.max(z, 0.1)); p = [w, h]; if (o) extra.open = [o.ox * sh * (w / x), o.w * sh * (w / x), o.h * sv * (h / y)].map(r2); break; }
-    case 'tri': { const w = nm[0] ? nm[0] / 2 : qz(x, q), h = nm[1] || qh(y); box = C(w, h, Math.max(z, 0.1)); p = [w, h]; break; }
-    case 'gable': { const span = nm[0] || qz(x, q), rise = nm[1] || qh(y); box = C(span, rise, c.frame ? Math.max(z, 0.1) : Math.min(Math.max(z, 0.1), 0.5)); p = [span, rise]; if (o) extra.open = [o.ox * sh * (span / x), o.w * sh * (span / x), o.h * sv * (rise / y)].map(r2); if (c.frame) extra.frame = 1; break; }
-    case 'trim': { const span = nm[0], rise = nm[1], run = c.half ? span / 2 : span / 2; box = c.half ? [-run / 2 - 0.45, run / 2 + 0.45, -0.45 * rise / run, rise + 0.3, -0.4, 0.4] : [-run - 0.45, run + 0.45, -0.45 * rise / run, rise + 0.3, -0.4, 0.4]; p = [c.half ? run : span, rise]; if (c.half) extra.half = 1; break; }
+    case 'wall': { const W = mod(x, c.dims?.[0]); fill(0, W, -W / 2); const h = fill(1, modH(y, c.dims?.[1]), 0); centre(2); p = [W, h]; break; }
+    case 'tri': {
+      if (nm.length) { const w = nm[0] / 2; frame(0, w, -w / 2); p = [w, rise(nm[1])]; }
+      else { const w = mod(x); fill(0, w, -w / 2); p = [w, fill(1, modH(y), 0)]; }
+      centre(2); break;
+    }
+    case 'gable': {
+      if (nm.length) { frame(0, nm[0], -nm[0] / 2); p = [nm[0], rise(nm[1])]; }
+      else { const w = mod(x); fill(0, w, -w / 2); p = [w, fill(1, modH(y), 0)]; }
+      centre(2); if (c.frame) extra.frame = 1; break;
+    }
+    case 'trim': { const [span, rise] = nm, run = span / 2, w = c.half ? run : span; frame(0, w, -w / 2); frame(1, rise, 0, 0); drop = drops[pitch + roofing(it.name)] ?? drops[pitch] ?? 0; centre(2); p = [w, rise]; if (c.half) extra.half = 1; break; }
     case 'roof': case 'rafter': {
-      if (nm.length) { const [span, rise, len] = nm, run = span / 2; box = t === 'roof' ? [-len / 2, len / 2, -0.45 * rise / run, rise + 0.3, -run - 0.05, 0.45] : [-len / 2, len / 2, 0, rise, -run, 0]; p = [len, run, rise]; }
-      else { const w = qz(x, q), run = qz(z, q); box = [-w / 2, w / 2, 0, y, -run, 0]; p = [w, run, r2(y)]; }
+      if (nm.length) { const [span, rise, len] = nm, run = span / 2; frame(0, len, -len / 2); const a = frame(2, run, -run); frame(1, rise, 0, 0); drop = drops[pitch + roofing(it.name)] ?? (t === 'roof' ? under(a + run) : null) ?? drops[pitch] ?? 0; p = [len, run, rise]; }
+      else { const w = mod(x), run = mod(z); fill(0, w, -w / 2); fill(2, run, -run); base(1); p = [w, run, r2(y)]; }
       break;
     }
     case 'ridge': {
-      if (nm.length) { const [span, rise, len] = nm, run = span / 2; box = c.frame ? [-len / 2, len / 2, 0, rise, -span, 0] : [-len / 2, len / 2, -0.45 * rise / run, rise + 0.3, -span - 0.45, 0.45]; p = [len, span, rise]; }
-      else { const w = qz(x, q), span = qz(z, q); box = [-w / 2, w / 2, 0, y, -span, 0]; p = [w, span, r2(y)]; }
+      if (nm.length) { const [span, rise, len] = nm; frame(0, len, -len / 2); const a = frame(2, span, -span); frame(1, rise, 0, 0); const u = [under(a), under(a + span)].filter((v) => v !== null); drop = drops[pitch + roofing(it.name)] ?? (!c.frame && u.length ? u.reduce((s0, v) => s0 + v, 0) / u.length : null) ?? drops[pitch] ?? 0; p = [len, span, rise]; }
+      else { const w = mod(x), span = mod(z); fill(0, w, -w / 2); fill(2, span, -span); base(1); p = [w, span, r2(y)]; }
       if (c.frame) extra.frame = 1; break;
     }
-    case 'floor': { const w = qz(x, q), d = qz(z, q), th = Math.max(y, 0.04); box = C(w, th, d, -th); p = [w, d]; break; }
-    case 'deck': { const w = qz(x, q), d = qz(z, q); box = C(w, y, d, -0.12); p = [w, d, r2(y - 0.12)]; break; }
-    case 'stairs': { const run = qz(z, q), rise = c.rise || qh(y); box = [-x / 2, x / 2, 0, rise, -run, 0]; p = [r2(x), run, rise]; break; }
-    case 'post': case 'ladder': { const h = qh(y); box = C(x, h, z); p = [h, r2(x), r2(z)]; break; }
-    case 'beam': { const len = qz(x, q); box = C(len, y, z, -y / 2); p = [len, r2(y), r2(z)]; break; }
-    case 'fence': { const w = qz(x, q); box = C(w, y, Math.max(z, 0.1)); p = [w, r2(y)]; break; }
-    // (a whole door's height raised to ours, not RPGPP's stable doors' halves)
-    case 'door': { const h = y > 1.6 && y < DOOR_H * 0.92 ? DOOR_H : y; box = [0, x, 0, h, -z / 2, z / 2]; p = [r2(x), r2(h)]; break; }
-    case 'block': case 'canopy': { const w = qz(x, q), d = qz(z, q); box = C(w, y, d); p = [w, r2(y), d]; if (t === 'canopy') { extra.walk = c.walk ? 1 : 0; extra.roof = c.roof ? 1 : 0; } break; }
-    default: { box = C(x, y, z); p = [r2(x), r2(y), r2(z)]; }
+    case 'floor': { const w = mod(x, c.dims?.[0]), d = mod(z, c.dims?.[1]); fill(0, w, -w / 2); fill(2, d, -d / 2); A[1] = { k: 1, off: -H[1] }; p = [w, d]; break; }   // (its top at the piece's 0)
+    case 'deck': { const w = mod(x, c.len), d = mod(z); fill(0, w, -w / 2); fill(2, d, -d / 2); if (L[1] <= 0 && H[1] >= 0) native(1); else base(1, -0.12); p = [w, d, 0]; break; }   // (its boards' top at 0: the pivot, else 12 cm under the lowest)
+    case 'stairs': { centre(0); const up = c.rise ? rise(c.rise) : fill(1, modH(y), 0), run = mod(z); fill(2, run, -run); p = [r2(x), run, up]; break; }
+    case 'post': case 'ladder': { const want = c.len ?? c.dims?.[1], h = want ? rise(want) : fill(1, modH(y), 0); native(0); native(2); p = [h, r2(x), r2(z)]; break; }
+    case 'beam': { const len = mod(x, c.len); fill(0, len, -len / 2); centre(1); native(2); p = [len, r2(y), r2(z)]; break; }
+    // (a fence's length fills its module; its height is as the pack made it, but a stockade's points stand over its
+    // module, the height its name gives)
+    case 'fence': { const w = mod(x, c.len); fill(0, w, -w / 2); base(1); native(2); p = [w, r2(c.dims?.[1] && y > c.dims[1] && y < c.dims[1] * 1.3 ? c.dims[1] : y)]; break; }
+    // (a whole door's height raised to ours, not RPGPP's stable doors' halves: Ancient Empire's small doors)
+    case 'door': { base(0); const h = y > 1.6 && y < DOOR_H * 0.92 ? DOOR_H : y; if (h !== y) fill(1, h, 0); else base(1); centre(2); p = [r2(x), r2(h)]; break; }
+    case 'block': case 'canopy': { const w = mod(x), d = mod(z); fill(0, w, -w / 2); fill(2, d, -d / 2); base(1); p = [w, r2(y), d]; if (t === 'canopy') { extra.walk = c.walk ? 1 : 0; extra.roof = c.roof ? 1 : 0; } break; }
+    default: { centre(0); base(1); centre(2); p = [r2(x), r2(y), r2(z)]; }
   }
+  if (t === 'deck') p[2] = r2(H[1] * A[1].k + A[1].off);   // (its rails' top)
+  if (drop) A[1].off -= drop;
+  const box = [0, 1, 2].flatMap((k) => [L[k] * A[k].k + A[k].off, H[k] * A[k].k + A[k].off]);
+  // a doorway, measured from the middle of the model's extent: where it is in the piece
+  if (o && (t === 'wall' || t === 'gable')) { const mx = (L[0] + H[0]) / 2; extra.open = [(mx + o.ox * sh) * A[0].k + A[0].off, o.w * sh * A[0].k, (L[1] + o.h * sv) * A[1].k + A[1].off].map(r2); }
+  if (drop) extra.drop = r2(drop);
   const id = `${P.pre}.${it.id.split('/')[1].replace(/^(rpgpp-ag-|sm-bld-|sm-prop-|sm-env-|sm-)/, '')}`;
   return [id, 'all/' + it.id, `${P.label} · ${c.kind}`, pretty(c.pack, it.name), t, me.turn, box.map(r2), p.map(r2), c.m, Object.keys(extra).length ? extra : 0];
 }
@@ -248,12 +314,21 @@ function agName(slug, tpl, m, p) {
   const s = slug.replace(/-optimized$/, ''), has = (re) => re.test(s);
   const dm = s.match(/(?:^|-)(\d+(?:-5)?)x(\d+(?:-5)?)(?:x(\d+(?:-5)?))?(?=m?(?:-|$))/), dims = dm ? dm.slice(1).filter(Boolean).map(half) : [];
   const len = s.match(/-(\d+(?:-5)?)m(?:-|$)/)?.[1], m2 = (k) => `${half(k)} m`;
-  const area = dims.length >= 2 ? `${dims[0]}×${dims[1]}` : len ? m2(len) : '';
+  // (its size: the module it snaps by, piece above, where the pack's name gives another: a fence named 2 m is 3 m from
+  // end to end, a stockade 4×6 stands 6 m to its points' feet; a roof, a gable or rafters keep their pitch, span × rise)
+  const sz = (v) => { const k = Math.round(v * 10) / 10; return Number.isInteger(k) ? String(k) : Math.abs((k % 1) - 0.5) < 1e-6 ? `${Math.floor(k)}-5` : String(k); }, two = (a, b) => `${half(sz(a))}×${half(sz(b))}`, one = (a) => m2(sz(a));
+  let area = dims.length >= 2 ? `${dims[0]}×${dims[1]}` : len ? m2(len) : '';
+  if (tpl === 'wall' && !has(/corner/)) area = has(/^basement/) ? one(p[0]) : two(p[0], p[1]);
+  else if (tpl === 'floor') area = two(p[0], p[1]);
+  else if (tpl === 'fence') area = has(/^stockade/) ? two(p[0], p[1]) : one(p[0]);
+  else if ((tpl === 'post' || tpl === 'ladder') && has(/^(support-beam|wall-connector|ladder)/)) area = one(p[0]);
+  else if (tpl === 'stairs' && area) area = one(p[2]);
+  else if (tpl === 'deck' && has(/^balcony/)) area = one(p[0]);
   const side = has(/-(left|l)(-|$)/) ? 'left' : has(/-(right|r)(-|$)/) ? 'right' : '';
   const and = (...q) => { const [m, ...r] = q.filter(Boolean); return r.length ? `${m}§${r.join(', ')}` : m; }, wood = m === 's' ? 'Stone' : 'Wooden';
   const roofMat = has(/^roof-01|roof-01[a-e]?-/) ? 'Shingle' : 'Thatch', roofLen = dims[2] && dims[2] !== '3' ? `${dims[2]} m long` : '';
   let r;
-  if (has(/^basement-0(\d)/)) r = and(`${{ 1: 'Stone', 2: 'Log', 3: 'Upright Log' }[s[10]]} Foundation ${len ? m2(len) : area}`, has(/corner/) && 'corner');
+  if (has(/^basement-0(\d)/)) r = and(`${{ 1: 'Stone', 2: 'Log', 3: 'Upright Log' }[s[10]]} Foundation ${area}`, has(/corner/) && 'corner');
   else if (has(/^wall-0[1-5]-/)) { const M = WALLS[s.slice(5, 7)]; r = has(/corner/) ? `${M} Wall Corner ${area}` : `${M} ${has(/door/) ? 'Door Wall' : has(/window/) ? 'Window Wall' : 'Wall'} ${area}`; }
   else if (has(/^(floor|ceiling)-0\d/)) { const M = +s.match(/-0(\d)/)[1] <= 2 ? 'Plank' : 'Stone', ext = s.match(/ext-\d+-(\w+)/)?.[1]; r = and(`${M} ${has(/^ceiling/) ? 'Ceiling' : 'Floor'} ${area}`, ext && `edge (${ext})`); }
   else if (has(/^chimney/)) r = `Stone Chimney ${Math.round(p[1])} m`;
@@ -317,18 +392,24 @@ const NAMES = process.argv.includes('--names');
 let out = [], left = [], failed = [];
 if (NAMES) out = (await import('../../src/build/pack-pieces.js')).PACK_PIECES.map((r) => [...r]);
 else {
-  const want = CAT.items.filter((it) => PACKS[it.id.split('/')[0]] && it.kind === 'Buildings').map((it) => ({ it, c: { pack: it.id.split('/')[0], ...(classify(it.id.split('/')[0], it.name) || { skip: true }) } }));
+  const want = CAT.items.filter((it) => PACKS[it.id.split('/')[0]] && it.kind === 'Buildings').map((it) => ({ it, c: { pack: it.id.split('/')[0], ...sizes(it.id.split('/')[0], it.name), ...(classify(it.id.split('/')[0], it.name) || { skip: true }) } }));
   left = want.filter((w) => w.c.skip); const take = want.filter((w) => !w.c.skip);
   const server = await serve(), browser = await launch(), tab = await browser.newPage();
   tab.on('pageerror', (e) => console.error('page:', e.message));
   const html = `<!doctype html><meta charset="utf-8"><script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script><script type="module">(${page})()</script>`;
   await tab.route('**/tools/assets/__pieces.html', (rt) => rt.fulfill({ contentType: 'text/html', body: html }));
   await tab.goto(server.url + '/tools/assets/__pieces.html'); await tab.waitForFunction(() => window.ready, null, { timeout: 60000 });
+  const got = [];
   for (const { it, c } of take) {
-    try { const me = await tab.evaluate((j) => window.measure(j), { f: 'all/' + it.id, tpl: c.tpl, open: !!c.open, half: !!c.half }); if (c.open && !me.open) c.open = false; out.push(piece(it, c, me)); }
+    try { const me = await tab.evaluate((j) => window.measure(j), { f: 'all/' + it.id, tpl: c.tpl, open: !!c.open, half: !!c.half }); if (c.open && !me.open) c.open = false; got.push([it, c, me]); }
     catch (e) { failed.push(`${it.id}: ${e.message.split('\n')[0]}`); }
   }
   await browser.close(); server.close();
+  // how far each pitch's roofs stand off the wall, the middle of its panels' and ridges' own: all of one pitch and
+  // roofing (shingle, thatch) set down alike, so a row of its kinds lines up, and its caps and rafters with them
+  const by = {}; for (const [it, c, me] of got) if ((c.tpl === 'roof' || (c.tpl === 'ridge' && !c.frame)) && c.nominal?.length) { const d = piece(it, c, me)[9]?.drop, k = `${c.nominal[0]}x${c.nominal[1]}`; if (d) for (const key of [k, k + roofing(it.name)]) (by[key] ||= []).push(d); }
+  const drops = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.sort((a, b) => a - b)[Math.floor(v.length / 2)]]));
+  for (const [it, c, me] of got) out.push(piece(it, c, me, drops));
 }
 const twice = nameAll(out);
 // in the menu's order: pack, then kind, then name
@@ -363,16 +444,67 @@ as a piece the hammer can place, **only with the dev tools' Free build on** (Esc
 of its own in the hammer's menu ("RPGPP · Walls", "Vikings · Roofs", "Empire · Stairs"…). Tick the ones that stay
 (\`[x]\`); the rest go. Their textures become stylised texels afterwards.
 
-How they fit our grid (3 m walls and floors, 3 m storeys):
-- **RPGPP_AG** is on our grid already (it's the pack our own kit comes from): sizes as the pack names them.
-- **Ancient Empire** is built on 2.5 m: stretched to 3 m across (×1.2), its heights kept (its walls are 3 m high).
-- **Vikings** isn't modular (whole house bases, roofs to fit them): stretched across by 1.2 and rounded to the 1.5 m
-  grid, its heights kept, so a house base is 6 × 2.4 × 6 m and its roof sits on it.
-- Heights are the packs' own (their people are our hero's size: RPGPP's and the Vikings' doors 2.2 to 2.5 m to our
-  2.3, their fences 1.2 to 1.5 m, steps 17 to 20 cm), but a door shorter than ours is raised to 2.3 m (Ancient Empire's
-  small doors, 1.97 m): one hung in the pack's own small doorway is fitted back down into it.
-- Every model is stretched to the size in the table (by a few per cent at most for RPGPP and Ancient Empire; the
-  rounding to the grid can take up to 0.75 m off or on for Vikings), so pieces meet edge to edge.
+## One size for all (Dec)
+
+The user (Dec): "when one piece is 3 m × 2 and the other piece is also 3 m × 2 from the other pack, when I put them
+side by side, they're not equal size". Yesterday's pass (caf797d) read the sizes off the models' bounds; measured in
+the game, the drawn models and the names didn't agree with them or with each other:
+
+| What | Before | Now |
+|---|---|---|
+| Our walls (Wooden Wall 3×3, 3×1, 1.5×3, window wall) | RPGPP's own log wall drawn 3.3 m wide, 0.3 thick, 4 cm into the floor | 3 × 3 × 0.46, as RPGPP's Log Wall 3×3 I |
+| Our Wooden Wall 1.5×3 | drawn 1.8 m wide | 1.5 m |
+| Our stockade (and its gate) | 4.1 m tall | 4.72 to its points, as RPGPP's Stockade 4×4 (4 m to the points' feet, where both snap) |
+| Our vertical beam | 0.26 m thick | 0.44, as RPGPP's Post 3 m I |
+| Our door frame | squeezed to 0.3 m thick (0.58) | as RPGPP's Wooden Door Frame V |
+| Roofs, ours and RPGPP's | squeezed into one box per pitch: 84 to 90 % of their height and 71 to 86 % of their depth (the long-eaved ones 58 %), the eaves cut short | as the pack made them, their eaves out over the wall, set down 0.46 to 0.72 m (by pitch and roofing) so the thatch rests on the wall |
+| Gables (RPGPP's and ours) | squeezed 6.8 → 6 m across (88 %), their edges no longer under the eaves | 6.8 m, 0.4 m reaching out under the eaves each side |
+| Roof edges (caps) | 65 to 91 % across | as the pack made them |
+| RPGPP Fence 2 m I, II | 3 m between snaps | named Fence 3 m |
+| RPGPP Fence 2 m III to VI | 4.5 m between snaps | named Fence 4½ m |
+| RPGPP floors and ceilings named 1½×3 | three are 1.5 × 1.5, two 3 × 1.5 | named so |
+| RPGPP Door Wall 3×4 IV (each set) | the 1 m over a doorway | named Door Wall 3×1 |
+| RPGPP Balcony 4 m | 5 m between snaps | named 5 m |
+| RPGPP Stockade 4×6, 2×6, 4×4 | snapped at the points' tips (6.92, 4.72) | at the name's height, the points over it |
+| RPGPP corner posts, wall corners, braced posts | centred on their snap point (an L-shaped corner 0.65 m off the corner) | their foot on it, as the pack put it |
+| RPGPP Stairs 3 m, Rampart Stairs 2 m II | stretched 12 % up to fill a rise they already had (to the newel's top) | their own rise |
+| RPGPP Entrance Steps II to IV | squeezed to 1 m up (II, III) | 1.2 and 1.4 m up, as they are |
+
+**The standard.** The hero is 1.99 m to the top of his hair (the man; the woman a little less). The grid is 3 m, half
+metres for the narrow pieces (RPGPP's is the same grid: its walls are exactly 3.00 × 3.00 m, so it is our scale, 1:1).
+A storey is 3 m: a wall 3 m high on a floor whose top is the wall's foot. A doorway is at least 1.4 × 2.3 m (ours 1.4 ×
+2.3, RPGPP's frames 1.55 × 2.4 and 1.75 to 2.35 wide in its door walls), so the hero passes with a hand's breadth to
+spare over his head. A fence is 1.2 to 1.5 m high (his hip to his chest), a field gate 1.4; a stockade 4 or 6 m to its
+points' feet. A step rises 17 to 20 cm and runs 23 to 28 cm. Roofs come in four pitches, span × rise over a 3 m wide
+panel: 6×1.5 (27°), 6×3 (45°), 9×4 (42°) and 6×5 (59°). Posts and beams are a storey (3 m) or 4 m.
+
+**The rule** (\`piece\` in \`tools/assets/pack-pieces.mjs\`, for every pack; our own pieces drawn with RPGPP's models
+take its twin's box, \`twin\` in \`src/build/kit.js\`):
+- A model keeps its pack's scale: RPGPP 1:1; Ancient Empire 1.2 across (its 2.5 m grid to our 3 m, its 3 m storeys
+  kept), Vikings likewise (not modular: house bases and the roofs to fit them, rounded to 1.5 m).
+- Each piece has a **module**, its size on the grid: what it snaps by and what its name says. It comes from the
+  pack's name where the model agrees with it (RPGPP names its models by size: wall 3x3, roof 6x3x3, stockade 4x6, post
+  3m), else from the model rounded to the grid.
+- Along an axis where the module is the model's whole extent (a wall's width and height, a floor, a post's height, a
+  fence's length, stairs' rise and run) the model fills it, stretched or squeezed by **at most 10 %** (RPGPP's 2.9 m
+  post to its 3 m storey, a fence's rails to 3 m); more than that and the module is the model's own size to the
+  decimetre, and the name says so.
+- Along an axis where the model reaches past its module by design (a roof's eaves and ridge, a gable's edges, a
+  stockade's points, a corner post's arms, a fence's knots, rails, log ends) it is laid out from its own pivot, which
+  the packs put on a grid point (a roof's ridge end, a gable's foot, a corner), and nothing is squeezed in.
+- Across the rest (a wall's or a door's thickness) it is as the pack made it.
+- RPGPP's roofs leave room under the thatch for its rafters (0.46 to 0.72 m where it crosses the wall's line); our walls
+  carry the thatch themselves, so every roof, ridge, roof edge and set of rafters of one pitch and roofing is set down
+  by the same measured amount and the thatch rests on the wall, as ours always has.
+- Kept as they were: our two stairs (1.5 m up over 2 and 3 m up over 4, 2 m wide: RPGPP's Entrance Steps and Stairs
+  3 m are 2.5 and 2.24 wide and run 2.6 and 5 m), our 6×1.5 roof and gable (RPGPP has no such pitch: the 6×3 laid
+  lower), our fence (2 m, the Vikings' 3 m stick fence drawn along it) and horizontal beam (RPGPP's is 2.15 m); and
+  Ancient Empire's small doors, 1.97 m, raised to our 2.3 m.
+
+Saved bases: pieces are saved by place, turn and kind, and none of ours moved a snap point; of RPGPP's only the
+stockades' tops (now at the 4 and 6 m their names give, not the points' tips), the Entrance Steps II to IV's tops
+(their own 1.2 and 1.4 m), the stone foundation corners' and two ladders' tops and the balconies' and platforms' rail
+tops did, so a base loads as it stood, only drawn true.
 
 What each kind does in the game (the "As" column): walls, floors, roofs, gables, stairs, beams and fences snap and hold
 each other up as our own pieces do; a door goes into a doorway of about its size and is stretched to fill it; a **trim**
