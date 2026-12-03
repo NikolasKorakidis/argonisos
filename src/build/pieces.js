@@ -116,6 +116,63 @@ const corners = (w, h) => [[-w / 2, 0, 0], [w / 2, 0, 0], [-w / 2, h, 0], [w / 2
 // lower middle, so you walk past its corners, and the camera went in through the rest and saw the logs from inside: so
 // the whole triangle, base x0 to x1 along y 0, apex at (ax, h), as n slabs, each as wide as the triangle at its foot
 const veil = (x0, x1, ax, h, n = 8) => Array.from({ length: n }, (_, i) => { const y = (h * i) / n, a = x0 + ((ax - x0) * y) / h, b = x1 - ((x1 - ax) * y) / h; return [(a + b) / 2, y + h / n / 2, 0, b - a, h / n, T + 0.1]; });
+// ---- The thatch roofs. Panels of one pitch, 3 m along the eave and each its run up the slope, close a house as wide as
+// two runs, meeting back to back where the ridge goes on. A house of another width (the user, Dec: three 3 m walls make
+// a gable 9 m across, and a 6×3 panel up from each side leaves a 3 m opening along the top that no ridge or panel would
+// close) is closed as a thatcher would: the slopes go on up at the same pitch until they meet. A short panel (1.5 m up
+// the slope) brings a slope up by half a step, a panel stacks onto the top of the one below, and a roof top closes what is
+// left between two slopes, 1.5 or 3 m across, in one piece: both slopes carried on up to their ridge, saddle and all.
+// So any house on the 1.5 m grid can be roofed at any pitch: 9 m across at 45° is a panel a side and the 3 m top, 7.5 m
+// the 1.5 m top, 4.5 m a short panel a side and the 1.5 m top, 12 m two panels a side and the ridge.
+// (rafters along both sides: a centimetre proud of the thatch's ends, a little below its underside and short of its eave
+// and ridge, so no rafter face lies in a thatch face, where they flickered against each other)
+const rafters = (run, rise) => [-1, 1].map((sd) => part(box(0.2, 0.2, Math.hypot(run, rise) + 0.26, sd * (W / 2 - 0.09), 0, 0).translate(0, 0.05, -(Math.hypot(run, rise) + 0.3) / 2 + 0.3).rotateX(Math.atan2(rise, run)), MAT.beam));
+const panelDef = (id, name, run, rise, mats, hp, desc) => ({ id, name, cat: 'Roofs', icon: 'roof', mats, hp, roofPitch: Math.atan2(rise, run), ...(desc && { desc }),
+  parts: () => [slab(W, run, rise, 0.22, MAT.thatch), ...rafters(run, rise)],
+  snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0], [-W / 2, rise, -run], [W / 2, rise, -run], [0, rise, -run]], solids: [],
+  tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: -run, y0: 0.25, y1: rise + 0.25 }], roof: true });
+const endDef = (id, name, span, rise, mats, hp, desc) => ({ id, name, cat: 'Roofs', icon: 'roofEnd', mats, hp, ...(desc && { desc }),
+  parts: () => [triangle(span, rise, T, MAT.plank), part(box(span, 0.22, 0.26, 0, 0.11, 0), MAT.beam)],
+  snaps: [[-span / 2, 0, 0], [span / 2, 0, 0], [0, 0, 0], [-span / 2 + 3, 0, 0], [span / 2 - 3, 0, 0], [0, rise, 0]], solids: [[0, rise / 3, 0, span * 0.66, rise * 0.66, T + 0.1]], veil: veil(-span / 2, span / 2, 0, rise) });
+// The roof top (peak: the opening it closes, across): in its frame the opening's middle at the level of the slopes' top
+// edges, which run along x at z ±peak / 2 and are what it snaps by; its two slopes rise from them to the ridge line over
+// the middle (y h, z 0), where its ridge points are (a gable end's apex snaps there), with the ridge's saddle and log over
+// them. A ridge, so the gap rule for panels leaves it alone (build.js placeGhost) and it is laid a little proud of the
+// thatch it rests on (build.js lift)
+function topDef(id, name, peak, a, mats, hp, desc) {
+  const run = peak / 2, h = run * Math.tan(a);
+  return { id, name, cat: 'Roofs', icon: 'roof', mats, hp, roofPitch: a, ridge: true, peak, desc,
+    parts: () => { const side = (s) => [slab(W, run, h, 0.22, MAT.thatch), ...rafters(run, h)].map((q) => { q.geo.translate(0, 0, run); if (s) q.geo.rotateY(Math.PI); return q; });
+      return [...side(0), ...side(1), ...ridgeParts(a).map((q) => { q.geo.translate(0, h, 0); return q; })]; },
+    snaps: [-run, run].flatMap((z) => [[-W / 2, 0, z], [W / 2, 0, z], [0, 0, z]]).concat([[-W / 2, h, 0], [W / 2, h, 0], [0, h, 0]]), solids: [],
+    tops: [run, -run].map((z) => ({ x0: -1.5, x1: 1.5, z0: z, z1: 0, y0: 0.25, y1: h + 0.25 })), roof: true };
+}
+// [span, rise, key, size, low (the name's tail), the panel's cost and hit points, the gable end's, and the rise of a gable
+// 9 m across at that pitch (the 9×4's own end is 9 m across)]
+const ROOF_SETS = [
+  [6, 3, '63', '6×3', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [4.5, { wood: 6, rope: 4 }, 400]],
+  [6, 5, '65', '6×5', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [7.5, { wood: 8, rope: 5 }, 450]],
+  [9, 4, '94', '9×4', '', [{ wood: 4, rope: 2 }, 500], [{ wood: 6, rope: 4 }, 400], null],
+  [6, 1.5, '615', '6×1.5', ' (low)', [{ wood: 2, rope: 1 }, 400], [{ wood: 2, rope: 1 }, 250], [2.25, { wood: 3, rope: 2 }, 300]],
+];
+function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], wide]) {
+  const run = span / 2, a = Math.atan2(rise, run), of = `Thatch Roof ${size}${low}`, R = RIDGE, top = (R.lift + R.t) / Math.cos(a) + 0.05, rr = R.leg * Math.cos(a);
+  return [
+    panelDef('roof' + k, of, run, rise, mats, hp),
+    panelDef('short' + k, `Short Thatch Roof ${size}${low}`, 1.5, 1.5 * Math.tan(a), { wood: Math.max(1, mats.wood / 2), rope: 1 }, Math.round(hp * 0.6), `A ${of} only 1.5 m up the slope: brings a slope up half a step, where a whole panel would reach past the middle.`),
+    // The ridge (the reviewer, batch 9: "the roof piece between two roof pieces facing opposite ways"; Valheim's roof
+    // ridge): a saddle of thatch over the line where two panels of one pitch meet back to back, with a log along its top,
+    // closing the seam between their ends. Its frame is the ridge line itself (along x at y 0, z 0, the slopes falling to
+    // ±z), so it snaps onto the panels' top corners and middle (and RPGPP's, which are the same three pitches)
+    { id: 'ridge' + k, name: `Thatch Roof Ridge ${size}${low}`, cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400, roofPitch: a, ridge: true, desc: `Caps the top where two ${of} panels meet back to back. Where they stop short of each other, a Thatch Roof Top closes it.`,
+      parts: () => ridgeParts(a), snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0]], solids: [],
+      tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: rr, y0: top, y1: top - rr * Math.tan(a) }, { x0: -1.5, x1: 1.5, z0: 0, z1: -rr, y0: top, y1: top - rr * Math.tan(a) }], roof: true },
+    topDef('topS' + k, `Thatch Roof Top ${size}, 1.5 m gap${low}`, 1.5, a, { wood: 2, rope: 1 }, 400, `Closes a 1.5 m gap along the top between two ${of} slopes: they go on up to a ridge. Aim into the gap.`),
+    topDef('top' + k, `Thatch Roof Top ${size}, 3 m gap${low}`, 3, a, { wood: 3, rope: 2 }, 500, `Closes a 3 m gap along the top between two ${of} slopes (a house 9 m across, a panel up each side): they go on up to a ridge. Aim into the gap.`),
+    endDef('end' + k, `Wooden Roof End ${size}${low}`, span, rise, emats, ehp),
+    ...(wide ? [endDef(`end${k}w`, `Wooden Roof End 9×${wide[0]}${low}`, 9, wide[0], wide[1], wide[2], `The gable end of a house 9 m across under ${of} slopes, with the Thatch Roof Top ${size}, 3 m gap at the top.`)] : []),
+  ];
+}
 export const PIECES = [
   { id: 'wall', name: 'Wooden Wall 3×3', cat: 'Walls', icon: 'wall', mats: { wood: 4, rope: 2 }, hp: 800,
     parts: () => [part(box(W, W, T, 0, W / 2, 0), MAT.plank), part(box(0.24, W, 0.26, -W / 2 + 0.12, W / 2, 0), MAT.beam), part(box(0.24, W, 0.26, W / 2 - 0.12, W / 2, 0), MAT.beam), part(box(W, 0.22, 0.26, 0, W - 0.11, 0), MAT.beam)],
@@ -157,30 +214,11 @@ export const PIECES = [
   { id: 'floor', name: 'Wooden Floor 3×3', cat: 'Floors', icon: 'floor', mats: { wood: 4, rope: 2 }, hp: 800,
     parts: () => [part(box(W, T, W, 0, -T / 2, 0).rotateY(Math.PI / 2), MAT.plank), part(box(0.22, 0.24, W, -W / 2 + 0.11, -0.2, 0), MAT.beam), part(box(0.22, 0.24, W, W / 2 - 0.11, -0.2, 0), MAT.beam)],
     snaps: [[-1.5, 0, -1.5], [1.5, 0, -1.5], [-1.5, 0, 1.5], [1.5, 0, 1.5], [0, 0, -1.5], [0, 0, 1.5], [-1.5, 0, 0], [1.5, 0, 0], [0, 0, 0]], solids: [], tops: [{ x0: -1.5, x1: 1.5, z0: -1.5, z1: 1.5, y: 0 }], roof: true },
-  // (the low one, 6×1.5, about 26°: porches, lean-tos and low houses, under the steep ones' 45° to 59°)
-  ...[[6, 3, 'roof63', 'Thatch Roof 6×3', { wood: 2, rope: 1 }, 400], [6, 5, 'roof65', 'Thatch Roof 6×5', { wood: 2, rope: 1 }, 400], [9, 4, 'roof94', 'Thatch Roof 9×4', { wood: 4, rope: 2 }, 500], [6, 1.5, 'roof615', 'Thatch Roof 6×1.5 (low)', { wood: 2, rope: 1 }, 400]].map(([span, rise, id, name, mats, hp]) => {
-    const run = span / 2;
-    return { id, name, cat: 'Roofs', icon: 'roof', mats, hp, roofPitch: Math.atan2(rise, run),
-      // rafters along both sides: a centimetre proud of the thatch's ends, a little below its underside and short of its
-      // eave and ridge, so no rafter face lies in a thatch face (they flickered against each other)
-      parts: () => [slab(W, run, rise, 0.22, MAT.thatch), ...[-1, 1].map((sd) => part(box(0.2, 0.2, Math.hypot(run, rise) + 0.26, sd * (W / 2 - 0.09), 0, 0).translate(0, 0.05, -(Math.hypot(run, rise) + 0.3) / 2 + 0.3).rotateX(Math.atan2(rise, run)), MAT.beam))],
-      snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0], [-W / 2, rise, -run], [W / 2, rise, -run], [0, rise, -run]], solids: [],
-      tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: -run, y0: 0.25, y1: rise + 0.25 }], roof: true };
-  }),
-  // The ridge (the reviewer, batch 9: "the roof piece between two roof pieces facing opposite ways"; Valheim's roof ridge):
-  // a saddle of thatch over the line where two panels of one pitch meet back to back, with a log along its top, closing
-  // the seam between their ends. Its frame is the ridge line itself (along x at y 0, z 0, the slopes falling to ±z), so it
-  // snaps onto the panels' top corners and middle, one for each of our pitches (and RPGPP's, which are the same three)
-  ...[[6, 3, 'ridge63', 'Thatch Roof Ridge 6×3', 'Thatch Roof 6×3'], [6, 5, 'ridge65', 'Thatch Roof Ridge 6×5', 'Thatch Roof 6×5'], [9, 4, 'ridge94', 'Thatch Roof Ridge 9×4', 'Thatch Roof 9×4'], [6, 1.5, 'ridge615', 'Thatch Roof Ridge 6×1.5 (low)', 'Thatch Roof 6×1.5 (low)']].map(([span, rise, id, name, of]) => {
-    const a = Math.atan2(rise, span / 2), R = RIDGE, top = (R.lift + R.t) / Math.cos(a) + 0.05, run = R.leg * Math.cos(a);
-    return { id, name, cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400, roofPitch: a, ridge: true, desc: `Caps the top where two ${of} panels meet back to back.`,
-      parts: () => ridgeParts(a), snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0]], solids: [],
-      tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: run, y0: top, y1: top - run * Math.tan(a) }, { x0: -1.5, x1: 1.5, z0: 0, z1: -run, y0: top, y1: top - run * Math.tan(a) }], roof: true };
-  }),
-  ...[[6, 3, 'end63', 'Wooden Roof End 6×3', { wood: 4, rope: 2 }, 300], [6, 5, 'end65', 'Wooden Roof End 6×5', { wood: 4, rope: 2 }, 300], [9, 4, 'end94', 'Wooden Roof End 9×4', { wood: 6, rope: 4 }, 400], [6, 1.5, 'end615', 'Wooden Roof End 6×1.5 (low)', { wood: 2, rope: 1 }, 250]].map(([span, rise, id, name, mats, hp]) => ({
-    id, name, cat: 'Roofs', icon: 'roofEnd', mats, hp,
-    parts: () => [triangle(span, rise, T, MAT.plank), part(box(span, 0.22, 0.26, 0, 0.11, 0), MAT.beam)],
-    snaps: [[-span / 2, 0, 0], [span / 2, 0, 0], [0, 0, 0], [-span / 2 + 3, 0, 0], [span / 2 - 3, 0, 0], [0, rise, 0]], solids: [[0, rise / 3, 0, span * 0.66, rise * 0.66, T + 0.1]], veil: veil(-span / 2, span / 2, 0, rise) })),
+  // The thatch roofs, a set for each pitch (in the hammer's Roofs tab in that order, the pieces of one pitch together):
+  // the panel, the short panel, the ridge, the two roof tops and the gable ends. Each pitch is named by the house it
+  // roofs with one panel a side (6×3: 6 m across, 3 m up, 45°); the low one, 6×1.5, about 26°: porches, lean-tos and
+  // low houses, under the steep ones' 45° to 59°.
+  ...ROOF_SETS.flatMap(roofSet),
   { id: 'stairs', name: 'Wooden Stairs Short', cat: 'Floors', icon: 'stairs', mats: { wood: 2, rope: 1 }, hp: 400,
     parts: () => stairs(1.5, 2), snaps: [[-1, 0, 0], [1, 0, 0], [-1, 1.5, -2], [1, 1.5, -2], [0, 0, 0], [0, 1.5, -2]], aimAt: [[0, 0, 0], [0, 1.5, -2]], solids: [], tops: [{ x0: -1, x1: 1, z0: 0, z1: -2, y0: 0, y1: 1.5 }] },
   { id: 'stairsLong', name: 'Wooden Stairs Long', cat: 'Floors', icon: 'stairs', mats: { wood: 4, rope: 2 }, hp: 600,

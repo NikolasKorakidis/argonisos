@@ -3,7 +3,10 @@
 // to a spot beside the camera or just in front of the hero while the aim lands further off; a roof panel aimed into a gap
 // between roof panels (one or two wide, beside a gable, along a row, at a corner, ours and RPGPP's mixed) snaps into it;
 // and free placement on Q: no snapping, the piece where the aim lands, turned finely by the wheel or by the mouse with R
-// held, the rules of support and overlap as ever, and Q kicking only while no piece is up.
+// held, the rules of support and overlap as ever, and Q kicking only while no piece is up. And a roof over a house of any
+// width (the user, Dec: three walls make a gable 9 m across, and the 6×3 panels up each side left a gap along the top
+// that no roof top piece would close): panels, short panels and stacked courses up each side, then the roof top or the
+// ridge into what's left, all by aiming, at every pitch, closed against the sky from inside.
 import { LIB } from '../lib/building.mjs';
 
 // open, level ground, its trees taken away once they have streamed in round the hero; the house's frame (building.mjs)
@@ -40,6 +43,40 @@ const ROOFS = [
     const a = check('roof63', Math.PI, [1.5, 3, -3], Math.PI, g1.map((t) => [[t[0] + 0.5, 6, -10], t])); if (a !== true) return 'thatch: ' + a; for (const q of [...B.placed]) B.remove(q, false);
     house(); put('roof63', -4.5, 3, -3, Math.PI); put('roof63', -1.5, 3, -3, Math.PI); put('roof63', 4.5, 3, -3, Math.PI); return check('ag.roof-01a-6x3x3-half', Math.PI, [1.5, 3, -3], Math.PI, g1.map((t) => [[t[0] + 0.5, 6, -10], t]));`],
 ];
+// (STAND's I) A house S across x (walls along z at x ±S/2, two a side, 6 m deep; its gables of 3 m and 1.5 m walls) and its roof of
+// the set k put up by aiming, as a player builds it in normal play, with a workbench by it: whole panels up each side
+// while one fits, stacked course on course, short ones while more than 3 m is left, then into the opening along the top
+// the roof top that closes it (1.5 or 3 m), or the ridge where the slopes meet. Each piece is aimed at its middle (the
+// slopes from outside, or from inside: inside; the top from beyond each gable, or from inside; turned a quarter from how
+// it goes: turn) and clicked down; a piece that won't go where it belongs says where it went instead. Then rays straight
+// up from inside, everywhere under the roof, each meeting the roof (open: how many didn't)
+const ROOF = `const click = (id) => { const before = new Set(B.placed); I.clicks.push(0); B.update(0.016); I.clicks.length = 0; return B.placed.find((q) => !before.has(q) && q.id === id); };
+  const house = (S) => { put('workbench', 0, 0, -9); for (const z of [-1.5, 1.5]) { put('wall', -S / 2, 0, z, Math.PI / 2); put('wall', S / 2, 0, z, Math.PI / 2); } let x = -S / 2; while (x < S / 2 - 0.01) { const w = S / 2 - x >= 3 ? 3 : 1.5; for (const z of [-3, 3]) put(w === 3 ? 'wall' : 'wallNarrow', x + w / 2, 0, z); x += w; } };
+  const build = (id, rot, want, aims) => { const out = []; for (const [cam, target, stand] of aims) { const r = aim(id, rot, cam, target, stand); if (r && !r.why && Math.hypot(r.at[0] - want[0], r.at[1] - want[1], r.at[2] - want[2]) < 0.05) return click(id) || id + ' aimed but not placed';
+      out.push('aimed at ' + target.map((v) => v.toFixed(1)) + ' from ' + cam.map((v) => v.toFixed(1)) + ' → ' + (r ? r.at.map((v) => v.toFixed(2)) + (r.why ? ' (' + r.why + ')' : '') : 'no ghost')); }
+    return id + ' for ' + want.map((v) => v.toFixed(2)) + ': ' + out.join(' | '); };
+  const roofUp = (k, S, opts = {}) => { const pid = opts.panel || 'roof' + k, panel = B.piece(pid), run0 = -panel.snaps[3][2], tan = panel.snaps[3][1] / run0, log = [], plan = [];
+    let left = S / 2, y = 3, x = S / 2;
+    while (left >= run0 - 0.01) { plan.push([pid, run0]); left -= run0; }
+    while (left * 2 > 3.01) { plan.push(['short' + k, 1.5]); left -= 1.5; }
+    for (const [id, run] of plan) { for (const sd of [-1, 1]) for (const z of [-1.5, 1.5]) { const mid = [sd * (x - run / 2), y + (run * tan) / 2, z];
+        const p = build(id, sd * Math.PI / 2, [sd * x, y, z], opts.inside ? [[[-sd * Math.min(2, S / 2 - 0.5), 1.3, -z * 1.6], mid], [[-sd * 0.5, 1.6, z - 1.2], mid]] : [[[sd * (S / 2 + 8), mid[1] + 3, z + 1], mid], [[sd * (S / 2 + 6), mid[1] + 1.5, z - 1.5], mid]]);
+        if (typeof p === 'string') return p; log.push(p); }
+      x -= run; y += run * tan; }
+    if (opts.open) return { log, y };
+    const gap = 2 * left, last = gap < 0.01 ? 'ridge' + k : gap < 1.51 ? 'topS' + k : 'top' + k, h = (gap / 2) * tan;
+    for (const z of [-1.5, 1.5]) { const mid = [0, y + h / 2, z], aims = opts.inside ? [[[0.6, 1.3, -z * 1.6], mid], [[-0.8, 1.6, z - 1.2], mid]] : [[[1, mid[1] + 2, Math.sign(z) * 11], mid, [1, 0, Math.sign(z) * 7]], [[S / 2 + 7, mid[1] + 3, z + 1], mid]];
+      const p = build(last, (opts.turn ?? 0) + Math.PI / 2, [0, y, z], aims); if (typeof p === 'string') return p; log.push(p); }
+    return { log, last, y: y + h };
+  };
+  const open = (S) => { const T = AG.THREE, rc = new T.Raycaster(), meshes = []; for (const p of B.placed) if (p.def.cat === 'Roofs') p.inner.traverse((m) => { if (m.isMesh && m.visible) meshes.push(m); }); AG.scene.updateMatrixWorld(true);
+    let miss = 0; for (let x = -S / 2 + 0.2; x <= S / 2 - 0.2; x += 0.25) for (let z = -2.83; z <= 2.8; z += 0.37) { rc.set(W(x, 2, z), new V(0, 1, 0)); if (!rc.intersectObjects(meshes, false).length) miss++; } return miss; };
+  // (every span and pitch in the list: k, S, opts; what went wrong in each, or the roof's pieces)
+  const roofs = (list) => { const bad = []; let n = 0;
+    for (const [k, S, opts] of list) { for (const q of [...B.placed]) B.remove(q, false); g.give('wood', 300); g.give('rope', 300); house(S); const r = roofUp(k, S, opts), tag = k + ' over ' + S + ' m' + (opts?.inside ? ' from inside' : '') + (opts?.turn ? ' turned' : '') + (opts?.panel ? ' on ' + opts.panel : '') + ': ';
+      if (typeof r === 'string') { bad.push(tag + r); continue; } B.recompute(); const o = open(S), weak = r.log.filter((p) => !B.placed.includes(p) || p.support < 0.3);
+      if (o || weak.length) bad.push(tag + o + ' rays up to the sky, ' + weak.length + ' not held up'); else n++; }
+    return bad.length ? bad.length + '/' + list.length + ': ' + bad.slice(0, 3).join(' || ') : true; };`;
 
 export default {
   name: 'Building where you look',
@@ -84,7 +121,35 @@ export default {
     await shot('roof-gap');
     await t.eval(`${LIB} ${STAND} P.updateCamera = P._cam; drop(); return true;`);
 
-    // ---- 4. free placement on Q
+    // ---- 4. roofs over any width
+    await t.step('a house 9 m across (three walls along each gable), roofed by aiming at every pitch: a panel up each side, then the roof top into the 3 m gap along the top (or, at 9×4, the ridge), from outside and from inside, the top turned either way; nothing open to the sky, all held up', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
+      return roofs(['63', '65', '94', '615'].flatMap((k) => [[k, 9, {}], [k, 9, { inside: true }], [k, 9, { turn: Math.PI / 2 }]]));`);
+    await t.step('…and every other width on the 1.5 m grid, 3 to 12 m, at 45°, 42° and the low pitch: short panels, panels stacked course on course, the 1.5 m top, the ridge', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
+      return roofs(['63', '94', '615'].flatMap((k) => [3, 4.5, 6, 7.5, 10.5, 12].flatMap((S) => [[k, S, {}], [k, S, { inside: true }]])));`);
+    await t.step("the 6 m house closes as before, two panels and the ridge; and on RPGPP's thatch and shingle panels too (the ridge was refused there as already built), and the roof top between them", `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = false;
+      return roofs([['63', 6, {}], ['63', 6, { inside: true }], ['63', 6, { panel: 'ag.roof-02b-6x3x3-half' }], ['63', 6, { panel: 'ag.roof-01a-6x3x3-half' }], ['63', 9, { panel: 'ag.roof-02b-6x3x3-half' }], ['65', 6, { panel: 'ag.roof-02b-6x5x3-half' }]]);`);
+    await t.step('the panels as they stood before: a gap 3 m across along the top of a 9 m house, the sky through it (what the user saw)', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = true; house(9); const r = roofUp('63', 9, { open: true }); if (typeof r === 'string') return r; const o = open(9);
+      return (o > 100 && Math.abs(r.y - 6) < 0.01) || JSON.stringify({ open: o, y: r.y });`);
+    await t.step('a roof top never lies on a panel; a stacked course or a top lies a little proud of the panel under it, so their thatch overlaps without flickering; the first course and the ridge as they were', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = true; house(12); const r = roofUp('63', 12); if (typeof r === 'string') return r;
+      const lift = (p) => +p.inner.position.y.toFixed(3), first = B.placed.filter((p) => p.id === 'roof63' && Math.abs(Math.abs(local(p.pos)[0]) - 6) < 0.01), up = B.placed.filter((p) => p.id === 'roof63' && Math.abs(Math.abs(local(p.pos)[0]) - 3) < 0.01), ridge = B.placed.filter((p) => p.id === 'ridge63');
+      for (const q of ridge) B.remove(q, false); const why = B.invalid(B.piece('top63'), W(3, 3, -1.5), R + Math.PI / 2, true, {}), whyS = B.invalid(B.piece('topS63'), W(2.25, 6, -1.5), R + Math.PI / 2, true, {});
+      for (const q of [...B.placed]) B.remove(q, false); house(9); const r9 = roofUp('63', 9); if (typeof r9 === 'string') return r9; const top = B.placed.filter((p) => p.id === 'top63');
+      return (first.length === 4 && first.every((p) => lift(p) === 0) && up.length === 4 && up.every((p) => lift(p) > 0.05 && lift(p) < 0.1) && ridge.every((p) => lift(p) === 0) && top.length === 2 && top.every((p) => lift(p) > 0.05) && /Already built/.test(why || '') && /Already built/.test(whyS || ''))
+        || JSON.stringify({ first: first.map(lift), up: up.map(lift), ridge: ridge.map(lift), top: top.map(lift), why, whyS });`);
+    await t.step("in the hammer's Roofs tab each pitch's pieces come together, in the order they go up: panel, short panel, ridge, the two roof tops, the gable ends", `const { PIECES } = await import('/src/build/pieces.js'); const roofs = PIECES.filter((p) => p.cat === 'Roofs' && !p.pack).map((p) => p.id);
+      const want = ['63', '65', '94', '615'].flatMap((k) => ['roof', 'short', 'ridge', 'topS', 'top', 'end'].map((s) => s + k).concat(k === '94' ? [] : ['end' + k + 'w']));
+      const names = ['short63', 'topS63', 'top63', 'end63w'].map((id) => PIECES.find((p) => p.id === id).name);
+      return (JSON.stringify(roofs.slice(0, want.length)) === JSON.stringify(want) && JSON.stringify(names) === JSON.stringify(['Short Thatch Roof 6×3', 'Thatch Roof Top 6×3, 1.5 m gap', 'Thatch Roof Top 6×3, 3 m gap', 'Wooden Roof End 9×4.5'])) || JSON.stringify({ roofs, names });`);
+    // (the 9 m house closed, its gable ends 9 m across: outside, and looking up into the top from inside)
+    await t.step('(the 9 m house, closed)', `${LIB} ${STAND} ${ROOF} drop(); AG.S.freeBuild = true; house(9); const r = roofUp('63', 9); if (typeof r === 'string') return r; put('end63w', 0, 3, -3); put('end63w', 0, 3, 3); drop();
+      const i = inv.slots.findIndex((q) => q?.id === 'hammer'); if (i >= 0 && inv.slots[i].worn) g.useSlot(i); AG.setWeather('clear'); AG.snapWeather(); P._cam = P.updateCamera; P.updateCamera = () => {}; const sp = W(-2, 0, -12); P.spawn(sp.x, sp.z);
+      for (let k = 0; k < 150; k++) { AG.camera.position.copy(W(7, 8.5, -15)); AG.camera.lookAt(W(0, 4.5, 0)); await frames(1); } return true;`);
+    await shot('roof-top-9m');
+    await t.eval(`const H = window._H, W = (x, y, z) => new V(H.x + x, H.y + y, H.z + z); const s = W(-2, 0, 2); P.spawn(s.x, s.z); for (let k = 0; k < 30; k++) { AG.camera.position.copy(W(0.4, 1.6, -2.4)); AG.camera.lookAt(W(0, 6.5, 0.5)); await frames(1); } return true;`);
+    await shot('roof-top-9m-inside');
+    await t.eval(`P.updateCamera = P._cam; g.give('hammer'); if (!g.equippedTool('build')) g.useSlot(inv.slots.findIndex((s) => s?.id === 'hammer')); for (const q of [...B.placed]) B.remove(q, false); return true;`);
+
+    // ---- 5. free placement on Q
     await t.step('Q with a piece up turns free placement on (and does not kick), shown on screen', `${LIB} ${STAND} AG.S.freeBuild = true; floors(); let kicked = 0; const k0 = g.acts.kick; g.acts.kick = () => { kicked++; };
       B.select('wall'); B.rot = 0; standAt(0, 7, 0, -0.35); await frames(5); I.pressed.add('KeyQ'); await frames(3); g.acts.kick = k0; const hint = document.getElementById('buildMode');
       return (B.free && !kicked && !hint.classList.contains('hidden') && /Free placement/.test(hint.textContent) && /Q to snap again/.test(hint.textContent)) || JSON.stringify({ free: B.free, kicked, hint: hint.className });`);

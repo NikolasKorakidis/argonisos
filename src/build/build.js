@@ -27,6 +27,9 @@ const V_LOSS = 0.125, H_LOSS = 0.2, MIN_SUPPORT = 0.1, REACH = 12, G = 8;
 // (how far out from the camera a spot's distance from the line of aim counts as it is: nearer, it's grown in proportion,
 // as the angle it makes with the crosshair grows: placeGhost)
 const LINE_NEAR = 6, LINE_FAR = 0.25;
+// (how far proud of a panel's thatch a roof piece stacked on it lies: lift; and what a sloped piece hanging by its top
+// loses against one resting on its eave, in snapping: placeGhost)
+const STACK = 0.05, HANG = 0.6;
 const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
 const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
@@ -283,7 +286,8 @@ export class Build {
     // house lines up)
     if (def.equip && a.piece?.def.tops) { rot = a.piece.rot + Math.round((this.rot - a.piece.rot) / (Math.PI / 8)) * (Math.PI / 8); }
     // (or the piece nearest the line of aim: aim at the ground just past a floor and you still mean to line up with it)
-    if (snapping && !anchor) { let bd2 = 4; const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) { if (!structural(p)) continue; const d = Math.min(p.pos.distanceTo(pos), onLine(p.pos).off); if (d < bd2) { bd2 = d; anchor = p; } } }
+    // (a roof top, aimed into an opening between two slopes, lines up with them however far their eaves are from the line)
+    if (snapping && !anchor) { let bd2 = def.peak ? 12 : 4; const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) { if (!structural(p)) continue; const d = Math.min(p.pos.distanceTo(pos), onLine(p.pos).off); if (d < bd2) { bd2 = d; anchor = p; } } }
     if (anchor) rot = anchor.rot + Math.round((this.rot - anchor.rot) / (Math.PI / 2)) * (Math.PI / 2);
     this.aligned = !!anchor;
     // (a roof patch near a hole in an old house's roof lies the way that roof's slope runs: the hole's edges, by the one nearest the aim)
@@ -330,7 +334,7 @@ export class Build {
         // only one whose lower edges rest on what's built, at two thirds of their points (and two at least): a Viking roof
         // hanging half off the front of its house base, one eave in the air, crossed the line before it landed on the
         // base's edge)
-        const through = !gap && eaves >= Math.max(2, Math.ceil((lows * 2) / 3)) && x !== null && x > tFront && x < tX - (a.air ? 0 : a.piece ? 1.5 : 0.6) && !this.lowSnap(def, cand, r2);
+        const through = !gap && eaves >= Math.max(2, Math.ceil((lows * 2) / 3)) && x !== null && x > tFront && x < tX - (a.air ? 0 : a.piece ? 1.5 : 0.6) && !this.lowSnap(def, cand, r2, true);
         if (r2 === flip && !gap) continue;
         // (aim just over the top of a wall and the line grazes it, then lands on the far wall: a reference point the line
         // passes close by, metres before it lands, counts as where you aimed; smoothly, so the ghost never jumps between
@@ -348,7 +352,15 @@ export class Build {
         // (a wall sunk deep in the land, as a row going downhill snapped a storey lower, loses to one standing on it)
         if (kindOf(def) === 'Walls' && !def.door) d += Math.max(0, heightAt(cand.x, cand.z) - cand.y - 0.6) * 1.5;
         if (!gap && d > 1.7) continue;
-        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + pen, x: through && d === dx ? x : null });
+        // (a roof top whose lower edges all lie on the slopes' top edges fills the opening whichever way it was turned: it
+        // can go in only one way, square to them)
+        const fits = def.peak && eaves === lows;
+        // (and a sloped piece whose eave rests on nothing, hanging by its top from another's or from a wall's top, is seldom
+        // what's meant: aimed past the spot where a course belongs, the line ran on by its eave, which it is aimed with,
+        // and it won over the course the line passed through)
+        // (a roof top half off the end of the slopes, likewise, to one lying wholly between them)
+        const hangs = sloped && eaves < (def.peak ? lows : Math.min(2, lows)) ? HANG : 0;
+        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + (fits ? 0 : pen) + hangs, x: through && d === dx ? x : null });
       }
     }
     // (of the panels the line passes through, the nearest is the one seen under the crosshair: one further on loses 0.3 a
@@ -537,7 +549,9 @@ export class Build {
   fills(f, g) { return g.hi <= FILL_MAX && (f.wall || g.lo <= DECK); }
   onGround(def, pos, rot, self) { const f = this.foot(def, pos, rot); if (!f) return false; return this.fills(f, this.gapUnder(f, rot)) && !this.restsOn(def, pos, rot, self); }
   // (a door hangs in its frame and is held by nothing else: grounded never, so it comes down with its frame)
-  lowSnap(def, pos, rot) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - heightAt(w.x, w.z) < 0.35) return true; } return false; }
+  // (shaped: measured from the ground as built pieces shape it, raised to a wall's foot, not the land: aiming, a lean-to
+  // from a wall's foot inside the house where the land lay a hand lower than the floor of it)
+  lowSnap(def, pos, rot, shaped) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - (shaped ? Math.max(heightAt(w.x, w.z), groundAt(w.x, w.z)) : heightAt(w.x, w.z)) < 0.35) return true; } return false; }
   grounded(def, pos, rot, self) { if (hung(def)) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
   // The same for a piece that stands, from what was worked out once as it was placed (the land and the old houses don't
   // move: a snap point on the ground, a hole in an old roof it fills, land close enough under it to be raised to it); only
@@ -584,7 +598,7 @@ export class Build {
     // at any angle leaves room for the next one beside it)
     const mine = this.snapsOf(def, pos, rot), A = rects(def.tops, pos, rot, 0.2, 'top');
     for (const p of this.near(pos.x, pos.z, 6)) {
-      if (p.id !== def.id && !this.alike(def, p.def)) continue;
+      if (p.id !== def.id && !this.alike(def, p.def) && !this.overRoof(def, p.def)) continue;
       if (mine.every((m) => p.snaps.some((q) => q.distanceTo(m) < 0.15))) return true;
       const B = rects(p.def.tops, p.pos, p.rot, 0.2, 'top'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true;
     }
@@ -592,7 +606,11 @@ export class Build {
   }
   // (a pack's piece and another, ours or a pack's, that build alike: two floors, two roofs, not stairs. Our own pieces
   // are only ever compared with their own kind, as they always were)
-  alike(a, b) { return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams'; }
+  // (and not a ridge or roof top and a panel: a ridge's saddle lies over the panels' tops by design, and RPGPP's panels
+  // refused ours as already built there)
+  alike(a, b) { return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams' && !!a.ridge === !!b.ridge; }
+  // (a roof top over a panel or another top: it belongs in the opening between slopes, never lying on one)
+  overRoof(a, b) { const roofish = (d) => !!d.roofPitch && !!d.tops && (!d.ridge || !!d.peak); return (!!a.peak || !!b.peak) && roofish(a) && roofish(b); }
   blocked(def, pos, rot) { return this.overlaps(def, pos, rot) || this.duplicate(def, pos, rot) || this.throughFloor(def, pos, rot); }
   // stairs mustn't pass through a floor (ending in the middle of one, coming up from beneath it): a floor or other
   // surface crossing the stairs anywhere between their two ends, which may rest on floors
@@ -641,7 +659,20 @@ export class Build {
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
+    this.lift(p);
   }
+  // A roof piece whose eave lies on the top edge of a panel below it (a course stacked on up the slope, a roof top, ours or
+  // RPGPP's) overlaps that panel's top with its eave, as thatch does, in the same plane: laid STACK m proud of it, square
+  // to the slope, so its thatch lies over the other's rather than flickering through it. Asked again of what stands on a
+  // panel as it's built (place)
+  stackedOn(def, pos, rot) {
+    if (!def.roofPitch || !def.tops || (def.ridge && !def.peak)) return false;
+    const low = def.snaps.filter((s) => s[1] === 0).map((s) => toWorld(pos, rot, s));
+    for (const q of this.near(pos.x, pos.z, 8)) { const d = q.def; if (!d.roofPitch || d.ridge || !d.tops) continue; const top = Math.max(...d.snaps.map((s) => s[1]));
+      for (const s of d.snaps) if (s[1] === top && low.some((m) => m.distanceTo(toWorld(q.pos, q.rot, s, _v)) < 0.05)) return true; }
+    return false;
+  }
+  lift(p) { if (p.def.roofPitch) p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; }
   place(id, pos, rot, opts = {}) {
     const def = PIECE[id]; if (!def) { console.warn('unknown piece', id); return null; }   // (a kind no longer built, in an old save)
     this.preview(null);
@@ -660,7 +691,7 @@ export class Build {
     if (opts.defer) return p;   // (a save loading: shaped and held up once everything stands, load)
     this.shape(p);
     // its support: it joins its neighbours (and they it), the ground round it is asked again, and it all settles
-    p.grounded = this.standsUp(p); p.nb = this.neighbours(def, pos, rot, p); for (const q of p.nb) if (!q.nb.includes(p)) q.nb.push(p);
+    p.grounded = this.standsUp(p); p.nb = this.neighbours(def, pos, rot, p); for (const q of p.nb) { if (!q.nb.includes(p)) q.nb.push(p); if (def.roofPitch) this.lift(q); }
     this.dirty.add(p); this.moved.push(p.pos); this.recompute();
     if (def.station && this.g.inv?.seen && !this.g.inv.seen.has('@' + def.station)) { this.g.inv.seen.add('@' + def.station); this.g.crafting?.discover(false, def.station); }   // (a bench built: its recipes are learnt)
     return p;

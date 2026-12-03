@@ -42,7 +42,10 @@ A storey is 3 m: a wall 3 m high on a floor whose top is the wall's foot. A door
 2.3, RPGPP's frames 1.55 × 2.4 and 1.75 to 2.35 wide in its door walls), so the hero passes with a hand's breadth to
 spare over his head. A fence is 1.2 to 1.5 m high (his hip to his chest), a field gate 1.4; a stockade 4 or 6 m to its
 points' feet. A step rises 17 to 20 cm and runs 23 to 28 cm. Roofs come in four pitches, span × rise over a 3 m wide
-panel: 6×1.5 (27°), 6×3 (45°), 9×4 (42°) and 6×5 (59°). Posts and beams are a storey (3 m) or 4 m.
+panel: 6×1.5 (27°), 6×3 (45°), 9×4 (42°) and 6×5 (59°). A house of another width is roofed at the same pitch as a
+thatcher would: short panels (1.5 m up the slope), panels stacked course on course, and a roof top closing a 1.5 or 3 m
+opening between the two slopes' tops (both carried on up to their ridge), so every width on the 1.5 m grid closes; each
+pitch has a gable end 9 m across as well (`roofSet` in `src/build/pieces.js`). Posts and beams are a storey (3 m) or 4 m.
 
 **The rule** (`piece` in `tools/assets/pack-pieces.mjs`, for every pack; our own pieces drawn with RPGPP's models
 take its twin's box, `twin` in `src/build/kit.js`):

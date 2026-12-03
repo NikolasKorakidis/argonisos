@@ -27,7 +27,9 @@ const TWIN = new Map(PACK_PIECES.map((r) => [r[0], r[6]]));
 const twin = (id, squash = 1) => { const b = TWIN.get(id); if (!b) throw new Error('no RPGPP piece ' + id); return [b[0], b[1], b[2] * squash, b[3] * squash, b[4], b[5]]; };
 // a gable end: the triangle of logs, and over its sloping edges the thatch's end cap (the kit's "roof end"), as RPGPP's
 // gable and cap of that pitch are drawn
-const end = (file, trim, pitch, k = 1) => ({ file, box: twin(`ag.roof-end-01-${pitch}-wall-a`, k), trim: { file: trim, box: twin(`ag.roof-02-${pitch}x3-end-01`, k) } });
+// (k: its heights times k, as twin's squash; kw: its width too)
+const wider = (b, kw) => [b[0] * kw, b[1] * kw, ...b.slice(2)];
+const end = (file, trim, pitch, k = 1, kw = 1) => ({ file, box: wider(twin(`ag.roof-end-01-${pitch}-wall-a`, k), kw), trim: { file: trim, box: wider(twin(`ag.roof-02-${pitch}x3-end-01`, k), kw) } });
 const roof = (pitch, k = 1) => ({ box: twin(`ag.roof-02b-${pitch}x3-half`, k), slope: true });
 const KIT = {
   wall: { file: 'kWall', box: twin('ag.wall-01-3x3-a') }, wallHalf: { file: 'kWallLow', box: twin('ag.wall-01-3x1-a') }, doorframe: { file: 'kDoorWall', box: twin('ag.door-frame-05') },
@@ -59,6 +61,16 @@ const KIT = {
   beamLog: { file: 'pLog2', vc: true, lay: 'x', box: [-1.5, 1.5, -0.2, 0.2, -0.2, 0.2] }, postLog: { file: 'pLog2', vc: true, lay: 'y', box: [-0.24, 0.24, 0, 3, -0.24, 0.24] },
   // (the ridges: the top of the thatch panel of their pitch, cut off and laid over both panels' tops, and a log along it)
   ridge63: ridge('kRoof63', '6x3', 3, 3), ridge65: ridge('kRoof65', '6x5', 3, 5), ridge94: ridge('kRoof94', '9x4', 4.5, 4), ridge615: ridge('kRoof63', '6x3', 3, 1.5, 0.5),
+  // (the short panels: the panel of their pitch, fitted as the panel is, and only its lowest 1.5 m up the slope kept, its
+  // eave and all, cut square across: what reaches higher lies under the next course's eave or the ridge's saddle; the
+  // roof tops: that same lower part of the panel up each side, as far as the ridge line, and the ridge's saddle and log
+  // over them, raised to it)
+  short63: { file: 'kRoof63', ...roof('6x3'), keep: 1.5 }, short65: { file: 'kRoof65', ...roof('6x5'), keep: 1.5 }, short94: { file: 'kRoof94', ...roof('9x4'), keep: 1.5 }, short615: { file: 'kRoof63', ...roof('6x3', 0.5), keep: 1.5 },
+  topS63: peak('kRoof63', '6x3', 3, 3, 1.5), top63: peak('kRoof63', '6x3', 3, 3, 3), topS65: peak('kRoof65', '6x5', 3, 5, 1.5), top65: peak('kRoof65', '6x5', 3, 5, 3),
+  topS94: peak('kRoof94', '9x4', 4.5, 4, 1.5), top94: peak('kRoof94', '9x4', 4.5, 4, 3), topS615: peak('kRoof63', '6x3', 3, 1.5, 1.5, 0.5), top615: peak('kRoof63', '6x3', 3, 1.5, 3, 0.5),
+  // (the gable ends 9 m across: RPGPP's 9×4 gable and its cap raised or laid lower to the pitch, as the low one is; the
+  // steepest, 9×7.5, its 6×5 one half as big again every way, which keeps its logs' shape)
+  end63w: end('kEnd94', 'kTrim94', '9x4', 4.5 / 4), end615w: end('kEnd94', 'kTrim94', '9x4', 2.25 / 4), end65w: end('kEnd65', 'kTrim65', '6x5', 1.5, 1.5),
 };
 // A ridge's look: its pitch's panel fitted as the panel is (roof), then only its top strip kept, keep metres of it back
 // from the ridge, raised lift (vertically) onto the panels' thatch, which stands 0.3 m over the ridge line there, and laid on
@@ -66,6 +78,12 @@ const KIT = {
 function ridge(file, pitch, run, rise, k = 1) {
   const R = { run, rise, keep: 0.8 * Math.cos(Math.atan2(rise, run)) + 0.1, lift: 0.32 }, y = 0.3 + R.lift;
   return { file, ...roof(pitch, k), ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
+}
+// A roof top's look (pieces.js topDef): the ridge's, raised to its ridge line h over the slopes' top edges, and the lower
+// part of the panel up each side (peak: run, how far up each side reaches)
+function peak(file, pitch, run, rise, g, k = 1) {
+  const r = ridge(file, pitch, run, rise, k), h = ((g / 2) * rise) / run;
+  return { file, box: r.box, slope: true, peak: { run: g / 2, h, R: r.ridge }, also: r.also.map((q) => ({ ...q, box: [q.box[0], q.box[1], q.box[2] + h, q.box[3] + h, q.box[4], q.box[5]] })) };
 }
 
 const size = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };
@@ -171,6 +189,18 @@ function ridgeStrip(geo, R) {
   for (let i = 0; i < p.count; i += 3) if ((p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3 < -R.run + R.keep) keep.push(i);
   const a = pick(geo, keep).translate(0, R.lift - R.rise, R.run), out = mergeAll([a, a.clone().rotateY(Math.PI)]); out.computeBoundingSphere(); return out;
 }
+// (a fitted panel cut square across its slope at z0, the part below it kept, towards the eave: each triangle the cut
+// crosses cut through where it crosses (one plane's Sutherland-Hodgman), its normals and texture carried across)
+function clip(geo, z0) {
+  const A = ['position', 'normal', 'uv'].map((n) => [n, geo.attributes[n]]).filter(([, a]) => a), P = geo.attributes.position, out = A.map(() => []);
+  const put = (i, j, t) => A.forEach(([, a], k) => { for (let c = 0; c < a.itemSize; c++) { const u = a.array[i * a.itemSize + c]; out[k].push(j === undefined ? u : u + (a.array[j * a.itemSize + c] - u) * t); } });
+  for (let i = 0; i < P.count; i += 3) {
+    const poly = [];
+    for (let k = 0; k < 3; k++) { const a = i + k, b = i + ((k + 1) % 3), da = P.getZ(a) - z0, db = P.getZ(b) - z0; if (da >= 0) poly.push([a]); if ((da >= 0) !== (db >= 0)) poly.push([a, b, da / (da - db)]); }
+    for (let k = 1; k + 1 < poly.length; k++) for (const q of [poly[0], poly[k], poly[k + 1]]) put(...q);
+  }
+  const g = new THREE.BufferGeometry(); A.forEach(([n, a], k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(out[k]), a.itemSize))); g.computeBoundingSphere(); return g;
+}
 // (the stockade's model in two leaves, at x 0: each of its pieces (a log, a rail, by the faces joined to each other)
 // whole on the side its middle is, but one that reaches across most of the gap, a rail, cut along it by each face's middle)
 function leaves(geo) {
@@ -196,6 +226,8 @@ export function loadKit(pieces) {
     if (K.vc) { const geo = fit(close(bake(gl.scene, true)), K), c = geo.attributes.color; for (let k = 0; k < c.array.length; k++) c.array[k] *= 0.82; return { geo, mat: (vcMat ||= woody(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.66, gloss: 0.3 })), wood: true }; }   // (a palette pale in our light, as the logs in harvest.js)
     let src = null; gl.scene.traverse((m) => { if (m.isMesh && !src) src = m.material; }); const wood = !THATCH(K), raw = bake(gl.scene), solid = wood && !K.whole ? close(raw) : raw, mat = matFor(src, wood);   // (made solid: close, underside)
     const geo = fit(K.under ? underside(solid) : solid, K); if (K.ridge) return { geo: ridgeStrip(geo, K.ridge), mat, wood };
+    if (K.keep) return { geo: clip(geo, -K.keep), mat, wood };
+    if (K.peak) { const P = K.peak, up = clip(geo, -P.run).translate(0, 0, P.run), out = mergeAll([up, up.clone().rotateY(Math.PI), ridgeStrip(geo, P.R).translate(0, P.h, 0)]); out.computeBoundingSphere(); return { geo: out, mat, wood }; }
     return K.split ? leaves(geo).map((g, leaf) => ({ geo: g, mat, wood, leaf })) : { geo, mat, wood };
   });
   return Promise.all(pieces.filter((p) => KIT[p.id]).map((p) => Promise.all([KIT[p.id], KIT[p.id].trim, ...(KIT[p.id].also || [])].filter(Boolean).map(look)).then((m) => { p.meshes = m.flat(); }).catch(() => {})))
