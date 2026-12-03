@@ -1,7 +1,9 @@
 // Keyboard and mouse. Mouse look while the pointer is locked; panels (inventory, crafting, build menu) free the cursor.
 import { renderer } from './render/core.js';
 
-export const input = { sens: 1, keys: {}, pressed: new Set(), lmb: false, rmb: false, clicks: [], wheel: 0, dx: 0, dy: 0, locked: false, uiOpen: false };
+// (wheel: notches this frame, by their sign; wheelPx: how far it turned, in pixels, a mouse's notch some 100 and a
+// trackpad's glide a few at a time: the hammer's free placement turns the piece by it, build.js)
+export const input = { sens: 1, keys: {}, pressed: new Set(), lmb: false, rmb: false, clicks: [], wheel: 0, wheelPx: 0, dx: 0, dy: 0, locked: false, uiOpen: false };
 const canvas = renderer.domElement;
 // The game's keys that the browser takes for its own with Ctrl (or ⌘) held, as Ctrl is the sneak: W closes the tab, T and
 // N open another, S saves the page, D bookmarks it, R reloads, the digits switch tabs. Held with Ctrl in play they're the
@@ -27,11 +29,11 @@ canvas.addEventListener('mousedown', (e) => {
 addEventListener('mouseup', (e) => { if (e.button === 0) input.lmb = false; if (e.button === 2) input.rmb = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('mousemove', (e) => { if (!input.locked) return; input.dx += e.movementX; input.dy += e.movementY; });
-addEventListener('wheel', (e) => { if (input.locked) input.wheel += Math.sign(e.deltaY); }, { passive: true });
+addEventListener('wheel', (e) => { if (input.locked) { input.wheel += Math.sign(e.deltaY); input.wheelPx += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); } }, { passive: true });
 document.addEventListener('pointerlockchange', () => { input.locked = document.pointerLockElement === canvas; if (!input.locked) { input.lmb = input.rmb = false; input.onUnlock?.(); } });
 export function lock() { canvas.requestPointerLock?.()?.catch?.(() => {}); }
 export function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 // Call once at the end of each frame
-export function endFrame() { input.pressed.clear(); input.clicks.length = 0; input.wheel = 0; input.dx = input.dy = 0; }
+export function endFrame() { input.pressed.clear(); input.clicks.length = 0; input.wheel = input.wheelPx = 0; input.dx = input.dy = 0; }
 export const down = (c) => !!input.keys[c] && !input.uiOpen;
 export const hit = (c) => input.pressed.has(c);

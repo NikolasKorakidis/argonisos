@@ -18,7 +18,7 @@ export class BuildMenu {
     const el = document.createElement('div'); el.id = 'buildMenu'; el.className = 'hidden';
     el.innerHTML = `<div class="pnl"><div class="bmtabs"><span class="kbd">Q</span><nav></nav><span class="kbd">E</span></div><div class="bmgrid"></div></div>
       <div class="pnl bminfo"></div>
-      <div class="bmkeys"><span><span class="kbd">LMB</span> Place</span><span><span class="kbd">MMB</span> / <span class="kbd">X</span> Remove</span><span><span class="kbd">RMB</span> Build menu</span><span><span class="kbd">R</span> / wheel Rotate</span><span><span class="kbd">Esc</span> Stop building</span></div>`;
+      <div class="bmkeys"><span><span class="kbd">LMB</span> Place</span><span><span class="kbd">MMB</span> / <span class="kbd">X</span> Remove</span><span><span class="kbd">RMB</span> Build menu</span><span><span class="kbd">R</span> / wheel Rotate</span><span><span class="kbd">Q</span> Free placement</span><span><span class="kbd">Esc</span> Stop building</span></div>`;
     document.body.appendChild(el); this.el = el;
     el.querySelector('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { this.cat = b.dataset.c; this.draw(); } });
     const grid = el.querySelector('.bmgrid');
