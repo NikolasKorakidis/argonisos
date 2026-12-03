@@ -169,7 +169,8 @@ export default {
       eq('crudeShield'); await until(() => P.hero.armL.children.length && !P.hero.slung, 4000); out.held = !P.hero.slung;   // (only one shield shows: the one in hand)
       eq('crudeShield'); out.round = await until(() => onBack(), 4000) && onBack(); out.roundId = g._bid;
       inv.slots[inv.slots.findIndex((s) => s?.id === 'crudeShield')] = null; g.inv.onChange(); await frames(2); out.dropped = !P.hero.slung;
-      const ok = (q) => q && q.behind > 0.1 && q.behind < 0.45 && q.y > 0.5 && q.y < 1.7;
+      // (behind: the shield's middle behind the hero's; lying flat on the back now, about 0.1 m, so the gap itself is the next step's check)
+      const ok = (q) => q && q.behind > 0.05 && q.behind < 0.45 && q.y > 0.5 && q.y < 1.7;
       return (ok(out.tower) && out.towerId === 'crudeTowerShield' && out.held && ok(out.round) && out.roundId === 'crudeShield' && out.round.y > out.tower.y && out.dropped) || JSON.stringify(out);`);
     // (the reviewer, 2 Dec: it stood off the back, up at the shoulders. Now it lies against what it covers, the body, the
     // armour or the cape, its rim nowhere more than 3.5 cm off it and nothing more than 2 cm through it, across the back's
