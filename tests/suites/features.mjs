@@ -193,5 +193,13 @@ export default {
             if (r.gap < -0.02 || r.gap > 0.035 || (!r.tall && (r.up < 0.5 || r.up > 0.75))) bad.push(k + ' ' + JSON.stringify(r)); } } }
       await P.hero.setLook({ ...P.hero.look, body: 'man', hair: BODIES.man.hair }); put('corinthianArmor', false); put('cretanCape', false);
       return !bad.length || bad.slice(0, 4).join('; ') + ' (' + bad.length + ' bad)';`);
+    await t.step('27 R puts away what you hold and takes it up again (Valheim\'s hide and show); while a building piece is up R turns it instead', `${SH} const { input } = await import('/src/input.js'), R = async () => { input.pressed.add('KeyR'); await frames(3); };
+      for (const s of inv.slots) if (s?.worn === 'hand' || s?.worn === 'left') delete s.worn; for (const id of ['lightstoneSword', 'crudeShield']) g.give(id); eq('lightstoneSword'); eq('crudeShield'); await frames(3);
+      const hands = () => ({ hand: g.held()?.name ?? null, left: inv.slots.find((s) => s?.worn === 'left')?.id ?? null }), out = { before: hands() };
+      await R(); out.away = hands(); await R(); out.back = hands();
+      for (const s of inv.slots) if (s?.worn === 'hand' || s?.worn === 'left') delete s.worn; g.give('hammer'); eq('hammer'); const fb = g.S.freeBuild; g.S.freeBuild = true; await frames(3); B.select('wall'); await until(() => B.placing, 3000); const r0 = B.rot; await R(); out.turned = B.rot !== r0; out.hammer = hands().hand;
+      B.sel = null; if (B.ghost) g.scene.remove(B.ghost); B.ghost = null; await frames(2); await R(); out.noHammer = hands().hand; await R(); out.hammerBack = hands().hand; g.S.freeBuild = fb;
+      const ok = out.before.hand && out.before.left === 'crudeShield' && !out.away.hand && !out.away.left && out.back.hand === out.before.hand && out.back.left === 'crudeShield' && out.turned && out.hammer && !out.noHammer && out.hammerBack === out.hammer;
+      return ok || JSON.stringify(out);`);
   },
 };

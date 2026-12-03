@@ -16,6 +16,9 @@ export const PATCHES = [
         '<b>See a workbench\'s reach before you place it.</b> While you choose where a workbench goes, a ring shows the 20 metres round it that it will let you build in.',
         '<b>Every piece is true to its size.</b> Pieces of the same size from either set are now exactly the same size and meet edge to edge, side by side or stacked: walls, floors, posts, stockades, door frames and roofs. Roofs keep their eaves and rest on the walls. A few pieces were named wrongly and now say their real size (some fences, floors, door walls and a balcony).',
       ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>R puts your things away.</b> Press R and whatever is in your hands, weapon, shield, tool or bow, goes away; press it again and what you last held comes out again, as in Valheim. (While you\'re placing a building piece, R still turns it.)',
+      ] },
     ],
   },
   {
