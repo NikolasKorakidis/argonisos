@@ -22,7 +22,7 @@ export class WorldMap {
     g.pool.post({ type: 'mapImage', N, extent: EXT }, PRIORITY.background).then((m) => { const c = this.base.getContext('2d'), id = c.createImageData(N, N); id.data.set(m.data); c.putImageData(id, 0, 0); this.img = true; });
     // panel
     const p = document.createElement('div'); p.id = 'mapPanel'; p.className = 'hidden';
-    p.innerHTML = `<div class="pnl"><h2>Nisos</h2><button class="xbtn" id="mapX">${icon('close')}</button><div class="pbody"><canvas id="mapCanvas"></canvas><div id="mapLegend"></div></div></div>`;
+    p.innerHTML = `<div class="pnl"><h2>Argonisos</h2><button class="xbtn" id="mapX">${icon('close')}</button><div class="pbody"><canvas id="mapCanvas"></canvas><div id="mapLegend"></div></div></div>`;
     document.body.appendChild(p); this.panel = p; this.cv = p.querySelector('#mapCanvas');
     p.querySelector('#mapX').onclick = () => this.toggle(false);
     this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = Math.max(1, Math.min(6, this.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); this.draw(); }, { passive: false });

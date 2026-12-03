@@ -94,7 +94,7 @@ export function titanBand(x, z, w = biomeWeights(x, z, _tw)) {
 // them, and in the clearings small islands 25-55 m across (orchards: olive, pomegranate, fig).
 // The trial's places stand in glades of their own (a ragged ring GLADE m past their pad), so they can be seen from the
 // edge of the wood. Returns { wood: 0..1 (how deep in a wood), orchard: whether a small island }.
-const _pw = { wood: 0, orchard: false }, GLADE = { temple: 45, house: 30, labyrinth: 50, chimera: 40, olive: 14 };
+const _pw = { wood: 0, orchard: false }, GLADE = { temple: 45, house: 30, labyrinth: 0, chimera: 40, olive: 14 };   // (the Labyrinth none past its broad flat ground: its maze clear of the woods by 40 m already, and a wider ring cost the meadows a point of their woods)
 let glades = null;
 function glade(x, z) {
   glades ||= ALL_SITES().filter((s) => GLADE[s.kind]).map((s) => [s.x, s.z, s.r + GLADE[s.kind]]);

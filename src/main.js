@@ -67,7 +67,7 @@ veg.onCell = (key, items, cx, cz) => {
   if (!items) { colliders.removeGroup('v' + key); return; }
   const list = [];
   for (let i = 0; i < items.length / STRIDE; i++) {
-    const o = i * STRIDE, sp = SPECIES[items[o]]; if (!sp.col || !(items[o + 6] > 0) || veg.removed.has(`${cx},${cz},${i}`)) continue;   // (nor the slots the layout left empty, at no size: review, an axe felled them from thin air)
+    const o = i * STRIDE, sp = SPECIES[items[o]]; if (!sp.col || !(items[o + 6] > 0) || veg.gone(`${cx},${cz},${i}`)) continue;   // (nor what lies under something built, nor the slots the layout left empty, at no size: review, an axe felled them from thin air)
     const s = items[o + 6]; list.push({ x: items[o + 2], z: items[o + 4], y: items[o + 3], r: sp.col * s, h: sp.h ? sp.h * s * 1.4 : undefined, ref: { cx, cz, i, sp: items[o], s } });
   }
   colliders.addGroup('v' + key, list);
@@ -94,7 +94,7 @@ const baseDeath = player.stats.onDeath;
 player.stats.onDeath = () => { baseDeath(); hud.death(true, player.stats.deathPenalty()); game.onDeath?.(); setTimeout(respawn, 5500); };
 function respawn() {
   hud.death(false);
-  const bed = S.bed || SPAWN; player.revive(bed.x, bed.z); snapWeather();
+  const bed = S.bed || SPAWN; player.revive(bed.x, bed.z); snapWeather(); game.acts.wakeAtBed(S.bed);   // (in the bed, and up off its clear side: game/acts.js)
   hud.toast('Zeus lifts you up again. <b>Zeus\'s Favour</b> carries you for a while.');
 }
 // hotbar: 1-9 and 0 use the item in that slot (equip a tool or weapon, choose arrows, eat food)

@@ -9,6 +9,7 @@ import { FootIK } from '../player/footik.js';
 import { clone as cloneSkinned } from '../../vendor/three/jsm/utils/SkeletonUtils.js';
 import { loadGLB, loadFBX, loadPack, normalizeHandle } from '../assets.js';
 import { CLIPS, GRIP, loadMoves } from '../player/hero.js';
+import { heldModel } from '../player/held.js';
 import { clamp, hash21 } from '../util/math.js';
 import { pixelate } from '../render/pixel.js';
 
@@ -48,6 +49,8 @@ const TEX = {
 export const BLOWS = {
   hog: { attack: [['Attack', { hit: 0.6, to: 1.1, tense: [0.38, 0.25] }]] },
   rig: { attack: [['attack', { hit: 0.85, to: 1.5, tense: [0.42, 0.22] }]], throw: [['throw', { from: 0.2, hit: 0.87, to: 1.6 }]] },
+  // (an archer on the rig: its shot the hero's bow drawn (bow_draw), held at full draw a long moment, then loosed)
+  archer: { attack: [['attack', { hit: 0.85, to: 1.5, tense: [0.42, 0.22] }]], throw: [['shoot', { hit: 1, to: 1.12, tense: [0.96, 0.5] }]] },
   // (the Minotaur's sweep: the labrys drawn back and swung flat across in front of him, Attack2)
   minotaur: { attack: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }], ['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], slam: [['Attack1', { hit: 1.25, to: 2, rate: 1.15 }]], sweep: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }]],
     throw: [['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], roar: [['Taunt', { hit: 0.9, to: 2, rate: 1.2 }]] },
@@ -75,6 +78,7 @@ function cueMove(body, list, st, pace = 1) {
 // stopped through its wind-up's hold
 function paceOf(m, dt) { if (!m) return 1; const e = m.e; m.e += dt; if (!m.tense || dt <= 0) return m.rate; const held = Math.max(0, Math.min(e + dt, m.t1) - Math.max(e, m.t0)); return m.rate * (1 - (1 - TENSE_K) * held / dt); }   // (a frame that crosses into or out of the hold: its share of it)
 const at = (bone) => (bone ? bone.getWorldPosition(new THREE.Vector3()) : null);
+const _v = new THREE.Vector3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 
 // ---- the rigged animal pack (PolyArt forest animals, converted by tools/assets: Idle / Walk / Gallop / Attack / Death...)
 // len: nose to tail in metres (the young as much smaller as the pack draws them); walk and run: the speeds (m/s) its walk
@@ -202,6 +206,9 @@ const DRESS = {
   dryad: () => ({ file: 'pack/dryad', mat: new THREE.MeshStandardMaterial({ map: TEX.bark, roughness: 0.95, color: 0xb8c49a }), scale: 1.05, pace: 1.1, crown: 0x5d8a34, eyes: 0xc8ff8a, hold: { model: 'witchStaff', len: 230, at: [0, -140, 6], turn: [0, 0, 0] } }),
   // a dryadling: a little one, the dryad's height brought down to its own (creatures.js h)
   dryadling: () => ({ file: 'pack/dryadling', mat: new THREE.MeshStandardMaterial({ map: TEX.bark, roughness: 0.95, color: 0x9aa878 }), scale: 1.1 / 1.95, pace: 1.25, crown: 0x4d7a2c, eyes: 0xc8ff8a, hold: { model: 'evilGodWeapon', len: 80, at: GRIP.at, turn: [0, Math.PI * 1.5, GRIP.tilt, 'ZYX'] } }),
+  // a skeleton archer: Synty's skeleton on the rig, the Cretan bow in its left hand (holdL: an item, held as the hero holds
+  // it); without the pack the hero's body in bone-white
+  skeletonArcher: () => ({ file: 'pack/skeletonArcher', mat: new THREE.MeshStandardMaterial({ color: 0xd9cdb0, roughness: 0.8 }), scale: 1, pace: 1, crown: null, eyes: 0xbfe8ff, holdL: 'cretanBow', blows: 'archer', tint: 0.82 }),
   giant: () => ({ file: 'pack/giant', mat: new THREE.MeshStandardMaterial({ map: TEX.hide, roughness: 0.9, color: 0x8a8f9a }), scale: 3.1, pace: 0.7, crown: null, eyes: 0xffd27a, club: true, hold: { model: 'mutantClub', len: 95, ...CLUB }, tint: 0.5 }),
 };
 class RigBody {
@@ -222,12 +229,15 @@ class RigBody {
       if (D.hold && hand) packHeld(D.hold).then((pc) => { if (this.gone) return; const H = pc ? D.hold : CLUB, w = pc ? pc.clone() : D.club ? new THREE.Group() : null; if (!w) return;
         if (!pc) mesh(new THREE.CylinderGeometry(4, 7, 95, 8).translate(0, 40, 0), new THREE.MeshStandardMaterial({ color: 0x6e5238, roughness: 0.9 }), 0, 0, 0, w);   // (the carved club, without the pack)
         w.position.fromArray(H.at); w.rotation.set(...H.turn); hand.add(w); });
+      // (in the left hand, an item as the hero holds it: by its grip, in the fist, its size undone of the body's scale)
+      const handL = bones.mixamorigLeftHand;
+      if (D.holdL && handL) heldModel(D.holdL).then((w) => { if (!w || this.gone) return; share(w); m.updateMatrixWorld(true); w.scale.setScalar(1 / handL.getWorldScale(new THREE.Vector3()).x); w.position.fromArray(GRIP.at); w.rotation.set(0, 0, Math.PI / 2); handL.add(w); });
       const act = (C, key, once) => { if (!C.ready) return; const a = this.mixer.clipAction(C.clip.clone()); if (once) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } a.setEffectiveWeight(0); a.play(); this.acts[key] = a; };
       // (the throw is in acts.glb, fetched for the dryads as their bodies come in)
       // (and the hero's hit reactions from moves.glb: the big one for a stagger, the small one for a flinch)
-      const go = () => { act(CLIPS.run, 'run'); act(CLIPS.attack, 'attack', true); act(CLIPS.punch, 'punch', true); loadMoves('acts').then(() => !this.gone && CLIPS.throw && act(CLIPS.throw, 'throw', true));
+      const go = () => { act(CLIPS.run, 'run'); act(CLIPS.attack, 'attack', true); act(CLIPS.punch, 'punch', true); if (D.holdL && CLIPS.bowDraw.ready) act(CLIPS.bowDraw, 'shoot', true); loadMoves('acts').then(() => !this.gone && CLIPS.throw && act(CLIPS.throw, 'throw', true));
         loadMoves('moves').then(() => { if (this.gone) return; if (CLIPS.hitLarge?.ready) act(CLIPS.hitLarge, 'stagger', true); if (CLIPS.hitSmall?.ready) act(CLIPS.hitSmall, 'flinch', true); }); if (CLIPS.disarm.ready) { const a = this.mixer.clipAction(CLIPS.disarm.clip.clone()); a.time = CLIPS.disarm.dur * 0.97; a.paused = true; a.play(); this.acts.idle = a; } this.ready = true; };
-      const wait = () => (CLIPS.run.ready && CLIPS.attack.ready && CLIPS.disarm.ready ? go() : setTimeout(wait, 300)); wait();
+      const wait = () => (CLIPS.run.ready && CLIPS.attack.ready && CLIPS.disarm.ready && (!D.holdL || CLIPS.bowDraw.ready) ? go() : setTimeout(wait, 300)); wait();
     }).catch((e) => console.warn(kind, 'rig failed', e));
   }
   animate(st, speed, dt) {
@@ -242,11 +252,12 @@ class RigBody {
     // ...or a stagger (a blow parried: the big hit reaction played over about STAGGER_S) or a flinch (the small one, quick)
     else if (fresh && (st === 'stagger' || (st === 'hit' && this.one?.st !== 'stagger'))) { const a = A[st === 'stagger' ? 'stagger' : 'flinch'], d = a?.getClip().duration; if (a) { const rate = st === 'stagger' ? clamp(d / STAGGER_S, 0.6, 1.4) : 1.4; start(a, 0, rate, d / rate); } }
     let w = 0; const o = this.one;
-    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && o.st === 'attack') o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }
-    A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
+    if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && (o.st === 'attack' || o.st === 'throw')) o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }   // (an archer's draw held at full draw too: paceOf)
+    // (backing off: the run played backwards)
+    A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
-  cue(st) { return cueMove(this, BLOWS.rig[st], st, this.dress.pace); }
+  cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, this.dress.pace); }
   point(name) { return at(this.bones?.[name]); }
   hand() { return this.point('mixamorigRightHand'); }
   feet(dt, ground, rootY, active) { if (this.ready && this.bones) plantFeet(this, dt, ground, rootY, active); }
@@ -265,16 +276,21 @@ class RigBody {
 // it forward a stride and a half and back every cycle. Kept: a little of the pawing's rock back, the crash's stagger.
 // walk, run: measured from the clips once they stand in place (the planted foot's speed back along the ground).
 // tired: the breathing he stands in while spent (trial.js), its clip and how fast it plays
+const GUARD = [['Base_HumanLUpperarm1', 'side', -0.9], ['Base_HumanLForearm1', 'side', 0.4], ['Base_HumanLUpperarm1', 'up', -0.5]];   // (the arm forward, the forearm back up so the shield's face stays to the front, then the whole arm in across the chest)
 const KIT = {
   minotaur: { file: 'pack/minotaur', legs: (s) => [`${s}UpLeg`, `${s}Leg`, `${s}Foot`], feet: ['LeftFoot', 'RightFoot'], h: 3.2, walk: 1.32, run: 4.4, fix: { RamStart: ['Hips', 0.2], RamWall: ['Hips', 1, true] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'RamRun', dead: 'Death', tired: 'Idle',
       attack: [['Attack2', 1.53], ['Attack3', 0.53]], slam: [['Attack1', 1.17]], sweep: [['Attack2', 1.53]], roar: [['Taunt', 0.93]], paw: [['RamStart', 1.3]], hit: [['GotHit', 0.2]], dazed: [['RamWall', 0.17]] } },
-  skeleton: { file: 'pack/skeleton', legs: (s) => [`Base_Human${s[0]}Thigh1`, `Base_Human${s[0]}Calf`, `Base_Human${s[0]}Foot`], h: 1.9, walk: 1.02, run: 1.02, fix: { Walk: ['base_sk', 0, false, 'all'] },
+  skeleton: { file: 'pack/skeleton', guard: GUARD, legs: (s) => [`Base_Human${s[0]}Thigh1`, `Base_Human${s[0]}Calf`, `Base_Human${s[0]}Foot`], h: 1.9, walk: 1.02, run: 1.02, fix: { Walk: ['base_sk', 0, false, 'all'] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', attack: [['Attack1', 0.8], ['Attack2', 0.8], ['Attack3', 0.67]], roar: [['Taunt', 0.87]], rise: [['Taunt', 0.87]], hit: [['GotHit', 0.2]], stagger: [['GotHit', 0.2]] } },
   // the Chimera: a great spined beast six metres long; its fire, claws and sting are the boss's moves (trial.js)
   chimera: { file: 'pack/chimera', len: 6, tall: 0.39, feet: ['Leg_L_F5', 'Leg_R_F5', 'Leg_L_B5', 'Leg_R_B5'], walk: 2.4, run: 2.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', tired: 'Idle',
     attack: [['Attack1', 1.1]], roar: [['Roar', 1.3]], crouch: [['Block', 0.4]], leap: [['Attack1', 1.02]], hit: [['GotHit', 0.2]] } },
 };
+// The shield raised (a skeleton keeping its distance between blows, creatures.js guarding), over whatever its clip does:
+// turns of the shield arm's bones, each [bone, the axis in the body's own frame (side: its left; up; fwd: its front),
+// radians], in order, eased in and out (GUARD_EASE /s)
+const GUARD_EASE = 7;
 // when in the clip the game's moment falls (s after the state starts) for each one-shot state (leap: the paws come down
 // as the pounce lands, trial.js)
 // (paw: the lunge into the charge as the pawing ends, trial.js MOVE.charge.paw)
@@ -339,7 +355,8 @@ class KitBody {
     // (turn: how fast it's turning, set by creatures.js) it steps round, its feet walking it about rather than sliding
     const v = Math.max(speed / this.s, Math.abs(this.turn || 0) * (this.K.h ?? 1) * 0.3);
     if (v > this.K.walk * 1.6 && C.run !== C.walk) this.play(C.run, 0.3).timeScale = clamp(v / this.K.run, 0.45, 1.5);
-    else if (v > (this.cur === C.walk ? 0.08 : 0.16)) this.play(C.walk, 0.3).timeScale = clamp(v / this.K.walk, 0.4, C.run === C.walk ? 2.4 : 1.6);
+    // (dir, set by creatures.js: going backwards against the way it faces, backing off from you, its walk played backwards)
+    else if (v > (this.cur === C.walk ? 0.08 : 0.16)) this.play(C.walk, 0.3).timeScale = clamp(v / this.K.walk, 0.4, C.run === C.walk ? 2.4 : 1.6) * ((this.dir ?? 1) < -0.3 ? -1 : 1);
     else this.play(C.idle, 0.35).timeScale = 1;
     this.mixer.update(dt);
   }
@@ -353,7 +370,15 @@ class KitBody {
     return s;
   }
   // (a giant's feet are held where they come down: FootIK lock)
-  feet(dt, ground, rootY, active) { if (this.mixer) { plantFeet(this, dt, ground, rootY, active, this.K.legs, this.s, this.s > 2); if (this.heave) this.breathe(dt); } }
+  feet(dt, ground, rootY, active) { if (this.mixer) { plantFeet(this, dt, ground, rootY, active, this.K.legs, this.s, this.s > 2); if (this.heave) this.breathe(dt); this.raise(dt); } }
+  // the shield raised (GUARD), after the feet have put every bone back to the clip: guard (0 or 1) set by creatures.js
+  raise(dt) {
+    const G = this.K.guard; if (!G || !this.bones) return; this.guardK = (this.guardK || 0) + ((this.guard || 0) - (this.guardK || 0)) * Math.min(1, dt * GUARD_EASE); const k = this.guardK; if (k < 0.01) return;
+    for (const [name, ax, a] of G) {
+      const b = this.bones[name]; if (!b) continue; _v.set(ax === 'side' ? 1 : 0, ax === 'up' ? 1 : 0, ax === 'fwd' ? 1 : 0).applyQuaternion(this.obj.quaternion);
+      b.parent.updateWorldMatrix(true, false); const pq = b.parent.getWorldQuaternion(_q1); b.quaternion.premultiply(_q3.copy(pq).invert().multiply(_q2.setFromAxisAngle(_v, a * k)).multiply(pq));
+    }
+  }
   // Its feet coming down (a boss's footsteps: creatures.js): each foot's height over the lowest it has lately been, a foot
   // that has lifted a little way (a thirtieth of its height) landing as it comes back to it. Returns where each foot that
   // landed since the last call is in the world. (K.tall: a long body's height for its length)
@@ -380,7 +405,7 @@ const YOUNG = 0.25;
 export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1, pick = {}) {
   if (kind === 'chimera' || kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
   if (kind === 'dryadling') return new RigBody('dryadling', 1 + level * 0.1);
-  if (kind === 'dryad' || kind === 'giant') return new RigBody(kind);
+  if (kind === 'dryad' || kind === 'giant' || kind === 'skeletonArcher') return new RigBody(kind);
   const ages = AGES[kind] || AGES.rabbit, lv = pick.age ?? clamp(level, 0, 2), small = pick.age !== undefined ? pick.age === 0 : young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
   const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1, pick.look);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
   b.young = small; return b;

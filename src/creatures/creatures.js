@@ -48,9 +48,43 @@ export const TYPES = {
   dryadling: { name: 'Dryadling', hp: [15, 25], speed: [3 * FT, 15 * FT], sight: 18, dmg: [4, 6, 'slash'], reach: 1.4, fearFire: true, torchShy: 2, r: 0.35, h: 1.1, mob: [1, 3], weak: ['fire'], resist: ['poison'], drops: [['resin', 1, 2, 1], ['wood', 2, 4, 0.5]], blood: 0x6a8a3a },
   dryad: { name: 'Dryad', hp: [36, 44], block: 14, speed: [5 * FT, 12 * FT], sight: 24, dmg: [6, 8, 'slash'], ranged: { dmg: [4, 6, 'pierce'], range: 16, every: 4.5 }, reach: 1.7, r: 0.45, h: 2, mob: [2, 4], weak: ['fire'], resist: ['poison'], drops: [['resin', 1, 4, 1], ['wood', 2, 4, 1], ['dryadHeart', 1, 1, 0.2]], blood: 0x6a8a3a },
   giant: { name: 'Giant', hp: [550, 650], speed: [4 * FT, 18 * FT], sight: 30, dmg: [50, 70, 'blunt'], reach: 3.6, r: 1.2, h: 6, mob: [1, 1], weak: ['pierce'], resist: ['blunt'], heavy: true, drops: [['log', 1, 2, 1], ['stone', 2, 4, 1], ['giantHide', 1, 2, 1]], thunder: 'big' },
-  skeleton: { name: 'Skeleton', hp: [35, 55], block: 20, speed: [6 * FT, 15 * FT], sight: 26, dmg: [20, 30, 'slash'], reach: 1.8, r: 0.4, h: 1.9, mob: [1, 3], weak: ['blunt'], resist: ['pierce', 'poison'], drops: [['sharpBone', 3, 5, 1]], blood: 0xd9cdb0,
+  skeleton: { name: 'Skeleton', hp: [35, 55], block: 20, guard: 0.7, smart: true, speed: [6 * FT, 15 * FT], sight: 26, dmg: [20, 30, 'slash'], reach: 1.8, r: 0.4, h: 1.9, mob: [1, 3], weak: ['blunt'], resist: ['pierce', 'poison'], drops: [['sharpBone', 3, 5, 1]], blood: 0xd9cdb0,
     risen: { hp: 0.8, dmg: 0.6, pace: [0.55, 0.75] } },
+  // a skeleton with a bow (bow: its arrows' damage, how far it shoots, the range it keeps, the seconds between shots); no
+  // shield, and in close it strikes with the bow
+  skeletonArcher: { name: 'Skeleton Archer', hp: [30, 45], smart: true, speed: [6 * FT, 14 * FT], sight: 30, bow: { dmg: [14, 20, 'pierce'], range: 24, keep: [8, 17], every: 3.2 }, dmg: [8, 12, 'blunt'], reach: 1.5, r: 0.4, h: 1.9, mob: [1, 2], weak: ['blunt'], resist: ['pierce', 'poison'], drops: [['sharpBone', 2, 4, 1]], blood: 0xd9cdb0 },
 };
+// The dead who think (smart: the skeletons), Valheim's way (its skeletons and draugr). They find their way round what
+// stands (nav.js: a flow to you while they hunt you, a path anywhere else), keep a body's width from one another, and:
+//   notice you by sight (in their field of view, view, within their sight, nothing solid between: sightLine) or by what
+//   they hear (NOISE: how far your walking, running, sneaking and fighting carry), go to look where a noise came from,
+//   and once they've seen you cry out and rouse the others of their kind within call metres;
+//   hunt you while they see you, and for lose seconds after (round a corner after you); then go to where they last saw
+//   you (and on a little the way you were going), look about there for search seconds, and go back to their post;
+//   at their post stand watch (post.yaw), or walk their round (post.patrol), or wander about it;
+//   fight simply and the same way every time, so each blow can be read and timed (the user, 2 Dec: "way too
+//   unpredictable"): in turns, two at most (three, of five or more) pressing you at once (engage), each taking a turn
+//   of turn blows and then standing back rest seconds if another is waiting; the others hold a ring ring metres out,
+//   drifting slowly round it one way (drift, rad/s), facing you. One whose turn it is walks straight at you, stops at
+//   striking distance, winds up (its BLOWS tense hold and cry), strikes, and recovers: cycle seconds from one blow to
+//   the next, standing its ground, open for open seconds after its swing and then its shield raised (guard), which
+//   then takes every blow from in front (none from behind, none while it swings). It steps back only if you're right
+//   on top of it. A heavy blow on its shield breaks its guard and it reels.
+const SMART = { view: 1.9, lose: 4.5, call: 22, search: [5, 8], turn: 2, rest: 3.5, cycle: 3, open: 0.7, ring: 5.5, drift: 0.12 };
+// How far you are heard, in metres: walking, sprinting, sneaking (less again the better you sneak), and fighting (a
+// swing, a blow struck or met on your guard)
+const NOISE = { walk: 8, sprint: 18, sneak: 2.5, fight: 16 };
+const SEE_BLOCK = (k) => !k.low;   // (what hides you: anything standing, not the rubble underfoot)
+// An archer's arrow: its speed (m/s), the pull of the ground on it, how long it flies; a dark shaft with a pale head and
+// fletching, a little bright so it can be seen coming
+const ARROW = { v: 24, grav: 7, life: 3 };
+let arrowGeo = null; const arrowMat = new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.8, emissive: 0x2a2018, emissiveIntensity: 0.6 });
+function makeArrow() {
+  if (!arrowGeo) { const fl = new THREE.BoxGeometry(0.004, 0.05, 0.12).translate(0, 0, -0.3), parts = [new THREE.CylinderGeometry(0.012, 0.012, 0.72, 4).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.03, 0.09, 4).rotateX(Math.PI / 2).translate(0, 0, 0.4), fl, fl.clone().rotateZ(Math.PI / 2)], pos = [], idx = []; let o = 0;
+    for (const q of parts) { const a = q.attributes.position.array; for (let i = 0; i < a.length; i++) pos.push(a[i]); for (const i of q.index.array) idx.push(i + o); o += a.length / 3; q.dispose(); }
+    arrowGeo = new THREE.BufferGeometry(); arrowGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); arrowGeo.setIndex(idx); arrowGeo.computeVertexNormals(); }
+  const m = new THREE.Mesh(arrowGeo, arrowMat); m.castShadow = true; m.userData.nearShadow = true; return m;
+}
 // The dead a boss calls up (risen: summoned ones of a kind that has it): the Labyrinth's long dead, frailer and slower than
 // Valtos's (hp, dmg: shares of the kind's; pace: each one's own share of its pace, so they come on unevenly). They claw
 // up out of the ground over RISE seconds; at most ENGAGE of them come at you at once while the rest circle you a few
@@ -80,13 +114,17 @@ const STRIDE = (k) => BIG(k) && !(k.h !== undefined && k.h < 3.6);
 const alive = (c) => c && !c.dead && !c.gone;
 
 export class Creatures {
-  constructor(g) { this.g = g; this.list = []; this.t = 0; this.plates = new Map(); preloadBodies(); this.nav = new Nav(g.colliders, BIG, (c) => g.trial?.clearLine(c, c.pos.distanceTo(g.player.pos))); this.unsticks = 0; this.box = document.createElement('div'); this.box.id = 'plates'; document.getElementById('hud').appendChild(this.box); }
+  constructor(g) { this.g = g; this.list = []; this.t = 0; this.plates = new Map(); preloadBodies(); this.nav = new Nav(g.colliders, BIG, (c) => g.trial?.clearLine(c, c.pos.distanceTo(g.player.pos))); this.unsticks = 0; this.unjams = 0; this.calls = 0; this.noise = 0; this.clashT = 0; this.pv = new THREE.Vector3(); this.pp0 = null; this.box = document.createElement('div'); this.box.id = 'plates'; document.getElementById('hud').appendChild(this.box); }
   spawn(type, x, z, o = {}) {
     const T = TYPES[type], level = o.level ?? (Math.random() < 0.12 ? (Math.random() < 0.25 ? 2 : 1) : 0), k = 1 + 0.25 * level;
     const body = makeBody(type, level, x, z, o.young, T.size, T.pace, o), y = Math.max(heightAt(x, z), -0.3), young = !!body.young, yk = young ? YOUNG_K : 1;
     body.obj.position.set(x, y, z); body.obj.rotation.order = 'YXZ'; body.obj.userData.nearShadow = true; this.g.scene.add(body.obj);   // (it moves: it casts into the near shadow map only, render/core.js)
     const c = { type, T: young ? youngOf(type) : T, body, level, young, dropK: yk, hp: rr(...T.hp) * k * yk, max: 0, pos: body.obj.position, yaw: Math.random() * 6.28, speed: 0, state: 'idle', t: Math.random() * 4, target: null, home: new THREE.Vector3(x, y, z),
       atkCd: rr(0.5, 1.5), rangedCd: rr(2, 4), hitT: 0, flash: 0, aware: !!o.aware, dmgK: k * yk, deadT: 0, boss: o.boss, summoned: o.summoned, vy: 0, stuck: 0, lastP: new THREE.Vector3(x, y, z) };
+    // (one that thinks: where it last saw you and which way you were going, and its post: where it stands watch, facing
+    // post.yaw, or the round it walks, post.patrol ([{x, z}…], waiting post.wait seconds at each), from where it rose)
+    if (T.smart) { c.lastSeen = o.aware ? this.g.player.pos.clone() : new THREE.Vector3(x, y, z); c.lastVel = new THREE.Vector3(); c.seenT = o.aware ? 0 : 99; c.spin = Math.random() < 0.5 ? -1 : 1;
+      if (o.post) { const q = o.post === true ? {} : o.post; c.post = { x, z, yaw: q.yaw ?? c.yaw, patrol: q.patrol?.map((p) => ({ x: p.x, z: p.z })) || null, wait: q.wait || [2, 5], i: 0 }; c.yaw = c.post.yaw; } }
     if (o.summoned && T.risen) { const R = T.risen; c.hp *= R.hp; c.dmgK *= R.dmg; c.pace = rr(...R.pace); c.rise = RISE; c.slot = Math.random() * 6.283; c.spin = Math.random() < 0.5 ? -1 : 1; c.rattleT = rr(1, 3); this.g.sound?.('boneRise', { at: c.pos }); }
     c.max = c.hp; this.list.push(c); return c;
   }
@@ -149,29 +187,58 @@ export class Creatures {
   hurt(c, dmgList, from, opts = {}) {
     if (c.dead) return 0;
     let total = 0;
-    for (const [n0, kind] of dmgList) { let n = n0; if (c.T.weak?.includes(kind)) n *= 1.5; if (c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }
+    for (const [n0, kind] of dmgList) { let n = n0; if (!opts.by && c.T.weak?.includes(kind)) n *= 1.5; if (!opts.by && c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }   // (a boss's blow, by: whole, as to you unarmoured)
     total *= opts.k ?? 1;
     if (c.tired > 0) total *= c.T.tiredK ?? 1.5;   // (a boss spent and heaving for breath takes blows harder: trial.js)
     if (!c.aware && opts.backstab) { total *= opts.backstab; this.g.hud.toast('<b>Sneak attack!</b>'); }
-    const reeling = c.staggerT > 0; if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
-    if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
-    c.hp -= total; c.flash = 1; c.aware = true;
+    // (by: another creature's blow, a boss's (caught): not yours, so no din of yours in it, and no guard or resistance holds it)
+    const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && !opts.by && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
+    let broke = false;
+    if (c.T.smart && c.T.block && !reeling && !opts.ranged && !opts.by && from) {
+      // one that thinks takes a blow from in front on its shield while it holds it up (guarding, between its own blows,
+      // once it's raised), none while it swings or stands unaware; a heavy one (a club's or a mace's, the dead's bane, or
+      // one three times its block) breaks its guard and it reels
+      const front = Math.abs(angDiff(Math.atan2(from.x - c.pos.x, from.z - c.pos.z), c.yaw)) < 1.2, up = was === 'chase' || was === 'alert' || was === 'search';
+      if (front && up && c.guarding && (c.body.guardK ?? 0) > 0.8) {   // (only once it's up, plain to see: models.js raise)
+        const raw = total; total = Math.max(0, total - c.T.block * 1.5); c.blocks = (c.blocks || 0) + 1;
+        burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), 0.4), { color: 0xd8d0c0, n: 9, speed: 2.4 }); this.g.sound?.('boneRattle', { at: c.pos, k: 0.6 });
+        if (raw >= c.T.block * 3 || dmgList.some(([n, kind]) => kind === 'blunt' && n > 0)) broke = true;
+      }
+    } else if (c.T.block && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
     if (!c.boss) c.hitT = Math.max(c.hitT, 0.25); else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
     const at = c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
     burst(at, { color: c.T.blood ?? 0x8a1a10, n: 8 + Math.min(12, total), speed: 2.6, size: 0.06 });
     this.g.hud.damageNumber?.(at, total, { stagger: reeling });
-    if (opts.knock && from && Math.random() < opts.knock && !c.T.heavy) { const d = c.pos.clone().sub(from).setY(0).normalize(); c.pos.addScaledVector(d, 0.8); }
+    // (knocked back by the blow, by the weapon's chance of it: thrown back over a moment, not snapped there)
+    if (opts.knock && from && Math.random() < opts.knock && !c.T.heavy) { const d = c.pos.clone().sub(from).setY(0).normalize(); c.shove = { x: d.x * 0.9, z: d.z * 0.9, t: 0.22, d: 0.22 }; }
     if (c.T.passive) { c.state = 'flee'; c.t = rr(5, 8); }
     else if (c.state !== 'attack') { c.state = 'chase'; c.retreat = false; }
+    // (one that thinks knows where you are now, and cries out to the others if it hadn't been hunting you)
+    if (c.T.smart && c.hp > 0 && byYou) { c.seenT = 0; c.lastSeen.copy(P); if (was !== 'chase' && was !== 'attack' && was !== 'throw' && !c.summoned) this.call(c, P); }
     if (c.T.fury) for (const k of [c, ...this.kin(c)]) k.angered = true;   // (hurt one and the whole family stops minding the fire)
     this.rouse(c);   // (its family joins in)
+    if (broke && c.hp > 0) this.stagger(c, from, 1.2);
     if (c.hp <= 0) this.kill(c);
     return total;
   }
+  // A boss's blow falls on every other creature it catches as it would on you (the user, 2 Dec: "if any of the bosses'
+  // attacks hit the skeletons or any other enemies or living animals around, they kill them"): its own risen dead, the
+  // forest it called, whatever wanders in. blow(k): the blow's own test of you, made of k where it stands and as broad as
+  // it is, giving its damage to you ([lo, hi, kind]) if it's caught, or nothing. It is dealt whole, as to you unarmoured
+  // (no guard or resistance softens it), and nothing short of a giant gets up from it: as it would hurt you, or as much as
+  // its life if that's more. A giant (heavy) takes what it would deal you, and keeps its feet if that isn't enough. Never
+  // the boss itself.
+  caught(c, blow, from) {
+    let n = 0;
+    for (const k of this.list) { if (k === c || k.dead || k.gone || k.boss) continue; const d = blow(k); if (!d) continue;
+      const raw = rr(d[0], d[1]) * c.dmgK; this.hurt(k, [[k.T.heavy ? raw : Math.max(raw, k.hp + 1), d[2]]], from || c.pos, { by: c }); n++; }
+    return n;
+  }
   kill(c) {
-    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type === 'skeleton';
+    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton');
     this.g.onKill?.(c);
   }
   // when a body has lain long enough: a small thunderclap, and it's gone, leaving its drops (a boss's has had Zeus's
@@ -190,7 +257,7 @@ export class Creatures {
   update(dt) {
     const g = this.g, P = g.player, pp = P.pos;
     this.t -= dt; if (this.t <= 0) { this.t = 3; if (!g.S.peaceful) this.trySpawn(); }
-    this.engage(pp);
+    this.listen(dt, P, pp); this.engage(pp);
     // (in a boss's arena, the ways round what stands: nav.js)
     const B = g.trial?.boss; this.nav.update(dt, B && !B.dead && !g.trial.away ? B.arena : null, this.list, pp);
     for (let i = this.list.length - 1; i >= 0; i--) {
@@ -206,13 +273,13 @@ export class Creatures {
       if (d > 140 && !c.boss) { this.remove(c); continue; }
       c.t -= dt; c.atkCd -= dt; c.rangedCd -= dt; c.hitT -= dt; if (c.staggerT > 0) c.staggerT -= dt; if (c.poise) c.poise = Math.max(0, c.poise - dt * c.max * 0.03); c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow);
       // decide
-      if (P.dead && c.state === 'chase') { c.state = 'idle'; c.aware = false; }   // (a fight over, it is caught unawares again: a sneak attack works on it)
+      if (P.dead && c.state === 'chase') { c.state = T.smart && !c.summoned ? 'return' : 'idle'; c.aware = false; c.route = null; }   // (a fight over, it is caught unawares again: a sneak attack works on it; one that thinks goes back to its post)
       if (P.dead || calm(c)) c.angered = c.torchSeen = false;   // (the fight is over: it calmed down or lost you)
       // the fire it keeps away from: a lit one near it, or the torch in your hand (no fire to a dryadling, torchShy), and
       // none once it's angered (fury)
       const lit = !!g.torchLit?.(), fire = T.fearFire && !c.angered ? g.build?.nearFire(c.pos, 7) || (lit && !T.torchShy && d < 7 ? { pos: pp } : null) : null;
       // noticing you: a field of view in front, only hearing behind; sneaking halves it, sprinting is heard further
-      if (!P.dead && calm(c)) {
+      if (!P.dead && calm(c) && !T.smart) {   // (one that thinks has senses of its own: sense)
         const base = T.passive ? T.flee : (T.sight || T.aggro || 0), range = base * this.senseK(c, pp, P) * (g.S.time > 0.75 && !T.passive ? 0.75 : 1);
         if (d < range) {
           // a moment of alarm first: it freezes, lifts its head and turns to look at you, then bolts (or charges)
@@ -220,7 +287,7 @@ export class Creatures {
           else { c.state = 'alert'; c.alertT = T.alert ?? (T.passive ? 1.2 : 0.7); c.alertD = d; c.aware = true; g.sound?.('alert', { at: c.pos, hostile: !T.passive, type: c.type }); this.rouse(c); }   // (a hostile one cries out, an animal only starts: sound.js)
         }
       }
-      if (c.state === 'alert') {
+      if (c.state === 'alert' && !T.smart) {
         c.alertT -= dt; const P2 = P.pos, close = d < c.alertD * 0.55 || d < 1.5;   // rushing it cuts the moment short
         if (P.dead) c.state = 'idle';
         else if (c.alertT <= 0 || close || (P.sprinting && d < (T.flee || 8) * 1.2)) { if (T.passive) { c.state = 'flee'; c.t = rr(4, 7); } else { c.state = 'chase'; if (T.heavy) g.sound?.('roar', { at: c.pos, giant: true }); } this.rouse(c); }
@@ -232,8 +299,9 @@ export class Creatures {
       let want = 0, face = c.yaw, special = null;
       if (c.boss && !P.dead) special = g.trial?.bossThink(c, dt, d);
       const M = alive(c.mother) ? c.mother : null, brood = c.brood?.some(alive);
-      if (c.summoned && c.state === 'chase' && !(c.rise > 0) && c.speed > 0.6 && (c.rattleT -= dt) <= 0) { c.rattleT = rr(1.8, 4); g.sound?.('boneRattle', { at: c.pos }); }   // (its bones clacking as it comes)
-      if (c.state === 'flee') {
+      if ((c.summoned || T.smart) && c.state === 'chase' && !(c.rise > 0) && c.speed > 0.6 && (c.rattleT = (c.rattleT ?? rr(1, 3)) - dt) <= 0) { c.rattleT = rr(1.8, 4); g.sound?.('boneRattle', { at: c.pos }); }   // (its bones clacking as it comes)
+      if (T.smart && !c.boss) { const r = this.think(c, dt, d, P, pp); want = r.want; face = r.face; }   // (one that thinks: think)
+      else if (c.state === 'flee') {
         // away from you, weaving (a hare jinks hard from side to side); the young after their mother, and she no faster than they can run
         let away = Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z); if (M?.state === 'flee' && c.pos.distanceTo(M.pos) > 3) away = Math.atan2(M.pos.x - c.pos.x, M.pos.z - c.pos.z);
         face = away + (T.hops ? (Math.sin(c.t * 3.3) > 0 ? 0.6 : -0.6) : Math.sin(c.t * 2) * 0.4); want = T.speed[1] * (brood ? 0.85 : 1);
@@ -253,7 +321,7 @@ export class Creatures {
         const stopAt = T.reach + T.r * 0.5, hid = way && !c.navDirect && d > T.r + 1; if (!shy && !wait && !hid && d < stopAt + (c.boss ? 0 : c.speed * 0.25)) want = 0;
         if (d < stopAt && !shy && !hid) { want = 0; if (c.atkCd <= 0 && !c.move && !(T.moves && c.boss) && !wait && !(c.rise > 0)) this.strike(c); }   // (a boss with moves of its own makes them: trial.js)
         if (T.ranged && c.state === 'chase' && d > 5 && d < T.ranged.range && c.rangedCd <= 0 && !c.move) { c.rangedCd = T.ranged.every + rr(-1, 1); this.strike(c, 'throw'); }
-        if (d > 60 || (c.t < -30 && d > 30)) { c.state = 'idle'; c.t = rr(2, 4); c.aware = false; }
+        if (!c.boss && (d > 60 || (c.t < -30 && d > 30))) { c.state = 'idle'; c.t = rr(2, 4); c.aware = false; }   // (a boss in its fight keeps after you over the whole of its arena: trial.js FLEE and its leash)
       } else if (c.state === 'alert' || c.state === 'throw') {
         face = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z); want = 0;   // freeze and stare (or stand and throw)
       } else if (M) {   // a young one beside its mother: it keeps to its place by her, trotting to catch up when she moves off
@@ -272,23 +340,25 @@ export class Creatures {
         // the swing (or the throw) as its clip goes: it turns after you through the wind-up, then is committed (COMMIT
         // before the blow); the blow lands as the clip's does, if you're still within reach and in front of it
         const toP = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z); c.atkE += dt; want = 0; face = c.atkE < c.hitAt - (c.state === 'throw' ? 0.1 : T.heavy ? COMMIT * 1.4 : COMMIT) ? toP : c.yaw;
-        if (c.state === 'throw' && !c.hitDone) g.combat.charge?.(c, c.atkE / c.hitAt);   // (the glow gathering in her hand)
+        if (c.state === 'throw' && !c.hitDone && !T.bow) g.combat.charge?.(c, c.atkE / c.hitAt);   // (the glow gathering in her hand)
         if (!c.hitDone && c.atkE >= c.hitAt) { c.hitDone = true;
-          if (c.state === 'throw') this.throwThorn(c);
+          if (c.state === 'throw') { if (T.bow) this.loose(c); else this.throwThorn(c); }
           else { const front = Math.abs(angDiff(toP, c.yaw)) < (T.heavy ? 1 : 0.75), walled = !P.dead && front && this.walled(c, pp, d); c.blowAt = { e: c.atkE, hit: front && d < T.reach + T.r + 0.6 && !P.dead && !walled, walled };
             const fall = c.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), c.boss ? T.reach * 0.8 : 3);
+            // (a boss's blow strikes down whatever else stands in front of it within its reach, as it would you: caught)
+            if (c.boss) this.caught(c, (k) => Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < (T.heavy ? 1 : 0.75) && Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < T.reach + T.r + 0.6 && T.dmg, fall);
             if (c.blowAt.hit) g.combat.hitPlayer(c, T.dmg); else if (T.heavy) { dust(fall, c.boss ? 12 : 18, undefined, c.boss ? 0.6 : 0.35); addShake(c.boss ? 0.7 * this.near(c) : 0.3); }
             if (T.heavy) g.sound?.('slam', { at: fall, big: c.boss });   // (a giant's or the Minotaur's blow comes down like a slam, hit or miss)
             if (c.boss) clawFx(c, fall.clone().setY(c.pos.y + 0.2));   // (a boss's common blow, the Chimera's claws: their tears through the air, bossblows.js)
             this.hitBuildings(c); } }
-        if (c.atkE >= c.atkT) c.state = 'chase';
+        if (c.atkE >= c.atkT) { c.state = 'chase'; c.recoverE = 0; }   // (recovering: open a moment, then its shield up: hunt)
       }
       // rising out of the ground (a boss's dead): sunk at first, clawing its way up over RISE seconds, the earth bursting
       if (c.rise > 0) { c.rise -= dt; const k = 1 - Math.max(0, c.rise) / RISE; c.ctl = c.rise > 0 ? { want: 0, face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), air: -T.h * 1.05 * (1 - k) ** 1.6 } : null; special = c.rise > 0 ? 'rise' : null;
         if (Math.random() < dt * 10 * (1 - k * 0.6)) { const a = Math.random() * 6.283, p = c.pos.clone(); p.x += Math.cos(a) * 0.4; p.z += Math.sin(a) * 0.4; p.y = this.groundAt(p.x, p.z, p.y) + 0.1; burst(p, { color: 0x5e4c3a, n: 3, speed: 2, size: 0.09, up: 3.5 }); if (Math.random() < 0.4) dust(p, 2, 0x7a6a56, 0.3); } }
       // a boss move in progress steers: its own speed and heading (snapped for a leap), how fast it may turn and gather or
       // shed speed, or a leap through the air
-      if (c.staggerT > 0) { want = 0; face = c.yaw; }   // (reeling: it neither comes on nor turns after you)
+      if (c.staggerT > 0) { want = 0; face = c.yaw; c.look = undefined; }   // (reeling: it neither comes on nor turns after you)
       const ctl = c.ctl; if (ctl) { want = ctl.want; if (ctl.face !== undefined) face = ctl.face; if (ctl.snap) c.yaw = face; if (ctl.want === 0 && !c.boss) c.speed *= 0.8; }
       // (a boss that found itself stuck walks off the way that's open for a moment: unstick)
       else if (c.free?.t > 0) { c.free.t -= dt; face = c.free.dir; want = Math.max(want, T.speed[1] * 0.55); }
@@ -296,19 +366,21 @@ export class Creatures {
       // turns slowly, its weight swinging round (no faster than T.turn, slower walking than standing), and turns in an arc
       // as it walks, slowing for a sharp turn rather than spinning on the spot; it gathers speed over a few strides and
       // takes a while to stop (T.acc). Its body is told how fast it turns, so its feet step it round (models.js)
-      const off = angDiff(face, c.yaw); let turn = off * Math.min(1, dt * (T.heavy ? 2.5 : 6));
+      // (one that thinks may look one way and go another: stepping round you or backing off, facing you: c.look)
+      const look = ctl || c.free?.t > 0 ? undefined : c.look, off = angDiff(look ?? face, c.yaw); let turn = off * Math.min(1, dt * (T.heavy ? 2.5 : 6));
       if (c.boss && !ctl?.snap) { const [tw, ts] = T.turn || GIANT.turn, lim = (ctl?.turn ?? (c.speed > 1.5 ? tw : ts)) * dt; turn = Math.max(-lim, Math.min(lim, turn)); if (!ctl && Math.abs(off) > 0.7) want *= Math.max(0.3, Math.cos(off)); }
       c.yaw += turn; c.body.turn = dt > 0 ? turn / dt : 0;
       if (c.boss) { const [up, dn] = T.acc || GIANT.acc; c.speed += Math.max(-(ctl?.dec ?? dn) * dt, Math.min((ctl?.acc ?? up) * dt, want - c.speed)); }
       else c.speed += (want - c.speed) * Math.min(1, dt * (T.hops ? 9 : 4));   // (a hare is off, or stopped, at once)
       if (c.hitT > 0) c.speed *= c.boss ? 1 - Math.min(1, dt * 3) : 0.5;
       if (c.shove?.t > 0) { const k = Math.min(dt, c.shove.t) / c.shove.d; c.shove.t -= dt; c.pos.x += c.shove.x * k; c.pos.z += c.shove.z * k; }   // (unstick: shouldered free over a moment)
-      const nx = ctl?.at ? ctl.at.x : c.pos.x + Math.sin(c.yaw) * c.speed * dt, nz = ctl?.at ? ctl.at.z : c.pos.z + Math.cos(c.yaw) * c.speed * dt, nh = heightAt(nx, nz);
+      const mv = look === undefined ? (c.mv = c.yaw) : (c.mv = (c.mv ?? c.yaw) + angDiff(face, c.mv ?? c.yaw) * Math.min(1, dt * 8)); if (T.smart) c.body.dir = Math.cos(mv - c.yaw);   // (which way it goes, and so which way its legs walk: models.js)
+      const nx = ctl?.at ? ctl.at.x : c.pos.x + Math.sin(mv) * c.speed * dt, nz = ctl?.at ? ctl.at.z : c.pos.z + Math.cos(mv) * c.speed * dt, nh = heightAt(nx, nz);
       const nw = waterAt(nx, nz);   // (the river's and the lake's water as the sea's: wading its shallows, never its deep)
       if (nh - nw > (T.heavy ? -1.2 : nw > 0.05 ? -0.45 : 0.2) && stormWallDepth(nx, nz) === 0) { c.pos.x = nx; c.pos.z = nz; } else { c.wanderYaw = c.yaw + Math.PI; c.speed *= 0.3; if (c.state === 'flee') c.yaw += 1; }
       // room for each: they don't stand in one another or in you (a family or a herd spreads round you rather than into one spot)
       if (!c.boss && !T.heavy) {
-        for (const o of this.list) { if (o === c || o.dead) continue; const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, need = (T.r + o.T.r) * (c.summoned && o.summoned ? 2.2 : 0.75), dd = dx * dx + dz * dz;   // (a boss's dead keep an arm's length apart)
+        for (const o of this.list) { if (o === c || o.dead) continue; const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, need = (T.r + o.T.r) * (c.summoned && o.summoned ? 2.2 : T.smart && o.T.smart ? 1.6 : 0.75), dd = dx * dx + dz * dz;   // (a boss's dead keep an arm's length apart, the others that think a little less)
           if (dd < need * need && dd > 1e-6) { const q = (need / Math.sqrt(dd) - 1) * 0.5; c.pos.x += dx * q; c.pos.z += dz * q; } }
         const dx = c.pos.x - pp.x, dz = c.pos.z - pp.z, need = 0.4 + T.r * 0.7, dd = dx * dx + dz * dz;
         if (!P.dead && dd < need * need && dd > 1e-6 && Math.abs(c.pos.y - pp.y) < 1.5) { const q = need / Math.sqrt(dd) - 1; c.pos.x += dx * q; c.pos.z += dz * q; }
@@ -317,32 +389,286 @@ export class Creatures {
       if (c.boss && !P.dead) this.shoulder(c, pp);
       const fl = Math.max(this.groundAt(c.pos.x, c.pos.z, c.pos.y), -0.4); if (ctl?.air !== undefined) c.pos.y = fl + ctl.air; else c.pos.y += (fl - c.pos.y) * Math.min(1, dt * 12);
       // stuck against a wall while chasing: hit it (a boss works its way free instead: unstick)
-      if (c.boss) this.unstick(c, want, dt);
+      if (c.boss) this.unstick(c, want, dt); else if (T.smart) this.unjam(c, want, dt, face);   // (one that thinks finds another way: unjam)
       c.stuck = c.pos.distanceTo(c.lastP) < 0.05 * dt * 60 && want > 0.5 ? c.stuck + dt : 0; c.lastP.copy(c.pos);
-      if (c.stuck > 1.2 && (c.state === 'chase') && c.atkCd <= 0 && !c.boss && (!c.summoned || c.engaged)) { this.strike(c); c.stuck = 0; }
+      if (c.stuck > 1.2 && (c.state === 'chase') && c.atkCd <= 0 && !c.boss && !T.smart && (!c.summoned || c.engaged)) { this.strike(c); c.stuck = 0; }
       c.body.obj.rotation.y = c.yaw;
       // four-footed creatures lie along the slope they stand on: nose up a hill, down it going down
       if (QUAD.has(c.type)) { const e = T.r * 1.3 + 0.3, fx = Math.sin(c.yaw) * e, fz = Math.cos(c.yaw) * e, rise = this.groundAt(c.pos.x + fx, c.pos.z + fz, c.pos.y) - this.groundAt(c.pos.x - fx, c.pos.z - fz, c.pos.y);
         c.pitch = (c.pitch || 0) + (-Math.atan2(rise, 2 * e) * (ctl?.air !== undefined ? 0 : 1) - (c.pitch || 0)) * Math.min(1, dt * 8); c.body.obj.rotation.x = c.pitch; }
+      c.body.guard = c.guarding && c.state === 'chase' && !(c.staggerT > 0) ? 1 : 0;   // (its shield up: models.js raise)
       c.body.animate(special && special !== 'run' ? special : c.staggerT > 0 ? 'stagger' : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
       c.body.feet?.(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, ctl?.air === undefined && c.hitT <= 0);
       if (c.boss && ctl?.air === undefined) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
     }
-    this.updatePlates();
+    this.flyArrows(dt); this.updatePlates();
   }
-  // ---- a boss's dead: whose turn it is to come at you. Those already swinging keep it, then the nearest, up to ENGAGE;
-  // none while the boss charges (they keep out of its way and leave you to dodge it)
+  // ---- one that thinks (TYPES smart: SMART). What it wants this frame, { want: its speed, face: the heading it goes };
+  // c.look where it faces if that's not where it goes (stepping round you, backing off), c.guarding while its shield is up
+  think(c, dt, d, P, pp) {
+    const st0 = c.state; c.look = undefined; c.guarding = false; c.seenT += dt; c.turnRest = Math.max(0, (c.turnRest || 0) - dt); c.backing = false;
+    if ((c.senseT = (c.senseT ?? Math.random() * 0.2) - dt) <= 0) { c.senseT = 0.2; this.sense(c, d, P, pp); }
+    const watching = calm(c) || st0 === 'search' || st0 === 'return';
+    // seen: a moment's stare, a cry, the others of its kind roused (call), then the hunt; heard: off to see what it was
+    if (watching && c.sees) { c.state = 'alert'; c.alertT = rr(0.45, 0.8); c.alertD = d; c.aware = true; c.route = null; this.g.sound?.('alert', { at: c.pos, hostile: true, type: c.type }); this.call(c, pp); }
+    else if (watching && c.heard) { if (st0 !== 'search') this.g.sound?.('boneRattle', { at: c.pos, k: 0.5 }); if (st0 !== 'search' || Math.hypot(c.heard.x - c.goal.x, c.heard.z - c.goal.z) > 3) this.seek(c, c.heard.x, c.heard.z); }
+    c.heard = null;
+    switch (c.state) {
+      case 'attack': case 'throw': return { want: 0, face: c.yaw };   // (its blow goes on as anything's does: update)
+      case 'alert': {   // (staring at you, or where it was told you are; rushing it cuts the moment short)
+        c.alertT -= dt; const at = c.sees ? pp : c.lastSeen; if (c.alertT <= 0 || d < c.alertD * 0.55 || d < 2 || (P.sprinting && c.sees && d < 10)) c.state = 'chase';
+        return { want: 0, face: Math.atan2(at.x - c.pos.x, at.z - c.pos.z) };
+      }
+      case 'chase': return this.hunt(c, dt, d, P, pp);
+      case 'search': return this.search(c, dt);
+      case 'return': return this.homeward(c, dt);
+      default: return this.watch(c, dt);
+    }
+  }
+  // What it notices, a few times a second: you in sight (c.sees: within its sight, less by night and when you sneak, in
+  // its field of view, nothing solid between: sightLine; once it hunts you it keeps you in view all round and further),
+  // else you heard (c.heard: about where the noise came from, NOISE, less far through a wall)
+  sense(c, d, P, pp) {
+    const T = c.T, hunting = c.state === 'chase' || c.state === 'attack' || c.state === 'throw'; c.sees = false; if (P.dead) return;
+    let range = T.sight * (this.g.S.time > 0.75 || this.g.S.time < 0.02 ? 0.75 : 1);
+    if (hunting) range *= 1.5;
+    else if (Math.abs(angDiff(Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), c.yaw)) > SMART.view) range = 0;
+    else if (P.sneaking) range *= 0.5 * (1 - 0.004 * ((P.stats.skills.sneaking?.level ?? 1) - 1)) * (1 - (this.g.bow?.()?.sneak || 0));
+    if (d < range && this.sightLine(c, pp)) { c.sees = true; c.seenT = 0; c.lastSeen.copy(pp); c.lastVel.copy(this.pv); return; }
+    if (!hunting && d < this.noise && (d < this.noise * 0.6 || this.sightLine(c, pp))) c.heard = { x: pp.x + rr(-2, 2), z: pp.z + rr(-2, 2) };
+  }
+  // Nothing solid between its eyes and you (your chest): a collider the line passes through, at the height the line is
+  // there (the rubble underfoot doesn't hide you: SEE_BLOCK)
+  sightLine(c, pp) {
+    const ax = c.pos.x, az = c.pos.z, ay = c.pos.y + c.T.h * 0.9, ux = pp.x - ax, uz = pp.z - az, uy = pp.y + 1.2 - ay, L2 = ux * ux + uz * uz; if (L2 < 1e-4) return true;
+    for (const k of this.g.colliders.near(ax + ux / 2, az + uz / 2, Math.sqrt(L2) / 2 + 1)) {
+      if (!SEE_BLOCK(k)) continue; const t = ((k.x - ax) * ux + (k.z - az) * uz) / L2; if (t <= 0.02 || t >= 0.98) continue;
+      if ((ax + ux * t - k.x) ** 2 + (az + uz * t - k.z) ** 2 > k.r * k.r * 0.8) continue;
+      if (k.h !== undefined) { const y = ay + uy * t, b = k.y ?? -1e9; if (y < b || y > b + k.h) continue; }
+      return false;
+    }
+    return true;
+  }
+  // its cry rouses the others of its kind within SMART.call metres that aren't after you already, each told where you are
+  // (a moment's stare their way, then they come: alert)
+  call(c, pp) {
+    for (const k of this.list) {
+      if (k === c || k.dead || !k.T.smart || k.summoned || k.boss || k.state === 'chase' || k.state === 'attack' || k.state === 'throw' || k.state === 'alert') continue;
+      if (Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) > SMART.call) continue;
+      k.state = 'alert'; k.alertT = rr(0.35, 0.8); k.alertD = k.pos.distanceTo(pp); k.aware = true; k.seenT = 0; k.lastSeen.copy(pp); k.route = null; k.calledBy = c; this.calls++;
+      this.g.sound?.('boneRattle', { at: k.pos, k: 0.7, delay: rr(0.1, 0.4) });
+    }
+  }
+  // off to look at (x, z): where it heard something, or last saw you
+  seek(c, x, z) { c.state = 'search'; (c.goal ||= new THREE.Vector3()).set(x, c.pos.y, z); c.arrived = false; c.searchE = 0; c.route = null; c.peek = null; c.aware = false; }
+  // ---- the hunt: by the way to you (nav.js), round you a few metres out while it isn't its turn (engage), and when it is,
+  // its blows, keeping its distance between them (space). Lost you (out of sight lose seconds): to where it last saw you,
+  // and on a little the way you went (the boss's dead always know where you are)
+  hunt(c, dt, d, P, pp) {
+    const T = c.T, toP = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z);
+    if (!c.summoned && ((c.seenT > SMART.lose && d > 2.5) || d > 60)) { const v = c.lastVel, k = Math.min(1.2, 6 / Math.max(0.1, Math.hypot(v.x, v.z))), x = c.lastSeen.x + v.x * k, z = c.lastSeen.z + v.z * k;
+      if (this.nav.fits(c, x, z) && this.nav.open({ T, boss: c.boss, pos: c.lastSeen }, x, z)) this.seek(c, x, z); else this.seek(c, c.lastSeen.x, c.lastSeen.z); return { want: 0, face: c.yaw }; }
+    const way = this.nav.toward(c, pp), wp = way || this.g.structures?.navTarget?.(c.pos, pp) || pp, direct = !way || c.navDirect, run = T.speed[1] * 0.85 * (c.pace ?? 1);
+    // (no way to you at all, by its grid: out of sight, it has lost you; in sight, across what it can't pass, it stands
+    // and watches you rather than pressing into the wall between)
+    if (!way && c.navNone && !c.summoned) { if (c.seenT > 0.5) { c.seenT = SMART.lose + 0.01; return { want: 0, face: c.yaw }; } return { want: 0, face: toP }; }
+    let face = Math.atan2(wp.x - c.pos.x, wp.z - c.pos.z); if (!way) face = this.avoid(c, face, Math.min(d - T.reach, 3), dt);   // (no grid to go by: round what's in front of it)
+    if (T.bow) return this.shoot(c, dt, d, P, pp, toP, face, run, direct);
+    // not its turn: holding its place on the ring once it has found its way to you, shield up
+    if (!c.engaged && direct && !(c.rise > 0)) { c.waiting = true; return this.ring(c, pp, dt, d, toP); }
+    c.waiting = false;
+    if (!direct && d > T.r + 1) return { want: run, face: this.apart(c, face) };   // (round what stands between it and you)
+    // its turn: straight at you, stopping at striking distance; its blow once it's ready and nothing stands between;
+    // between blows it stands its ground facing you, open a moment after its swing (open), then its shield raised. It
+    // follows you at a walk if you step away, and steps back only if you're right on top of it (backing)
+    const stopAt = T.reach + T.r * 0.5;
+    if (c.atkCd > 0 || c.rise > 0) {
+      c.recoverE = (c.recoverE ?? 9) + dt; c.guarding = c.recoverE > SMART.open && !(c.rise > 0);
+      if (d > stopAt + 1.2) return { want: T.speed[1] * 0.5 * (c.pace ?? 1), face: this.apart(c, face) };
+      if (d < stopAt - 0.8) { c.backing = true; c.look = toP; return { want: 1, face: toP + Math.PI }; }
+      return { want: 0, face: toP };
+    }
+    if (d < stopAt && !this.walled(c, pp, d)) { this.strike(c); return { want: 0, face: toP }; }
+    return { want: d < stopAt + c.speed * 0.25 ? 0 : run, face: this.apart(c, face) };
+  }
+  // Waiting its turn: its own place on a ring SMART.ring metres round you, taken where it came in and drifting slowly round
+  // one way (spin), never darting; facing you as it goes. Too far, it walks in to the ring; too close (its turn just over),
+  // it walks back out to it
+  ring(c, pp, dt, d, toP) {
+    const T = c.T, walk = T.speed[1] * 0.45 * (c.pace ?? 1); c.guarding = true; c.look = toP;
+    if (c.slot === undefined || !c.wasWaiting) c.slot = Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z); c.wasWaiting = true;
+    const R = (c.ringR ||= SMART.ring + (c.summoned ? 0 : rr(-0.5, 0.5)));
+    if (d > R + 2.5) { c.look = undefined; return { want: walk * 1.4, face: this.apart(c, toP) }; }
+    if (d < R - 1.8) return { want: walk, face: toP + Math.PI };
+    // (its place eases away from another's too near it on the ring, slowly, so they spread round you rather than jostle)
+    let push = 0; for (const o of this.list) if (o !== c && o.waiting && !o.dead && o.slot !== undefined && o.wasWaiting) { const da = angDiff(c.slot, o.slot); if (Math.abs(da) < 0.5) push += Math.sign(da || c.spin) * (0.5 - Math.abs(da)); }
+    const next = c.slot + (c.spin * SMART.drift + Math.max(-0.25, Math.min(0.25, push * 0.8))) * dt, tx = pp.x + Math.sin(next) * R, tz = pp.z + Math.cos(next) * R;
+    // (a place in a wall or behind one from it: its place moves on round past it, a little quicker, the same way, while it stands)
+    const free = this.nav.fits(c, tx, tz) && this.nav.open(c, tx, tz); c.slot = free ? next : next + c.spin * 0.8 * dt; if (!free) return { want: 0, face: toP };
+    // (it walks to its place once it has fallen a little behind it, and stands when there: no shuffling on the spot)
+    const sx = pp.x + Math.sin(c.slot) * R - c.pos.x, sz = pp.z + Math.cos(c.slot) * R - c.pos.z, l = Math.hypot(sx, sz); c.ringGo = l > (c.ringGo ? 0.3 : 0.8);
+    return c.ringGo ? { want: Math.min(walk, 0.4 + l), face: Math.atan2(sx, sz) } : { want: 0, face: toP };
+  }
+  // ---- an archer (TYPES bow): it keeps its range (bow.keep), backing off at a walk as you close in while there's room
+  // behind it (cornered, it strikes with its bow), standing to shoot at a steady beat, and only along a clear line to you,
+  // no wall and none of its own in the way (clearShot); else it comes on by the way to you until it has one. Its draw is
+  // the tell: the bow raised and drawn, held a moment, then loosed at where you stand then (loose)
+  shoot(c, dt, d, P, pp, toP, face, run) {
+    const T = c.T, B = T.bow; c.look = toP;
+    if ((c.shotT = (c.shotT || 0) - dt) <= 0) { c.shotT = 0.2; c.shotOk = d < B.range && this.clearShot(c, pp); }
+    if (d < T.reach + T.r * 0.5 && c.atkCd <= 0 && !this.walled(c, pp, d)) { this.strike(c); return { want: 0, face: toP }; }   // (you're on it: a blow with the bow)
+    const room = (a, m = 1.5) => { const x = c.pos.x + Math.sin(a) * m, z = c.pos.z + Math.cos(a) * m; return this.nav.fits(c, x, z) && this.nav.open(c, x, z) && this.clearTo(c, a, m + 0.2, null) >= m && !this.crowded(c, x, z); };
+    // (a way to step that it keeps while it's open, the first of these that is: never a new one every frame)
+    const keep = (k, list) => { if (c[k] !== undefined && room(toP + c[k])) return toP + c[k]; for (const o of list) if (room(toP + o)) { c[k] = o; return toP + o; } c[k] = undefined; return null; };
+    // too close: back off at a walk, facing you, straight away from you if it can, else a little to one side
+    if (d < B.keep[0]) { const a = keep('backOff', [Math.PI, Math.PI + 0.7 * c.spin, Math.PI - 0.7 * c.spin]); if (a !== null) { c.backing = true; return { want: T.speed[0] * 1.1, face: a }; } } else c.backOff = undefined;
+    // no clear line from close in: a few steps to one side for one, not on into you; else on until it has one
+    if (!c.shotOk && d < B.keep[0] + 3) { const a = keep('sideOff', [c.spin * Math.PI / 2, -c.spin * Math.PI / 2]); if (a !== null) return { want: T.speed[0], face: a }; } else c.sideOff = undefined;
+    if (!c.shotOk || d > B.keep[1]) { c.look = undefined; return { want: run, face: this.apart(c, face) }; }
+    // in range with a clear line: it stands and shoots, one draw every bow.every seconds
+    if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = B.every; this.strike(c, 'throw'); return { want: 0, face: toP }; }
+    return { want: 0, face: toP };
+  }
+  // a clear line for an arrow from c to you: nothing solid between (sightLine) and none of the others within an arm's
+  // length of it
+  clearShot(c, pp) {
+    if (!this.sightLine(c, pp)) return false; const ax = c.pos.x, az = c.pos.z, ux = pp.x - ax, uz = pp.z - az, L2 = ux * ux + uz * uz;
+    for (const o of this.list) { if (o === c || o.dead) continue; const t = ((o.pos.x - ax) * ux + (o.pos.z - az) * uz) / L2; if (t <= 0 || t >= 1) continue; if (Math.hypot(ax + ux * t - o.pos.x, az + uz * t - o.pos.z) < o.T.r + 0.5) return false; }
+    return true;
+  }
+  // The arrow loosed: from its bow hand at where you stand (your chest), on an arc; held if a wall or one of its own has
+  // come between since it drew (held: counted, for the tests)
+  loose(c) {
+    const pp = this.g.player.pos; if (!this.clearShot(c, pp)) { this.held = (this.held || 0) + 1; return; }
+    const from = c.body.point?.('mixamorigLeftHand') || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), to = pp.clone().setY(pp.y + 1.2), t = Math.max(0.05, from.distanceTo(to) / ARROW.v), v = to.clone().sub(from).divideScalar(t); v.y += 0.5 * ARROW.grav * t;
+    const m = (this.spareArrows ||= []).pop() || makeArrow(); m.position.copy(from); m.lookAt(from.clone().add(v)); this.g.scene.add(m);
+    (this.arrows ||= []).push({ m, v, c, dmg: c.T.bow.dmg, life: ARROW.life, stuck: 0 }); this.shots = (this.shots || 0) + 1;
+    if (this.near(c) > 0.3) this.g.sound?.('bow');
+  }
+  // Arrows in flight: one meeting you (from your knees to your head) is a blow (combat.js hitPlayer: blocked, parried or
+  // rolled under as any thrown thing); one meeting another creature, a wall, a trunk or the ground stops there, does
+  // nothing, and is gone a few seconds later
+  flyArrows(dt) {
+    const A = this.arrows; if (!A?.length) return; const P = this.g.player, pp = P.pos, Co = this.g.colliders, done = (i) => { this.g.scene.remove(A[i].m); this.spareArrows.push(A[i].m); A.splice(i, 1); };
+    for (let i = A.length - 1; i >= 0; i--) {
+      const a = A[i], p = a.m.position;
+      if (a.stuck) { if ((a.stuck -= dt) <= 0) done(i); continue; }
+      const prev = p.clone(); a.v.y -= ARROW.grav * dt; p.addScaledVector(a.v, dt); a.m.lookAt(p.clone().add(a.v)); a.life -= dt;
+      let hit = false; if (!P.dead && !a.passed) for (let k = 1; k <= 3 && !hit; k++) { const q = prev.clone().lerp(p, k / 3), y = Math.max(pp.y + 0.35, Math.min(pp.y + 1.75, q.y)); hit = Math.hypot(q.x - pp.x, q.z - pp.z) < 0.45 && Math.abs(q.y - y) < 0.3; }
+      if (hit) { if (this.g.combat.hitPlayer(a.c, a.dmg, { from: prev }) === 'dodged') a.passed = true; else { done(i); continue; } }
+      let stop = p.y < heightAt(p.x, p.z) || a.life <= 0;
+      if (!stop) for (const o of this.list) if (o !== a.c && !o.dead && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.T.r + 0.15 && p.y > o.pos.y && p.y < o.pos.y + o.T.h) { stop = true; this.kinShot = (this.kinShot || 0) + 1; break; }   // (counted: it should never come to this, clearShot)
+      if (!stop) for (const k of Co.near(p.x, p.z, 1)) if (Math.hypot(k.x - p.x, k.z - p.z) < k.r && (k.h === undefined || (p.y > (k.y ?? -1e9) && p.y < (k.y ?? 0) + k.h))) { stop = true; break; }
+      if (stop) { a.stuck = 4; this.g.sound?.('arrowThud', { at: p.clone() }); }
+    }
+  }
+  // ---- looking where it heard you or lost you: there by its path, then a while looking about (a few steps this way and
+  // that, a turn of its head), then back to its post
+  search(c, dt) {
+    const T = c.T, G = c.goal; c.searchE += dt;
+    if (!c.arrived) { const r = this.walk(c, G.x, G.z, T.speed[1] * 0.6, dt); if (r.dist < 1.6 || r.none || c.searchE > 25) { c.arrived = true; c.searchT = rr(...SMART.search); c.peekT = 0; c.route = null; } return r; }
+    if ((c.searchT -= dt) <= 0) { c.state = 'return'; c.route = null; c.searchE = 0; return { want: 0, face: c.yaw }; }
+    if ((c.peekT -= dt) <= 0) {
+      c.peekT = rr(1.3, 2.4); c.peek = null; c.peekYaw = c.yaw + rr(1, 2.4) * (Math.random() < 0.5 ? -1 : 1);
+      if (Math.random() < 0.55) for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283, r = rr(2.5, 6), x = G.x + Math.sin(a) * r, z = G.z + Math.cos(a) * r; if (this.nav.fits(c, x, z) && this.nav.open(c, x, z)) { c.peek = { x, z }; break; } }
+    }
+    if (c.peek) { const r = this.walk(c, c.peek.x, c.peek.z, T.speed[0] * 1.2, dt); if (r.dist < 0.8 || r.none) c.peek = null; return r; }
+    return { want: 0, face: c.peekYaw };
+  }
+  // back to its post (or where it rose), and on with its watch there
+  homeward(c, dt) {
+    const h = c.post || c.home; c.searchE = (c.searchE || 0) + dt; const r = this.walk(c, h.x, h.z, c.T.speed[0] * 1.3, dt);
+    if (r.dist < 1.2 || r.none || c.searchE > 60) { c.state = c.post?.patrol ? 'wander' : 'idle'; c.t = rr(1, 3); c.route = null; }
+    return r;
+  }
+  // ---- at peace: walking its round (post.patrol), a pause at each point; standing its post, facing the way it keeps
+  // watch, a look to one side or the other now and then; or, with no post, idling and wandering about where it rose
+  watch(c, dt) {
+    const T = c.T, Po = c.post;
+    if (Po?.patrol?.length) {
+      if (c.state !== 'wander') { if (c.t <= 0) { c.state = 'wander'; Po.i = (Po.i + 1) % Po.patrol.length; c.route = null; } return { want: 0, face: c.yaw }; }
+      const p = Po.patrol[Po.i], r = this.walk(c, p.x, p.z, T.speed[0], dt); if (r.dist < 1 || r.none) { c.state = 'idle'; c.t = rr(...Po.wait); c.route = null; } return r;
+    }
+    if (Po) {
+      if (Math.hypot(Po.x - c.pos.x, Po.z - c.pos.z) > 2 && c.t <= 0) { c.state = 'return'; c.searchE = 0; return { want: 0, face: c.yaw }; }
+      if (c.t <= 0) { c.t = rr(3, 7); c.glance = Math.random() < 0.6 ? rr(-1, 1) : 0; }
+      c.state = 'idle'; return { want: 0, face: Po.yaw + (c.glance || 0) };
+    }
+    if (c.t <= 0) { c.state = Math.random() < 0.5 ? 'idle' : 'wander'; c.t = rr(3, 8); c.wanderYaw = c.pos.distanceTo(c.home) > 15 ? Math.atan2(c.home.x - c.pos.x, c.home.z - c.pos.z) : Math.random() * 6.283; }
+    return c.state === 'wander' ? { want: T.speed[0], face: this.avoid(c, c.wanderYaw, 2.5, dt) } : { want: 0, face: c.yaw };
+  }
+  // walking to (tx, tz) by its path there (nav.js goTo), or straight and round what's in its way where there's no grid;
+  // none: there's no way there at all; dist: how far it is
+  walk(c, tx, tz, speed, dt) {
+    const dist = Math.hypot(tx - c.pos.x, tz - c.pos.z); if (dist < 0.4) return { want: 0, face: c.yaw, dist };
+    const wp = this.nav.goTo(c, tx, tz); if (wp === false) return { want: 0, face: c.yaw, dist, none: true };
+    const p = wp || { x: tx, z: tz }; let face = Math.atan2(p.x - c.pos.x, p.z - c.pos.z); if (!wp) face = this.avoid(c, face, Math.min(dist, 3), dt);
+    return { want: Math.min(speed, 0.5 + dist * 1.5), face: this.apart(c, face), dist };
+  }
+  // Round what's in front of it, with no grid to go by: the heading nearest the one it wants whose way is open for look
+  // metres, going round the same side for a moment after (sideT), so it doesn't dither
+  avoid(c, face, look, dt) {
+    c.sideT = Math.max(0, (c.sideT || 0) - dt); if (!c.sideT) c.side = 0; if (look < 0.8) return face;
+    const open = (a) => this.clearTo(c, a, look, null) >= look - 0.3; if (open(face)) return face;
+    const sides = c.side ? [c.side, -c.side] : [c.spin || 1, -(c.spin || 1)];
+    for (const off of [0.5, 1, 1.5, 2.1]) for (const s of sides) if (open(face + s * off)) { c.side = s; c.sideT = 1.5; return face + s * off; }
+    return face;
+  }
+  // a body's width from the others round it: its heading bent away from any closer than that (so a group comes on spread
+  // out, not in a file treading on one another's heels)
+  apart(c, face) {
+    let sx = 0, sz = 0;
+    for (const o of this.list) { if (o === c || o.dead || o.T.heavy) continue; const dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z, R = c.T.r + o.T.r + 0.6, d2 = dx * dx + dz * dz; if (d2 > R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), k = (R - d) / (R * d); sx += dx * k; sz += dz * k; }
+    return sx || sz ? Math.atan2(Math.sin(face) + sx * 0.8, Math.cos(face) + sz * 0.8) : face;
+  }
+  crowded(c, x, z) { for (const o of this.list) if (o !== c && !o.dead && Math.hypot(o.pos.x - x, o.pos.z - z) < c.T.r + o.T.r + 0.2) return true; return false; }
+  // Stuck (wanting to go, but hardly moving for half a second: c.jam): your building in its way, it strikes it; else a
+  // fresh way, and a moment's walk the way that's most open, leaning where it wanted to go; still stuck after another
+  // second, it shoulders a metre that way, so it's never pinned for long. (unjams: how often; the tests' maze keeps count)
+  unjam(c, want, dt, face) {
+    const moved = Math.hypot(c.pos.x - c.lastP.x, c.pos.z - c.lastP.z), busy = c.ctl || c.state === 'attack' || c.staggerT > 0 || c.rise > 0 || c.hitT > 0;
+    c.jam = !busy && want > 0.5 && moved < Math.max(c.speed, 0.5) * dt * 0.3 ? (c.jam || 0) + dt : Math.max(0, (c.jam || 0) - dt * 2); if (c.jam < 0.5) return;
+    // (held up by one of its own in front: it waits for it a moment, rather than darting off another way; one standing
+    // in its way for good, it goes round after all)
+    if (this.crowded(c, c.pos.x + Math.sin(face) * 0.9, c.pos.z + Math.cos(face) * 0.9) && (c.heldT = (c.heldT || 0) + dt) < 2) { c.jam = 0.3; return; }
+    c.heldT = 0;
+    const wall = this.g.colliders.pick(c.pos.x, c.pos.z, Math.sin(c.yaw), Math.cos(c.yaw), c.T.r + 1.2, (k) => k.ref?.piece);
+    if (wall && c.atkCd <= 0 && c.state === 'chase') { this.strike(c); c.jam = 0; return; }
+    if (c.route) c.route.at = 0; if (c.nav) c.nav.at = 0;
+    let best = face, bs = -1e9; for (let i = 0; i < 12; i++) { const a = face + (i / 12) * Math.PI * 2, sc = this.clearTo(c, a, 3, null) + 1.5 * Math.cos(angDiff(a, face)) - (this.crowded(c, c.pos.x + Math.sin(a), c.pos.z + Math.cos(a)) ? 3 : 0); if (sc > bs) { bs = sc; best = a; } }
+    if (!(c.free?.t > 0)) { c.free = { dir: best, t: 0.6 }; this.unjams++; }
+    if (c.jam > 1.3) { c.shove = { x: Math.sin(best), z: Math.cos(best), t: 0.3, d: 0.3 }; c.jam = 0.5; }
+  }
+  // How you move (pv: your speed over the ground) and how far that's heard (noise, NOISE), for the ones that think
+  listen(dt, P, pp) {
+    const v = this.pv; if (this.pp0 && dt > 0) { v.set((pp.x - this.pp0.x) / dt, 0, (pp.z - this.pp0.z) / dt); if (v.length() > 25) v.set(0, 0, 0); } (this.pp0 ||= pp.clone()).copy(pp);   // (a leap across the island isn't speed)
+    this.clashT = Math.max(0, this.clashT - dt); const sp = Math.hypot(v.x, v.z), skill = 1 - 0.004 * ((P.stats.skills.sneaking?.level ?? 1) - 1);
+    const fight = P.swing > 0 || this.clashT > 0 || performance.now() - (this.g.combat?.lastGuard?.at ?? -1e9) < 600;
+    this.noise = P.dead ? 0 : Math.max(sp < 0.4 ? 0 : P.sneaking ? NOISE.sneak * skill : P.sprinting ? NOISE.sprint : NOISE.walk, fight ? NOISE.fight : 0);
+  }
+  // ---- a boss's dead and the others that think: whose turn it is to come at you, up to ENGAGE; none while the boss
+  // charges (they keep out of its way and leave you to dodge it)
   engage(pp) {
-    const boss = this.g.trial?.boss, charging = boss && boss.move?.k === 'charge' && boss.move.ph >= 1, hs = this.list.filter((c) => c.summoned && !c.dead && !(c.rise > 0));
-    hs.sort((a, b) => (b.state === 'attack') - (a.state === 'attack') || a.pos.distanceTo(pp) - b.pos.distanceTo(pp)); hs.forEach((c, i) => { c.engaged = !charging && i < ENGAGE; });
+    // (with others that think hunting you too, a guard of the maze beside the boss's dead, they share the turns: no more
+    // press you at once for there being two kinds of them)
+    const boss = this.g.trial?.boss, charging = boss && boss.move?.k === 'charge' && boss.move.ph >= 1;
+    const hs = this.list.filter((c) => !c.dead && !(c.rise > 0) && (c.summoned || (c.T.smart && !c.T.bow && (c.state === 'chase' || c.state === 'attack')))), free = hs.filter((c) => !c.summoned).length;
+    // ...those already swinging keep it; of the others that think, those that haven't just had a turn (turnRest) come
+    // before those that have; then the nearest by the way they must go (one with a wall between counts as further). Two at
+    // most, three when five or more of the others that think are after you. (Archers keep their distance and take no turn: shoot)
+    // (the ones whose turn it is keep it against one a little nearer, so no two swap back and forth)
+    const n = free && hs.length >= 5 ? 3 : ENGAGE, key = (c) => (c.state === 'attack' ? -1e3 : 0) + (!c.summoned && c.turnRest > 0 ? 500 : 0) + c.pos.distanceTo(pp) + (c.nav?.ok && !c.navDirect ? 12 : 0) - (c.engaged ? 3 : 0);
+    for (const c of hs) c.turnKey = key(c); hs.sort((a, b) => a.turnKey - b.turnKey); hs.forEach((c, i) => { c.engaged = !charging && i < n; });
   }
   // ...the others circle you, each at its own place on a ring a few metres out (slot, drifting round its own way: spin,
   // the ring's radius breathing in and out a little), facing you once there; returns the heading and speed for it
   circle(c, pp, dt) {
     c.slot += c.spin * dt * 0.22; const R = HOLD[0] + (HOLD[1] - HOLD[0]) * (0.5 + 0.5 * Math.sin(c.slot * 1.7)), dx = pp.x + Math.sin(c.slot) * R - c.pos.x, dz = pp.z + Math.cos(c.slot) * R - c.pos.z, l = Math.hypot(dx, dz);
     // (a place in a rock or a wall, you standing by it: it moves on round to one it fits, facing you as it goes)
-    if (!this.nav.fits(c, c.pos.x + dx, c.pos.z + dz)) { c.slot += c.spin * dt * 1.5; return { face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), want: 0 }; }
-    const d = Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z); if (d < HOLD[0] - 1) return { face: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z), want: c.T.speed[1] * 0.5 * (c.pace ?? 1) };   // (too close: backing off first)
+    // (or one behind a wall from it: it comes on to the ring's edge meanwhile)
+    const d = Math.hypot(c.pos.x - pp.x, c.pos.z - pp.z);
+    if (!this.nav.fits(c, c.pos.x + dx, c.pos.z + dz) || !this.nav.open(c, c.pos.x + dx, c.pos.z + dz)) { c.slot += c.spin * dt * 1.5; return { face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), want: d > HOLD[1] + 0.5 ? c.T.speed[1] * 0.5 * (c.pace ?? 1) : 0 }; }
+    if (d < HOLD[0] - 1) return { face: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z), want: c.T.speed[1] * 0.5 * (c.pace ?? 1) };   // (too close: backing off first)
     return l > 0.8 ? { face: Math.atan2(dx, dz), want: Math.min(c.T.speed[1] * 0.8 * (c.pace ?? 1), l * 1.2) } : { face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), want: 0 };
   }
   // A skeleton's end: it falls apart, its bones and skull clattering down round where it stood, a puff of grave-dust
@@ -431,7 +757,11 @@ export class Creatures {
   strike(c, kind = 'attack') {
     const T = c.T, q = c.body.cue?.(kind) || { hit: T.heavy ? 0.65 : 0.3, dur: T.heavy ? 1.1 : 0.55 };
     c.state = kind; c.atkE = 0; c.hitAt = q.hit; c.atkT = q.dur; c.hitDone = false; c.blowAt = null;
-    if (kind === 'attack') { c.atkCd = q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
+    // (one that thinks waits longer between its blows, keeping its distance meanwhile, and after its turn's blows stands back
+    // a while if another is waiting: SMART turn, rest)
+    if (kind === 'attack' && T.smart && !c.summoned) { c.blows = (c.blows || 0) + 1; if (c.blows >= SMART.turn) { c.blows = 0; c.turnRest = SMART.rest; } }
+    if (kind === 'throw' && T.bow) { this.g.sound?.('windup', { at: c.pos, type: c.type }); if (this.near(c) > 0.6) this.g.sound?.('bowDraw'); return q; }   // (an archer's draw: its tell, the bow's creak heard close by)
+    if (kind === 'attack') { c.atkCd = T.smart && !c.summoned ? Math.max(SMART.cycle, q.dur + 0.8) : q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
     return q;
   }
   // A blow parried (combat.js): the one that struck thrown back from where you stand (from), its blow broken off, reeling

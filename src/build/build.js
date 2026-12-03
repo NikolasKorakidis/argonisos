@@ -43,10 +43,12 @@ const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 
 // to its door
 const STEP = 2;
 const NO_BENCH = `Needs a workbench within ${BENCH_R} m`;   // (Valheim's "Requires: Workbench": the ghost goes red, and so do removing and mending)
-const carry = (p, q) => (p.def.door ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
+const carry = (p, q) => (hung(p.def) ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
 const midOf = (def, pos, rot) => toWorld(pos, rot, (def.centre ||= centreOf(def)));
 // Which of our pieces a piece builds like (its kind: the packs' pieces are in menu categories of their own, pieces.js packDef)
 const kindOf = (def) => def.kind || def.cat;
+// A door hung in a frame (a gate is a door that needs none: it snaps by its ends as a fence does, pieces.js)
+const hung = (def) => !!def.door && !def.gate;
 // A doorway: where a door hangs in a piece ({ ox: its middle along the wall, ow: its width, oh: its height }): our door
 // frame's, or a pack's wall with a doorway in it, measured (pieces.js packDef). A door fits one about its own width, or
 // half that as one of a pair (the packs' double doors), and is stretched to fill it (dress): fill, the width it takes
@@ -95,7 +97,12 @@ function rectsMeet(a, b) {
 }
 // Is a point inside a turned rectangle (from rects)?
 const inRect = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.abs(dx * c - dz * s) <= r.hx && Math.abs(dx * s + dz * c) <= r.hz; };
-const CLEAR_M = 0.5, CLEAR_H = 2.2;   // (the room round a piece kept bare of what grows, and how high over the ground it still clears)
+// (and how far outside it the point lies: 0 inside)
+const rectOut = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - r.hx), Math.max(0, Math.abs(dx * s + dz * c) - r.hz)); };
+// (the room round a piece kept bare of what grows, how high over the ground it still clears, and the grass's own room)
+const CLEAR_M = 0.5, CLEAR_H = 2.2, GRASS_M = 0.15;
+// (a piece with no solid parts or surfaces, as a cooking stand: its carved shape's box, [x0, x1, y0, y1, z0, z1])
+const boxOf = (def) => { const b = new THREE.Box3(); for (const { geo } of def.carved()) { geo.computeBoundingBox(); b.union(geo.boundingBox); } return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; };
 // How far a point is from a piece placed at pos, rot: for a flat piece (a floor, a beam laid level) from the nearest point
 // of its surface, so aiming anywhere on or just past where a tile would lie counts; for anything else from its reference
 // point (a wall's foot, a roof panel's lower edge), which is what you aim with
@@ -138,7 +145,10 @@ export class Build {
     if (g.pickups) g.pickups.under = (x, z, y) => this.covers(x, z, y);
   }
   piece(id) { return id === 'repair' ? this.pieces[0] : PIECE[id]; }
-  get active() { return !!this.sel && this.g.equippedTool('build'); }
+  get active() { return !!this.sel && this.hammer; }
+  // the hammer in hand and in use: not while asleep, getting up or under the night's shot (acts.js held), when its aim,
+  // ghost, support colours and prompts are put away
+  get hammer() { return this.g.equippedTool('build') && !this.g.acts?.held; }
   select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
   // a pack's piece's model, loaded the first time it's wanted: then whatever stands of it and the ghost take it on
   look(def) {
@@ -215,7 +225,7 @@ export class Build {
     const centre = def.centre ||= centreOf(def), _c = new THREE.Vector3();
     // a door goes only into a door frame: aim at the frame (or through its opening) and it settles in, hinged on the side
     // your turn chooses; anywhere else it's refused, so it can never hang in the air off a corner
-    if (def.door) {
+    if (hung(def)) {
       let frame = a.piece && fill(def, frameOf(a.piece.def)) ? a.piece : null, bd = 1.1;
       if (!frame) for (const p of this.near(this.g.player.pos.x, this.g.player.pos.z, REACH + 4)) { const fr = frameOf(p.def); if (fill(def, fr)) { const off = onLine(toWorld(p.pos, p.rot, [fr.ox, 1.15, 0])).off; if (off < bd) { bd = off; frame = p; } } }
       let dpos = pos, drot = this.rot, why = 'Doors go in a door frame';
@@ -239,6 +249,9 @@ export class Build {
     // near a structure, turn with its grid: the ghost takes the nearest quarter-turn to your chosen angle, relative to
     // the piece you're aiming at (or the nearest piece)
     let rot = this.rot, anchor = snapping && a.piece && structural(a.piece) ? a.piece : null;
+    // (furniture set on a floor, a rug or a table is squared with it, in the eighth turns it turns by: a table in a turned
+    // house lines up)
+    if (def.equip && a.piece?.def.tops) { rot = a.piece.rot + Math.round((this.rot - a.piece.rot) / (Math.PI / 8)) * (Math.PI / 8); }
     // (or the piece nearest the line of aim: aim at the ground just past a floor and you still mean to line up with it)
     if (snapping && !anchor) { let bd2 = 4; const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) { if (!structural(p)) continue; const d = Math.min(p.pos.distanceTo(pos), onLine(p.pos).off); if (d < bd2) { bd2 = d; anchor = p; } } }
     if (anchor) rot = anchor.rot + Math.round((this.rot - anchor.rot) / (Math.PI / 2)) * (Math.PI / 2);
@@ -274,7 +287,10 @@ export class Build {
         // (aim just over the top of a wall and the line grazes it, then lands on the far wall: a reference point the line
         // passes close by, metres before it lands, counts as where you aimed; smoothly, so the ghost never jumps between
         // two spots as the aim moves a hair, and near where the line lands only the landing point counts)
-        const L = onLine(cand); let d = onGround ? Math.hypot(cand.x - pos.x, cand.z - pos.z) : Math.min(flatReach(def, cand, r2, flatAim), 2 * L.off + Math.max(0, 3 - (t1 - L.t)));
+        // (a gate is aimed with its middle, not its hinge: def.ref; and aimed through the gap it fills, at the ground beyond,
+        // by the line of aim passing through it as well)
+        const at = def.ref ? toWorld(cand, r2, def.ref) : cand, L = onLine(at), near = Math.max(0, 3 - (t1 - L.t));
+        let d = onGround ? Math.min(Math.hypot(at.x - pos.x, at.z - pos.z), def.gate ? L.off + near : Infinity) : Math.min(flatReach(def, at, r2, flatAim), 2 * L.off + near);
         // (stairs aimed by their top end come down toward you from there; aimed by their foot, they climb away from you)
         if (def.aimAt) { const mid = toWorld(cand, r2, centre), away = (mid.x - pos.x) * dir.x + (mid.z - pos.z) * dir.z > 0, top = toWorld(cand, r2, def.aimAt[1]).distanceTo(pos) < cand.distanceTo(pos); if (top === away) d += 0.5; if (!top && cand.y - this.g.player.pos.y > 1.5) d += 0.8; }   // (and from below, stairs that bring you up to what you aim at, not ones starting up there)
         // (a wall sunk deep in the land, as a row going downhill snapped a storey lower, loses to one standing on it)
@@ -305,14 +321,14 @@ export class Build {
     if (pos.distanceTo(P.pos) > REACH) return 'Too far away';
     if (!this.inReach(def, pos)) return NO_BENCH;
     if (!this.g.inv.has(def.mats) && !this.g.S.freeBuild) return this.g.inv.need(def.mats);   // (what's short, and by how much)
-    if (def.door && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
+    if (hung(def) && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
     if (def.equip && !snapped && !(a.terrain || (a.piece && a.piece.def.tops))) return 'Place it on the ground or a floor';
     // (the ground across the whole footprint, not just under the aim: a bed on a steep slope stood half in the air)
     if (def.equip && a.terrain && this.footRange(def, pos, rot) > STEEP) return 'Too steep here';
     // building pieces stand on the ground or snap onto what's built (sharing a point with it): never just leaning on the
     // side of something in mid-air
     if (def.free && def.pack?.tpl === 'deco' && !a.piece && !a.terrain) return 'Aim at your building';
-    if (!def.equip && !def.door && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05)))) return 'Attach it to your building';
+    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05)))) return 'Attach it to your building';
     const f = this.foot(def, pos, rot); if (f?.wall && this.gapUnder(f, rot).hi > FILL_MAX && !this.restsOn(def, pos, rot)) return 'Too high above the ground: build a wall under it first';
     const sup = this.lastSup = this.supportFor(def, pos, rot); if (sup.s < MIN_SUPPORT) return 'Nothing holds it up: build it nearer the ground or a wall';
     const tree = this.inTheWay(def, pos, rot); if (tree) return tree;
@@ -364,30 +380,46 @@ export class Build {
     setCut('ghost', { x: f.c.x, z: f.c.z, hw: f.hw, hd: f.hd, rot, y: f.y, fill: this.onGround(def, pos, rot), shape: SHAPE.floor, look: true });
     clearGrass('ghost', { x: f.c.x, z: f.c.z, hw: f.hw + 1.2, hd: f.hd + 1.2, rot });   // (a metre wider than the tile: the tall grass round it would lean over it)
   }
-  // ---- Nothing grows through what you build (tester, 20 Nov: flowers poking up through new floors). The grass map is
-  // cleared above; the flowers, tall grass, bushes, stumps, logs, pebbles and the rest of the ground cover (the vegetation's
-  // own, flora.js groundCover) under a piece, with CLEAR_M round it, are taken away for good with veg.remove, as a felled
-  // tree is, so the save keeps them gone. Only where the piece comes within CLEAR_H of the ground under each one: a floor
-  // on stilts high over a meadow leaves it be. Trees and rocks stay (building over them is your choice); the pickups
-  // under it are hidden while it stands (covers: pickups.js asks).
-  clearsOf(p) { return (p.clears ||= [...rects(p.def.tops, p.pos, p.rot, -CLEAR_M, 'top'), ...rects(p.def.solids, p.pos, p.rot, -CLEAR_M, 'solid')]); }
+  // ---- Nothing grows through what you build (tester, 20 Nov: flowers poking up through new floors; reviewer, batch 9:
+  // grass and flowers through floors, walls, fences and benches), Valheim's way. A piece's footprint is its surfaces and
+  // solid parts, a pack's piece's model's own box with them, and for a piece with neither (a cooking stand) its carved
+  // shape's box: turned rectangles, CLEAR_M wider all round (clearsOf). The grass map has no grass or flowers over them
+  // GRASS_M round the footprint; the flowers, tall grass, bushes, stumps, logs, pebbles and the rest of the ground cover
+  // (the vegetation's own, flora.js groundCover) reaching into them are hidden while it stands (veg.cover, not saved), and
+  // all of it grows back when the piece is taken down or broken. Only where the piece comes within CLEAR_H of the ground
+  // under each one: a floor on stilts high over a meadow leaves it be. Trees and rocks stay (building over them is your
+  // choice); the pickups under it are hidden while it stands (covers: pickups.js asks).
+  clearsOf(p) {
+    if (!p.clears) { const d = p.def, k = d.pack?.box || (!d.solids?.length && !d.tops?.length && boxOf(d)), box = k ? [[(k[0] + k[1]) / 2, (k[2] + k[3]) / 2, (k[4] + k[5]) / 2, k[1] - k[0], k[3] - k[2], k[5] - k[4]]] : [];
+      p.clears = [...rects(d.tops, p.pos, p.rot, -CLEAR_M, 'top'), ...rects(d.solids, p.pos, p.rot, -CLEAR_M, 'solid'), ...rects(box, p.pos, p.rot, -CLEAR_M, 'solid')]; }
+    return p.clears;
+  }
   clearsNear(cx, cz) { const R = []; for (const p of this.near((cx + 0.5) * CELL, (cz + 0.5) * CELL, CELL * 0.75)) R.push(...this.clearsOf(p)); return R; }
   // whether a point (on the ground at y) lies under something built
   covers(x, z, y) { for (const p of this.near(x, z, 4)) for (const r of this.clearsOf(p)) if (r.y0 < y + CLEAR_H && inRect(r, x, z)) return true; return false; }
-  bareUnder(p) {
-    const veg = this.g.veg, R = this.clearsOf(p), cx = Math.floor(p.pos.x / CELL), cz = Math.floor(p.pos.z / CELL);
-    this.g.harvest?.clearStumps((x, z, y) => R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)));   // (and a felled tree's stump: review, Nov, one stood up through a floor)
-    if (!veg) return;
-    for (let j = cz - 1; j <= cz + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) { const c = veg.near.get(i + ',' + j); if (c?.items) this.bareCell(c.items, i, j, R, true); }
-  }
-  // (live: the cell's colliders are already made, so a stump's or log's goes with it)
-  bareCell(items, cx, cz, R, live = false) {
-    if (!R.length) return; const veg = this.g.veg, C = this.g.colliders;
-    for (let i = 0; i < items.length / STRIDE; i++) {
-      const o = i * STRIDE, res = SPECIES[items[o]].res; if (res === 'tree' || res === 'rock' || items[o + 6] <= 0) continue;
-      const x = items[o + 2], y = items[o + 3], z = items[o + 4]; if (!R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)) || veg.removed.has(`${cx},${cz},${i}`)) continue;
-      veg.remove(cx, cz, i); if (live && C) for (const c of [...C.near(x, z, 1)]) if (c.ref?.cx === cx && c.ref.cz === cz && c.ref.i === i) C.removeOne(c);
+  // A piece built (on) or gone: the grass cleared under it or let back, and the ground cover round it looked over again
+  bareUnder(p, on = true) {
+    const R = this.clearsOf(p), veg = this.g.veg, low = on ? R.filter((r) => r.y0 < groundAt(r.x, r.z) + CLEAR_H) : [];
+    clearGrass(p.uid, low.length ? low.map((r) => ({ x: r.x, z: r.z, hw: r.hx - CLEAR_M + GRASS_M, hd: r.hz - CLEAR_M + GRASS_M, rot: r.rot, whole: true })) : null);
+    if (on) this.g.harvest?.clearStumps((x, z, y) => R.some((r) => r.y0 < y + CLEAR_H && inRect(r, x, z)));   // (and a felled tree's stump, for good: review, Nov, one stood up through a floor)
+    if (!veg || !R.length) return;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const r of R) { const e = r.hx + r.hz + 2; x0 = Math.min(x0, r.x - e); z0 = Math.min(z0, r.z - e); x1 = Math.max(x1, r.x + e); z1 = Math.max(z1, r.z + e); }   // (2: the widest bush's reach)
+    const near = []; for (const q of this.near((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 6)) near.push(...this.clearsOf(q));   // (what else stands there: taken away, a piece leaves covered what another still stands on)
+    for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+      const key = cx + ',' + cz, c = veg.near.get(key); if (c?.items && this.bareCell(c.items, cx, cz, near, [x0, z0, x1, z1])) veg.onCell?.(key, c.items, cx, cz);   // (a stump's or a log's collider gone or back: the cell's made again)
     }
+  }
+  // The ground cover of a vegetation cell under the rectangles R hidden, and the rest shown (only what lies inside the box
+  // [x0, z0, x1, z1] if given): each hidden where the piece reaches within CLEAR_M of most of its spread (veg.spread, its
+  // model's reach from its foot). True if a stump or log was hidden or shown, whose collider must go or come back.
+  bareCell(items, cx, cz, R, box) {
+    const veg = this.g.veg; let col = false; if (!R.length && !veg.covered.size) return false;
+    for (let i = 0; i < items.length / STRIDE; i++) {
+      const o = i * STRIDE, sp = SPECIES[items[o]]; if (sp.res === 'tree' || sp.res === 'rock' || !(items[o + 6] > 0)) continue;
+      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.7; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
+      if (veg.cover(cx, cz, i, R.some((r) => r.y0 < y + CLEAR_H && Math.abs(x - r.x) < r.hx + r.hz + s && Math.abs(z - r.z) < r.hx + r.hz + s && rectOut(r, x, z) <= s)) && sp.col) col = true;
+    }
+    return col;
   }
   // ---- Pieces on the ground (tester feedback, 19-20 Oct). A wall or flat floor that doesn't rest on another piece stands
   // on the ground: the earth is raised under it (and cut where it's higher: groundcut.js), so on a slope nothing hangs
@@ -420,12 +452,12 @@ export class Build {
   onGround(def, pos, rot, self) { const f = this.foot(def, pos, rot); if (!f) return false; return this.fills(f, this.gapUnder(f, rot)) && !this.restsOn(def, pos, rot, self); }
   // (a door hangs in its frame and is held by nothing else: grounded never, so it comes down with its frame)
   lowSnap(def, pos, rot) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - heightAt(w.x, w.z) < 0.35) return true; } return false; }
-  grounded(def, pos, rot, self) { if (def.door) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
+  grounded(def, pos, rot, self) { if (hung(def)) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
   // The same for a piece that stands, from what was worked out once as it was placed (the land and the old houses don't
   // move: a snap point on the ground, a hole in an old roof it fills, land close enough under it to be raised to it); only
   // whether it rests on another piece is asked again
   baseOf(p) {
-    if (!p.base) { const { def, pos, rot } = p, f = this.foot(def, pos, rot); p.base = def.door ? { solid: false, fill: false } : { solid: this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot), fill: !!f && this.fills(f, this.gapUnder(f, rot)) }; }
+    if (!p.base) { const { def, pos, rot } = p, f = this.foot(def, pos, rot); p.base = hung(def) ? { solid: false, fill: false } : { solid: this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot), fill: !!f && this.fills(f, this.gapUnder(f, rot)) }; }
     return p.base;
   }
   standsUp(p) { const b = this.baseOf(p); return b.solid || (b.fill && !this.restsOn(p.def, p.pos, p.rot, p)); }
@@ -437,11 +469,11 @@ export class Build {
   // neighbours: pieces sharing a snap point, or touching (the same both ways: recompute keeps each piece's list, and adds a
   // new piece to its neighbours' lists). A door's only neighbour is its frame
   neighbours(def, pos, rot, self) {
-    if (def.door) { const fr = this.doorFrameAt(pos, rot, def); return fr && fr !== self ? [fr] : []; }
+    if (hung(def)) { const fr = this.doorFrameAt(pos, rot, def); return fr && fr !== self ? [fr] : []; }
     const mine = this.snapsOf(def, pos, rot), out = [];
     for (const p of this.near(pos.x, pos.z, 8)) {
       if (p === self) continue;
-      if (p.def.door) { if (self && this.doorFrameAt(p.pos, p.rot, p.def) === self) out.push(p); continue; }
+      if (hung(p.def)) { if (self && this.doorFrameAt(p.pos, p.rot, p.def) === self) out.push(p); continue; }
       if (p.snaps.some((s) => mine.some((m) => m.distanceTo(s) < 0.2))) { out.push(p); continue; }
       if (this.touch(def, pos, rot, p)) out.push(p);
     }
@@ -488,9 +520,9 @@ export class Build {
   // gable ends, awnings and roofs can go in in any order
   solidBoxes(def, pos, rot) { return this.boxes({ solids: def.solids }, pos, rot); }
   overlaps(def, pos, rot) {
-    if (def.door) return false;
+    if (hung(def)) return false;
     const A = rects(def.solids, pos, rot, 0.15, 'solid');   // (shrunk 0.15 m all round, and turned with each piece)
-    for (const p of this.near(pos.x, pos.z, 8)) { if (p.def.door) continue; const B = rects(p.def.solids, p.pos, p.rot, 0.15, 'solid'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true; }
+    for (const p of this.near(pos.x, pos.z, 8)) { if (hung(p.def)) continue; const B = rects(p.def.solids, p.pos, p.rot, 0.15, 'solid'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true; }
     return false;
   }
   supportFor(def, pos, rot, self) {
@@ -513,10 +545,13 @@ export class Build {
   // carved shape stays as an invisible target.
   dress(p) {
     const depth = this.depthRank(p.def, p.rot);
-    for (const m of [...p.inner.children]) if (m.userData.piece === p) { p.inner.remove(m); const i = this.meshes.indexOf(m); if (i >= 0) this.meshes.splice(i, 1); }
+    for (const m of [...p.inner.children]) if (m.userData.piece === p || m.userData.leafOf === p) { p.inner.remove(m); m.traverse((q) => { const i = this.meshes.indexOf(q); if (i >= 0) this.meshes.splice(i, 1); }); }
     p.mats.length = 0; const kit = p.def.build() !== p.def.carved();
-    for (const { geo, mat } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; p.inner.add(m); if (!kit) this.meshes.push(m); }
-    if (kit) for (const { geo } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; p.inner.add(m); this.meshes.push(m); }
+    // (a gate's leaves: each a group of its own at its hinge, turned about it as it opens, its parts in it: setDoor)
+    const L = p.def.door?.leaves; p.leaves = L ? L.map((l) => { const grp = new THREE.Group(); grp.position.x = l.hinge; grp.rotation.y = (p.targetA ?? 0) * l.s; grp.userData.leafOf = p; p.inner.add(grp); return grp; }) : null;
+    const into = (m, leaf) => { if (p.leaves && leaf !== undefined) { m.position.x = -L[leaf].hinge; p.leaves[leaf].add(m); } else p.inner.add(m); };
+    for (const { geo, mat, leaf } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
+    if (kit) for (const { geo, leaf } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; into(m, leaf); this.meshes.push(m); }
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
@@ -549,10 +584,7 @@ export class Build {
   shape(p) {
     const { def, pos, rot } = p, f = this.foot(def, pos, rot), on = f && this.onGround(def, pos, rot, p);
     if (f && (on || !f.wall)) setCut(p.uid, { x: f.c.x, z: f.c.z, hw: f.hw, hd: f.hd, rot, y: f.y, fill: on, shape: f.wall ? SHAPE.wall : SHAPE.floor });
-    // grass doesn't grow through floors and furniture
-    // (always under a floor or wall standing on the ground: the earth raised to it would otherwise grow grass through the boards)
-    const bb = p.boxes.reduce((a, b) => a.union(b), new THREE.Box3()); if (bb.min.y < heightAt(pos.x, pos.z) + 1.2 || on) clearGrass(p.uid, { x: pos.x, z: pos.z, hw: (def.tops?.[0] ? Math.abs(def.tops[0].x1 - def.tops[0].x0) / 2 : (def.solids?.[0]?.[3] ?? 1) / 2) + 0.35, hd: (def.tops?.[0] ? Math.abs(def.tops[0].z1 - def.tops[0].z0) / 2 : (def.solids?.[0]?.[5] ?? 1) / 2) + 0.35, rot });
-    this.bareUnder(p); if (this.g.pickups) this.g.pickups.dirty = true;   // (and the flowers, bushes, stumps and stones under it go)
+    this.bareUnder(p); if (this.g.pickups) this.g.pickups.dirty = true;   // (nothing grows through it, and the stones under it go)
   }
   addColliders(p) {
     const list = [];
@@ -567,7 +599,7 @@ export class Build {
   // Its neighbours lose it and their support is settled again at the next recompute
   remove(p, refund) {
     this.g.scene.remove(p.obj); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
-    this.g.colliders.removeGroup(p.uid); clearGrass(p.uid, null); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
+    this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
     const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
     for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
     for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)
@@ -652,7 +684,7 @@ export class Build {
   }
   damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
-    const on = this.g.equippedTool('build');
+    const on = this.hammer;
     for (const p of this.placed) for (const m of p.mats) { m.emissive.setHex(on ? supportColor(p.support, p.grounded) : 0); m.emissiveIntensity = on ? 0.2 : 0; }
     this.tint = on;
   }
@@ -674,12 +706,22 @@ export class Build {
     }
   }
   // ---- doors, fires, beds, chests, stations
-  setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) p.inner.rotation.y = p.targetA; if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
+  setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) this.swing(p, 1); if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
+  // a door's (or each of a gate's leaves') turn towards where it's going, k of the way: a leaf hinged at its right end turns
+  // the other way, so both of a gate's leaves (and the two of a double gate) swing out to the same side
+  swing(p, k) { if (p.leaves) p.def.door.leaves.forEach((l, i) => { const r = p.leaves[i].rotation; r.y += (p.targetA * l.s - r.y) * k; }); else { const a = p.def.gate && p.def.door.hinge > 0 ? -p.targetA : p.targetA; p.inner.rotation.y += (a - p.inner.rotation.y) * k; } }
+  // the other leaf of a double gate: a gate whose free end meets this one's (Left and Right hung from opposite posts), which
+  // opens and shuts with it, Valheim's way
+  partner(p) {
+    if (!p.def.gate || p.leaves) return null; const end = p.snaps.find((s) => s.distanceTo(p.pos) > 0.5);
+    for (const q of this.near(p.pos.x, p.pos.z, 6)) if (q !== p && q.def.gate && !q.leaves && q.snaps.some((s) => Math.hypot(s.x - end.x, s.z - end.z) < 0.05 && Math.abs(s.y - end.y) < 0.6 && s.distanceTo(q.pos) > 0.5)) return q;   // (on a slope the two may stand at different heights)
+    return null;
+  }
   addFlame(p) {
-    const g = new THREE.Group(), big = p.def.fire;
+    const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
     const f1 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.32 : 0.09, big ? 0.9 : 0.28, 8, 1, true).translate(0, big ? 0.45 : 0.14, 0), this.flameMat);
     const f2 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.18 : 0.05, big ? 0.6 : 0.18, 8, 1, true).translate(0, big ? 0.3 : 0.09, 0), this.flameMat2);
-    g.add(f1, f2); g.position.y = big ? 0.1 : 1.62; p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
+    g.add(f1, f2); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
   }
   interactable(pos, fwd) {
     let best = null, bd = 2.6;
@@ -699,7 +741,7 @@ export class Build {
       best = ready || (hearth.state.lit && raw && st.length < stand.def.cook) ? stand : hearth;
     }
     const p = best, d = p.def, inv = this.g.inv;
-    if (d.door) return { label: p.state.open ? 'Close' : 'Open', sub: d.name, use: () => { this.setDoor(p, !p.state.open); this.g.sound?.('door', { open: p.state.open, at: p.pos }); } };
+    if (d.door) { const two = this.partner(p); return { label: p.state.open ? 'Close' : 'Open', sub: two ? 'Double gate' : d.name, use: () => { const open = !p.state.open; this.setDoor(p, open); if (two && two.state.open !== open) this.setDoor(two, open); this.g.sound?.('door', { open, at: p.pos }); } }; }
     const full = d.hearth ? 20 : 10;   // (a stone hearth holds twice the wood)
     if (d.fire) return { label: p.state.lit ? `Add wood (${Math.ceil(p.state.fuel)}/${full})` : inv.count('wood') ? 'Light the fire' : 'Needs wood to light', sub: d.name, alt: this.douseAction(p), use: () => {
       if (!inv.count('wood')) { this.g.hud.toast('You have no wood'); return; } if (p.state.fuel >= full && p.state.lit) { this.g.hud.toast('The fire is full'); return; }
@@ -751,12 +793,15 @@ export class Build {
       const f = k < 1 ? k : b, arc = ring.children[1]; arc.geometry = RING[Math.min(RING.length - 1, Math.floor(f * (RING.length - 1)))]; arc.material = k < 1 ? ringMat : ringHot;   // (amber while it cooks, red as it chars)
     });
   }
+  // The bed: E sets where you wake after a fall (beside it, on its clear side: acts.js wakeSpot; bx, bz the bed itself, so
+  // the waking can find it again), and under a roof once evening comes you sleep the night through (acts.js sleep: the
+  // clock is run on to the morning there, and rest() given at dawn)
   sleep(p) {
-    const g = this.g, S = g.S; S.bed = { x: p.pos.x + Math.sin(p.rot) * 1.4, z: p.pos.z + Math.cos(p.rot) * 1.4 };
+    const g = this.g, S = g.S, at = g.acts?.wakeSpot(p, g.player.pos) ?? { x: p.pos.x + Math.sin(p.rot) * 1.4, z: p.pos.z + Math.cos(p.rot) * 1.4 }; S.bed = { x: at.x, z: at.z, bx: p.pos.x, bz: p.pos.z };
     if (!this.sheltered(p.pos.clone().setY(p.pos.y + 0.3))) { g.hud.toast('Your spawn point is set. You need a roof over the bed to sleep.'); return; }
     if (S.time < 0.68) { g.hud.toast('Your spawn point is set. You can only sleep once evening comes.'); return; }
-    const night = () => { S.time = 0.01; S.day++; g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
-    if (g.acts) g.acts.sleep(p, night); else g.hud.sleep?.(night);   // (lying down on it, getting up again: game/acts.js)
+    const rest = () => { g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
+    if (g.acts) g.acts.sleep(p, rest); else g.hud.sleep?.(() => { S.time = 0.03; S.day++; rest(); });   // (lying down on it, the night, getting up again: game/acts.js)
   }
   // ---- chest window: click an item to move it between the chest and your pack
   buildChestPanel() {
@@ -799,7 +844,7 @@ export class Build {
   flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) for (const m of p.mats) { m.emissive.setHex(0xff2010); m.emissiveIntensity = 0.25 + 0.5 * k; } }
   // ---- per frame
   update(dt) {
-    const g = this.g, hammer = g.equippedTool('build');
+    const g = this.g, hammer = this.hammer;
     if (hammer !== this.tint) this.updateTint();
     this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }
@@ -829,14 +874,14 @@ export class Build {
     // doors swing, fires burn (and go out in the rain if nothing covers them), food cooks
     const lights = [], heated = new Set();   // cooking stands over a lit fire this frame (each cooks once, however many fires)
     for (const p of this.placed) {
-      if (p.def.door && p.targetA !== undefined) p.inner.rotation.y += (p.targetA - p.inner.rotation.y) * Math.min(1, dt * 8);
+      if (p.def.door && p.targetA !== undefined) this.swing(p, Math.min(1, dt * (p.def.gate ? 5 : 8)));   // (a gate swings a little slower than a door)
       if ((p.def.fire || p.def.torch) && p.state.lit) {
         p.state.fuel -= dt / (p.def.hearth ? 360 : p.def.fire ? 240 : 600);   // (a hearth's banked fire burns each log a half longer, and the rain doesn't reach it)
         const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8);
         p.state.rainT = wet ? (p.state.rainT || 0) + dt : 0;
         if (p.state.fuel <= 0 || p.state.rainT > 8 + (p.uid.length % 5)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); if (p.state.rainT > 8) { g.nearMsg?.(p.pos, 'The rain put the fire out'); g.sound?.('douse', { at: p.pos }); } }
         const t = performance.now() * 0.001, k = 1 + Math.sin(t * 13 + p.pos.x) * 0.08 + Math.sin(t * 7.3) * 0.06;
-        if (p.flame) { p.flame.scale.set(1, k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), 1); p.flame.rotation.y = t * 0.7; }
+        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; p.flame.scale.set(fs, fs * k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs); p.flame.rotation.y = t * 0.7; }
         if (p.def.fire && Math.random() < dt * 3) dust(p.pos.clone().setY(p.pos.y + 0.9), 1, 0x8a8a8a, 0.25);
         lights.push(p);
         // standing in the fire burns
@@ -854,7 +899,7 @@ export class Build {
     for (const q of new Set([...heated, ...ringed, ...(this.ringed || [])])) this.tintCook(q, ringed.has(q)); this.ringed = ringed;
     // light from the shared pool (the nearest fires get it, the nearest of all casting shadows: render/lights.js); a fire
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
-    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : 1.8)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
+    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
     if (this.chest && !input.uiOpen) this.closeChest();
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }

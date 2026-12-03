@@ -259,6 +259,7 @@ function matrixOf(items, i, hidden) {
 }
 
 const TOPS = [];
+const SPREAD = [];   // (spread, by species and look)
 function speciesTop(veg, sp) {   // how tall a species stands at scale 1 (its first variant)
   if (TOPS[sp] === undefined) { const P = veg.geoFor(sp, 0); P.geo.computeBoundingBox(); let t = P.geo.boundingBox.max.y; if (P.cards) { P.cards.computeBoundingBox(); t = Math.max(t, P.cards.boundingBox.max.y); } TOPS[sp] = t; }
   return TOPS[sp];
@@ -268,6 +269,7 @@ export class Vegetation {
     this.scene = scene; this.pool = pool; this.group = new THREE.Group(); this.group.name = 'vegetation'; scene.add(this.group);
     this.near = new Map(); this.far = new Map(); this.timer = 0; this.removed = new Set();   // removed: "cx,cz,i" of felled trees
     this.bare = new Set();                               // "cx,cz,i" of the tomato bushes picked bare: drawn as their variant 1 (setBare)
+    this.covered = new Set();                            // "cx,cz,i" of the ground cover under something built: hidden while it stands (cover)
     this.batches = new Map(); this.nearDirty = false;   // the near band, batched (see rebuildNear)
     this.shaken = new Set();                             // near cells with a tree shaking (shake)
     this.mids = new Map(); this.midDirty = false; this.midT = 0;   // and the mid band, batched the same way (rebuildMid; midT: when last rebuilt)
@@ -426,20 +428,38 @@ export class Vegetation {
     if (fi !== undefined && b.ring) b.ringDirty = true;
     if (fi !== undefined && b.imp) { const a = b.imp.geometry.attributes.aImpS; a.setX(fi, 0); a.needsUpdate = true; }
   }
+  // Hide one of the ground cover (a flower, a bush, a stump…) under something built, or show it again once nothing is
+  // (build.js bareCell): as felled in every band and to the colliders (gone), but never saved, so it grows where it grew
+  // when the piece goes, Valheim's way. True if that changed anything.
+  cover(cx, cz, i, on) {
+    const id = `${cx},${cz},${i}`; if (on === this.covered.has(id)) return false;
+    if (on) this.covered.add(id); else this.covered.delete(id);
+    if (this.near.has(cx + ',' + cz)) this.nearDirty = true;
+    const per = FAR / CELL, b = this.far.get(Math.floor(cx / per) + ',' + Math.floor(cz / per)); if (b?.mid && b.ids?.has(id)) this.midDirty = true;
+    return true;
+  }
+  // whether "cx,cz,i" is out of the world for now: felled, mined, picked up, or under something built
+  gone(id) { return this.removed.has(id) || (this.covered.size > 0 && this.covered.has(id)); }
+  // how far a species' look reaches out from its foot over the ground, at its own size (build.js: what a piece covers)
+  spread(sp, v) {
+    const k = sp * 64 + v; if (SPREAD[k] === undefined) { const P = this.geoFor(sp, v), b = new THREE.Box3(); for (const g of [P.geo, P.cards]) if (g) { g.computeBoundingBox(); b.union(g.boundingBox); }
+      SPREAD[k] = Math.max(0, -b.min.x, b.max.x, -b.min.z, b.max.z); }
+    return SPREAD[k];
+  }
   // ---- The near band, batched. One instanced mesh per species-and-variant (and one for its leaf cards, sharing the same
   // instance buffer) holds the trees of every near cell together: a few dozen draws instead of several hundred. The full
   // list is rebuilt when cells come and go or a tree falls; each frame the trees in view, and every tree within the
   // shadow box round you (so shadows still fall from behind the camera), are packed to the front and only those drawn.
   rebuildNear() {
     this.nearDirty = false; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
-    const groups = new Map(), rmCells = new Set(), bareCells = new Set(); for (const id of this.removed) rmCells.add(id.slice(0, id.lastIndexOf(','))); for (const id of this.bare) bareCells.add(id.slice(0, id.lastIndexOf(',')));
+    const groups = new Map(), rmCells = new Set(), bareCells = new Set(); for (const S of [this.removed, this.covered]) for (const id of S) rmCells.add(id.slice(0, id.lastIndexOf(','))); for (const id of this.bare) bareCells.add(id.slice(0, id.lastIndexOf(',')));
     for (const cell of this.near.values()) {
       const it = cell.items; if (!it) continue;
       // (each tree's matrix is worked out once, when its cell comes in: a rebuild, which comes with every cell that streams
       // in or tree that falls, then only copies them. Each took three looks at the land's height, for its sink)
       if (!cell.mats) { cell.mats = new Float32Array(it.length / STRIDE * 16); for (let i = 0; i < it.length / STRIDE; i++) { matrixOf(it, i, false); cell.mats.set(_m.elements, i * 16); } }
       const ck = cell.cx + ',' + cell.cz, felled = rmCells.has(ck), picked = bareCells.has(ck);   // (a tree's own id is looked up only in a cell where something was felled: thousands of strings a rebuild otherwise)
-      for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (it[o + 6] <= 0 || (felled && this.removed.has(ck + ',' + i))) continue;
+      for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (it[o + 6] <= 0 || (felled && this.gone(ck + ',' + i))) continue;
         const key = it[o] * 64 + (picked && this.bare.has(ck + ',' + i) ? 1 : it[o + 1]); (groups.get(key) || groups.set(key, []).get(key)).push(cell, i); }   // (species and variant in one number)
     }
     for (const [key, b] of this.batches) if (!groups.has(key)) b.n = 0;
@@ -481,7 +501,7 @@ export class Vegetation {
     for (const blk of this.far.values()) {
       if (!blk.mid || !blk.items) continue; const it = blk.items;
       this.blockMats(blk);   // (a rebuild, which comes with every block that streams in, then only copies them)
-      for (let i = 0; i < it.length / STRIDE; i++) { if (it[i * STRIDE + 6] <= 0 || this.removed.has(blk.idOf[i])) continue;
+      for (let i = 0; i < it.length / STRIDE; i++) { if (it[i * STRIDE + 6] <= 0 || this.gone(blk.idOf[i])) continue;
         const key = blk.gkey[i]; (groups.get(key) || groups.set(key, []).get(key)).push(blk, i); }
     }
     for (const [key, b] of this.mids) if (!groups.has(key)) b.n = 0;

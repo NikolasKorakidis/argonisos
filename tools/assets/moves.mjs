@@ -23,7 +23,9 @@ const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolv
 const SRC = path.join(ROOT, 'incoming assets/mixamo'), OUT = path.join(ROOT, 'assets/models');
 // [our name, Mixamo's file (or a list of files, the first found taken), options]: loop (a cycle: only its steady travel
 // taken out), cut ([from, to] seconds), rate (played this much faster in the file itself), optional (left out, and the
-// game does without it, until the file is downloaded into "incoming assets/mixamo")
+// game does without it, until the file is downloaded into "incoming assets/mixamo"), mirror (the clip played the other
+// way round, left for right: each bone takes its opposite's turn from the T-pose reflected across the body's middle, and
+// the hips' travel to the side goes the other way)
 const LIB = {
   moves: [
     ['breathe', 'Breathing Idle', { loop: true }], ['look', 'Looking Around'],
@@ -46,9 +48,13 @@ const LIB = {
   ],
   acts: [
     ['kick', 'Sword And Shield Kick'], ['pickUp', 'Picking Up'], ['drink', 'Drinking'], ['sit', 'Sitting Idle', { loop: true }], ['sleep', 'Sleeping Idle', { loop: true }], ['getUp', 'Getting Up'],
+    // (the same two mirrored: asleep curled on the other side, and getting up off that side, for a bed whose one side is
+    // against a wall: game/acts.js)
+    ['sleepM', 'Sleeping Idle', { loop: true, mirror: true }], ['getUpM', 'Getting Up', { mirror: true }],
     ['pray', 'Praying', { loop: true }], ['throw', 'Throw'], ['wave', 'Waving'], ['victory', 'Victory'], ['crouchReady', 'Crouch Idle', { loop: true }],
   ],
 };
+const flip = (n) => n.replace(/Left|Right/, (m) => (m === 'Left' ? 'Right' : 'Left'));
 const FPS = 30, FINGER = /Hand(Thumb|Index|Middle|Ring|Pinky)/, END = /_End$|HeadTop|Hand[A-Za-z]+4$/;   // (the fingertips' bones are ends too)
 
 const load = (file) => { const b = fs.readFileSync(file); return new FBXLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); };
@@ -82,14 +88,16 @@ function convert(name, file, o = {}) {
     // our bone's world rotation: its T-pose turned as far as Y Bot's has turned from its own, then made local to its parent
     const T = new Map();
     hero.traverse((b) => {
-      if (!b.isBone) return; const s = SB[b.name];
-      const w = s ? S.get(s).clone().multiply(inv.copy(srcT.get(s)).invert()).multiply(heroT.get(b)) : (b.parent.isBone ? T.get(b.parent).clone().multiply(b.quaternion) : heroT.get(b).clone());
+      if (!b.isBone) return; const s = SB[o.mirror ? flip(b.name) : b.name];
+      // (mirrored: the opposite bone's turn reflected across the body's middle, the x = 0 plane Y Bot stands square to)
+      const d = s && S.get(s).clone().multiply(inv.copy(srcT.get(s)).invert()); if (d && o.mirror) d.set(d.x, -d.y, -d.z, d.w);
+      const w = s ? d.multiply(heroT.get(b)) : (b.parent.isBone ? T.get(b.parent).clone().multiply(b.quaternion) : heroT.get(b).clone());
       T.set(b, w); if (!rot[b.name]) return;
       const p = b.parent.isBone ? T.get(b.parent) : b.parent.getWorldQuaternion(new THREE.Quaternion()), l = inv.copy(p).invert().multiply(w).normalize(), a = rot[b.name];
       if (i && l.x * a[i * 4 - 4] + l.y * a[i * 4 - 3] + l.z * a[i * 4 - 2] + l.w * a[i * 4 - 1] < 0) l.set(-l.x, -l.y, -l.z, -l.w);   // (one hemisphere: no flips between keys)
       l.toArray(a, i * 4);
     });
-    const hp = interp['mixamorigHips.position'].evaluate(at); for (let c = 0; c < 3; c++) hips[i * 3 + c] = hp[c] * k;
+    const hp = interp['mixamorigHips.position'].evaluate(at); for (let c = 0; c < 3; c++) hips[i * 3 + c] = hp[c] * k * (o.mirror && c === 0 ? -1 : 1);
   }
   // the hips' travel: a cycle's steady travel (start to end) or, for anything else, all of it from the first frame
   const root = new Float32Array(n * 3), dx = hips[(n - 1) * 3] - hips[0], dz = hips[(n - 1) * 3 + 2] - hips[2], x0 = hips[0], z0 = hips[2];

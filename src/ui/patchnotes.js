@@ -4,6 +4,57 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-32', name: 'Patch 32', title: 'Home Comforts', date: '2 December 2026',
+    intro: 'Furnish your house, close your roof, hang your gates, and keep out of a boss\'s way: its blows fall on everything near it.',
+    sections: [
+      { t: 'Building', icon: 'hammer', items: [
+        '<b>Furniture.</b> Twenty-six new pieces in the hammer\'s Furniture tab once you have a workbench: tables and chairs, stools and benches, a cupboard and shelves, barrels, crates, baskets and a washing line; marble tables, a dining couch, painted amphorae and storage jars, a loom, rugs and a bronze brazier that burns resin. Set things on tables, crates and rugs; they turn to line up with what they stand on.',
+        '<b>Roof ridges.</b> A ridge for every pitch of thatch roof, in the Roofs tab right after the panels: it snaps onto the line where two slopes meet back to back and closes the gap along the top.',
+        '<b>A stockade gate.</b> The same height and look as the stockade wall, it takes a wall\'s place in a row, and both leaves swing open together.',
+        '<b>Gates that fit.</b> The left and right gates are now field gates the height of a fence. They snap into a gap in a fence, between posts or stockade walls, or to each other as a double gate that opens together.',
+        '<b>One size for everything.</b> Doors, walls, fences and floors from every set of pieces are now the same size as ours: the tall doors and walls are brought down to the hero\'s height and the small doors raised.',
+        '<b>Nothing grows through what you build.</b> Grass, flowers and the little plants vanish under every piece you place, right to its edge, and grow back where they were when you take it down.',
+      ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>A shield on your back</b> now lies flat against it, lower down and in the middle of the back, outside your armour, with your cape tucked under it.',
+        '<b>The tower shield</b> is held at your left side, strapped along your forearm with your fist on its grip, and stays there as you run, sprint, block and strike.',
+      ] },
+      { t: 'Bosses', icon: 'bull', items: [
+        '<b>Stay out of a boss\'s way, and keep others in it.</b> Every blow of the Minotaur and the Chimera now strikes any creature caught in it: skeletons, the forest\'s beasts and the wild animals. Only the giants can live through one.',
+      ] },
+      { t: 'Words', icon: 'owl', items: [
+        'The island is <b>Argonisos</b>: a new game begins "You wake up by a river in Argonisos", and the map and the Owl call it so.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-31', name: 'Patch 31', title: 'The Labyrinth', date: '2 December 2026',
+    intro: 'A Labyrinth worth getting lost in, skeletons that hunt, nights that pass under the stars, and trees that fall hard.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>The Labyrinth, rebuilt.</b> It is now a vast round maze nearly two hundred metres across, its walls twice the Minotaur\'s height, carved with bulls and double axes, with a great horned gate. Its weathered, uneven walls wind past dead ends and loops to the arena at its heart, where the altar waits. You can\'t see over its walls: expect to get lost.',
+        '<b>Its dead keep watch.</b> Six skeletons, two of them archers, guard its corridors and chambers. One you destroy stays down that day and is back the next.',
+        '<b>It has moved</b> across the river from the meadows, into the open field in the river\'s bend: cross the footbridge and you\'re at its gate. (Because it moved, in an existing game felled trees and picked-up things grow back once.)',
+        '<b>When the Minotaur comes,</b> the whole Labyrinth falls: wall after wall topples outward from the centre in a storm of dust, leaving a clean, level floor, a few broken stubs at its edge, and great fallen wall sections and blocks to hide behind as he hunts you.',
+      ] },
+      { t: 'Skeletons', icon: 'sword', items: [
+        '<b>Skeletons hunt smarter.</b> They find their way round walls and through mazes, see you (less at night or when you sneak) and hear you sprint, call the others, and search where they last saw you before going back to their post.',
+        '<b>They fight the same way every time.</b> One whose turn it is walks up, winds up plainly and strikes, then stands its ground with its shield up; strike in the moment after its swing. Only two press you at once while the rest wait in a slow ring. Shields stop blows from the front, not from behind, and a club or mace breaks their guard.',
+        '<b>New: the Skeleton Archer.</b> It keeps its distance, backs away as you close in, and only shoots with a clear line. Block, parry or roll under its arrows.',
+      ] },
+      { t: 'Sleep and waking', icon: 'moon', items: [
+        '<b>Nights pass under the sky.</b> When you sleep, the camera rises out of your house and slowly circles it as the night turns to dawn, whatever the weather, while a saying of the ancient Greeks shows on the screen. Then you wake.',
+        '<b>You wake beside your bed.</b> You now always get up slowly on the open side of your bed, inside your house: no more waking up through the wall. The same after a fall.',
+        '<b>A new trial begins asleep</b> in the grass by the river: you wake, sit up and get to your feet before the island is yours.',
+      ] },
+      { t: 'Trees', icon: 'tree', items: [
+        '<b>Felled trees fall flat and pop into their log</b> the moment they land, in a burst of chips and leaves, instead of shrinking away.',
+        '<b>Logs match their trees.</b> A big tree leaves a big log, and bigger logs give more wood.',
+        '<b>Mind where it falls.</b> A falling tree crushes whatever it lands on: even a small one can kill you early on, and only a well-fed, well-armoured hero lives through the biggest. Animals caught under one are killed.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-30', name: 'Patch 30', title: 'The Workbench', date: '1 December 2026',
     intro: 'A new title on the top of Olympos; building starts at the workbench, with hundreds of new pieces; a tower shield like a door, proper swimming, dust at your feet, flowers in patches and a new start by the river; and far views that hold steady.',
     sections: [

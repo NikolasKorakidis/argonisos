@@ -8,7 +8,7 @@ import { stormWallDepth, stormWallOut } from '../world/stormwall.js';
 import { climbable, climbLimit, routeAt, CLIMB } from '../world/gen.js';
 import { waterAt, riverAt } from '../world/river.js';
 import { input, down, hit } from '../input.js';
-import { Hero, strikeOf, DODGE_MOVE } from './hero.js';
+import { Hero, strikeOf, DODGE_MOVE, GET_UP } from './hero.js';
 import { RUN, SPRINT, SWIM, SNEAK, AIM, BLOCK_K, GRAV, JUMP_V } from './speeds.js';
 import { SETTINGS } from '../ui/settings.js';
 import { Stats } from './stats.js';
@@ -282,7 +282,7 @@ export class Player {
   // held still until he's on his feet
   revive(x, z) {
     this.dead = false; this.fell = false; this.hero.revive(); this.root.rotation.set(0, this.yaw, 0); this.stats.revive(); this.spawn(x, z);
-    if (this.hero.has('getUp')) this.hero.action('getUp', { upper: false, from: 2.4, to: 7.2, rate: 1.3, root: 'move', feet: false, lock: true, lockFor: 2.6, blend: 0.01, fade: 0.4 });
+    if (this.hero.has('getUp')) this.hero.action('getUp', { upper: false, from: 2.4, to: GET_UP.end, rate: 1.3, root: 'move', feet: false, lock: true, lockFor: 2.6, blend: 0.01, fade: GET_UP.fade(1.3) });
   }
   // Held in a seat: no walking, no falling; the body eased onto its place, facing its way, the hero posed by the action
   // that put him there. Trying to move or jump asks the seat to let go (seat.leave)

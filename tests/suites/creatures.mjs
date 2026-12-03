@@ -1,5 +1,6 @@
-// Creatures and bosses: the giant Minotaur comes down out of the sky and breaks the Labyrinth open, stands on his own
-// feet, and chases you anywhere across the ruin without getting stuck, using his moves on the way; the Chimera comes and
+// Creatures and bosses: the giant Minotaur comes down out of the sky and brings the whole of the Labyrinth's great maze
+// down, stands on his own feet, and chases you anywhere across the ruin, out to the old outer wall, without getting stuck,
+// using his moves on the way, and comes round the great blocks it left to you; the Chimera comes and
 // fights at its broken shrine; a broken site stays broken through a save and a reload; animals tilt with the slope they
 // stand on.
 const SETUP = `localStorage.removeItem('argonisos.world.v1'); g.save = () => false; AG.S.peaceful = true; AG.setWeather('clear'); g.weatherRain = () => 0; g.owl.st.done.push('intro', 'night', 'house', 'temple'); g.owl.st.queue = []; g.owl.st.met = true; return true;`;
@@ -19,19 +20,27 @@ const VIEW = (D) => `let F = null, best = -1e9; for (const a of [0, 0.6, -0.6, 1
   g.setFly(true); AG.fly.pos.copy(F); AG.fly.yaw = Math.atan2(F.x - Q.x, F.z - Q.z); AG.fly.pitch = -Math.atan2(F.y - Q.y, Math.hypot(F.x - Q.x, F.z - Q.z));`;
 async function fxTour(t, moves, D) {
   for (const [k, w, ready, extra = '', n = 4] of moves) {
-    await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => !c0.move || c0.move.k === 'tired', 6000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
-      c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
+    await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => (!c0.move || c0.move.k === 'tired') && c0.state !== 'attack', 8000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
+      c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; c.state = 'chase'; c.atkCd = 99; for (const q in c.cd || {}) c.cd[q] = 99;   // (free of whatever it was at, and nothing else of its own to start while this one plays)
+      const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
       const ok = await until(() => { const m = c.move; return ${ready}; }, 8000); await frames(${n}); g.paused = true; await frames(2); return (ok && EMIT.born > b0) || JSON.stringify({ ok, born: EMIT.born - b0, move: c.move?.k, ph: c.move?.ph });`);
     await t.shot(`fx-${k}`, { hud: false }); await t.eval('g.paused = false; return true;');
   }
 }
+// the great blocks the maze's fall left (world/labyrinth.js: solid rubble, not low), and those of them within r of its middle
+// the cover the maze's fall left (world/labyrinth.js lab.cover: whole lengths of wall, great blocks, fragments of the
+// frieze, each { x, z, its length's way ux, uz, half its length hl and its width hs, h }) within r of its middle, each
+// with r: how far its edge is from its middle along the way from (fx, fz) through it (window._edge)
+const BLOCKS = (r = 1e9) => `(window._edge ||= (b, dx, dz) => { const l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, a = Math.abs(ux * b.ux + uz * b.uz), c = Math.abs(-ux * b.uz + uz * b.ux); return Math.min(a > 1e-3 ? b.hl / a : 1e9, c > 1e-3 ? b.hs / c : 1e9); },
+  g.structures.lab.cover.filter((k) => Math.hypot(k.x - L.x, k.z - L.z) < ${r}))`;
 export default {
   name: 'Creatures and bosses',
   slow: true,
   async run(t) {
     // (a camera held over a point, for the pictures of the arena: window._over([x, y, z, at x, y, z]) or null for the game's)
     const OVER = `window._over ||= (q) => { if (!window._overUp) { const up = P.update.bind(P); window._overUp = up; P.update = function (dt) { const r = up(dt), o = window._overAt; if (o) { AG.camera.position.set(o[0], o[1], o[2]); AG.camera.lookAt(o[3], o[4], o[5]); } return r; }; } window._overAt = q; };`;
-    await t.step('the Labyrinth before he comes: its maze whole, seven great boulders round it', `${OVER} const L = g.structures.lab.c; P.spawn(L.x + 30, L.z + 30); window._over([L.x, L.y + 60, L.z + 26, L.x, L.y, L.z]); await sleep(4000); return true;`);
+    await t.step('the Labyrinth before he comes: its great maze whole, its walls about twice his height', `${OVER} const L = g.structures.lab.c; P.spawn(L.x, L.z + 8); window._over([L.x + 70, L.y + 125, L.z + 95, L.x, L.y, L.z]); await sleep(4000);
+      const tall = g.colliders.groups.get('ruin:labyrinth').filter((k) => k.wall && k.h >= 19); return tall.length > 1000 || 'only ' + tall.length + ' lengths of tall wall';`);
     await t.shot('arena-before', { hud: false }); await t.eval('window._over(null); return true;');
     await t.step('summon the Minotaur in the Labyrinth', `window._s0 = g.trial.struck || 0; AG.AUDIO.ctx()?.resume?.(); AG.S.peaceful = false; g.give('deerHide', 5); g.give('olive', 10); const u = g.structures.uses.find((u) => u.kind === 'summon' && u.boss === 'minotaur'); P.spawn(u.at.x, u.at.z + 1); g.trial.summon(u); window._u = u; let taken = 0; P.stats.damage = (n) => { taken += n; }; window._taken = () => taken; return true;`);
     await t.wait(3500);
@@ -47,8 +56,8 @@ export default {
     await t.wait(5000);
     await t.step('…his coming broke the Labyrinth: nearly all its walls are down in rubble, their colliders gone, the rubble\'s in, the way open (no more routing by the gaps), and it is kept in the trial\'s state', `const R = g.structures.ruins.labyrinth, Co = g.colliders;
       if (!R.broken || !g.trial.st.broken?.labyrinth) return 'not broken: ' + JSON.stringify({ broken: R.broken, st: g.trial.st.broken }); if (Co.groups.has('ruin:labyrinth') || !Co.groups.get('rubble:labyrinth')?.length) return 'colliders not swapped';
-      if (R.falls.length || !R.fallenG.visible || !R.debrisG.visible) return 'the collapse never settled: ' + R.falls.length + ' falling';
-      const L = g.structures.lab, a = new V(L.c.x + 20, 0, L.c.z), b2 = new V(L.c.x + 3, 0, L.c.z); return g.structures.navTarget(a, b2) === null || 'still routing through the gaps';`);
+      await until(() => !g.structures.falling?.includes(R), 20000); if (R.falls.length || !R.fallenG.visible || !R.debrisG.visible || R.wholeMeshes.length) return 'the collapse never settled: ' + R.falls.length + ' falling, ' + R.wholeMeshes.length + ' standing';
+      const L = g.structures.lab, a = new V(L.c.x + 60, 0, L.c.z), b2 = new V(L.c.x + 3, 0, L.c.z); return g.structures.navTarget(a, b2) === null || 'still routing through the maze';`);
     // the chase: the player held at points about the arena, each in turn; how long he takes to reach each (within the
     // reach of his slam), and the longest he stood stuck while chasing (wanting to come on, no move under way, but not
     // moving). He walks at a giant's 4.5 m/s, but his moves are the fight's own pace: held somewhere new, you find him
@@ -59,9 +68,9 @@ export default {
     const chase = await t.eval(`const c = g.trial.boss, u = window._u, L = g.structures.lab, out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)); if (!c) return 'boss gone';
       let worst = 0, stuck = 0, last = c.pos.clone(); const iv = setInterval(() => { const d = c.pos.distanceTo(P.pos), moved = Math.hypot(c.pos.x - last.x, c.pos.z - last.z); last.copy(c.pos);
         if (c.state === 'chase' && !c.move && !(c.intro > 0) && c.fall === undefined && d > c.T.reach + c.T.r + 1 && moved < 0.05) stuck += 0.1; else stuck = 0; worst = Math.max(worst, stuck); }, 100);
-      for (const [r, a] of [[19, 0.4], [12, 2.2], [17, 3.6], [6, 5.0], [20, 1.3]]) {
+      for (const [r, a] of [[19, 0.4], [12, 2.2], [17, 3.6], [6, 5.0], [20, 1.3], [48, 2.6], [70, 4.4]]) {
         const x = L.c.x + Math.cos(a) * r, z = L.c.z + Math.sin(a) * r, pin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
-        const t0 = performance.now(); let got = false, free = 0, crashes = 0, was = null; while (performance.now() - t0 < 35000) { if (c.pos.distanceTo(P.pos) < c.T.reach + c.T.r + 3.5) { got = true; break; } if (!c.move && c.state === 'chase') free += 0.1;
+        const t0 = performance.now(); let got = false, free = 0, crashes = 0, was = null; while (performance.now() - t0 < (r > 60 ? 60000 : 35000)) { if (c.pos.distanceTo(P.pos) < c.T.reach + c.T.r + 3.5) { got = true; break; } if (!c.move && c.state === 'chase') free += 0.1;
           if (c.move?.k === 'charge' && c.move.ph === 2 && was !== c.move) { was = c.move; crashes++; } await wait(100); }
         clearInterval(pin); out.push({ r, a, s: +((performance.now() - t0) / 1000).toFixed(1), free: +free.toFixed(1), crashes, got });
       }
@@ -69,22 +78,25 @@ export default {
     if (typeof chase === 'string') t.check('the chase', false, chase);
     else {
       t.metric('the chase across the broken Labyrinth (each point: seconds to reach it)', chase);
-      t.check('after the collapse he reaches you anywhere in the arena, within 35 s each time and under 15 s of it free to come', chase.out.every((q) => q.got && q.free <= 15), JSON.stringify(chase.out));
+      t.check('after the collapse he reaches you anywhere in the ruin, out to the old outer wall, within 35 s each time (a minute for the furthest) and under 15 s of it free to come (25 s)', chase.out.every((q) => q.got && q.free <= (q.r > 60 ? 25 : 15)), JSON.stringify(chase.out));
       t.check('…and is never stuck for more than 2 s', chase.worst <= 2, `${chase.worst} s stuck`);
     }
     // The arena he leaves (the user, 25 Nov: half fallen, the maze pinned him and his dead in its corridors and the fight
     // was a farce): a few lengths of wall standing alone, the gate, a couple of columns, and the boulders round it
-    await t.step('…the maze is gone: a few lengths of wall stand alone, and the seven boulders are cover, each taller than you and too tall for him to stride over', `const L = g.structures.lab.c, S = g.colliders.groups.get('sites'), walls = S.filter((k) => k.wall && Math.hypot(k.x - L.x, k.z - L.z) < 23), big = S.filter((k) => k.r > 1.8 && Math.hypot(k.x - L.x, k.z - L.z) > 24 && Math.hypot(k.x - L.x, k.z - L.z) < 40);
-      ${OVER} window._over([L.x, L.y + 60, L.z + 26, L.x, L.y, L.z]); await sleep(1500);
-      return (walls.length < 100 && big.length === 7 && big.every((k) => k.h > 3.6 && k.r > 2)) || JSON.stringify({ walls: walls.length, boulders: big.map((k) => [+k.r.toFixed(2), +k.h.toFixed(1)]) });`);
+    await t.step('…the maze is gone: no length of its walls stands but a few stubs at its edge, the floor is clear (no rubble to trip on), and the cover it left is a dozen and more great pieces, each big enough to hide behind and too tall for him to stride over', `const L = g.structures.lab.c, S = g.colliders.groups.get('sites'), walls = S.filter((k) => k.wall && Math.hypot(k.x - L.x, k.z - L.z) < 100), tall = walls.filter((k) => k.h > 11), inner = walls.filter((k) => Math.hypot(k.x - L.x, k.z - L.z) < 75), low = g.colliders.groups.get('rubble:labyrinth').filter((k) => k.low), big = ${BLOCKS()};
+      ${OVER} window._over([L.x + 60, L.y + 110, L.z + 80, L.x, L.y, L.z]); await sleep(1500);
+      return (walls.length < 160 && !tall.length && !inner.length && !low.length && big.length >= 12 && big.length <= 16 && big.every((k) => k.h > 3.6 && k.hl * 2 >= 4 && k.hs * 2 >= 1.4)) || JSON.stringify({ walls: walls.length, tall: tall.length, inner: inner.length, low: low.length, cover: big.map((k) => [k.kind, +(k.hl * 2).toFixed(1), +(k.hs * 2).toFixed(1), k.h]) });`);
     await t.shot('arena-after', { hud: false }); await t.eval('window._over(null); return true;');
     // Hiding behind each boulder in turn (held on the far side of it from him): he comes round it to you the short way
     // rather than pushing into it (creatures/nav.js), until he stands within reach with nothing between (or on your side
     // of it); and in all his chasing he hardly ever has to shoulder himself free (unstick, the last resort)
     const hide = await t.eval(`const c = g.trial.boss, L = g.structures.lab.c, out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)); if (!c) return 'boss gone'; const storm = g.trial.storm; g.trial.storm = () => {};
-      const bs = g.colliders.groups.get('sites').filter((k) => k.r > 1.8 && Math.hypot(k.x - L.x, k.z - L.z) > 24 && Math.hypot(k.x - L.x, k.z - L.z) < 40);
+      const bs = ${BLOCKS(60)}.sort((p, q) => Math.hypot(p.x - L.x, p.z - L.z) - Math.hypot(q.x - L.x, q.z - L.z)).slice(0, 5);
       for (const b of bs) {
-        const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), x = b.x + (ax / l) * (b.r + 1), z = b.z + (az / l) * (b.r + 1), d0 = Math.hypot(c.pos.x - x, c.pos.z - z);
+        // (he starts some 30 m off on the far side of it from you if he's further: the pieces lie spread out over the ruin,
+        // and the walk to one 100 m off is the fight's pace, not the way round it that is being measured)
+        { const dx = b.x - c.pos.x, dz = b.z - c.pos.z, l = Math.hypot(dx, dz); if (l > 40) { c.move = null; c.pos.set(b.x - (dx / l) * 30, c.pos.y, b.z - (dz / l) * 30); await frames(2); } }
+        const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e, d0 = Math.hypot(c.pos.x - x, c.pos.z - z);
         const pin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
         const t0 = performance.now(); let got = false; while (performance.now() - t0 < 35000) { const d = c.pos.distanceTo(P.pos), side = (c.pos.x - b.x) * (x - b.x) + (c.pos.z - b.z) * (z - b.z) > 0; if (d < c.T.reach + c.T.r + 1 && (side || g.trial.clearLine(c, d))) { got = true; break; } await wait(100); }
         clearInterval(pin); out.push({ at: [+(b.x - L.x).toFixed(0), +(b.z - L.z).toFixed(0)], d0: +d0.toFixed(0), s: +((performance.now() - t0) / 1000).toFixed(1), got });
@@ -92,7 +104,7 @@ export default {
       g.trial.storm = storm; const N = g.creatures.nav.stats; return { out, unsticks: g.creatures.unsticks, nav: { flows: N.flows, flowMs: +(N.flowMs / N.flows).toFixed(2), flowMax: +N.flowMax.toFixed(1), builds: N.builds, buildMs: +(N.buildMs / N.builds).toFixed(2), buildMax: +N.buildMax.toFixed(1), wayMs: +(N.wayMs / N.ways).toFixed(3) } };`);
     if (typeof hide === 'string') t.check('hiding behind the boulders', false, hide);
     else {
-      t.metric('hiding behind each boulder (seconds till he reaches you round it)', hide.out); t.metric('the ways (creatures/nav.js: flows, builds and ways, ms each)', hide.nav);
+      t.metric('hiding behind each of the great blocks nearest the arena (seconds till he reaches you round it)', hide.out); t.metric('the ways (creatures/nav.js: flows, builds and ways, ms each)', hide.nav);
       t.check('hiding behind any boulder, he comes round it and reaches you within 35 s', hide.out.every((q) => q.got), JSON.stringify(hide.out));
       t.check('…and in all his chasing he had to shoulder himself free (unstick) at most twice', hide.unsticks <= 2, `${hide.unsticks} times`);
       t.check('…and the ways cost little: a flow under 4 ms on average, a grid under 6', hide.nav.flowMs < 4 && hide.nav.buildMs < 6, JSON.stringify(hide.nav));
@@ -101,8 +113,8 @@ export default {
     // round the boulder you're behind to you (him held still meanwhile, his help and the storm's bolts kept off)
     const dead = await t.eval(`const c = g.trial.boss, L = g.structures.lab.c, wait = (ms) => new Promise((r) => setTimeout(r, ms)); if (!c) return 'boss gone'; const storm = g.trial.storm, think = g.trial.bossThink, help = g.trial.helperT; g.trial.storm = () => {}; g.trial.helperT = 999;
       g.trial.bossThink = (b) => { b.ctl = { want: 0 }; return null; }; c.pos.set(L.x + 25, c.pos.y, L.z + 12);
-      const b = g.colliders.groups.get('sites').filter((k) => k.r > 1.8 && Math.hypot(k.x - L.x, k.z - L.z) > 24 && Math.hypot(k.x - L.x, k.z - L.z) < 40).sort((p, q) => Math.hypot(q.x - c.pos.x, q.z - c.pos.z) - Math.hypot(p.x - c.pos.x, p.z - c.pos.z))[0];
-      const ax = b.x - L.x, az = b.z - L.z, l = Math.hypot(ax, az), x = b.x + (ax / l) * (b.r + 1), z = b.z + (az / l) * (b.r + 1), u0 = g.creatures.unsticks;
+      const b = ${BLOCKS(60)}.filter((k) => k.kind === 'block').sort((p, q) => Math.hypot(q.x - c.pos.x, q.z - c.pos.z) - Math.hypot(p.x - c.pos.x, p.z - c.pos.z))[0];   // (a great block: his dead come round it to you; behind a long length of wall the ones waiting their turn circle on its far side)
+      const ax = b.x - L.x, az = b.z - L.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e, u0 = g.creatures.unsticks;
       const pin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
       const sks = [[13, 3.81], [19.5, 4.24], [11, 1.0], [20.5, 1.41], [5, 3.0]].map(([r, a]) => { const k = g.creatures.spawn('skeleton', L.x + Math.cos(a) * r, L.z + Math.sin(a) * r, { summoned: true, aware: true, level: 0 }); k.state = 'chase'; return k; });
       const t0 = performance.now(), at = sks.map(() => null); while (performance.now() - t0 < 45000 && at.some((q) => q === null)) { sks.forEach((k, i) => { const d = k.pos.distanceTo(P.pos); if (at[i] === null && !k.dead && d < 8.5 && !g.creatures.walled(k, P.pos, d)) at[i] = +((performance.now() - t0) / 1000).toFixed(1); }); await wait(100); }
@@ -111,8 +123,8 @@ export default {
     if (typeof dead === 'string') t.check('his dead in the old maze', false, dead);
     else { t.metric('his dead, risen in the old maze (seconds till each reaches you)', dead.at); t.check('his dead, risen in what is left of the maze, find their way out and round the boulder to you within 45 s', dead.at.every((s) => s !== null), JSON.stringify(dead)); }
     // and a picture of him coming round a boulder after you, from above
-    await t.step('he comes round a boulder after you (a picture from above)', `const c = g.trial.boss, L = g.structures.lab.c; if (!c) return 'boss gone'; const b = g.colliders.groups.get('sites').filter((k) => k.r > 1.8 && Math.hypot(k.x - L.x, k.z - L.z) > 24 && Math.hypot(k.x - L.x, k.z - L.z) < 40).sort((p, q) => Math.hypot(p.x - c.pos.x, p.z - c.pos.z) - Math.hypot(q.x - c.pos.x, q.z - c.pos.z))[0];
-      const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), x = b.x + (ax / l) * (b.r + 1), z = b.z + (az / l) * (b.r + 1); window._hidePin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
+    await t.step('he comes round a great block after you (a picture from above)', `const c = g.trial.boss, L = g.structures.lab.c; if (!c) return 'boss gone'; const b = ${BLOCKS(60)}.sort((p, q) => Math.hypot(p.x - c.pos.x, p.z - c.pos.z) - Math.hypot(q.x - c.pos.x, q.z - c.pos.z))[0];
+      const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e; window._hidePin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
       ${OVER} await sleep(2500); window._over([b.x - 6, b.y + 26, b.z + 12, b.x, b.y, b.z]); await frames(3); return true;`);
     await t.shot('boulder-chase', { hud: false }); await t.eval('clearInterval(window._hidePin); window._over(null); return true;');
     await t.step('…and used his moves on the way (charge, throw, slam, roar)', `return window._taken() > 0 || 'no damage taken';`);
@@ -132,7 +144,7 @@ export default {
     // the fight waits, he walks back to it and heals 5% of his health a second (counted in the game's own time), no help
     // rises and his track goes quiet; back within it, he comes for you again
     await t.step('leaving the arena: the fight goes on, he goes back to it and heals 5% a second, no help rises, his music goes quiet, the owl still holds her tongue', `const c = g.trial.boss; if (!c) return 'no boss'; const a = c.arena, up = g.trial.update, storm = g.trial.storm; let T = 0;
-      g.trial.update = function (dt) { T += dt; return up.call(this, dt); }; g.trial.storm = () => {};   // (no bolt to strike him while it's measured)
+      g.trial.update = function (dt) { T += dt; return up.call(this, dt); }; g.trial.storm = () => {}; g.trial.calm();   // (no bolt to strike him while it's measured, nor one already on its way: a bolt on him takes 175)
       c.hp = c.max * 0.6; const x = a.x + 125, z = a.z; P.spawn(x, z); const pin = setInterval(() => { P.pos.x = x; P.pos.z = z; P.hv.set(0, 0, 0); P.stats.health = 99; }, 50);
       const went = await until(() => g.trial.away, 4000), h0 = c.hp, T0 = T, w0 = g.trial.waves, d0 = Math.hypot(c.pos.x - a.x, c.pos.z - a.z); await sleep(3500);
       const r = { went, boss: g.trial.boss === c, fight: g.trial.st.fight, rate: +((c.hp - h0) / c.max / Math.max(1e-3, T - T0)).toFixed(4), secs: +(T - T0).toFixed(2), waves: g.trial.waves - w0, d0: +d0.toFixed(1), d1: +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1),

@@ -1,6 +1,7 @@
-// The building pieces of milestone 1.0: the wooden set (walls, door, beams, floor, thatch roofs and gable ends, stairs,
-// fence, stockade, awning, gates) and the equipment you place (workbench, campfire, cooking stand, bed, chest, standing
-// torch). Each piece describes its model, snap points, the surfaces you can stand on, what blocks you, and its cost.
+// The building pieces of milestone 1.0: the wooden set (walls, door, beams, floor, thatch roofs, their ridges and gable
+// ends, stairs, fence, stockade, awning, gates) and the equipment you place (workbench, campfire, cooking stand, bed,
+// chest, standing torch, and the packs' furniture). Each piece describes its model, snap points, the surfaces you can
+// stand on, what blocks you, and its cost.
 //
 // Local frame: walls run along x, y up, thickness along z. Floors: top at y = 0. Roofs: the eave runs along x at y = 0,
 // z = 0 and the slope climbs towards -z up to the ridge.
@@ -66,10 +67,11 @@ function box(w, h, d, x = 0, y = 0, z = 0, uvScale = 1 / 3) {
   }
   return g.translate(x, y, z);
 }
-const part = (geo, mat) => ({ geo, mat });
-const merge = (parts) => {   // group parts by material into one mesh each
-  const byMat = new Map(); for (const p of parts) (byMat.get(p.mat) || byMat.set(p.mat, []).get(p.mat)).push(p.geo.index ? p.geo.toNonIndexed() : p.geo);
-  return [...byMat].map(([mat, geos]) => { const g = mergeGeos(geos); return { geo: g, mat }; });
+// (leaf: which leaf of a gate the part swings with, build.js dress)
+const part = (geo, mat, leaf) => ({ geo, mat, leaf });
+const merge = (parts) => {   // group parts by material (and leaf) into one mesh each
+  const by = new Map(); for (const p of parts) { const k = p.leaf === undefined ? p.mat : p.mat.uuid + p.leaf; (by.get(k) || by.set(k, { mat: p.mat, leaf: p.leaf, geos: [] }).get(k)).geos.push(p.geo.index ? p.geo.toNonIndexed() : p.geo); }
+  return [...by.values()].map(({ mat, leaf, geos }) => ({ geo: mergeGeos(geos), mat, leaf }));
 };
 function mergeGeos(geos) {
   const names = ['position', 'normal', 'uv'], out = {}; let total = 0; for (const g of geos) total += g.attributes.position.count;
@@ -86,6 +88,14 @@ function slab(w, run, rise, t, mat, over = 0.3) {
   g.rotateX(a);
   return part(g, mat);
 }
+// The ridge's saddle: on each side a slab of thatch lying on the panel's thatch (lift: its underside over the slope through
+// the ridge line, where the panels' undersides meet, measured square to it; t thick, leg long down the slope, reaching
+// past the top by over so the two cross there), and a log along the top over where they cross. a: the pitch
+const RIDGE = { lift: 0.2, t: 0.13, leg: 1.05, over: 0.12, log: 0.15 };
+function ridgeParts(a) {
+  const R = RIDGE, leg = (s) => part(box(W, R.t, R.leg + R.over, 0, R.lift + R.t / 2, (R.leg - R.over) / 2).rotateX(a).rotateY(s ? Math.PI : 0), MAT.thatch);
+  return [leg(0), leg(1), part(new THREE.CylinderGeometry(R.log, R.log * 1.08, W + 0.1, 9).rotateZ(Math.PI / 2).translate(0, (R.lift + R.t) / Math.cos(a) - R.log * 0.35, 0), MAT.beam)];
+}
 function triangle(base, height, t, mat) {   // a gable end: base along x at y = 0, apex at (0, height)
   // its sloped edges sit 3 cm under the roof's underside (in the same plane they flickered against the thatch)
   const b = base / 2, L = Math.hypot(b, height), d = 0.03, hb = b - (d * L) / height, hh = height - (d * L) / b;
@@ -100,6 +110,7 @@ function triangle(base, height, t, mat) {   // a gable end: base along x at y = 
 // snaps: [x,y,z] local snap points. solids: boxes [cx,cy,cz,w,h,d] that block movement. tops: surfaces to stand on,
 // { x0,x1,z0,z1, y } (flat) or with y0/y1 for a slope along z (y at z0 → y at z1). roof: tops that count as shelter.
 const W = 3, T = 0.2;
+const GATE = { w: 2, h: 1.4 };   // (a field gate: one span of the 2 m fence, a little over its 1.2 m)
 const corners = (w, h) => [[-w / 2, 0, 0], [w / 2, 0, 0], [-w / 2, h, 0], [w / 2, h, 0], [0, 0, 0], [0, h, 0]];
 // veil: what holds the camera off a piece beyond its solids (occlusion.js castCamera). A triangle's solid is a box in its
 // lower middle, so you walk past its corners, and the camera went in through the rest and saw the logs from inside: so
@@ -156,6 +167,16 @@ export const PIECES = [
       snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0], [-W / 2, rise, -run], [W / 2, rise, -run], [0, rise, -run]], solids: [],
       tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: -run, y0: 0.25, y1: rise + 0.25 }], roof: true };
   }),
+  // The ridge (the reviewer, batch 9: "the roof piece between two roof pieces facing opposite ways"; Valheim's roof ridge):
+  // a saddle of thatch over the line where two panels of one pitch meet back to back, with a log along its top, closing
+  // the seam between their ends. Its frame is the ridge line itself (along x at y 0, z 0, the slopes falling to ±z), so it
+  // snaps onto the panels' top corners and middle, one for each of our pitches (and RPGPP's, which are the same three)
+  ...[[6, 3, 'ridge63', 'Thatch Roof Ridge 6×3', 'Thatch Roof 6×3'], [6, 5, 'ridge65', 'Thatch Roof Ridge 6×5', 'Thatch Roof 6×5'], [9, 4, 'ridge94', 'Thatch Roof Ridge 9×4', 'Thatch Roof 9×4'], [6, 1.5, 'ridge615', 'Thatch Roof Ridge 6×1.5 (low)', 'Thatch Roof 6×1.5 (low)']].map(([span, rise, id, name, of]) => {
+    const a = Math.atan2(rise, span / 2), R = RIDGE, top = (R.lift + R.t) / Math.cos(a) + 0.05, run = R.leg * Math.cos(a);
+    return { id, name, cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400, roofPitch: a, ridge: true, desc: `Caps the top where two ${of} panels meet back to back.`,
+      parts: () => ridgeParts(a), snaps: [[-W / 2, 0, 0], [W / 2, 0, 0], [0, 0, 0]], solids: [],
+      tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: run, y0: top, y1: top - run * Math.tan(a) }, { x0: -1.5, x1: 1.5, z0: 0, z1: -run, y0: top, y1: top - run * Math.tan(a) }], roof: true };
+  }),
   ...[[6, 3, 'end63', 'Wooden Roof End 6×3', { wood: 4, rope: 2 }, 300], [6, 5, 'end65', 'Wooden Roof End 6×5', { wood: 4, rope: 2 }, 300], [9, 4, 'end94', 'Wooden Roof End 9×4', { wood: 6, rope: 4 }, 400], [6, 1.5, 'end615', 'Wooden Roof End 6×1.5 (low)', { wood: 2, rope: 1 }, 250]].map(([span, rise, id, name, mats, hp]) => ({
     id, name, cat: 'Roofs', icon: 'roofEnd', mats, hp,
     parts: () => [triangle(span, rise, T, MAT.plank), part(box(span, 0.22, 0.26, 0, 0.11, 0), MAT.beam)],
@@ -180,9 +201,19 @@ export const PIECES = [
   { id: 'roofPatch', name: 'Roof Patch', cat: 'Roofs', icon: 'roof', mats: { wood: 3 }, hp: 300, patch: true, desc: 'Boards to close the hole in an old house\'s roof: aim into the hole.',
     parts: () => [slab(2.64, 2.5, 0.75, 0.07, MAT.plank, 0.14), ...[0.6, 1.8].map((d) => part(box(2.7, 0.07, 0.12).rotateX(Math.atan2(0.75, 2.5)).translate(0, 0.11 + d * 0.3, -d), MAT.beam))],
     snaps: [[-1.25, 0, 0], [1.25, 0, 0], [0, 0, 0], [-1.25, 0.75, -2.5], [1.25, 0.75, -2.5], [0, 0.75, -2.5]], solids: [], tops: [{ x0: -1.25, x1: 1.25, z0: 0, z1: -2.5, y0: 0.07, y1: 0.82 }], roof: true },
-  ...['gateL', 'gateR'].map((id, k) => ({ id, name: k ? 'Wooden Gate Right' : 'Wooden Gate Left', cat: 'Fences', icon: 'gate', mats: { wood: 6, rope: 4 }, hp: 800, door: { w: 2, hinge: k ? 1 : -1 },
-    parts: () => { const s = k ? -1 : 1, P = []; for (let i = 0; i < 6; i++) P.push(part(box(0.3, 2.4, 0.1, s * (0.17 + i * 0.33), 1.2, 0), MAT.plank)); P.push(part(box(2, 0.16, 0.12, s * 1, 0.5, 0.08), MAT.dark), part(box(2, 0.16, 0.12, s * 1, 1.9, 0.08), MAT.dark)); return P; },
-    snaps: [[0, 0, 0], [k ? -2 : 2, 0, 0]], solids: [[k ? -1 : 1, 1.2, 0, 2, 2.4, 0.15]], pivot: [k ? 1 : -1, 0, 0] })),
+  // Gates (the reviewer, batch 9: Gate Left and Right fitted nothing, being doors 2 m wide with no frame of that width, and
+  // 2.4 m tall over a 1.2 m fence; the stockade had none). A gate is a door that needs no frame (gate): it snaps by its
+  // ends as a fence does, into a gap in a fence row, between two posts or stockades, or onto the end of another, stands on
+  // the ground of itself and swings about its hinge (E). A field gate is one fence span (2 m) and a little over the fence's
+  // height, hinged at one end: Left and Right meet at their free ends as a double gate, which opens together; the
+  // stockade's gate is as tall as the stockade, its two leaves in one piece, Valheim's wood gate. ref: the point you aim
+  // with (its middle), build.js placeGhost; leaves: each leaf's hinge along x and its span, build.js dress
+  ...['gateL', 'gateR'].map((id, k) => ({ id, name: k ? 'Wooden Gate Right' : 'Wooden Gate Left', cat: 'Fences', icon: 'gate', mats: { wood: 3, rope: 1 }, hp: 300, gate: true, ref: [k ? -1 : 1, GATE.h / 2, 0],
+    door: { w: GATE.w, h: GATE.h, hinge: k ? 1 : -1 }, desc: `Hangs from its ${k ? 'right' : 'left'} end in a 2 m gap of a fence row; with a Wooden Gate ${k ? 'Left' : 'Right'} it makes a double gate.`,
+    parts: () => fieldGate(k ? -1 : 1), snaps: [[0, 0, 0], [k ? -GATE.w : GATE.w, 0, 0]], solids: [[k ? -GATE.w / 2 : GATE.w / 2, GATE.h / 2, 0, GATE.w, GATE.h, 0.15]] })),
+  { id: 'stockadeGate', name: 'Wooden Stockade Gate 4×4', cat: 'Fences', icon: 'gate', mats: { wood: 8, rope: 4 }, hp: 800, gate: true, ref: [0, 1.5, 0], desc: 'Two leaves of stockade that swing open: in the place of one Wooden Stockade 4×4 in a row.',
+    door: { w: 4, h: 4, leaves: [{ hinge: -2, s: 1 }, { hinge: 2, s: -1 }] },
+    parts: () => [0, 1].flatMap((i) => stockadeLeaf(i)), snaps: [[-2, 0, 0], [2, 0, 0], [-2, 4, 0], [2, 4, 0]], solids: [[0, 2, 0, 4, 4, 0.4]] },
   // ---- equipment and furniture (placed on the ground or a floor)
   { id: 'workbench', name: 'Workbench', cat: 'Crafting', icon: 'anvil', mats: { wood: 10 }, hp: 150, station: 'workbench', equip: true, desc: 'Craft better gear at it. Needs a roof over it for most work.',
     parts: () => { const P = [part(box(2, 0.12, 0.9, 0, 0.92, 0), MAT.plank)]; for (const [x, z] of [[-0.9, -0.38], [0.9, -0.38], [-0.9, 0.38], [0.9, 0.38]]) P.push(part(box(0.12, 0.92, 0.12, x, 0.46, z), MAT.beam));
@@ -219,6 +250,22 @@ function slant(base, height, t, mat) {
   const b = base / 2, s = new THREE.Shape(); s.moveTo(-b, 0); s.lineTo(b, 0); s.lineTo(b, height); s.closePath();
   const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }).translate(0, 0, -t / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
   return part(g, mat);
+}
+// a field gate's leaf: a frame of rails with a brace across, s the way it reaches from its hinge (+1 along x, -1 back)
+function fieldGate(s) {
+  const { w, h } = GATE, P = [part(box(0.12, h, 0.12, s * 0.06, h / 2, 0), MAT.beam), part(box(0.1, h * 0.92, 0.1, s * (w - 0.05), h * 0.46, 0), MAT.beam)];
+  for (const y of [0.25, h * 0.55, h - 0.1]) P.push(part(box(w - 0.1, 0.12, 0.07, s * w / 2, y, 0), MAT.plank));
+  const d = Math.hypot(w - 0.2, h - 0.35); P.push(part(box(0.1, d, 0.06, 0, 0, 0.06).rotateZ(-s * Math.atan2(w - 0.2, h - 0.35)).translate(s * w / 2, 0.25 + (h - 0.35) / 2, 0), MAT.plank));
+  return P;
+}
+// the stockade gate's leaf i (0 hinged at the left end, 1 at the right): six of the stockade's logs, its rails behind, and a
+// brace across them
+function stockadeLeaf(i) {
+  const s = i ? -1 : 1, x0 = i ? 2 : -2, P = [];
+  for (let k = 0; k < 6; k++) { const x = x0 + s * (0.17 + k * 0.333), h = 3.6 + (((i * 6 + k) * 7) % 5) * 0.08; P.push(part(new THREE.CylinderGeometry(0.16, 0.17, h, 7).translate(x, h / 2, 0), MAT.beam, i), part(new THREE.ConeGeometry(0.16, 0.4, 7).translate(x, h + 0.2, 0), MAT.beam, i)); }
+  for (const y of [1.2, 2.8]) P.push(part(box(1.96, 0.16, 0.12, x0 + s * 0.99, y, 0.17), MAT.dark, i));
+  P.push(part(box(0.14, Math.hypot(1.8, 1.6), 0.1, 0, 0, 0.2).rotateZ(-s * Math.atan2(1.8, 1.6)).translate(x0 + s * 0.99, 2, 0), MAT.dark, i));
+  return P;
 }
 function stairs(rise, run) {
   const n = Math.round(rise / 0.25), P = [part(box(0.12, 0.3, Math.hypot(run, rise) + 0.2, -0.95, 0, 0).translate(0, 0, -Math.hypot(run, rise) / 2).rotateX(Math.atan2(rise, run)), MAT.beam),
@@ -311,6 +358,55 @@ function packDef([id, file, cat, name, tpl, turn, fit, p, m, x]) {
   return d;
 }
 PIECES.push(...PACK_PIECES.map(packDef));
+// ---- Furniture from the packs (the reviewer, batch 9: "20 furniture pieces, for sure"): RPGPP's rustic wood, which is
+// our kit's own, Ancient Empire's Greek marble, pottery and cloth, and two of the Vikings' plank pieces. Each is its pack
+// model at its own size (the packs' people are our hero's: their tables come to his hip, their seats to his knee), set
+// on the ground or a floor where you aim, squared with the floor it stands on (build.js placeGhost), learned with the
+// workbench and built near one like the rest. Only where the packs are (build.packOn), as RPGPP's building pieces.
+// Each: [id, model, name, its size as it comes [x, y, z], cost, hit points, more]: top, a surface at the top things can
+// be set on and stood on (a table, a rug); rug, nothing to bump into; light, a fire in it fed with resin (the standing
+// torch's: flame, its height and size); m, what it's made of where its textures don't say (w wood, p painted or cloth);
+// s, a scale (the Vikings' feast table stands a hand taller than the others: brought down to theirs)
+const FURN = [
+  ['longTable', 'all/rpgpp-ag/rpgpp-ag-table-01', 'Long Table', [1.19, 0.83, 1.8], { wood: 8 }, 200, { top: 1 }],
+  ['squareTable', 'all/rpgpp-ag/rpgpp-ag-table-02', 'Square Table', [1.19, 0.8, 1.19], { wood: 6 }, 150, { top: 1 }],
+  ['woodChair', 'all/rpgpp-ag/rpgpp-ag-chair-01', 'Wooden Chair', [0.4, 0.94, 0.46], { wood: 3 }, 80],
+  ['woodStool', 'all/rpgpp-ag/rpgpp-ag-stool-01', 'Wooden Stool', [0.35, 0.41, 0.38], { wood: 2 }, 60],
+  ['woodBench', 'all/rpgpp-ag/rpgpp-ag-bench-wood-02', 'Wooden Bench', [1.56, 0.43, 0.42], { wood: 4 }, 120],
+  ['backBench', 'all/rpgpp-ag/rpgpp-ag-bench-wood-01a', 'Bench with Backrest', [1.75, 0.94, 0.43], { wood: 5 }, 120],
+  ['cupboard', 'all/rpgpp-ag/rpgpp-ag-shelf-wood-01a', 'Cupboard', [1.06, 1.9, 0.53], { wood: 8 }, 200],
+  ['shelves', 'all/rpgpp-ag/rpgpp-ag-shelf-wood-02a', 'Wooden Shelves', [2, 1.86, 0.51], { wood: 8 }, 200],
+  ['barrel', 'all/rpgpp-ag/rpgpp-ag-barrel-01a', 'Barrel', [1.02, 0.99, 1.03], { wood: 6, rope: 1 }, 150],
+  ['crate', 'all/rpgpp-ag/rpgpp-ag-crate-01a', 'Crate', [0.7, 0.45, 0.76], { wood: 4 }, 100, { top: 1 }],
+  ['basket', 'all/rpgpp-ag/rpgpp-ag-basket-01', 'Wicker Basket', [0.61, 0.91, 0.61], { fiber: 8 }, 50, { m: 'p' }],
+  ['wovenRug', 'all/rpgpp-ag/rpgpp-ag-carpet-floor-01a', 'Woven Rug', [1.46, 0.09, 2.63], { fiber: 10 }, 50, { rug: 1, m: 'p' }],
+  ['washingLine', 'all/rpgpp-ag/rpgpp-ag-hanger-wood-01b', 'Washing Line', [3.3, 2.23, 0.53], { wood: 4, rope: 2, fiber: 4 }, 100, { m: 'p' }],
+  ['roundTable', 'all/polygonancientempire/sm-prop-table-03', 'Round Marble Table', [1.21, 0.78, 1.21], { stone: 10 }, 400, { top: 1 }],
+  ['marbleTable', 'all/polygonancientempire/sm-prop-table-01', 'Marble Table', [1.66, 0.78, 0.81], { stone: 12 }, 400, { top: 1 }],
+  ['greekChair', 'all/polygonancientempire/sm-prop-seat-chair-02', 'Greek Chair', [0.75, 1.24, 1.04], { wood: 4, fiber: 2 }, 80],
+  ['marbleStool', 'all/polygonancientempire/sm-prop-seat-stool-02', 'Marble Stool', [0.5, 0.46, 0.5], { stone: 4 }, 200],
+  ['marbleBench', 'all/polygonancientempire/sm-prop-seat-bench-01', 'Marble Bench', [1.66, 0.49, 0.52], { stone: 8 }, 400],
+  ['couch', 'all/polygonancientempire/sm-prop-seat-kline-01', 'Dining Couch', [2.36, 1.03, 0.94], { wood: 8, leather: 2, fiber: 4 }, 200],
+  ['amphora', 'all/polygonancientempire/sm-prop-vase-01', 'Painted Amphora', [0.56, 1.02, 0.45], { stone: 3 }, 50],
+  ['storageJar', 'all/polygonancientempire/sm-prop-jar-01', 'Storage Jar', [0.58, 0.7, 0.56], { stone: 4 }, 60],
+  ['loom', 'all/polygonancientempire/sm-prop-loom-01', 'Loom', [1.6, 1.83, 0.79], { wood: 8, fiber: 12 }, 150],
+  ['greekRug', 'all/polygonancientempire/sm-prop-rug-03', 'Patterned Rug', [2.3, 0.03, 2.29], { fiber: 12 }, 50, { rug: 1 }],
+  ['brazier', 'all/polygonancientempire/sm-prop-brazier-03', 'Bronze Brazier', [0.57, 0.95, 0.56], { stone: 6, resin: 2 }, 150, { light: [0.92, 2.2] }],
+  ['feastTable', 'all/polygonvikings/sm-prop-table-01', 'Feast Table', [1.13, 1.02, 2.86], { wood: 10 }, 250, { top: 1, s: 0.8 }],
+  ['plankBench', 'all/polygonvikings/sm-prop-bench-01', 'Plank Bench', [2.38, 0.38, 0.53], { wood: 4 }, 120],
+];
+const FURN_DESC = { wovenRug: 'Something soft underfoot.', greekRug: 'Something soft underfoot.', brazier: 'Light that lasts while it has resin.', loom: 'Penelope\'s, as the songs have it.' };
+function furnDef([id, file, name, size, mats, hp, o = {}]) {
+  const [x, y, z] = size.map((v) => v * (o.s || 1));
+  const d = { id, name, cat: 'Furniture', icon: o.rug ? 'floor' : o.light ? 'torch' : 'chest', mats, hp, equip: true, furn: true, pack: { file, tpl: 'furn', turn: 0, box: [-x / 2, x / 2, 0, y, -z / 2, z / 2], m: o.m || 'w' },
+    snaps: [[0, 0, 0]], solids: o.rug ? [] : [[0, y / 2, 0, x, y, z]], ...(FURN_DESC[id] && { desc: FURN_DESC[id] }) };
+  if (o.top || o.rug) d.tops = [flat(x, z, y)];
+  if (o.light) Object.assign(d, { torch: true, flame: o.light });
+  // (the carved stand-in, without the packs or until the model is in: its box; a rug's as a thin sheet)
+  d.parts = () => [part(box(x, Math.max(y, 0.03), z, 0, Math.max(y, 0.03) / 2, 0), o.rug ? MAT.cloth : MAT.plank)];
+  return d;
+}
+PIECES.push(...FURN.map(furnDef));
 // The station a piece is built near (Valheim's crafting station): within BENCH_R of a workbench (build.js), which must
 // also have been built, or stood by, before the piece is learned (crafting.js). Every building piece needs one, and the
 // bed, the chest, the hearth and the standing torch; only the workbench itself, the campfire and the cooking stand go up

@@ -24,6 +24,7 @@ import { daze } from '../audio/sound.js';
 import { hit } from '../input.js';
 import { clamp, rr } from '../util/math.js';
 import { loadGLB } from '../assets.js';
+import { LAB_R } from '../world/maze.js';
 
 // what stops a giant boss (creatures.js BIG): not rubble (low), not trees and rocks
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;
@@ -45,7 +46,7 @@ const landed = (r) => typeof r === 'number' && r > 0;
 // (Patch 22: he walks you down at a giant's pace, 4.5 m/s, gaining on you running and losing you sprinting, turning his
 // weight slowly round (turn, acc: creatures.js GIANT); moves: he makes his own, MOVE, rather than the common strike)
 TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 4500], block: 30, speed: [6 * FT, 6], turn: [0.65, 0.85], acc: [2, 5], sight: 90, dmg: [24, 30, 'slash'], reach: 5, r: 2.4, h: 10.5, size: 3.3, pace: 0.88, mob: [1, 1], heavy: true,
-  weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, bolt: 175 };
+  weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, bolt: 175, leash: LAB_R + 4 };
 TYPES.chimera = { name: 'The Chimera', boss: true, hp: [3300, 3300], block: 40, speed: [8 * FT, 9.6], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.5, r: 4, h: 8.9, size: 3.8, pace: 0.9, body: [-11, 4], mob: [1, 1], heavy: true,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
@@ -87,6 +88,12 @@ const END = { lie: 2.9, glow: 0.35, lead: 0.3 };   // (lead: how long before the
 // the block of stone in the Minotaur's hand as he winds up a throw
 const ROCK_GEO = new THREE.DodecahedronGeometry(1.3, 0), ROCK_MAT = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, flatShading: true });
 const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3, pomegranate: 10 } };
+// The Labyrinth's guards (labGuards): six of its dead (the user, 2 Dec: "spawn a little bit less"), two of them archers,
+// one at each of its posts (world/labyrinth.js, spread as far apart as the maze lets them), there whenever you
+// come within NEAR metres of a post while the maze stands, but never rising within SEEN metres of you; their levels (★)
+// by post. One you destroy stays down until the next day dawns, then keeps its post again (Valheim's way: a place's guards
+// come back in time); once the Minotaur's coming has brought the maze down none keeps a post (his own dead rise for him)
+const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 2, 0, 1], archers: [1, 4] };   // (archers: the posts that hold a skeleton archer)
 const BOSS_NAME = { minotaur: 'the Minotaur', chimera: 'the Chimera' }, BOSS_HIS = { minotaur: 'his', chimera: 'its' }, BOSS_HEAD = { minotaur: 'Head', chimera: 'head' };
 const big = (s) => s[0].toUpperCase() + s.slice(1);
 export const POWERS = {
@@ -222,7 +229,7 @@ export class Trial {
     if (t > 1.0 && once('thunder')) { g.sound?.('thunder', 1.2); g.flashSky(0.35); }
     if (t > ARRIVE.light && once('light')) { pillar(at, { rise: ARRIVE.drop - ARRIVE.light, high: 80, r: u.boss === 'chimera' ? 4 : 3 }); g.flashSky(0.7); }
     if (t > ARRIVE.drop && once('drop')) {   // out of the sky, roaring
-      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); this.begin(c, u.boss);
+      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); if (u.boss === 'minotaur') c.arena.navR = LAB_R + 8; this.begin(c, u.boss);   // (navR: the hunters' grids cover the whole fallen Labyrinth, nav.js)
       c.yaw = Math.atan2(P.pos.x - at.x, P.pos.z - at.z); c.intro = 99; c.ctl = { want: 0, at, air: ARRIVE.high }; A.c = c; bossAura(c);
       g.sound?.('roar', { boss: true, long: true, at }); this.bar.classList.remove('hidden'); this.bar.querySelector('.bn').textContent = c.T.name; }
     if (A.c && !A.landed) { const k = Math.min(1, (t - ARRIVE.drop) / (ARRIVE.land - ARRIVE.drop)); A.c.fall = ARRIVE.high * (1 - k * k); }
@@ -263,6 +270,7 @@ export class Trial {
     g.hud.toast(c.T.helpers === 'skeleton' ? 'The dead of the Labyrinth rise to fight for their master' : 'Dryads answer the Chimera\'s call');
   }
   onKill(c) {
+    if (c.labPost !== undefined) (this.st.labDead ||= {})[c.labPost] = this.g.S.day;   // (a guard down: back at its post tomorrow)
     if (c !== this.boss) return;
     // (and the storm breaks: the clouds part and the sun comes through, weather.js)
     const g = this.g, P = g.player; this.st.down[this.bossKind] = true; delete this.st.fight; this.healBar(false); this.unspend(c); this.calm(); this.boss = null; this.away = false; this.bar.classList.add('hidden'); breakStorm();
@@ -332,8 +340,9 @@ export class Trial {
     if (this.away && c.arena) { this.unspend(c); c.move?.mark?.done(); c.move = null; c.state = 'idle'; const dx = c.arena.x - c.pos.x, dz = c.arena.z - c.pos.z;
       const dd = Math.hypot(dx, dz), face = dd > FLEE.home ? g.creatures.steer(c, Math.atan2(dx, dz), dd, dt) : c.yaw;   // (round what still stands, as it chases: creatures.js)
       c.ctl = dd > FLEE.home ? { want: Math.abs(angDiff(face, c.yaw)) > 0.7 ? 0 : T.speed[1] * 0.5, face } : { want: 0 }; return null; }   // (turning round where it stands first)
-    // leash: a boss doesn't wander off its arena; if you run, it goes back and heals
-    if (c.arena && c.pos.distanceTo(c.arena) > 45) { this.unspend(c); c.move = null; c.state = 'idle'; c.yaw = Math.atan2(c.arena.x - c.pos.x, c.arena.z - c.pos.z); c.hp = Math.min(c.max, c.hp + c.max * 0.05 * dt); return null; }
+    // leash: a boss doesn't wander off its arena (T.leash metres from its middle: the Minotaur's the whole of the maze's ruin);
+    // if you run, it goes back and heals
+    if (c.arena && c.pos.distanceTo(c.arena) > (T.leash ?? 45)) { this.unspend(c); c.move = null; c.state = 'idle'; c.yaw = Math.atan2(c.arena.x - c.pos.x, c.arena.z - c.pos.z); c.hp = Math.min(c.max, c.hp + c.max * 0.05 * dt); return null; }
     if (!c.enraged && c.hp < c.max * 0.5) {
       c.enraged = true; c.dmgK *= 1.15; if (!T.helpAt) this.helperT = Math.min(this.helperT, 1.5);   // (the Minotaur's dead keep their own time: help)
       if (c.move?.k !== 'tired') c.move = { k: 'roar', ph: 0, enrage: true, ...this.timed(c, 'roar', 1.3) };
@@ -410,7 +419,9 @@ export class Trial {
           burst(p.clone().setY(p.y + 0.5), { color: 0x7d7062, n: 34, speed: 9, size: 0.3, life: 1.8, grav: 16, up: 8 }); spark(p.clone().setY(p.y + 0.4), 12); const k0 = near(p, 40); FX.slamFx(p);
           addShake(0.5 + 0.5 * k0); punch(Math.max(0.35, k0), { x: P.pos.x - p.x, z: P.pos.z - p.z }); g.sound?.('slam', { at: p, big: true });
           // (the wave's force falls off from where the blade bit: all of it within core, a quarter at its edge; jump it and it passes under you)
-          const dd = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (dd < C.r && P.onGround !== false) { const k = dd < C.core ? 1 : 1 - 0.75 * (dd - C.core) / (C.r - C.core); g.combat.hitPlayer(c, [C.dmg[0] * k, C.dmg[1] * k, C.dmg[2]], { from: p }); } }
+          const wave = (dd) => { if (dd >= C.r) return null; const k = dd < C.core ? 1 : 1 - 0.75 * (dd - C.core) / (C.r - C.core); return [C.dmg[0] * k, C.dmg[1] * k, C.dmg[2]]; };
+          const dd = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if (dd < C.r && P.onGround !== false) g.combat.hitPlayer(c, wave(dd), { from: p });
+          g.creatures.caught(c, (k) => wave(Math.max(0, Math.hypot(k.pos.x - p.x, k.pos.z - p.z) - k.T.r)), p); m.at = p; }   // (and on whatever else it reaches: creatures.js caught; at: where it bit, for the tests)
         if (m.e < m.dur) return 'slam';
         if (c.enraged && c.type === 'minotaur' && Math.random() < 0.6) { c.next = 'sweep'; c.cd.sweep = Math.min(c.cd.sweep, 0); }
         return over(true);
@@ -420,7 +431,8 @@ export class Trial {
         if (!m.arc && m.e >= m.hit - 0.12) { m.arc = true; FX.sweepFx(c, C.reach, C.arc); g.sound?.('bossSwing', { at: at(2).addScaledVector(fwd(), 5) }); }   // (the labrys's arc through the air, drawn as it swings)
         if (!m.hit0 && m.e >= m.hit) { m.hit0 = true; const inArc = d < C.reach + T.r * 0.3 && Math.abs(angDiff(toP, c.yaw)) < C.arc;
           dust(at(0.3).addScaledVector(fwd(), C.reach * 0.6), 8, 0x8a7a64, 0.6); g.sound?.('slam', { at: at(2).addScaledVector(fwd(), 5) });
-          if (inArc && !P.dead) { if (P.sneaking) { if (!this.duckTold) { this.duckTold = true; g.hud.toast('You duck under the labrys'); } } else g.combat.hitPlayer(c, T.dmg); } }
+          if (inArc && !P.dead) { if (P.sneaking) { if (!this.duckTold) { this.duckTold = true; g.hud.toast('You duck under the labrys'); } } else g.combat.hitPlayer(c, T.dmg); }
+          g.creatures.caught(c, (k) => Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < C.reach + T.r * 0.3 && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < C.arc && T.dmg); }   // (and whatever else is in its arc)
         return m.e >= m.dur ? over(false) : 'sweep';
       }
       case 'throw': {  // tears up a block of the ruin and hurls it, from his free hand as the swing comes forward; its shadow shows where it will come down
@@ -450,6 +462,9 @@ export class Trial {
           c.ctl = { want: m.v, face: m.dir, turn: 4, acc: 99, dec: 99 }; FX.chargeFx(c, m.v, dt);
           const dx = P.pos.x - c.pos.x, dz = P.pos.z - c.pos.z, ahead = dx * Math.sin(m.dir) + dz * Math.cos(m.dir), side = Math.abs(dx * Math.cos(m.dir) - dz * Math.sin(m.dir));
           if (!m.gored && !P.dead && m.v > 4 && ahead > -1 && ahead < T.r + C.horns && side < T.r * 0.5 + C.wide) { const r = g.combat.hitPlayer(c, C.dmg); if (r !== 'dodged') m.gored = true; }   // (the ram's gore: docs/plans/balance.md)
+          // (and whatever else is in his way, each once: what he gores doesn't stop him)
+          if (m.v > 4) g.creatures.caught(c, (k) => { if (m.gores?.has(k)) return null; const kx = k.pos.x - c.pos.x, kz = k.pos.z - c.pos.z, a = kx * Math.sin(m.dir) + kz * Math.cos(m.dir), s = Math.abs(kx * Math.cos(m.dir) - kz * Math.sin(m.dir));
+            if (!(a > -1 - k.T.r && a < T.r + C.horns + k.T.r && s < T.r * 0.5 + C.wide + k.T.r)) return null; (m.gores ||= new Set()).add(k); return C.dmg; });
           const wall = g.colliders.pick(c.pos.x, c.pos.z, Math.sin(m.dir), Math.cos(m.dir), T.r + 1.2, SOLID);
           // (held up: going under a third of the pace he runs at. creatures.js's stuck counts anything under 3 m/s, and a
           // charge sets off at 2: setting off with a shoulder brushing a brazier, he read as crashed and was spent at once)
@@ -484,7 +499,13 @@ export class Trial {
         if (!m.hit0 && m.e >= m.hit) { m.hit0 = true;
           // (the venom only if the sting went in: not rolled clear of, not taken on the guard)
           if (m.k === 'sting' && d < 14) { if (landed(g.combat.hitPlayer(c, [52, 72, 'pierce']))) P.stats.add('poisoned', 6); } else if (m.k === 'claw' && d < T.reach + 1.5 && Math.abs(angDiff(toP, c.yaw)) < 1) g.combat.hitPlayer(c, [22, 32, 'slash']);
-          const paw = c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5'); if (paw) { if (m.k === 'sting') FX.stingFx(paw.clone(), d < 14 ? P.pos.clone().setY(P.pos.y + 1) : paw.clone().addScaledVector(fwd(), -6)); else FX.clawFx(c, paw.clone().setY(c.pos.y + 0.2));
+          const paw = c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5');
+          // (and whatever else it meets: the claws all in front within their reach; the sting whatever stands on its way
+          // from the tail's tip to where it strikes, you or the ground behind it)
+          if (m.k === 'claw') g.creatures.caught(c, (k) => Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z) - k.T.r < T.reach + 1.5 && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < 1 && [22, 32, 'slash']);
+          else { const tip = paw?.clone() || at(T.h * 0.8).addScaledVector(fwd(), -T.r), to = d < 14 ? P.pos.clone().setY(P.pos.y + 1) : tip.clone().addScaledVector(fwd(), -6), line = new THREE.Line3(tip, to), q = new THREE.Vector3(), mid = new THREE.Vector3();
+            g.creatures.caught(c, (k) => { mid.copy(k.pos).setY(k.pos.y + k.T.h * 0.5); return line.closestPointToPoint(mid, true, q).distanceTo(mid) < k.T.r + k.T.h * 0.5 + 0.5 && [52, 72, 'pierce']; }, tip); }
+          if (paw) { if (m.k === 'sting') FX.stingFx(paw.clone(), d < 14 ? P.pos.clone().setY(P.pos.y + 1) : paw.clone().addScaledVector(fwd(), -6)); else FX.clawFx(c, paw.clone().setY(c.pos.y + 0.2));
             dust(paw.setY(c.pos.y + 0.2), 6, 0x7a6c5c, 0.8); g.sound?.('slam', { at: paw, big: true }); } }
         if (!m.swung && m.e >= m.hit - 0.3) { m.swung = true; g.sound?.(m.k === 'sting' ? 'sting' : 'bossSwing', { at: c.body.point?.(m.k === 'sting' ? 'tail11' : 'Leg_R_F5') || c.pos }); }
         return m.e >= m.dur ? over(false) : m.k;
@@ -500,14 +521,16 @@ export class Trial {
           m.burn = (m.burn || 0) - dt; if (m.burn <= 0) { m.burn = 0.3; FX.scorch(gp, { r: rr(1.2, 1.8), glow: 4 }); }
           askLight(mouth.clone().addScaledVector(f, 8), 40, 30, 0xff8a30, undefined, false);
           m.tick = (m.tick || 0) - dt;
-          if (m.tick <= 0) { m.tick = 0.25; if (d < 26 && Math.abs(angDiff(toP, c.yaw)) < 0.45 && landed(g.combat.hitPlayer(c, [9, 13, 'fire']))) P.stats.add('burning', 3); } }
+          if (m.tick <= 0) { m.tick = 0.25; if (d < 26 && Math.abs(angDiff(toP, c.yaw)) < 0.45 && landed(g.combat.hitPlayer(c, [9, 13, 'fire']))) P.stats.add('burning', 3);
+            g.creatures.caught(c, (k) => { const kd = Math.hypot(k.pos.x - c.pos.x, k.pos.z - c.pos.z); return kd < 26 + k.T.r && Math.abs(angDiff(Math.atan2(k.pos.x - c.pos.x, k.pos.z - c.pos.z), c.yaw)) < 0.45 + Math.atan2(k.T.r, Math.max(kd, 0.1)) && [9, 13, 'fire']; }, mouth); } }   // (and whatever else is in the fire)
         return m.t <= 0 ? over(true) : 'breath';
       case 'pounce':   // crouched to spring, its landing glowing on the ground under you, then the leap
         if (m.ph === 0) { FX.crouchFx(c); c.ctl = { want: 0, face: toP }; m.to = P.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(toP), 0, Math.cos(toP)), -5); m.mark ||= mark(m.to, { r: T.r + 4.5, color: 0xff6a30 }); m.mark.m.position.set(m.to.x, this.g.creatures.groundAt(m.to.x, m.to.z, m.to.y) + 0.12, m.to.z); m.mark.set(Math.min(1, m.e / m.hit) * 0.7);
           if (m.t <= 0) { m.ph = 1; m.t = 1; m.from = c.pos.clone(); g.sound?.('roar', { boss: true, at: c.pos }); FX.leapFx(at(0.1)); } return 'crouch'; }
         if (m.ph === 1) { const k = 1 - Math.max(0, m.t) / 1; c.ctl = { want: 0, face: Math.atan2(m.to.x - m.from.x, m.to.z - m.from.z), snap: true, at: m.from.clone().lerp(m.to, k), air: Math.sin(k * Math.PI) * 6 };
           if (m.t <= 0) { const k0 = near(c.pos); m.ph = 2; m.t = 0.5; m.mark.done(); ring(at(0.1), { reach: T.r + 8, time: 0.4 }); FX.landFx(at(0.1), T.r + 8); addShake(0.6 + 0.4 * k0); punch(0.9 * k0, { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z }); g.sound?.('slam', { at: c.pos, big: true }); dust(at(0.2), 20, 0x7a6c5c, 1.1);
-            if (P.pos.distanceTo(c.pos) < T.r + 4.5) g.combat.hitPlayer(c, [40, 50, 'slash']); } return 'leap'; }
+            if (P.pos.distanceTo(c.pos) < T.r + 4.5) g.combat.hitPlayer(c, [40, 50, 'slash']);
+            g.creatures.caught(c, (k) => k.pos.distanceTo(c.pos) - k.T.r < T.r + 4.5 && [40, 50, 'slash']); } return 'leap'; }   // (and whatever else it comes down on)
         c.ctl = { want: 0 }; return m.t <= 0 ? over(true) : 'leap';
     }
     return over(false);
@@ -577,6 +600,18 @@ export class Trial {
     // (a thrown rock's shadow, growing as it comes down, gone when it lands; its trail of grit, and the burst where it lands)
     for (let i = this.marks.length - 1; i >= 0; i--) { const q = this.marks[i]; if (!g.combat.thorns.includes(q.t)) { FX.rockLandFx(q.h.m.position.clone()); q.h.done(); this.marks.splice(i, 1); continue; } FX.rockTrail(q.t.m.position); q.h.set(0.9, 0.6 + 2.2 * Math.max(0, 1 - q.t.m.position.distanceTo(q.h.m.position) / q.from)); }
   }
+  // the Labyrinth's dead at their posts (GUARDS): each spawned once you're within reach of its post (creatures.js lets one
+  // far off go, and it comes back when you do), standing watch or walking its round (creatures.js: o.post)
+  labGuards(dt) {
+    const g = this.g, L = g.structures?.lab; if (!L || (this.labT = (this.labT || 0) - dt) > 0) return; this.labT = 1;
+    if (L.broken || g.S.peaceful || g.arena || this.fighting) return;
+    const P = g.player.pos, live = (this.labLive ||= []), dead = (this.st.labDead ||= {}); if (Math.hypot(P.x - L.c.x, P.z - L.c.z) > LAB_R + GUARDS.near - 40) return;
+    L.posts.forEach((p, i) => {
+      if ((live[i] && !live[i].gone) || (dead[i] !== undefined && g.S.day <= dead[i])) return;
+      const d = Math.hypot(P.x - p.x, P.z - p.z); if (d > GUARDS.near || d < GUARDS.seen) return;
+      const c = g.creatures.spawn(GUARDS.archers.includes(i) ? 'skeletonArcher' : 'skeleton', p.x, p.z, { level: GUARDS.lv[i % GUARDS.lv.length], post: { yaw: p.yaw, patrol: p.patrol, wait: [3, 7] } }); c.labPost = i; c.yaw = p.yaw; live[i] = c;
+    });
+  }
   // the fight over: no more bolts or marks waiting
   calm() { for (const b of this.bolts) b.h?.done(); for (const q of this.marks) q.h.done(); this.bolts = []; this.marks = []; this.stormT = 3; }
   update(dt) {
@@ -612,6 +647,7 @@ export class Trial {
         g.hud.toast(`Lay ${BOSS_NAME[want.boss]}'s head on its stand before <b>Zeus's temple</b>, the one with the light over it. It's on your compass and map.`); }
       if (g.map && !g.guide?.on) { if (want) { g.map.guideTarget = { x: want.at.x, z: want.at.z, label: 'Offering stand' }; this.marked = true; } else if (this.marked) { g.map.guideTarget = null; this.marked = false; } }
     }
+    this.labGuards(dt);
     // a giant guards each cave whose carving hasn't been taken
     SITES.caves.forEach((cv, i) => {
       if (st.carvings.includes('cave' + i)) return; const d = Math.hypot(cv.x - g.player.pos.x, cv.z - g.player.pos.z), day = g.S.day;

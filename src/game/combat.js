@@ -117,14 +117,15 @@ export class Combat {
     return true;
   }
   // ---- a creature's blow lands on the player (from: where it came from, if not the creature: a thorn). Returns what
-  // came of it: 'dodged', 'blocked' (all of it soaked), or the damage taken
-  hitPlayer(c, [lo, hi, kind], { from } = {}) {
+  // came of it: 'dodged', 'blocked' (all of it soaked), or the damage taken. sure: no guard holds it (a falling tree,
+  // harvest.js crush: a shield doesn't stop a trunk; a roll still takes you clear)
+  hitPlayer(c, [lo, hi, kind], { from, sure } = {}) {
     const g = this.g, P = g.player, S = P.stats; let dmg = rr(lo, hi) * c.dmgK * (g.resists?.(kind) ? 0.5 : 1);   // (armour that resists the kind: half of it)
     if (P.dodging) return 'dodged';   // (rolled clear: player.js)
     const src = from || c.pos;
     // blocking: facing the attacker with a weapon or shield raised
     const facing = Math.abs(angDiff(Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z), P.yaw)) < 1.2;
-    if (P.blocking && facing) {
+    if (P.blocking && facing && !sure) {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard)
       const bonus = this.parryBonus(), parry = this.blockT < PARRY_WINDOW && bonus > 0, blk = this.blockValue() * S.damageK('blocking') * this.blessK() * (parry ? bonus : 1);
       const soaked = Math.min(dmg, blk), cost = 5 + soaked * 0.5;
@@ -310,6 +311,11 @@ export class Combat {
         if (t.rock) dust(p.clone(), Math.round(14 * Math.sqrt(t.size)), 0x9a9080, 0.6 * Math.sqrt(t.size)); else this.thornBurst(p, r !== 'blocked', 1);
         this.drop(i); continue;
       }
+      // (a boss's boulder crushes whatever else it meets on its way as it would you, each once, and flies on: creatures.js caught)
+      if (t.rock && t.c.boss) g.creatures.caught(t.c, (k) => { if (t.struck?.has(k)) return null;
+        for (let j = 1; j <= 3; j++) { const q = prev.clone().lerp(p, j / 3), y = clamp(q.y, k.pos.y + Math.min(0.35, k.T.h * 0.3), k.pos.y + k.T.h * 0.92);
+          if (Math.hypot(q.x - k.pos.x, q.z - k.pos.z) < 0.25 + 0.45 * t.size + k.T.r && Math.abs(q.y - y) < 0.35 + 0.45 * t.size) { (t.struck ||= new Set()).add(k); return t.dmg; } }
+        return null; }, prev);
       const landed = p.y < heightAt(p.x, p.z); let tree = false; if (!t.rock && !landed) for (const k of g.colliders.near(p.x, p.z, 1)) if (Math.hypot(k.x - p.x, k.z - p.z) < k.r && (k.h === undefined || p.y < (k.y ?? 0) + k.h)) { tree = true; break; }
       if (t.life <= 0 || landed || tree) { if (t.rock) { const k = Math.sqrt(t.size); dust(p.clone(), Math.round(16 * k), 0x9a9080, 0.6 * k); burst(p.clone(), { color: 0x8f8678, n: Math.round(8 * k), speed: 4 * k, size: 0.12 * k }); addShake(0.25 * k); g.sound?.('boulder', { at: p.clone(), land: true }); if (t.size > 1.5) g.sound?.('slam', { at: p.clone(), big: true }); } else if (t.life > 0) this.thornBurst(p, false, clamp(1 - P.pos.distanceTo(p) / 40, 0.2, 1)); this.drop(i); }
     }

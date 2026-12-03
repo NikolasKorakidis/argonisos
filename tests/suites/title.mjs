@@ -1,7 +1,8 @@
 // The title on the summit of Olympos (1 Dec): the title screen shows the hero standing at the edge of a crag on the top,
 // the camera swaying behind him (ui/summit.js), saving nothing; Continue goes through the loading screen and lands where the
 // save left him, with what he carried, the day and the hour, the summit's land let go; Return to Main Menu brings the
-// summit back; a new trial, through the character creator, lands by the river (sites.js START). Saving stays on here, as
+// summit back; a new trial, through the character creator, lands by the river (sites.js START), where he wakes in the grass
+// and gets up before he's yours. Saving stays on here, as
 // in the menu suite, each page a fresh browser profile.
 const SETUP = `AG.S.peaceful = true; AG.setWeather('clear'); g.weatherRain = () => 0; g.owl.st.done.push('intro', 'night', 'house', 'temple'); g.owl.st.queue = []; g.owl.st.met = true; return true;`;
 const titleUp = (page) => page.waitForFunction(() => document.querySelector('#title .tmenu:not(.hidden)') && window.AG?.player.hero.model, null, { timeout: 180000 });
@@ -38,7 +39,7 @@ export default {
       const far = [...AG.veg.near.keys()].filter((k) => { const [cx, cz] = k.split(',').map(Number); return Math.hypot((cx + 0.5) * CELL - s.x, (cz + 0.5) * CELL - s.z) < 300; }).length;
       return (!M.on && !AG.WEATHER.forced && !CL.HOLD.mtn && !CL.HOLD.deck && far === 0 && !Object.hasOwn(P, 'updateCamera') && g.S.timeScale === 1) || JSON.stringify({ on: M.on, forced: AG.WEATHER.forced, hold: CL.HOLD, far, cam: Object.hasOwn(P, 'updateCamera'), scale: g.S.timeScale });`);
     await t.step('…and lands where the save left him, facing as he was, with his pack, the day and the hour', `const d = Math.hypot(P.pos.x - ${at.x}, P.pos.z - ${at.z});
-      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && inv.count('crudeAxe') === 1 && g.S.day === 5 && g.S.time >= 0.209 && g.S.time < 0.235 /* (the clock runs on from the moment play starts: on a busy machine the steps between take a while) */ && !g.acts.pose && !P.seat)
+      return (d < 0.3 && Math.abs(P.pos.y - ${at.y}) < 0.3 && Math.abs(P.yaw - ${at.yaw}) < 0.01 && Math.abs(P.camYaw - ${at.cam}) < 0.01 && inv.count('wood') === 7 && inv.count('stone') === 3 && inv.count('crudeAxe') === 1 && g.S.day === 5 && g.S.time >= 0.209 && g.S.time < 0.26 /* (the clock runs on from the moment play starts: on a busy machine the steps between take a while) */ && !g.acts.pose && !P.seat)
         || JSON.stringify({ d, dy: P.pos.y - ${at.y}, yaw: P.yaw, cam: P.camYaw, wood: inv.count('wood'), stone: inv.count('stone'), day: g.S.day, time: g.S.time, pose: g.acts.pose?.kind });`);
     await t.step('…the axe back in his hand', `const H = P.hero; return (H.handR.visible && H.handL.visible && H.armL.visible && H.handR.children.length > 0) || JSON.stringify({ vis: [H.handR.visible, H.handL.visible, H.armL.visible], held: H.handR.children.length });`);
     await t.step('…and the game saves again', `${SETUP.replace('return true;', '')} return g.save() === true || 'save refused';`);
@@ -63,5 +64,9 @@ export default {
       return (rows.length >= 6 && max < 0.05 && got && step < 0.12 && secs > 0.8) || JSON.stringify({ rows: rows.length, max, got, step, secs });`);
     await into(t, '#cDone');
     await t.step('…and the new trial begins by the river with an empty pack', `${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.slots.some(Boolean)) || JSON.stringify({ started: g.started, d });`);
+    // (the player, 2 Dec: "the character to be in the sleeping position and then slowly wakes up from it. And then the game starts")
+    await t.step('…he wakes there: lying asleep in the grass as the picture comes up, the camera low by him', `const p = g.acts.pose, c = AG.camera.position; return ((p?.kind === 'sleep' || p?.kind === 'wake') && !!P.seat && g.acts.cine && c.y - P.pos.y < 1.6 && c.distanceTo(P.pos) < 4) || JSON.stringify({ pose: p?.kind, seat: !!P.seat, cine: !!g.acts.cine, up: c.y - P.pos.y, d: c.distanceTo(P.pos) });`);
+    await t.step('…gets up slowly, and only on his feet is he the player\'s, the follow camera back', `const R = g.acts.cine, got = await until(() => !g.acts.pose && !P.seat && (!g.acts.cine || g.acts.cine.done), 60000); await frames(10);
+      return (got && R.t > 4.5 && R.t < 9 && !Object.hasOwn(P, 'updateCamera') && !document.body.classList.contains('bare')) || JSON.stringify({ got, t: R?.t, pose: g.acts.pose?.kind, cam: Object.hasOwn(P, 'updateCamera') });`);
   },
 };

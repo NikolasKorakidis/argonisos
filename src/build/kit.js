@@ -35,7 +35,10 @@ const KIT = {
   stairs: { file: 'kStairsShort', box: [-1, 1, 0, 1.5, -2, 0], slope: true }, stairsLong: { file: 'kStairs', box: [-1, 1, 0, 3, -4, 0], slope: true },
   fence: { file: 'kFence', box: [-1, 1, 0, 1.2, -0.12, 0.12] }, stockade: { file: 'kStockade', box: [-2, 2, 0, 4.1, -0.22, 0.22] },
   awning: { file: 'kAwning', box: [-1.5, 1.5, 0, 0.67, -1.5, 0.1], slope: true },
-  gateL: { file: 'kGateL', box: [0, 2, 0, 2.4, -0.08, 0.08] }, gateR: { file: 'kGateR', box: [-2, 0, 0, 2.4, -0.08, 0.08] },
+  // (the field gates: the meadow pack's own field gate, as tall as our fence and a little over; batch 9, they were the
+  // RPGPP stockade gate's leaves squeezed to 2.4 m. The stockade's gate: the stockade itself in two leaves, split)
+  gateL: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [0, 2, 0, 1.4, -0.08, 0.08] }, gateR: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [-2, 0, 0, 1.4, -0.08, 0.08] },
+  stockadeGate: { file: 'kStockade', box: [-2, 2, 0, 4.1, -0.22, 0.22], split: true },
   workbench: { file: 'kWorkbench', box: [-1, 1, 0, 0.98, -0.45, 0.45] }, campfire: { file: 'kCampfire', box: [-0.7, 0.7, 0, 0.5, -0.7, 0.7], uniform: true },
   bed: { file: 'kBed', box: [-0.55, 0.55, 0, 0.6, -1.05, 1.05], uniform: true },   // (a low pallet bed: in proportion it's lower than the bed you lie on)
   cookingStand: { file: 'kCookStand', box: [-0.85, 0.85, 0, 1.12, -0.45, 0.45], uniform: true },   // (the fish rack at half its size, its bar where the meat hangs)
@@ -46,7 +49,16 @@ const KIT = {
   wallTri: { file: 'all/rpgpp-ag/rpgpp-ag-roof-end-01-6x3-wall-half-a', box: [-1.5, 1.65, 0, 3, -0.15, 0.15] },
   roof615: { file: 'kRoof63', ...roof(3, 1.5) }, end615: end('kEnd63', 'kTrim63', 3, 1.5),
   beamLog: { file: 'pLog2', vc: true, lay: 'x', box: [-1.5, 1.5, -0.2, 0.2, -0.2, 0.2] }, postLog: { file: 'pLog2', vc: true, lay: 'y', box: [-0.24, 0.24, 0, 3, -0.24, 0.24] },
+  // (the ridges: the top of the thatch panel of their pitch, cut off and laid over both panels' tops, and a log along it)
+  ridge63: ridge('kRoof63', 3, 3), ridge65: ridge('kRoof65', 3, 5), ridge94: ridge('kRoof94', 4.5, 4), ridge615: ridge('kRoof63', 3, 1.5),
 };
+// A ridge's look: its pitch's panel fitted as the panel is (roof), then only its top strip kept, keep metres of it back
+// from the ridge, raised lift (vertically) onto the panels' thatch, which stands 0.3 m over the ridge line there, and laid on
+// both slopes (ridgeStrip); and the cut log of the log beam along the top, over where the two strips cross
+function ridge(file, run, rise) {
+  const R = { run, rise, keep: 0.8 * Math.cos(Math.atan2(rise, run)) + 0.1, lift: 0.32 }, y = 0.3 + R.lift;
+  return { file, ...roof(run, rise), ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
+}
 
 const size = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };
 // mean height of the vertices on the -z and +z halves (which way a slope rises)
@@ -144,6 +156,26 @@ function underside(geo) {
   return out;
 }
 
+// (a ridge's strip: the triangles of a fitted panel within keep of its ridge, z -run, moved so the ridge line is at the
+// origin, raised by lift, and again turned half round for the other slope)
+function ridgeStrip(geo, R) {
+  const p = geo.attributes.position, keep = [];
+  for (let i = 0; i < p.count; i += 3) if ((p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3 < -R.run + R.keep) keep.push(i);
+  const a = pick(geo, keep).translate(0, R.lift - R.rise, R.run), out = mergeAll([a, a.clone().rotateY(Math.PI)]); out.computeBoundingSphere(); return out;
+}
+// (the stockade's model in two leaves, at x 0: each of its pieces (a log, a rail, by the faces joined to each other)
+// whole on the side its middle is, but one that reaches across most of the gap, a rail, cut along it by each face's middle)
+function leaves(geo) {
+  const P = geo.attributes.position, n = P.count, id = new Int32Array(n), at = new Map(), up = [];
+  const find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(P.getX(i) * 1e3)},${Math.round(P.getY(i) * 1e3)},${Math.round(P.getZ(i) * 1e3)}`; let j = at.get(k); if (j === undefined) { at.set(k, (j = up.length)); up.push(j); } id[i] = j; }
+  for (let t = 0; t < n; t += 3) { const a = find(id[t]); for (let k = 1; k < 3; k++) { const b = find(id[t + k]); if (a !== b) up[b] = a; } }
+  const span = new Map(); for (let i = 0; i < n; i++) { const r = find(id[i]), x = P.getX(i), s = span.get(r) || span.set(r, [Infinity, -Infinity]).get(r); s[0] = Math.min(s[0], x); s[1] = Math.max(s[1], x); }
+  const L = [], R = [];
+  for (let t = 0; t < n; t += 3) { const s = span.get(find(id[t])), x = s[1] - s[0] < 1.2 ? (s[0] + s[1]) / 2 : (P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3; (x < 0 ? L : R).push(t); }
+  return [L, R].map((list) => { const g = pick(geo, list); g.computeVertexNormals(); g.computeBoundingSphere(); return g; });
+}
+
 // Load every piece's model and give the piece its look ({ geo, mat } like the carved ones); resolves when all are in.
 // The wooden ones in worked wood (wood.js: grain along each plank, seams, worn edges, each piece its own tone; the thatch,
 // roofs and their end caps, keep the plain paint), their planks found once per model (woodFrame, after the door is hung)
@@ -154,9 +186,11 @@ export function loadKit(pieces) {
   const matFor = (src, wood) => { const key = (src.map?.uuid ?? src.uuid) + wood; if (!mats.has(key)) { const m = new THREE.MeshStandardMaterial({ map: src.map, color: 0xa8a8a8, roughness: 0.9 }); if (!wood) m.side = THREE.DoubleSide; mats.set(key, wood ? woody(m) : pixelate(wettable(m, { dark: 0.62, gloss: 0.32 }), 'wood')); } return mats.get(key); };   // (the thatch in texels, streaked: render/pixel.js; drawn from both sides, as the carved thatch is, since its panels and end caps are single sheets)
   const look = (K) => loadPack(K.file).then((gl) => {
     if (K.vc) { const geo = fit(close(bake(gl.scene, true)), K), c = geo.attributes.color; for (let k = 0; k < c.array.length; k++) c.array[k] *= 0.82; return { geo, mat: (vcMat ||= woody(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.66, gloss: 0.3 })), wood: true }; }   // (a palette pale in our light, as the logs in harvest.js)
-    let src = null; gl.scene.traverse((m) => { if (m.isMesh && !src) src = m.material; }); const wood = !THATCH(K), raw = bake(gl.scene), solid = wood && !K.whole ? close(raw) : raw; return { geo: fit(K.under ? underside(solid) : solid, K), mat: matFor(src, wood), wood };   // (made solid: close, underside)
+    let src = null; gl.scene.traverse((m) => { if (m.isMesh && !src) src = m.material; }); const wood = !THATCH(K), raw = bake(gl.scene), solid = wood && !K.whole ? close(raw) : raw, mat = matFor(src, wood);   // (made solid: close, underside)
+    const geo = fit(K.under ? underside(solid) : solid, K); if (K.ridge) return { geo: ridgeStrip(geo, K.ridge), mat, wood };
+    return K.split ? leaves(geo).map((g, leaf) => ({ geo: g, mat, wood, leaf })) : { geo, mat, wood };
   });
-  return Promise.all(pieces.filter((p) => KIT[p.id]).map((p) => Promise.all([KIT[p.id], KIT[p.id].trim].filter(Boolean).map(look)).then((m) => { p.meshes = m; }).catch(() => {})))
+  return Promise.all(pieces.filter((p) => KIT[p.id]).map((p) => Promise.all([KIT[p.id], KIT[p.id].trim, ...(KIT[p.id].also || [])].filter(Boolean).map(look)).then((m) => { p.meshes = m.flat(); }).catch(() => {})))
     .then(() => { const d = pieces.find((p) => p.id === 'door'), f = pieces.find((p) => p.id === 'doorframe'); if (d?.meshes && f?.meshes) hang(d.meshes[0].geo, f.meshes[0].geo, d.door.hinge);
       for (const p of pieces) for (const m of p.meshes || []) if (m.wood) woodFrame(m.geo); });
 }
@@ -195,7 +229,7 @@ export function loadPackLook(def) {
       if (!g0.attributes.uv) g0.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g0.attributes.position.count * 2), 2));
       const groups = Array.isArray(m.material) && g0.groups.length ? g0.groups : [{ start: 0, count: g0.attributes.position.count, materialIndex: 0 }];
       for (const gr of groups) { const src = mats[gr.materialIndex] || mats[0], tri = [], wide = [];
-        const uv = g0.attributes.uv, atlasAE = /polygonancientempire-01-a/.test(src.name);
+        const uv = g0.attributes.uv, atlasAE = /polygonancientempire-01-a/.test(src.name) && P.tpl !== 'furn';   // (furniture's faces show the atlas as they should: a rug's pattern)
         for (let i = gr.start; i < gr.start + gr.count; i += 3) { let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (let k = 0; k < 3; k++) { u0 = Math.min(u0, uv.getX(i + k)); u1 = Math.max(u1, uv.getX(i + k)); v0 = Math.min(v0, uv.getY(i + k)); v1 = Math.max(v1, uv.getY(i + k)); } ((atlasAE && Math.max(u1 - u0, v1 - v0) > 0.2) ? wide : tri).push(i); }
         for (const [list, plain] of [[tri, false], [wide, true]]) if (list.length) parts.push({ geo: pick(g0, list), src, plain });
       }

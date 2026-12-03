@@ -59,7 +59,10 @@ export const PIECE_NAMES = ['twHouseA', 'twHouseB', 'twHouseC', 'twHouseD', 'twH
   // the summit's crag, where the hero stands on the title screen: a prow of rock and its shoulder (structures.js summitLedge)
   ...['04', '06'].map((k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k),
   // and the shelves of rock round the top's rim and the ridge behind its ruin (structures.js shelf, summitTop)
-  ...['01', '02', '05', '07'].map((k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k)];
+  ...['01', '02', '05', '07'].map((k) => 'all/pnb-alpine-mountain/sm-env-rock-cliff-' + k),
+  // the Labyrinth's (labyrinth.js): a bull's skull over its gates and in its chambers, and in its dead ends the shields,
+  // helmets and spears of those who came for the beast
+  'all/polygonvikings/sm-prop-cow-skull-01', ...['sparta', 'athens', 'corinth-a'].map((k) => 'all/greekwarfare/shield-hoplon-' + k), 'all/polygonancientempire/sm-chr-attach-helmet-01', 'all/polygonancientempire/sm-wep-spear-01'];
 export function loadPieces() {
   const mats = new Map();   // (one material per texture or colour, wet in the rain, in texels; pale palettes taken down as above)
   const matFor = (src) => { const key = src.map ? src.map.uuid : src.color.getHexString(); if (!mats.has(key)) mats.set(key, pixelate(wettable(new THREE.MeshStandardMaterial({ map: src.map, color: src.map ? 0xb4b4b4 : src.color.clone().multiplyScalar(0.8), roughness: 0.85 }), { dark: 0.68, gloss: 0.3 }))); return mats.get(key); };

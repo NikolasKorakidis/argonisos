@@ -10,6 +10,9 @@ import { ITEMS } from './items.js';
 import { input, hit } from '../input.js';
 import { burst, punch } from '../render/fx.js';
 import { smooth } from '../util/math.js';
+import { waterAt } from '../world/river.js';
+import { Night, Rouse, MORNING } from './night.js';
+import { GET_UP } from '../player/hero.js';
 
 // Eating: a slice of the drinking clip (the hand comes up, stays at the mouth, goes down), upper body only, walking at
 // half speed; the food counts once it's done. A strike, the guard raised or a blow this hard breaks it off, the food kept
@@ -75,11 +78,26 @@ const PICK = { from: 1.0, to: 4.4, rate: 4.2 };
 const TOSS = { from: 0.1, to: 1.75, rate: 1.35, at: (0.88 - 0.1) / 1.35, far: 2.0 };
 const HAMMER = { from: 0.25, to: 1.25, rate: 1.6 };
 // The bed (build/pieces.js: 1.1 × 2.1, the pillow at its -z end): how high the body lies on it (when its top can't be
-// found: bedTop), where the head goes
-// along it, and the sleeping clip's way of lying: curled on the side, the head off to the right and a little ahead of
-// the body's root, this far from it. Getting up, the hero sits up facing the bed's side and steps off it, this much
-// further out than the clip's own travel takes him
-const BED = { top: 0.5, pillow: -0.72, head: Math.atan2(-0.64, 0.36), len: 0.73, off: 0.45 };
+// found: bedTop), where the head goes along it, and the sleeping clip's way of lying: curled on the side, the head off to
+// the right and a little ahead of the body's root, this far from it
+const BED = { top: 0.5, pillow: -0.72, head: Math.atan2(-0.64, 0.36), len: 0.73 };
+// The two ways to lie curled on the side: as Mixamo made the clip (the head to the body's right) and its mirror
+// (tools/assets/moves.mjs mirror: the head to the left). Either way he lies facing one side of the bed, and sits up and
+// gets off it on that side: so he lies facing the side that's clear (wakeSpot), never with his legs to swing out into a
+// wall (the player, 2 Dec: "I slept in my bed and… the next morning… I just went through the wall, and outside of the
+// house": the clip only ever got him up off its one side, and the push out of the wall when he let go of the bed put him
+// on its far side)
+const LIE = { R: { sleep: 'sleep', getUp: 'getUp', head: BED.head }, L: { sleep: 'sleepM', getUp: 'getUpM', head: -BED.head } };
+// Where he gets up to beside a bed: side metres out from its middle line (half its width, then room for him), a little
+// towards its foot (along); or foot metres beyond its middle at the end; r his own room (player.js RADIUS and a little
+// more; past room metres more, more room counts for nothing), floor how far the floor there may be from the bed's. The
+// getting up (wake): the clip from sitting up (from), at rate, blended in over blend seconds; at free (clip seconds)
+// he's on his feet and let go, the clip fading into the idle meanwhile (hero.js GET_UP)
+const WAKE = { side: 1.12, along: 0.1, foot: 1.65, r: 0.42, room: 0.15, floor: 0.35, from: 3.9, rate: 1.15, blend: 1.0, free: 5.6 };
+// The first waking, in the grass (a new trial): lying asleep lie seconds, then the getting up from lying on his back as he
+// stirs (from), slower, blended in over longer: in all some seven seconds before he's yours
+const ROUSED = { lie: 1.8, from: 3.0, rate: 0.85, blend: 1.3 };
+const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3();
 
 export class Acts {
   constructor(g) {
@@ -90,7 +108,7 @@ export class Acts {
   // Seated, F10 hides the HUD for a picture (everything over the game's canvas); it's back when you stand
   bare(on) {
     if (!!this.hudOff === on) return; this.hudOff = on;
-    if (!document.getElementById('bareStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="bareStyle">body.bare > :not(canvas) { visibility: hidden !important; }</style>');
+    if (!document.getElementById('bareStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="bareStyle">body.bare > :not(canvas):not(.cine) { visibility: hidden !important; }</style>');
     document.body.classList.toggle('bare', on);
   }
   get P() { return this.g.player; }
@@ -120,11 +138,14 @@ export class Acts {
   rise() { this.endPose(0.6); }
   // A blow landed on you (combat.hitPlayer): a hard one breaks off eating, praying or sitting
   hurt(dmg) {
+    if (dmg > 0) this.woken();
     if (dmg < Math.min(EAT.hurt, this.P.stats.maxHealth * 0.15)) return;
     if (this.eating) this.stopEat('hit');
     const p = this.pose; if (p?.kind === 'sit') this.stand(); else if (p?.kind === 'pray' || p?.kind === 'kneel') this.leave('hit');
   }
-  reset() { this.endPose(0); if (this.eating) this.stopEat(); }
+  // any blow at all wakes a sleeper (the night broken off where it got to, no rest from it: night.js cut)
+  woken() { const p = this.pose; if (p?.kind !== 'sleep' || p.rouse) return; if (this.cine instanceof Night && !this.cine.done) this.cine.cut(); else this.wake(p); }
+  reset() { this.endPose(0); this.endCine(); if (this.eating) this.stopEat(); }
 
   // ---- eating (the hotbar, or right click in the pack): checked first, eaten when it's done
   eat(i) {
@@ -182,7 +203,7 @@ export class Acts {
   stand() {
     const p = this.pose; if (p?.kind !== 'sit') return;
     p.kind = 'stand'; p.seat.ease = 20; p.seat.eye = 0; this.bare(false); p.h.stop(0.3);
-    p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: 7.0, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: 0.35 });
+    p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: GET_UP.end, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: GET_UP.fade(1.9) });
   }
   // sitting by a burning fire a while rests you, as a night in bed does (for less long)
   sitStep(p, dt) {
@@ -191,16 +212,66 @@ export class Acts {
     p.rested = true; if ((S.cond.rested || 0) < SIT.rested) { S.add('rested', SIT.rested); this.g.hud.toast('Resting by the fire, you feel <b>rested</b>'); }
   }
 
-  // ---- sleeping (build.js sleep): lie down on the bed, the night passes (night()), then get up off its side
-  sleep(bed, night) {
-    const g = this.g, P = this.P; this.endPose(0);
-    if (P.dead || P.swimming || !this.H.has('sleep') || !this.H.has('getUp')) { g.hud.sleep(night); return; }
+  // ---- sleeping (build.js sleep): lie down on the bed facing the side that's clear, the night passes (night.js: the
+  // camera out over the house, the sky wheeling round to morning, a saying), then get up off that side, beside the bed.
+  // rest(): the night's rest, given at dawn
+  sleep(bed, rest) {
+    const g = this.g, P = this.P, spot = this.wakeSpot(bed, P.pos); this.endPose(0); this.endCine();
+    if (P.dead || P.swimming || !this.H.has('sleep') || !this.H.has('getUp')) { g.hud.sleep(() => { const S = g.S; if (S.time > 0.5) S.day++; S.time = MORNING; rest?.(); }); return; }
+    const p = this.lie(bed, spot);
+    this.cine = new Night(g, bed, { dawn: () => rest?.(), wake: () => { if (this.pose === p && p.kind === 'sleep') this.wake(p); } });
+    this.cine.pose = p;
+  }
+  // Waking at your bed after a fall (main.js respawn): lying in it a moment, then up off its clear side. S.bed: where the
+  // spawn was set (bx, bz: the bed itself; an older save has only where it put you, by the bed's foot). False with no
+  // bed there any more (taken down, burnt), and you wake on the ground where you are, as before
+  wakeAtBed(at) {
+    const bed = at && this.bedNear(at); if (!bed || this.P.dead || !this.H.has('sleep')) return false;
+    const spot = this.wakeSpot(bed); this.endCine(); this.P.spawn(spot.x, spot.z); this.P.pos.y = this.P.groundHere(spot.x, spot.z, bed.pos.y + 0.4);
+    const p = this.lie(bed, spot, 0.01); p.wakeAt = 0.8; return true;
+  }
+  bedNear(at) {
+    let best = null, bd = 2.6; const x = at.bx ?? at.x, z = at.bz ?? at.z;
+    for (const q of this.g.build.near(x, z, 3)) if (q.def.bed && !q.gone) { const d = Math.hypot(q.pos.x - x, q.pos.z - z); if (d < bd) { bd = d; best = q; } }
+    return best;
+  }
+  // Lying down on the bed: on the side that faces spot (where he'll get up to), the head on the pillow
+  lie(bed, spot, blend = 0.9) {
     const r = bed.rot, ax = new THREE.Vector3(Math.sin(r), 0, Math.cos(r)), head = bed.pos.clone().addScaledVector(ax, BED.pillow), root = head.addScaledVector(ax, BED.len);
-    // (the head lies toward the pillow: the bed's -z, which is the way rot + π points)
-    const top = this.bedTop(bed, root);
-    const p = this.seatIn('sleep', 'sleep', { upper: false, loop: true, lock: true, feet: false, blend: 0.9, fade: 0.6 }, { x: root.x, z: root.z, yaw: r + Math.PI - BED.head, lift: top, ease: 4, liftEase: 3 });
-    p.top = top;
-    g.hud.sleep(() => { night(); if (this.pose === p) this.wake(p); });
+    // (the head lies toward the pillow: the bed's -z, which is the way rot + π points; of the two ways, the one facing spot)
+    const dx = spot.x - root.x, dz = spot.z - root.z, facing = (v) => { const y = r + Math.PI - v.head; return Math.sin(y) * dx + Math.cos(y) * dz; };
+    const v = facing(LIE.L) > facing(LIE.R) && this.H.has(LIE.L.getUp) && this.H.has(LIE.L.sleep) ? LIE.L : LIE.R, top = this.bedTop(bed, root);
+    const p = this.seatIn('sleep', v.sleep, { upper: false, loop: true, lock: true, feet: false, blend, fade: 0.6 }, { x: root.x, z: root.z, yaw: r + Math.PI - v.head, lift: top, ease: blend < 0.1 ? 60 : 4, liftEase: blend < 0.1 ? 60 : 3 });
+    Object.assign(p, { top, lie: v, spot, bed }); return p;
+  }
+  // Where to get up to beside a bed: of either side, its foot, where you stood to lie down (from) and a ring round it, the
+  // place with the most room that's on the bed's own floor and that nothing (a wall, a post, a chest, another bed) stands
+  // between it and the bed; the sides first, and the side you came from before the other. With nowhere at all (a bed
+  // boxed in on every side), where you stood
+  wakeSpot(bed, from) {
+    const c = bed.pos, r = bed.rot, ax = [Math.sin(r), Math.cos(r)], lat = [Math.cos(r), -Math.sin(r)], at = (a, l, pref) => ({ x: c.x + ax[0] * a + lat[0] * l, z: c.z + ax[1] * a + lat[1] * l, pref });
+    const near = from && Math.hypot(from.x - c.x, from.z - c.z) < 4, came = near ? Math.sign((from.x - c.x) * lat[0] + (from.z - c.z) * lat[1]) : 0;
+    const list = [at(WAKE.along, WAKE.side, 0.3 + 0.05 * came), at(WAKE.along, -WAKE.side, 0.3 - 0.05 * came), at(WAKE.foot, 0, 0.15)];
+    if (near) list.push({ x: from.x, z: from.z, pref: 0.1 });
+    for (const rr of [1.5, 1.9, 2.4]) for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; list.push({ x: c.x + Math.cos(a) * rr, z: c.z + Math.sin(a) * rr, pref: -0.05 * rr }); }
+    let best = null;
+    for (const s of list) { const k = this.roomAt(s.x, s.z, bed); if (k < 0) continue; const sc = Math.min(k, WAKE.room) + s.pref; if (!best || sc > best.sc) best = { x: s.x, z: s.z, sc }; }
+    return best || (near ? { x: from.x, z: from.z } : at(WAKE.along, WAKE.side));
+  }
+  // How much room there is to stand at (x, z) beside the bed (m to the nearest thing solid, less his own), or -1: not on
+  // the bed's floor, in the water, or something between the bed and there (looked for from the bed's edge, at knee and at
+  // head height: what you built and the sites' own houses)
+  roomAt(x, z, bed) {
+    const g = this.g, c = bed.pos, y = c.y, fl = this.P.groundHere(x, z, y + 0.4); if (Math.abs(fl - y) > WAKE.floor || waterAt(x, z) > fl + 0.3) return -1;
+    let k = 1;
+    for (const o of g.colliders.near(x, z, 2)) { if (o.h !== undefined && (fl > (o.y ?? -1e9) + o.h - 0.3 || fl + 1.7 < (o.y ?? -1e9))) continue; k = Math.min(k, Math.hypot(x - o.x, z - o.z) - o.r - WAKE.r); }
+    if (k < 0) return -1;
+    const dx = x - c.x, dz = z - c.z, r = bed.rot, l = Math.abs(dx * Math.cos(r) - dz * Math.sin(r)), a = Math.abs(dx * Math.sin(r) + dz * Math.cos(r)), out = Math.min(1, 0.62 / Math.max(l, 1e-3), 1.12 / Math.max(a, 1e-3));
+    for (const h of [0.75, 1.5]) {
+      _w1.set(c.x + dx * out, y + h, c.z + dz * out); _w2.set(x, y + h, z); if (_w1.distanceToSquared(_w2) < 1e-4) continue;
+      if (g.build.rayBlock(_w1, _w2) !== null || (g.structures.rayBlock?.(_w1, _w2) ?? null) !== null) return -1;
+    }
+    return k;
   }
   // How high the bed's top lies at (a point on it) over its foot: straight down onto what's drawn of it (the pack's low
   // pallet, or the carved bed: the carved shape stays for aiming, unseen, under the pack's), a little sunk into it
@@ -209,22 +280,54 @@ export class Acts {
     const hitAt = new THREE.Raycaster(new THREE.Vector3(at.x, bed.pos.y + 3, at.z), new THREE.Vector3(0, -1, 0), 0, 4).intersectObjects(list, false)[0];
     return hitAt ? Math.max(0, hitAt.point.y - bed.pos.y - 0.03) : BED.top;
   }
-  // From lying curled on the side to sitting up facing the bed's side (the legs swung over it), then onto your feet:
-  // the getting-up clip blended in over the sleeping one, which stays until it's fully in
-  wake(p) {
-    p.kind = 'wake'; p.seat.ease = 20; p.t = 0;
-    p.wake = this.H.action('getUp', { upper: false, layer: true, from: 3.9, to: 7.2, rate: 1.15, root: 'move', feet: false, lock: true, blend: 1.0, fade: 0.4 });
-    p.out = 0;
+  // From lying curled on the side to sitting up facing the side he lies towards (in bed, the legs swung over it), then
+  // onto your feet: the getting-up clip blended in over the sleeping one, which stays until it's fully in. o: the
+  // first waking's slower start (ROUSED)
+  wake(p, o = {}) {
+    p.kind = 'wake'; p.seat.ease = 20; p.t = 0; p.fix = { x: 0, z: 0 };
+    // (held until he's let go on his feet; the rest of the clip plays out over a walk begun then, from the waist up)
+    const from = o.from ?? WAKE.from, rate = o.rate ?? WAKE.rate;
+    p.wake = this.H.action((p.lie || LIE.R).getUp, { upper: 'auto', layer: true, from, to: GET_UP.end, rate, root: 'move', feet: false, lock: true, lockFor: (WAKE.free - from) / rate + 0.05, blend: o.blend ?? WAKE.blend, fade: GET_UP.fade(rate) });
+    p.drop = (o.blend ?? WAKE.blend) + 0.05;
   }
   wakeStep(p) {
     const h = p.wake, s = p.seat;
-    if (p.t > 1.05 && p.h && !p.h.end) p.h.stop(0);   // (the sleeping pose goes once the getting up is fully in)
-    if (!h.C.ready && p.t > 4.5) { this.endPose(); return; }   // (the clip never came)
-    // down off the mattress as the hips rise, a step further out than the clip's own travel
-    const k = smooth(4.5, 5.9, h.time); s.lift = p.top * (1 - k); s.liftNow = s.lift;
-    const out = BED.off * k - p.out; p.out += out; s.x += Math.sin(s.yaw) * out; s.z += Math.cos(s.yaw) * out;
-    if (h.time >= 6.2 || h.done) { if (this.P.seat === s) this.P.seat = null; this.pose = null; }   // (on your feet: the rest of the clip plays out)
+    if (p.t > p.drop && p.h && !p.h.end) p.h.stop(0);   // (the sleeping pose goes once the getting up is fully in)
+    if (!h.C.ready) { if (p.t > 4.5) this.endPose(); return; }   // (the clip never came)
+    // down off the mattress as the hips rise, and carried to the spot beside the bed: the clip's own travel takes him most
+    // of the way, and what's left (from where it would leave him) is made up as he stands, so he ends just there
+    const k = smooth(4.5, WAKE.free, h.time); if (p.top) { s.lift = p.top * (1 - k); s.liftNow = s.lift; }
+    if (p.spot) {
+      const left = this.travel(h, h.time, WAKE.free), bx = s.x - p.fix.x, bz = s.z - p.fix.z;
+      p.fix.x = (p.spot.x - bx - left.x) * k; p.fix.z = (p.spot.z - bz - left.z) * k; s.x = bx + p.fix.x; s.z = bz + p.fix.z;
+    }
+    if (h.time >= WAKE.free || h.done) { if (this.P.seat === s) this.P.seat = null; this.pose = null; }   // (on your feet: the rest of the clip plays out)
   }
+  // the clip's own travel between two of its times, in the world (as hero.js runActions carries him along it)
+  travel(h, t0, t1) {
+    const R = h.C.root; if (!R || t1 <= t0) return { x: 0, z: 0 };
+    const a = R.evaluate(t0), ax = a[0], az = a[2], b = R.evaluate(t1), dx = (b[0] - ax) * this.H.s, dz = (b[2] - az) * this.H.s, y = this.P.yaw;
+    return { x: dx * Math.cos(y) + dz * Math.sin(y), z: -dx * Math.sin(y) + dz * Math.cos(y) };
+  }
+  // ---- The first waking (a new trial, ui/title.js): asleep in the grass where the trial begins, then slowly up (stirring,
+  // sitting up, getting to his feet), the camera low by his head until he stands (night.js Rouse); only then is he yours
+  // (a move waits, as getting out of bed does). Returns how ready it is to be seen (0..1: its clips fetched; the loading
+  // screen waits on it, a few seconds at most)
+  rouse() {
+    const P = this.P, H = this.H, t0 = performance.now(); if (P.dead || P.swimming) return () => 1;
+    this.endPose(0); this.endCine();
+    const p = this.seatIn('sleep', LIE.R.sleep, { upper: false, loop: true, lock: true, feet: false, blend: 0.01, fade: 0.6 }, { yaw: P.yaw, ease: 60 });
+    Object.assign(p, { lie: LIE.R, wakeAt: ROUSED.lie, rouse: true });
+    this.cine = new Rouse(this.g, p); this.cine.pose = p;
+    return () => (H.has(LIE.R.sleep) && H.has(LIE.R.getUp)) || performance.now() - t0 > 8000 ? 1 : 0.97;
+  }
+  // asleep, getting up, or under a shot over the camera: the hammer's aim, its ghost and the support colours put away
+  // meanwhile, and the E prompts (build.js, game.js)
+  get held() { const k = this.pose?.kind; return !!this.cine || k === 'sleep' || k === 'wake'; }
+  // the shot over the camera (the night, the first waking) let go
+  endCine() { if (this.cine) { this.cine.end(); this.cine = null; this.bare(false); } }
+  // where you'd stand if the game were saved now: lying in bed, beside it, where you'll get up (save.js)
+  get restSpot() { const p = this.pose; return p?.spot && (p.kind === 'sleep' || p.kind === 'wake') ? { x: p.spot.x, z: p.spot.z, y: p.bed.pos.y } : null; }
 
   // ---- gestures: a wave (G; the owl's farewell), a cheer (H; a boss down)
   wave() {
@@ -277,16 +380,19 @@ export class Acts {
     for (const s of [...this.shoves]) { const k = Math.min(dt, s.left); s.left -= dt; s.c.pos.addScaledVector(s.d, (KICK.shove / KICK.shoveT) * k); if (s.left <= 0 || s.c.dead) this.shoves.splice(this.shoves.indexOf(s), 1); }
     if (P.dead) { this.reset(); return; }
     const p = this.pose;
-    if (p && P.seat !== p.seat) this.endPose();   // (the seat went: a teleport, a respawn)
+    if (p && P.seat !== p.seat) { this.endPose(); if (this.cine?.pose === p) this.endCine(); }   // (the seat went: a teleport, a respawn)
     else if (p) {
       p.t += dt;
       if (p.kind === 'pray') this.prayStep(p, dt);
       else if (p.kind === 'kneel' && p.end !== undefined && p.t >= p.end) this.rise();
       else if (p.kind === 'sit') this.sitStep(p, dt);
-      else if (p.kind === 'stand' && (p.h.time >= 5.7 || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
+      else if (p.kind === 'stand' && (p.h.time >= WAKE.free || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
       else if (p.kind === 'wake') this.wakeStep(p);
+      else if (p.kind === 'sleep' && p.wakeAt !== undefined && p.t >= p.wakeAt) this.wake(p, p.rouse ? ROUSED : {});   // (the first waking, a respawn at the bed)
       else if (p.kind === 'sleep' && p.t > 15) this.wake(p);   // (the night should have passed long since)
     }
+    // the shot over the camera, the HUD hidden for it
+    const cn = this.cine; if (cn) { cn.update(dt); if (cn.done) { this.cine = null; this.bare(false); } else this.bare(cn.hide && !input.uiOpen); }   // (the pack or a menu open over it shows; paused, this doesn't run and the pause menu shows)
     this.eatStep(dt);
     // the keys: X sit or stand (with the hammer in hand X takes down what it's aimed at: build.js), G wave, H cheer,
     // Q kick. Seated, X is the sitting's own (stand up): nothing else takes it

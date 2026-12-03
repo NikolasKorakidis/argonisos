@@ -24,7 +24,7 @@ export function titleScreen(g, ready) {
       ${g.saveLost ? `<p class="tlost">${SAVE_LOST}</p>` : ''}
       <nav class="tmenu hidden">
         ${g.loaded ? item('tCont', 'Continue', `Day ${g.S.day}${ago ? ` · saved ${ago}` : ''}`) : ''}
-        ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake by a river on Nisos')}
+        ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake up by a river in Argonisos')}
         ${item('tNotes', 'Patch Notes', `${PATCHES[0].name} · ${PATCHES[0].title}`, notesUnread() ? '<em class="new">New</em>' : '')}
         ${item('tFs', 'Fullscreen', 'Recommended')}
       </nav>
@@ -45,10 +45,10 @@ export function titleScreen(g, ready) {
   let going = false;
   const start = () => {
     if (going) return; going = true; lock(); el.classList.add('out'); setTimeout(() => el.remove(), 900);
-    const L = loadingScreen(g.loaded ? 'You come down from the mountain…' : 'You wake by a river on Nisos…');
+    const L = loadingScreen(g.loaded ? 'You come down from the mountain…' : 'You wake up by a river in Argonisos…');
     L.shown(() => {
-      scene.end(); const arrived = g.arrival();
-      const wait = () => { const k = arrived(); L.bar(k); if (k < 1) { requestAnimationFrame(wait); return; } document.body.classList.remove('titling'); input.uiOpen = false; g.started = true; L.hide(); };
+      scene.end(); const arrived = g.arrival(), rouse = g.loaded ? null : g.acts.rouse();   // (a new trial: he wakes in the grass, game/acts.js)
+      const wait = () => { const k = Math.min(arrived(), rouse ? rouse() : 1); L.bar(k); if (k < 1) { requestAnimationFrame(wait); return; } document.body.classList.remove('titling'); input.uiOpen = false; g.started = true; L.hide(); };
       wait();
     });
   };

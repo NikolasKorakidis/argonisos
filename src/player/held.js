@@ -91,9 +91,9 @@ const bowModel = () => (bowP ||= loadFBX('bow').then((o) => { const tex = loadTe
 // A model from the pack, sized and turned by fit(model) the first time; null if it can't be had (the carved one stands in)
 const prop = (name, fit) => (props[name] ||= loadPack(name).then((gl) => { gl.scene.traverse((m) => { if (m.isMesh) m.castShadow = true; }); return fit(gl.scene); }).catch(() => null));
 // The tower shield: how tall (m), how far below its middle it's gripped (m: so it stands from about the knee to over the
-// head), and how it's strapped on (hero.holdLeft: on the forearm as a round one, but carried square to the front
-// whatever the arm does, hero.carry)
-export const TOWER = { h: 1.7, grip: 0.25, strap: { along: 15, out: 5, upright: true } };
+// head), and how it's strapped on (hero.holdLeft: on the forearm as a round one, but carried upright at the left side,
+// the arm bent to hold it, whatever the clip does with it: hero.carry)
+export const TOWER = { h: 1.7, grip: 0.13, strap: { along: 15, out: 5, upright: true } };
 // Its looks: planks (PLANKS: so many boards across, each its own weathered tone, grain and seams), the inside darker,
 // the rim, the spine down the middle and the boss in bronze, the grip leather. Sorted by the pack palette's colours
 // (green the face, tan the rim and the inside, orange the spine and boss, brown the grip) and which way each face looks
