@@ -21,12 +21,20 @@ import { askLight } from '../render/lights.js';
 import { wetLike } from '../world/wetness.js';
 import { pixelate, pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
-import { clamp } from '../util/math.js';
+import { clamp, angDiff } from '../util/math.js';
 
 const V_LOSS = 0.125, H_LOSS = 0.2, MIN_SUPPORT = 0.1, REACH = 12, G = 8;
+// (how far out from the camera a spot's distance from the line of aim counts as it is: nearer, it's grown in proportion,
+// as the angle it makes with the crosshair grows: placeGhost)
+const LINE_NEAR = 6, LINE_FAR = 0.25;
+// (how far proud of a panel's thatch a roof piece stacked on it lies: lift; and what a sloped piece hanging by its top
+// loses against one resting on its eave, in snapping: placeGhost)
+const STACK = 0.05, HANG = 0.6;
 const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
-const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
+// (it writes its depth, so the air painted after the scene from the depth (atmosphere.js) takes it for what it is: without,
+// a ghost against the sky, a roof top hovering in the gap along a roof's top, was taken for sky and painted over, unseen)
+const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: true, emissive, emissiveIntensity: 0.6 });
 // The ghost is tinted by the support the piece would have, as the pieces already built are with the hammer out: green
 // standing on the ground or held up well, yellow, then orange as it weakens; red where it can't go at all
 const ghostOk = ghostMat(0x7fe08a, 0x2a8a3a), ghostMid = ghostMat(0xf0dc60, 0x8a7a1a), ghostWeak = ghostMat(0xffa050, 0x8a4a12), ghostBad = ghostMat(0xff6a5a, 0x8a2a1a);
@@ -35,6 +43,39 @@ const ghostOk = ghostMat(0x7fe08a, 0x2a8a3a), ghostMid = ghostMat(0xf0dc60, 0x8a
 // light every MARK m, a hand's breadth across, like the sparks of Valheim's ring
 const reachMat = ghostMat(0xffe0a0, 0xffb050), MARK = 1, MARK_GEO = new THREE.OctahedronGeometry(0.06, 1).toNonIndexed();
 reachMat.opacity = 0.5; reachMat.emissiveIntensity = 1;
+// (round a workbench's ghost, while you choose where it goes, the markers bigger and closer, MARK_GHOST apart, and
+// standing higher, so the whole ring reads across the meadow: ghostReach)
+const MARK_GHOST = 0.6, GHOST_GEO = new THREE.OctahedronGeometry(0.11, 0).toNonIndexed();
+// (one of them, for the loading screen to compile: the ghosts' program and the rings' are one, so neither stalls the
+// frame the hammer's first piece comes up: main.js warmUp)
+export const warmBuild = () => [new THREE.Mesh(MARK_GEO, reachMat)];
+// Free placement (Q with a piece up, the user's wish, Dec): no snapping; the piece goes where the aim lands, on the ground
+// or on what's built, and turns by the wheel a few degrees a notch (FREE_STEP to a mouse's 100 px notch; a trackpad turns
+// it by as little as it glides), or with R held by the mouse as it moves (FREE_TURN radians a pixel; the camera held
+// still meanwhile), or an eighth at a tap of R. The ghost glides after the aim and the turn (FREE_EASE, per second)
+const FREE_STEP = Math.PI / 36, FREE_TURN = 0.006, FREE_EASE = 22;
+// A piece's box in its own frame (its solids, surfaces and snap points), [x0, x1, y0, y1, z0, z1]: how far it reaches
+// each way from where it stands, for free placement
+function boundsOf(def) {
+  const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], add = (x, y, z) => { b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y); b[4] = Math.min(b[4], z); b[5] = Math.max(b[5], z); };
+  for (const q of def.solids || []) for (const u of [-0.5, 0.5]) add(q[0] + u * q[3], q[1] + u * q[4], q[2] + u * q[5]);
+  for (const t of def.tops || []) { add(t.x0, t.y ?? t.y0, t.z0); add(t.x1, t.y ?? t.y1, t.z1); }
+  for (const q of def.snaps || []) add(...q);
+  return b[0] < Infinity ? b : [0, 0, 0, 0, 0, 0];
+}
+// A roof panel (ours or a pack's): a slope with a surface, not a ridge or a roof top
+const isPanel = (d) => !!d.roofPitch && !d.ridge && !!d.tops;
+// The roof top of a pitch, as the hammer's menu has it (pieces.js roofSet: one for each pitch, its widths its variants)
+const topOf = (pitch) => PIECES.find((p) => p.peaks && Math.abs(p.roofPitch - pitch) < 0.02) || null;
+// (how far a point is from a slope's top edge: { c its middle, al along it, w its length })
+const edgeOff = (p, e) => { const s = clamp(_v.copy(p).sub(e.c).dot(e.al), -e.w / 2, e.w / 2); return _v.copy(e.c).addScaledVector(e.al, s).distanceTo(p); };
+// The nearest a line (o, dir, a unit vector) comes to a segment (its middle m, a unit vector al along it, half its length):
+// that distance, and how far along the line
+function lineSeg(o, dir, m, al, half) {
+  const w = _v.copy(o).sub(m), b = dir.dot(al), dd = dir.dot(w), e = al.dot(w), den = 1 - b * b;
+  let s = den < 1e-6 ? 0 : clamp((e - b * dd) / den, -half, half), t = b * s - dd; if (t < 0) t = 0; s = clamp(e + b * t, -half, half); t = Math.max(0, b * s - dd);
+  return { dist: Math.hypot(w.x + dir.x * t - al.x * s, w.y + dir.y * t - al.y * s, w.z + dir.z * t - al.z * s), t };
+}
 const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 : s > 0.4 ? 0xe8d040 : 0xff4a2a);
 // How much of a piece's support reaches a piece it holds up (p, from q): an eighth is lost going up, a fifth sideways
 // (Valheim's wood; a log less, def.loss), for every STEP metres between their middles, so it goes by how far a floor
@@ -129,7 +170,7 @@ export class Build {
   constructor(g) {
     this.g = g; this.placed = []; this.grid = new Map(); this.seq = 0; this.sel = null; this.rot = 0; this.ghost = null; this.ghostDef = null;
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
-    this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES];
+    this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES.filter((p) => !p.variant)];   // (a roof top's other widths are its own: pieces.js PEAKS)
     this.meshes = []; this.lights = [];
     loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
       // (the RPGPP pieces are offered only where its models are: the kit's window wall is one of them, so if that came,
@@ -149,7 +190,7 @@ export class Build {
   // the hammer in hand and in use: not while asleep, getting up or under the night's shot (acts.js held), when its aim,
   // ghost, support colours and prompts are put away
   get hammer() { return this.g.equippedTool('build') && !this.g.acts?.held; }
-  select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
+  select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">Q</span> ${this.free ? 'snap again' : 'free placement'} · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
   // a pack's piece's model, loaded the first time it's wanted: then whatever stands of it and the ghost take it on
   look(def) {
     if (!def?.pack || def.meshes || def.looked) return; def.looked = true;
@@ -157,7 +198,13 @@ export class Build {
   }
   makeGhost(def) {
     const grp = new THREE.Group(); for (const { geo } of def.build()) { const m = new THREE.Mesh(geo, ghostOk); m.renderOrder = 5; grp.add(m); }
-    this.ghost = grp; this.ghostDef = def; this.g.scene.add(grp);
+    this.ghost = grp; this.ghostDef = def; this.ghostShows = def; this.g.scene.add(grp);
+  }
+  // the ghost drawn as another piece than the one chosen (a roof top at the width of the opening aimed into: opening), or
+  // as the chosen one again
+  ghostAs(def) {
+    if (this.ghostShows === def) return; this.ghostShows = def; this.look(def);
+    this.ghost.clear(); for (const { geo } of def.build()) { const m = new THREE.Mesh(geo, ghostOk); m.renderOrder = 5; this.ghost.add(m); }
   }
   // ---- spatial index of placed pieces (8 m cells)
   index(p, add) { const k = Math.floor(p.pos.x / G) + ',' + Math.floor(p.pos.z / G); if (add) (this.grid.get(k) || this.grid.set(k, []).get(k)).push(p); else { const a = this.grid.get(k); if (a) a.splice(a.indexOf(p), 1); } }
@@ -203,8 +250,9 @@ export class Build {
   }
   snapsOf(def, pos, rot) { return def.snaps.map((s) => toWorld(pos, rot, s)); }
   placeGhost() {
-    const def = this.ghostDef; let a = this.aim();
+    const def = this.ghostDef; let a = this.aim(); this.ghostAs(def);
     // aiming at open sky (say, into the gap between two roof panels): structural pieces still snap along the line of aim
+    // (and a roof panel the line passes through, all the way out to the hero's reach past where he stands: tX)
     if (!a) { if (def.equip) { this.ghost.visible = false; this.preview(null); return null; } a = { p: _ray.ray.origin.clone().addScaledVector(_ray.ray.direction, 9), d: 9, air: true }; }
     this.ghost.visible = true;
     let pos = a.p.clone();
@@ -220,8 +268,13 @@ export class Build {
     // The line of aim, from about where the hero stands to where it lands. Snap spots are judged by how close the piece
     // would sit to this line, not to the point it lands on: aim into a gap and the line passes through the gap and lands
     // on whatever is behind, but the piece you want is still right on it.
+    // How near the line passes is judged as the player sees it, by the angle off the crosshair: a spot a metre off the line
+    // 10 m out sits close by the crosshair, one half a metre off it just in front of the camera far from it (with the
+    // camera pulled in against a wall, the line starts at the hero's head and passed close by whatever stood beside him,
+    // so the piece snapped there, in front of him, wherever he looked: the user, Dec). off: the distance from the line,
+    // grown for a spot nearer the camera than LINE_NEAR (seen as it would be at that distance)
     const o = _ray.ray.origin, dir = _ray.ray.direction, t0 = Math.max(0, _v.copy(this.g.player.pos).sub(o).dot(dir) - 1.5), t1 = Math.max(t0, a.d ?? o.distanceTo(a.p));
-    const onLine = (q) => { const t = Math.min(t1, Math.max(t0, _v.copy(q).sub(o).dot(dir))); return { off: _v.copy(o).addScaledVector(dir, t).distanceTo(q), t }; };
+    const onLine = (q) => { const t = Math.min(t1, Math.max(t0, _v.copy(q).sub(o).dot(dir))), raw = _v.copy(o).addScaledVector(dir, t).distanceTo(q); return { off: raw * Math.max(1, LINE_NEAR / Math.max(t, 0.3)), raw, t }; };
     const centre = def.centre ||= centreOf(def), _c = new THREE.Vector3();
     // a door goes only into a door frame: aim at the frame (or through its opening) and it settles in, hinged on the side
     // your turn chooses; anywhere else it's refused, so it can never hang in the air off a corner
@@ -232,6 +285,21 @@ export class Build {
       if (frame) { const fr = frameOf(frame.def), flip = Math.abs(Math.atan2(Math.sin(this.rot - frame.rot), Math.cos(this.rot - frame.rot))) > Math.PI / 2; drot = frame.rot + (flip ? Math.PI : 0); dpos = toWorld(frame.pos, frame.rot, [fr.ox + (flip ? 1 : -1) * (fr.ow / 2), 0, 0]); why = this.invalid(def, dpos, drot, true, a); }
       this.ghost.position.copy(dpos); this.ghost.rotation.y = drot; this.lastSnap = null; this.paint(why);
       return { pos: dpos.clone(), rot: drot, why, snapped: !!frame };
+    }
+    if (this.free && !(def.free && def.pack?.tpl === 'deco')) return this.placeFree(def, a);
+    // A roof top goes only into an opening between two slopes, the one the crosshair is in, at the width that fills it;
+    // a roof panel or a ridge aimed into one that a top closes becomes that top (the user, Dec: with the top of the wrong
+    // width, or a panel, aimed into the gap, the ghost went down onto the walls' tops)
+    const topDef = def.peak ? PIECE[def.variant || def.id] : isPanel(def) || (def.ridge && !def.peak) ? topOf(def.roofPitch) : null;
+    if (topDef && !def.equip) {
+      // (a panel offers it only for an opening it would reach past the middle of, so courses still stack up a wide one)
+      const op = this.opening(topDef, a, o, dir, def.peak ? 0 : isPanel(def) ? -2 * Math.min(...def.snaps.map((q) => q[2])) - 0.01 : Infinity);
+      if (op || def.peak) {
+        if (!op) { this.ghost.visible = false; this.preview(null); this.lastSnap = null; return { pos: a.p.clone(), rot: this.rot, why: 'Aim into the gap along the top of a roof', snapped: false, hidden: true }; }
+        this.ghostAs(op.def); this.ghost.position.copy(op.pos); this.ghost.rotation.y = op.rot; this.lastSnap = null; this.aligned = true;
+        const why = op.why || this.invalid(op.def, op.pos, op.rot, true, a); this.paint(why); this.preview(null);
+        return { pos: op.pos.clone(), rot: op.rot, why, snapped: true, def: op.def, offered: op.def !== def && !def.peak };
+      }
     }
     // a trim (a pack's window, shutter, ornament, handrail: def.free) goes where you aim on what's built, its back against
     // the face you aim at, or standing on a top; on the ground too. It doesn't snap
@@ -262,8 +330,10 @@ export class Build {
     // snap: try putting each of the ghost's points on each point of what's built nearby, and score each placement by how
     // near its own reference point (a wall's foot, a roof panel's lower edge, a floor's middle) comes to where you aim,
     // lining up more points only breaking near-ties; then take the best one that's actually allowed
-    const local = snapping ? def.snaps : [], targets = [], kin = new Set();   // (kin: points on pieces of this same kind)
-    if (snapping) { const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) if (structural(p)) for (const s of p.snaps) if (onLine(s).off < 6) { targets.push(s); if (p.id === def.id) kin.add(s); } }
+    // (kin: points on pieces of this same kind, or roof panels of the same pitch, ours or a pack's: the user, Dec, a thatch
+    // panel put between a pack's shingle panel and another wouldn't fill the gap)
+    const local = snapping ? def.snaps : [], targets = [], kin = new Set(), kinOf = (q) => q.id === def.id || (isPanel(def) && isPanel(q) && Math.abs(q.roofPitch - def.roofPitch) < 0.02);
+    if (snapping) { const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) if (structural(p)) { const k = kinOf(p.def); for (const s of p.snaps) if (onLine(s).raw < 6) { targets.push(s); if (k) kin.add(s); } } }
     for (const s of holes) { targets.push(s); kin.add(s); }   // (and snaps to their edges, as if into a gap between its own kind)
     // a flat piece aimed at the face of a wall or post (a floor laid off the top of a wall) comes out toward you, half a
     // tile back along your aim, rather than straddling the wall
@@ -274,31 +344,59 @@ export class Build {
     const onGround = kindOf(def) === 'Fences' && a.terrain;
     const cands = [];
     // (against a structure a quarter turn is tried too, but it only wins if it's clearly where you aim)
-    for (const [r2, pen] of anchor ? [[rot, 0], [rot + Math.PI / 2, 2.5], [rot - Math.PI / 2, 2.5]] : [[rot, 0]]) {
+    // (and a roof panel turned about, which can only win by filling a gap between two of its kind exactly: aimed into one,
+    // it goes in whichever way it was turned)
+    // (tFront: where the line passes in front of the hero, past the camera pulled in by him: a panel it crosses nearer
+    // than that would hang about his head)
+    const lowY = Math.min(...local.map((l) => l[1])), lows = local.filter((l) => l[1] === lowY).length, heroT = _v.copy(this.g.player.pos).sub(o).dot(dir), flip = rot + Math.PI, tFront = Math.max(t0, 1.5, heroT + 0.5), tX = a.air ? Math.max(t1, heroT + REACH) : t1;
+    for (const [r2, pen] of anchor ? [[rot, 0], [rot + Math.PI / 2, 2.5], [rot - Math.PI / 2, 2.5], ...(sloped ? [[flip, 2.5]] : [])] : [[rot, 0]]) {
       const c = Math.cos(r2), sn = Math.sin(r2);
       for (const s of targets) for (const l of local) {
         const cand = new THREE.Vector3(s.x - (l[0] * c + l[2] * sn), s.y - l[1], s.z - (-l[0] * sn + l[2] * c));
         if (cands.some((q) => q.pos.distanceTo(cand) < 0.02 && Math.abs(q.rot - r2) < 0.01)) continue;
-        let match = 0, kins = 0; for (const m of local) { const wx = cand.x + m[0] * c + m[2] * sn, wy = cand.y + m[1], wz = cand.z - m[0] * sn + m[2] * c, at = (t) => Math.abs(t.x - wx) + Math.abs(t.y - wy) + Math.abs(t.z - wz) < 0.2; if (targets.some(at)) match++; for (const t of kin) if (at(t)) { kins++; break; } }
+        let match = 0, kins = 0, eaves = 0; for (const m of local) { const wx = cand.x + m[0] * c + m[2] * sn, wy = cand.y + m[1], wz = cand.z - m[0] * sn + m[2] * c, at = (t) => Math.abs(t.x - wx) + Math.abs(t.y - wy) + Math.abs(t.z - wz) < 0.2; if (targets.some(at)) { match++; if (m[1] === lowY) eaves++; } for (const t of kin) if (at(t)) { kins++; break; } }
         // Filling a gap between roof panels (a sloped piece between two others, four points shared with them):
         // aim into the gap and the line passes through where the piece belongs and lands on whatever is behind, so if it
         // passes right through, well before it lands, that spot wins (nearest first)
-        const x = kins >= 4 && sloped ? crossT(def, cand, r2, o, dir) : null, gap = x !== null && x > t0 && x < t1 - 0.6 && !this.blocked(def, cand, r2);
+        const x = sloped ? crossT(def, cand, r2, o, dir) : null, gap = kins >= 4 && x !== null && x > tFront && x < tX - 0.6 && !this.blocked(def, cand, r2);
+        // (and any roof panel the line passes through before it lands, or where it lands, is under the crosshair: the
+        // panel's lower edge, which it snaps by, may lie a couple of metres down the slope from where you aim, past the
+        // reach of the rule below; the user, Dec: a thatch panel aimed into a gap two panels wide, beside a gable or on
+        // along a row didn't snap. The nearer of two such, and the one lined up with more, wins; not a lean-to with its eave
+        // on the ground or a floor on it, which the line from inside a house up into its roof crossed first; and not just in
+        // front of a piece the line lands on, where you aim at that piece, and the rule below goes by where it lands; and
+        // only one whose lower edges rest on what's built, at two thirds of their points (and two at least): a Viking roof
+        // hanging half off the front of its house base, one eave in the air, crossed the line before it landed on the
+        // base's edge)
+        const through = !gap && eaves >= Math.max(2, Math.ceil((lows * 2) / 3)) && x !== null && x > tFront && x < tX - (a.air ? 0 : a.piece ? 1.5 : 0.6) && !this.lowSnap(def, cand, r2, true);
+        if (r2 === flip && !gap) continue;
         // (aim just over the top of a wall and the line grazes it, then lands on the far wall: a reference point the line
         // passes close by, metres before it lands, counts as where you aimed; smoothly, so the ghost never jumps between
         // two spots as the aim moves a hair, and near where the line lands only the landing point counts)
         // (a gate is aimed with its middle, not its hinge: def.ref; and aimed through the gap it fills, at the ground beyond,
         // by the line of aim passing through it as well)
-        const at = def.ref ? toWorld(cand, r2, def.ref) : cand, L = onLine(at), near = Math.max(0, 3 - (t1 - L.t));
+        // (and a spot the line passes far short of where it lands counts less as it gets further, unless the piece there
+        // bridges a gap, held at two points or more (a beam across two posts, a gate in a fence): aimed at the ground 12 m
+        // off, a wall snapped by its foot to the corner of a floor 6 m short of it, under the line, was taken for it; LINE_FAR)
+        const at = def.ref ? toWorld(cand, r2, def.ref) : cand, L = onLine(at), near = Math.max(0, 3 - (t1 - L.t)) + (match < 2 ? LINE_FAR * Math.max(0, t1 - L.t - 4) : 0);
         let d = onGround ? Math.min(Math.hypot(at.x - pos.x, at.z - pos.z), def.gate ? L.off + near : Infinity) : Math.min(flatReach(def, at, r2, flatAim), 2 * L.off + near);
+        const dx = through ? 0.3 + 0.15 * _c.copy(o).addScaledVector(dir, x).distanceTo(midOf(def, cand, r2)) : Infinity; if (dx < d) d = dx;   // (the one centred nearer where the line passes)
         // (stairs aimed by their top end come down toward you from there; aimed by their foot, they climb away from you)
         if (def.aimAt) { const mid = toWorld(cand, r2, centre), away = (mid.x - pos.x) * dir.x + (mid.z - pos.z) * dir.z > 0, top = toWorld(cand, r2, def.aimAt[1]).distanceTo(pos) < cand.distanceTo(pos); if (top === away) d += 0.5; if (!top && cand.y - this.g.player.pos.y > 1.5) d += 0.8; }   // (and from below, stairs that bring you up to what you aim at, not ones starting up there)
         // (a wall sunk deep in the land, as a row going downhill snapped a storey lower, loses to one standing on it)
         if (kindOf(def) === 'Walls' && !def.door) d += Math.max(0, heightAt(cand.x, cand.z) - cand.y - 0.6) * 1.5;
         if (!gap && d > 1.7) continue;
-        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + pen });
+        // (a sloped piece whose eave rests on nothing, hanging by its top from another's or from a wall's top, is seldom
+        // what's meant: aimed past the spot where a course belongs, the line ran on by its eave, which it is aimed with,
+        // and it won over the course the line passed through)
+        const hangs = sloped && eaves < Math.min(2, lows) ? HANG : 0;
+        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + pen + hangs, x: through && d === dx ? x : null });
       }
     }
+    // (of the panels the line passes through, the nearest is the one seen under the crosshair: one further on loses 0.3 a
+    // metre, so it has to line up with a good deal more to win)
+    let xMin = Infinity; for (const q of cands) if (q.x !== null && q.x < xMin && !this.blocked(def, q.pos, q.rot)) xMin = q.x;   // (q.x: where the line passes through it, if that won it its score)
+    for (const q of cands) if (q.x !== null && xMin < Infinity) q.score += 0.3 * Math.max(0, q.x - xMin);
     cands.sort((x, y) => x.score - y.score);
     // keep the snap we had while it's still among the good ones, so the ghost doesn't flicker between near-equal spots
     const last = this.lastSnap, keep = last && cands.find((q) => q.pos.distanceTo(last.pos) < 0.02 && Math.abs(q.rot - last.rot) < 0.01 && q.score <= (cands[0]?.score ?? 0) + 0.6);
@@ -307,6 +405,8 @@ export class Build {
     else for (const q of cands) if (!this.blocked(def, q.pos, q.rot)) { best = q; break; }   // (all of them: near a big house the first few can all be taken)
     if (!best && cands.length) best = cands[0];   // nothing free: show the best one (it will be red)
     this.lastSnap = best;
+    // (aimed at open sky with nothing to snap to, no ghost, Valheim's way: it hung 9 m out in the air, red)
+    if (!best && a.air) { this.ghost.visible = false; this.preview(null); return null; }
     if (best) { pos = best.pos.clone(); rot = best.rot; if (onGround) pos.y = Math.min(...def.snaps.map((l) => { const w = toWorld(pos, rot, l); return heightAt(w.x, w.z); })); }
     // a floor laid on the ground sits on its highest corner, so the ground doesn't poke up through it
     else if (a.terrain && kindOf(def) === 'Floors' && def.tops) { const t = def.tops[0]; let top = -1e9; for (const [lx, lz] of [[t.x0, t.z0], [t.x1, t.z0], [t.x0, t.z1], [t.x1, t.z1], [0, 0]]) { const w = toWorld(pos, rot, [lx, 0, lz]); top = Math.max(top, heightAt(w.x, w.z)); } pos.y = top + 0.03; }
@@ -314,6 +414,85 @@ export class Build {
     const why = this.invalid(def, pos, rot, !!best, a); this.paint(why);
     this.preview(def, pos, rot);
     return { pos, rot, why, snapped: !!best };
+  }
+  // ---- Openings along the top of a roof: two slopes of one pitch facing each other across a gap, their top edges level
+  // and parallel, g apart. For the roof top topDef, the opening the line of aim passes through, or nearest it within
+  // a metre of its edges (the crosshair in it, on the sky through it or on a slope just by it), and the width of the top
+  // that fills it: { def, pos, rot, why }, or null. Offered (a panel or a ridge offering the top, offered the widest
+  // opening it may): only one the line passes right through or the crosshair is by, that a top closes
+  opening(topDef, a, o, dir, offered) {
+    const strict = offered > 0;
+    const pitch = topDef.roofPitch, edges = [], P = this.g.player.pos;
+    for (const p of this.near(P.x, P.z, REACH + 8)) {
+      const d = p.def; if (!isPanel(d) || Math.abs(d.roofPitch - pitch) > 0.02) continue;
+      const top = Math.max(...d.snaps.map((q) => q[1])), run = -Math.min(...d.snaps.map((q) => q[2])), xs = d.snaps.map((q) => q[0]), c = Math.cos(p.rot), sn = Math.sin(p.rot);
+      edges.push({ p, c: toWorld(p.pos, p.rot, [0, top, -run]), u: new THREE.Vector3(-sn, 0, -c), al: new THREE.Vector3(c, 0, -sn), w: Math.max(...xs) - Math.min(...xs) });
+    }
+    const tan = Math.tan(pitch), d = new THREE.Vector3(); let best = null;
+    for (const A of edges) for (const E of edges) {
+      if (A === E || A.u.dot(E.u) > -0.99) continue;
+      d.copy(E.c).sub(A.c); const g = d.dot(A.u), lat = d.dot(A.al);
+      if (g < 0.5 || Math.abs(d.y) > 0.05 || Math.abs(lat) > (A.w + E.w) / 2 - 0.4 || Math.hypot(d.x - A.u.x * g - A.al.x * lat, d.z - A.u.z * g - A.al.z * lat) > 0.05) continue;
+      const pos = A.c.clone().addScaledVector(A.u, g / 2), mid = pos.clone(); mid.y += (g / 4) * tan;
+      const { dist, t } = lineSeg(o, dir, mid, A.al, 1.5);
+      // (or the crosshair on either slope, a metre or so short of its top edge: from under a narrow roof, all a player sees)
+      const by = [A, E].some((q) => a.piece === q.p && a.p && edgeOff(a.p, q) < 1.2);
+      if (t < 0.5 || (dist > g / 2 + (strict ? 0 : 1) && !by)) continue;
+      if (a.piece && a.piece !== A.p && a.piece !== E.p && a.d < t - 1.5) continue;   // (something nearer is under the crosshair)
+      const fit = topDef.peaks.map((id) => PIECE[id]).find((q) => Math.abs(q.peak - g) < 0.05), def = fit || PIECE[topDef.peaks.at(-1)];
+      if (this.blocked(def, pos, A.p.rot)) continue;   // (closed already)
+      const why = fit ? null : g > def.peak ? `Too wide for one roof top (${g.toFixed(1)} m): carry the slopes on up with panels first` : `This gap is ${g.toFixed(2)} m across: a roof top closes 1.5 to 9 m, in steps of 1.5`;
+      if (strict && (why || g > offered)) continue;
+      const score = dist + 0.02 * t; if (!best || score < best.score) best = { def, pos, rot: A.p.rot, why, score };
+    }
+    return best;
+  }
+  // Free placement: where the aim lands, turned as you turn it, no snapping. On the ground or on top of what's built the
+  // piece stands there; aimed at the face of a wall it stands out from it, its nearest side against the face, at the
+  // height you aim at; aimed up at a ceiling it hangs from it. A floor laid on the ground sits on its highest corner. The
+  // same rules as ever say whether it may go (held up, nothing in the way, a workbench near); it counts as built onto
+  // what it touches (invalid). The ghost glides after the aim (FREE_EASE)
+  placeFree(def, a) {
+    const air = this.midAir(a);
+    if (a.air && !air) { this.ghost.visible = false; this.freeShown = false; this.preview(null); return null; }   // (nothing under the aim, nor near it: no ghost)
+    const rot = this.rot, pos = (air || a.p).clone(), b = def.bounds ||= boundsOf(def), n = a.n;
+    if (air) { /* (in the air where the line passes what's built: the piece's own origin there) */ } else if (n && Math.abs(n.y) < 0.5 && !a.terrain) {
+      _n.copy(n).setY(0).normalize(); const c = Math.cos(rot), sn = Math.sin(rot); let s = 0;
+      for (const x of [b[0], b[1]]) for (const z of [b[4], b[5]]) s = Math.max(s, -((x * c + z * sn) * _n.x + (-x * sn + z * c) * _n.z));
+      pos.addScaledVector(_n, s + 0.01); pos.y -= b[2];
+    } else if (n && n.y < -0.5) pos.y -= b[3] + 0.01;
+    else pos.y -= b[2];
+    if (!air && a.terrain && kindOf(def) === 'Floors' && def.tops?.length === 1 && def.tops[0].y !== undefined) { const t = def.tops[0]; let top = -1e9; for (const [lx, lz] of [[t.x0, t.z0], [t.x1, t.z0], [t.x0, t.z1], [t.x1, t.z1], [0, 0]]) { const w = toWorld(pos, rot, [lx, 0, lz]); top = Math.max(top, heightAt(w.x, w.z)); } pos.y = top + 0.03; }
+    const g = this.ghost, k = 1 - Math.exp(-(this.dt ?? 1 / 60) * FREE_EASE);
+    if (!this.freeShown || g.position.distanceTo(pos) > 3) { g.position.copy(pos); g.rotation.y = rot; } else { g.position.lerp(pos, k); g.rotation.y += angDiff(rot, g.rotation.y) * k; }
+    this.freeShown = true; this.lastSnap = null; this.aligned = false;
+    const why = this.invalid(def, pos, rot, false, a); this.paint(why); this.preview(def, pos, rot);
+    return { pos, rot, why, snapped: false };
+  }
+  // Where free placement puts a piece in mid-air (the user, Dec: a piece meant for the gap between two slopes went on the
+  // ground behind them, or onto one slope): when the line of aim meets nothing (the sky), or lands well beyond what's built
+  // that it passes close by. Where it passes between two pieces (points of each on either side of it), the spot between
+  // them, the furthest such pair along it (aimed up through a roof's opening from inside, past the walls' tops first);
+  // else where it passes nearest what's built; null where it lands on what it's aimed at
+  midAir(a) {
+    const o = _ray.ray.origin, dir = _ray.ray.direction, P = this.g.player.pos, pts = [], pairs = [];
+    for (const p of this.near(P.x, P.z, REACH + 4)) { if (p.def.equip) continue; for (const q of p.snaps) { const t = _v.copy(q).sub(o).dot(dir); if (t < 1.5) continue; const off = o.clone().addScaledVector(dir, t).sub(q); if (off.length() < 3) pts.push({ p, q, t, off }); } }
+    let near = null;
+    for (let i = 0; i < pts.length; i++) {
+      const A = pts[i]; if (!near || A.off.length() < near.off.length()) near = A;
+      for (let j = i + 1; j < pts.length; j++) { const C = pts[j]; if (C.p !== A.p && Math.abs(C.t - A.t) < 3 && (a.air || Math.max(A.off.length(), C.off.length()) < 2) && A.off.dot(C.off) < -0.3 * A.off.length() * C.off.length()) pairs.push({ t: (A.t + C.t) / 2, s: A.off.length() + C.off.length(), at: A.q.clone().add(C.q).multiplyScalar(0.5) }); }
+    }
+    // (of the pairs about as far along as the furthest, the two the line passes nearest: halfway between them)
+    const far = Math.max(...pairs.map((q) => q.t)), pair = pairs.filter((q) => q.t > far - 1.5).sort((x, y) => x.s - y.s)[0];
+    const t = pair ? pair.t : near && near.off.length() < (a.air ? 3 : 1) ? near.t : null;
+    if (t === null || (!a.air && !(a.d > t + 3))) return null;
+    return pair ? pair.at : o.clone().addScaledVector(dir, t);
+  }
+  // the hammer's piece is up, being placed (not mending, not a menu open over it)
+  get placing() { return this.hammer && !!this.sel && this.sel !== 'repair' && !!this.ghost; }
+  setFree(on) {
+    this.free = on; this.freeShown = false; this.lastSnap = null; this.g.sound?.('ui', { open: on, kind: 'build' });
+    this.g.hud.toast(on ? 'Free placement: no snapping, the wheel turns it finely' : 'Snapping again');
   }
   // Why this placement isn't allowed (null if it is)
   invalid(def, pos, rot, snapped, a) {
@@ -328,7 +507,8 @@ export class Build {
     // building pieces stand on the ground or snap onto what's built (sharing a point with it): never just leaning on the
     // side of something in mid-air
     if (def.free && def.pack?.tpl === 'deco' && !a.piece && !a.terrain) return 'Aim at your building';
-    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05)))) return 'Attach it to your building';
+    // (placed freely, anything it touches holds it, as it does once built: neighbours)
+    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05))) && !(this.free && this.neighbours(def, pos, rot).length)) return 'Attach it to your building';
     const f = this.foot(def, pos, rot); if (f?.wall && this.gapUnder(f, rot).hi > FILL_MAX && !this.restsOn(def, pos, rot)) return 'Too high above the ground: build a wall under it first';
     const sup = this.lastSup = this.supportFor(def, pos, rot); if (sup.s < MIN_SUPPORT) return 'Nothing holds it up: build it nearer the ground or a wall';
     const tree = this.inTheWay(def, pos, rot); if (tree) return tree;
@@ -451,7 +631,9 @@ export class Build {
   fills(f, g) { return g.hi <= FILL_MAX && (f.wall || g.lo <= DECK); }
   onGround(def, pos, rot, self) { const f = this.foot(def, pos, rot); if (!f) return false; return this.fills(f, this.gapUnder(f, rot)) && !this.restsOn(def, pos, rot, self); }
   // (a door hangs in its frame and is held by nothing else: grounded never, so it comes down with its frame)
-  lowSnap(def, pos, rot) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - heightAt(w.x, w.z) < 0.35) return true; } return false; }
+  // (shaped: measured from the ground as built pieces shape it, raised to a wall's foot, not the land: aiming, a lean-to
+  // from a wall's foot inside the house where the land lay a hand lower than the floor of it)
+  lowSnap(def, pos, rot, shaped) { for (const s of def.snaps) { const w = toWorld(pos, rot, s, _v); if (w.y - (shaped ? Math.max(heightAt(w.x, w.z), groundAt(w.x, w.z)) : heightAt(w.x, w.z)) < 0.35) return true; } return false; }
   grounded(def, pos, rot, self) { if (hung(def)) return false; return this.lowSnap(def, pos, rot) || this.onSite(def, pos, rot) || this.onGround(def, pos, rot, self); }
   // The same for a piece that stands, from what was worked out once as it was placed (the land and the old houses don't
   // move: a snap point on the ground, a hole in an old roof it fills, land close enough under it to be raised to it); only
@@ -498,7 +680,7 @@ export class Build {
     // at any angle leaves room for the next one beside it)
     const mine = this.snapsOf(def, pos, rot), A = rects(def.tops, pos, rot, 0.2, 'top');
     for (const p of this.near(pos.x, pos.z, 6)) {
-      if (p.id !== def.id && !this.alike(def, p.def)) continue;
+      if (p.id !== def.id && !this.alike(def, p.def) && !this.overRoof(def, p.def)) continue;
       if (mine.every((m) => p.snaps.some((q) => q.distanceTo(m) < 0.15))) return true;
       const B = rects(p.def.tops, p.pos, p.rot, 0.2, 'top'); for (const a of A) for (const b of B) if (rectsMeet(a, b)) return true;
     }
@@ -506,7 +688,11 @@ export class Build {
   }
   // (a pack's piece and another, ours or a pack's, that build alike: two floors, two roofs, not stairs. Our own pieces
   // are only ever compared with their own kind, as they always were)
-  alike(a, b) { return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams'; }
+  // (and not a ridge or roof top and a panel: a ridge's saddle lies over the panels' tops by design, and RPGPP's panels
+  // refused ours as already built there)
+  alike(a, b) { return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams' && !!a.ridge === !!b.ridge; }
+  // (a roof top over a panel or another top: it belongs in the opening between slopes, never lying on one)
+  overRoof(a, b) { const roofish = (d) => !!d.roofPitch && !!d.tops && (!d.ridge || !!d.peak); return (!!a.peak || !!b.peak) && roofish(a) && roofish(b); }
   blocked(def, pos, rot) { return this.overlaps(def, pos, rot) || this.duplicate(def, pos, rot) || this.throughFloor(def, pos, rot); }
   // stairs mustn't pass through a floor (ending in the middle of one, coming up from beneath it): a floor or other
   // surface crossing the stairs anywhere between their two ends, which may rest on floors
@@ -555,7 +741,20 @@ export class Build {
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
+    this.lift(p);
   }
+  // A roof piece whose eave lies on the top edge of a panel below it (a course stacked on up the slope, a roof top, ours or
+  // RPGPP's) overlaps that panel's top with its eave, as thatch does, in the same plane: laid STACK m proud of it, square
+  // to the slope, so its thatch lies over the other's rather than flickering through it. Asked again of what stands on a
+  // panel as it's built (place)
+  stackedOn(def, pos, rot) {
+    if (!def.roofPitch || !def.tops || (def.ridge && !def.peak)) return false;
+    const low = def.snaps.filter((s) => s[1] === 0).map((s) => toWorld(pos, rot, s));
+    for (const q of this.near(pos.x, pos.z, 8)) { const d = q.def; if (!d.roofPitch || d.ridge || !d.tops) continue; const top = Math.max(...d.snaps.map((s) => s[1]));
+      for (const s of d.snaps) if (s[1] === top && low.some((m) => m.distanceTo(toWorld(q.pos, q.rot, s, _v)) < 0.05)) return true; }
+    return false;
+  }
+  lift(p) { if (p.def.roofPitch) p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; }
   place(id, pos, rot, opts = {}) {
     const def = PIECE[id]; if (!def) { console.warn('unknown piece', id); return null; }   // (a kind no longer built, in an old save)
     this.preview(null);
@@ -574,7 +773,7 @@ export class Build {
     if (opts.defer) return p;   // (a save loading: shaped and held up once everything stands, load)
     this.shape(p);
     // its support: it joins its neighbours (and they it), the ground round it is asked again, and it all settles
-    p.grounded = this.standsUp(p); p.nb = this.neighbours(def, pos, rot, p); for (const q of p.nb) if (!q.nb.includes(p)) q.nb.push(p);
+    p.grounded = this.standsUp(p); p.nb = this.neighbours(def, pos, rot, p); for (const q of p.nb) { if (!q.nb.includes(p)) q.nb.push(p); if (def.roofPitch) this.lift(q); }
     this.dirty.add(p); this.moved.push(p.pos); this.recompute();
     if (def.station && this.g.inv?.seen && !this.g.inv.seen.has('@' + def.station)) { this.g.inv.seen.add('@' + def.station); this.g.crafting?.discover(false, def.station); }   // (a bench built: its recipes are learnt)
     return p;
@@ -704,6 +903,28 @@ export class Build {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, reachMat); m.renderOrder = 5; this.g.scene.add(m); this.rings.set(p, m);
     }
+  }
+  // The reach a workbench would have, round its ghost while you place it (the user, Dec: "I want to see the 20 m area
+  // around the workbench that I can build in" before putting it down): the same ring of markers in the same material (no
+  // new program), laid over the ground and any floor where it would stand, following the ghost. Made once; as the ghost
+  // moves only the markers' heights are set again, and the mesh is moved under it
+  ghostReach(at) {
+    let m = this.ghostRing;
+    if (!at) { if (m) m.visible = false; return; }
+    const n = Math.round((2 * Math.PI * BENCH_R) / MARK_GHOST), src = GHOST_GEO.attributes, k = src.position.count;
+    if (!m) {
+      const pos = new Float32Array(n * k * 3), nor = new Float32Array(n * k * 3);
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; for (let j = 0; j < k; j++) { const o = (i * k + j) * 3; pos[o] = Math.cos(a) * BENCH_R + src.position.getX(j); pos[o + 1] = src.position.getY(j); pos[o + 2] = Math.sin(a) * BENCH_R + src.position.getZ(j); nor[o] = src.normal.getX(j); nor[o + 1] = src.normal.getY(j); nor[o + 2] = src.normal.getZ(j); } }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      m = this.ghostRing = new THREE.Mesh(geo, reachMat); m.renderOrder = 5; m.frustumCulled = false; m.userData.at = new THREE.Vector3(Infinity, 0, 0); this.g.scene.add(m);
+    }
+    m.visible = true; if (m.userData.at.distanceToSquared(at) < 0.0025) return; m.userData.at.copy(at);
+    const P = m.geometry.attributes.position, A = P.array; m.position.set(at.x, 0, at.z);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = at.x + Math.cos(a) * BENCH_R, z = at.z + Math.sin(a) * BENCH_R, gr = groundAt(x, z), y = Math.max(gr, this.floorAt(x, z, Math.max(gr, at.y) + 0.2)) + 0.45;
+      for (let j = 0; j < k; j++) A[(i * k + j) * 3 + 1] = y + src.position.getY(j);
+    }
+    P.needsUpdate = true;
   }
   // ---- doors, fires, beds, chests, stations
   setDoor(p, open, instant) { p.state.open = open; p.targetA = open ? -Math.PI / 2 * 0.95 : 0; if (instant) this.swing(p, 1); if (open) this.g.colliders.removeGroup(p.uid); else this.addColliders(p); }
@@ -844,16 +1065,24 @@ export class Build {
   flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) for (const m of p.mats) { m.emissive.setHex(0xff2010); m.emissiveIntensity = 0.25 + 0.5 * k; } }
   // ---- per frame
   update(dt) {
-    const g = this.g, hammer = this.hammer;
+    const g = this.g, hammer = this.hammer; this.dt = dt;
     if (hammer !== this.tint) this.updateTint();
     this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }
     if (hammer && !input.uiOpen && !g.player.dead) {
       if (input.clicks.includes(2)) { g.buildMenu.toggle(true); input.clicks.length = 0; return; }
       if (this.sel) {
-        const step = this.aligned ? Math.PI / 2 : Math.PI / 8;   // quarter turns against a structure, finer on open ground
-        if (hit('KeyR')) this.rot += step;
-        if (input.wheel) { this.rot += input.wheel * step; input.wheel = 0; }
+        // Q: free placement, or snapping again (acts.js lets Q kick only while no piece is up)
+        if (this.placing && hit('KeyQ')) this.setFree(!this.free);
+        if (this.free && this.placing) {
+          this.rot += (input.wheelPx / 100) * FREE_STEP; input.wheel = input.wheelPx = 0;
+          if (input.keys.KeyR) { if (!this.rHeld) { this.rHeld = true; this.rDrag = 0; } this.rot -= input.dx * FREE_TURN; this.rDrag += Math.abs(input.dx) + Math.abs(input.dy); input.dx = input.dy = 0; }   // (the mouse turns the piece, not the camera)
+          else if (this.rHeld) { this.rHeld = false; if (this.rDrag < 6) this.rot += Math.PI / 8; }   // (a tap, the mouse still)
+        } else {
+          this.rHeld = false; const step = this.aligned ? Math.PI / 2 : Math.PI / 8;   // quarter turns against a structure, finer on open ground
+          if (hit('KeyR')) this.rot += step;
+          if (input.wheel) { this.rot += input.wheel * step; input.wheel = input.wheelPx = 0; }
+        }
         if (hit('Escape')) { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
       }
       const target = this.aim(), tp = target?.piece;
@@ -863,14 +1092,18 @@ export class Build {
         if (tp && input.clicks.includes(0)) { if (!this.inReach(tp.def, tp.pos)) g.hud.toast(NO_BENCH); else if (tp.hp < tp.def.hp) { tp.hp = tp.def.hp; burst(target.p, { color: 0xffe0a0, n: 8, speed: 1.5, grav: -1 }); g.sound?.('repair'); } else g.hud.toast('Not damaged'); }
       } else if (this.sel && this.ghost) {
         const r = this.placeGhost();
-        if (r) { const s = this.lastSup; g.hud.prompt('LMB', r.why || `Place ${this.ghostDef.name}`, r.why ? '' : Object.entries(this.ghostDef.mats).map(([m, n]) => `${n} ${ITEMS[m].name.toLowerCase()}`).join(', ') + (s && !s.grounded ? ` · held up ${Math.round(s.s * 100)}%` : '')); }
+        const pd = r?.def || this.ghostDef;   // (a roof top at its width, or offered for a panel: placeGhost)
+        if (r) { const s = this.lastSup; g.hud.prompt('LMB', r.why || `Place ${pd.name}${r.offered ? ': it closes the gap' : ''}`, r.why ? '' : Object.entries(pd.mats).map(([m, n]) => `${n} ${ITEMS[m].name.toLowerCase()}`).join(', ') + (s && !s.grounded ? ` · held up ${Math.round(s.s * 100)}%` : '')); } else g.hud.prompt(null);
         if (r && !r.why && input.clicks.includes(0)) {
-          if (!g.S.freeBuild) g.inv.takeMats(this.ghostDef.mats);
-          const p = this.place(this.ghostDef.id, r.pos, r.rot); dust(p.pos.clone().setY(p.pos.y + 0.2), 8, 0xb8a684, 0.3); addShake(0.08); g.sound?.('build', { at: p.pos }); if (p.def.fire) g.sound?.('fireStart', { at: p.pos }); g.acts?.hammer(p.pos);   // (a campfire is lit as it's laid)
-          if (!g.inv.has(this.ghostDef.mats) && !g.S.freeBuild) g.hud.toast(`Out of materials for ${this.ghostDef.name.toLowerCase()}`);
+          if (!g.S.freeBuild) g.inv.takeMats(pd.mats);
+          const p = this.place(pd.id, r.pos, r.rot); dust(p.pos.clone().setY(p.pos.y + 0.2), 8, 0xb8a684, 0.3); addShake(0.08); g.sound?.('build', { at: p.pos }); if (p.def.fire) g.sound?.('fireStart', { at: p.pos }); g.acts?.hammer(p.pos);   // (a campfire is lit as it's laid)
+          if (!g.inv.has(pd.mats) && !g.S.freeBuild) g.hud.toast(`Out of materials for ${pd.name.toLowerCase()}`);
         }
       } else if (tp) { const n = this.wouldFall(tp).length; g.hud.prompt('MMB', this.arm?.p === tp ? `Again to take it down: ${n} more will fall` : `Remove ${tp.def.name}`, `${Math.ceil(tp.hp)} / ${tp.def.hp}${n ? ` · holds up ${n}` : ''}`); }
     }
+    const placing = this.placing && !g.player.dead; if (!placing) this.freeShown = false;
+    this.ghostReach(placing && this.ghost.visible && this.ghostDef.station === 'workbench' && !g.S.freeBuild ? this.ghost.position : null);
+    g.hud.buildMode?.(placing && this.free && !input.uiOpen);
     // doors swing, fires burn (and go out in the rain if nothing covers them), food cooks
     const lights = [], heated = new Set();   // cooking stands over a lit fire this frame (each cooks once, however many fires)
     for (const p of this.placed) {

@@ -4,6 +4,24 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-33', name: 'Patch 33', title: 'Where You Look', date: '3 December 2026',
+    intro: 'Building goes where you aim, roofs close up, every piece is true to its size, and a free hand on Q for the rest.',
+    sections: [
+      { t: 'Building', icon: 'hammer', items: [
+        '<b>Free placement on Q.</b> With a piece in hand, Q turns snapping off: the piece follows your aim smoothly onto the ground, on top of what you\'ve built, out from a wall, under a ceiling or in the air between two pieces. The mouse wheel turns it a little at a time, hold R and move the mouse to turn it freely, and tap R for an eighth turn. Q again to snap. (Q still kicks when you aren\'t placing anything.)',
+        '<b>It goes where you look.</b> Pieces snap where the crosshair points, even with your back to a wall and the camera pulled in close, instead of just in front of you.',
+        '<b>Roofs close up.</b> A roof panel snaps into a gap between panels that aren\'t joined yet, along a row, beside a gable and round a corner, and fills it exactly whichever way you turned it. Aimed at open sky with nothing to snap to, no ghost hangs in the air.',
+        '<b>Roofs close at any width.</b> On a house wider than one pair of roof panels (three walls across, say), the two slopes stopped short and left a strip open along the top that nothing would fill. Now each pitch has a <b>Roof Top</b>: aim it into that opening and it takes the width the opening needs, rests on both slopes and carries them up to a ridge. Hold a roof panel or a ridge at the opening and it offers the top for you. A <b>Short Roof</b> panel covers widths where a whole one would overshoot the middle, and new <b>roof ends</b> close the gables of a 9 metre house.',
+        '<b>Look up to build up.</b> The camera now comes in towards your shoulder as you look up, instead of riding up over the ground, so you can aim high onto a roof from below.',
+        '<b>See a workbench\'s reach before you place it.</b> While you choose where a workbench goes, a ring shows the 20 metres round it that it will let you build in.',
+        '<b>Every piece is true to its size.</b> Pieces of the same size from either set are now exactly the same size and meet edge to edge, side by side or stacked: walls, floors, posts, stockades, door frames and roofs. Roofs keep their eaves and rest on the walls. A few pieces were named wrongly and now say their real size (some fences, floors, door walls and a balcony).',
+      ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>R puts your things away.</b> Press R and whatever is in your hands, weapon, shield, tool or bow, goes away; press it again and what you last held comes out again, as in Valheim. (While you\'re placing a building piece, R still turns it.)',
+      ] },
+    ],
+  },
+  {
     id: 'patch-32', name: 'Patch 32', title: 'Home Comforts', date: '2 December 2026',
     intro: 'Furnish your house, close your roof, hang your gates, and keep out of a boss\'s way: its blows fall on everything near it.',
     sections: [

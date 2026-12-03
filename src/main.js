@@ -44,6 +44,7 @@ import { updateMusic, MUSIC } from './audio/music.js';
 import { AUDIO } from './audio/sound.js';
 import { timeK } from './render/fx.js';
 import { warmPixel } from './render/pixel.js';
+import { warmBuild } from './build/build.js';
 import { warmBossFx } from './render/bossfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -158,6 +159,7 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   // (and the fire's shadow drawn once with them all, for its own shaders: render/lights.js)
   warmBossFx(w);   // (and the bosses' aura and the dust their bodies go to: render/bossfx.js)
   w.add(...warmPixel());   // (and the kinds of material in texels that come later: render/pixel.js)
+  w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   try { renderer.compile(scene, camera); if (fire) renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ } fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) m.dispose?.(); };
 // (and the meadow's grass clumps in, so their shaders are compiled with the rest: grass.js)

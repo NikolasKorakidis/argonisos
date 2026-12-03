@@ -395,13 +395,14 @@ export class Acts {
     const cn = this.cine; if (cn) { cn.update(dt); if (cn.done) { this.cine = null; this.bare(false); } else this.bare(cn.hide && !input.uiOpen); }   // (the pack or a menu open over it shows; paused, this doesn't run and the pause menu shows)
     this.eatStep(dt);
     // the keys: X sit or stand (with the hammer in hand X takes down what it's aimed at: build.js), G wave, H cheer,
-    // Q kick. Seated, X is the sitting's own (stand up): nothing else takes it
+    // Q kick (but with the hammer's piece up, Q turns free placement on and off: build.js). Seated, X is the sitting's
+    // own (stand up): nothing else takes it
     if (input.uiOpen || g.owl?.open) return;
     const sat = this.pose?.kind === 'sit';
     if (hit('KeyX')) { if (sat) this.stand(); else if (!this.pose && !g.equippedTool?.('build')) this.sit(); }
     if (sat) { if (hit('F10')) this.bare(!this.hudOff); input.pressed.delete('KeyX'); }
     if (hit('KeyG')) this.wave();
     if (hit('KeyH')) this.cheer();
-    if (hit('KeyQ')) this.kick();
+    if (hit('KeyQ') && !g.build?.placing) this.kick();
   }
 }

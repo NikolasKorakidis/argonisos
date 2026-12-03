@@ -24,6 +24,7 @@ export class HUD {
       <div id="region"><div class="rname"></div><div class="rsub"></div></div>
       <div id="cross"></div>
       <div id="prompt" class="hidden"></div>
+      <div id="buildMode" class="hidden"><kbd>Q</kbd><span>Free placement</span><small>Q to snap again · wheel, or R held with the mouse, turns it</small></div>
       <div id="act" class="hidden"><i></i><span></span></div>
       <div id="stam" class="full"><div class="vbar"><i class="ghost"></i><i class="val"></i></div><u></u></div>
       <div id="vitals"><div id="foods"></div><div class="vbar" id="hpBar"><span>${icon('health')}</span><i class="ghost"></i><i class="val"></i><u></u></div></div>`;
@@ -77,6 +78,8 @@ export class HUD {
     if (html === this.last.prompt) return; this.last.prompt = html;
     p.classList.toggle('hidden', !key); p.innerHTML = html;
   }
+  // The hammer's free placement on (build.js placeFree): a line over the prompt for as long as it lasts
+  buildMode(on) { if (on === this.last.buildMode) return; this.last.buildMode = on; $('buildMode').classList.toggle('hidden', !on); }
   // Something under way that takes a few seconds (eating, praying): a ring filling round its icon, and what it is.
   // k: 0..1, or null to hide it
   progress(k, label, ic) {

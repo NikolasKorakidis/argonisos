@@ -113,6 +113,7 @@ export function installGame(g) {
   function refreshLook() {
     const r = worn('hand'), l = worn('left');
     const rid = r >= 0 ? inv.slots[r].id : null, lid = l >= 0 ? inv.slots[l].id : null;
+    if (r >= 0 || l >= 0) g._lastHeld = [r, l].filter((i) => i >= 0).map((i) => inv.slots[i]);   // (what R takes up again: g.holster)
     if (rid !== g._rid) { g._rid = rid; player.hero.holdRight(null); if (rid && !isLeftHanded(rid)) heldModel(rid).then((m) => { if (g._rid === rid) { player.hero.holdRight(m); g.torchLight = m?.userData.light || null; } }); else g.torchLight = null; }
     if (lid !== g._lid) { g._lid = lid; player.hero.holdLeft(null); if (lid) heldModel(lid).then((m) => { if (g._lid === lid) player.hero.holdLeft(m); }); }
     // the shield last carried, taken off (or put away for a bow or a spear) but still in the pack, hangs on the back, as a
@@ -144,6 +145,15 @@ export function installGame(g) {
     s.worn = slot;
     player.equip = { kind: 'equip', t: 0 }; g.sound('draw');
     refreshLook();
+  };
+  // R, Valheim's hide and show: with anything in your hands it all goes away; with your hands empty, what you last held
+  // comes out again (a weapon and its shield, a tool, the bow), if it's still in the pack and not broken
+  g.holster = () => {
+    const held = ['hand', 'left'].map(worn).filter((i) => i >= 0).map((i) => inv.slots[i]);
+    if (held.length) { for (const s of held) delete s.worn; player.equip = { kind: 'disarm', t: 0 }; g.sound('sheathe'); refreshLook(); return true; }
+    const back = (g._lastHeld || []).filter((s) => inv.slots.includes(s) && s.n && !(ITEMS[s.id].dur && s.dur <= 0));
+    for (const s of back) g.equip(inv.slots.indexOf(s));
+    return back.length > 0;
   };
   inv.onChange = ((base) => () => { base?.(); for (const s of inv.slots) if (s?.worn && !s.n) delete s.worn; refreshLook(); })(inv.onChange);
 
@@ -219,6 +229,7 @@ export function installGame(g) {
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)
     if (!g.build.active && !(g.build.hammer && g.build.aimPiece)) hud.prompt(t ? 'E' : null, t?.label, t?.sub, t?.alt);
     if (hit('KeyE')) g.interact();
+    if (hit('KeyR') && !g.build.placing && !g.acts.held) g.holster();   // (while a building piece is up, R turns it instead: build.js)
     if (t?.alt && hit(`Key${t.alt.key}`)) { t.alt.use(); g.altUsed = t.alt.key; }   // e.g. F: put out the fire (and not the boss power)
     // attack / use with LMB (the hammer and the bow have their own handlers: the bow's is held to draw, combat.js updateBow)
     for (const b of input.clicks) {
