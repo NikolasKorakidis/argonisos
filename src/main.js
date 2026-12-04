@@ -21,7 +21,7 @@ import { buildStormWall, updateStormWall, STORM_WALL } from './world/stormwall.j
 import { updateLightning } from './world/lightning.js';
 import { SPECIES, STRIDE } from './world/flora.js';
 import { colliders } from './world/colliders.js';
-import { input, endFrame, hit, down } from './input.js';
+import { input, endFrame, hit, down, act } from './input.js';
 import { Player } from './player/player.js';
 import { Inventory, COLS, hotKey } from './game/inventory.js';
 import { ITEMS } from './game/items.js';
@@ -93,16 +93,19 @@ player.stats.onLevel = (s, L) => hud.skill(s, L); player.stats.onLearn = (s, L) 
 const baseDeath = player.stats.onDeath;
 // (death costs every skill you have used a share of what you've learned of it, as in Valheim: stats.js deathPenalty, told
 // on the death screen; taken at once, so a save made on the death screen has it: game.js)
-player.stats.onDeath = () => { baseDeath(); hud.death(true, player.stats.deathPenalty()); game.onDeath?.(); setTimeout(respawn, 5500); };
+// (none within No Skill Drain of the fall before, Valheim's: the death screen says so)
+player.stats.onDeath = () => { baseDeath(); const spared = player.stats.has('noSkillDrain'); hud.death(true, player.stats.deathPenalty(), spared); game.onDeath?.(); setTimeout(respawn, 5500); };
 function respawn() {
   hud.death(false);
+  // (your bed, if it still stands; taken down or burnt, you wake where the trial began, and the bed is forgotten)
+  const gone = S.bed && !game.acts.bedNear(S.bed); if (gone) S.bed = null;
   const bed = S.bed || SPAWN; player.revive(bed.x, bed.z); snapWeather(); game.acts.wakeAtBed(S.bed);   // (in the bed, and up off its clear side: game/acts.js)
-  hud.toast('Zeus lifts you up again. <b>Zeus\'s Favour</b> carries you for a while.');
+  hud.toast(`${gone ? 'Your bed is gone, so you wake where the trial began. ' : ''}Zeus lifts you up again. <b>Zeus's Favour</b> carries you for a while, and <b>No Skill Drain</b>: fall again soon and you lose nothing of what you have learned.`);
 }
 // hotbar: 1-9 and 0 use the item in that slot (equip a tool or weapon, choose arrows, eat food)
 hud.onUse = (i) => useSlot(i);
 function useSlot(i) {
-  const s = inv.slots[i]; if (!s) return; const d = ITEMS[s.id];
+  const s = inv.slots[i]; if (!s || game.acts?.held || player.dead) return; const d = ITEMS[s.id];   // (nothing in bed, getting up, or on the death screen)
   if (d.type === 'food') { game.acts.eat(i); return; }   // (it takes a moment: game/acts.js)
   if (['tool', 'weapon', 'shield', 'armor', 'ammo'].includes(d.type)) game.equip?.(i);   // (arrows: the ones the bow looses)
 }
@@ -218,16 +221,16 @@ function loop() {
   const pauseKey = hit('KeyP') || (hit('Escape') && performance.now() - (game.pausedAt || 0) > 400);   // (the Esc that just paused us via the mouse release doesn't unpause)
   if (game.started && pauseKey && !hud.open && !game.map?.open && !game.owl?.open && !game.owl?.reading && !game.buildMenu?.open && !(game.build?.sel && !game.paused)) game.pause(!game.paused);
   if (!busy && !game.buildMenu?.open && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
-  if (!busy && !input.uiOpen) for (let k = 0; k < COLS; k++) if (hit('Digit' + hotKey(k))) useSlot(k);   // (0 is the tenth)
+  if (!busy) for (let k = 0; k < COLS; k++) if (act('Digit' + hotKey(k))) useSlot(k);   // (0 is the tenth; act: not through a menu, input.js)
   if (hit('F3')) setPerfOverlay(!SETTINGS.perf);
   if (hit('F4') && PERF.on) copyPerf(renderer).then((ok) => hud.toast(ok ? 'Performance report copied: paste it to us' : 'Could not copy: the report is in the browser\'s console (F12)'));
   if (S.debug !== PERF.on) { S.debug = GPU.on = PERF.on; $('dbg').classList.toggle('hidden', !S.debug); }   // (the overlay and the old debug line together)
   if (hit('F9') && !busy) game.setFly(!S.fly);
   if (S.debug && hit('KeyT')) S.timeScale = S.timeScale === 1 ? 60 : 1;
   lap('input'); if (!busy) game.update?.(dt, t); updateMusic(dt, game); lap('game');   // (the music on the title screen too: audio/music.js)
-  player.frozen = S.fly || hud.open || busy; player.hero.still = S.still; if (!game.paused) player.update(dt);
+  player.frozen = S.fly || hud.open || input.uiOpen || busy; player.hero.still = S.still; if (!game.paused) player.update(dt);   // (frozen: no control behind any menu, the Owl's cards, the map and the build menu too)
   if (S.fly) updateFly(dt); lap('player');
-  if (!busy) { updateConditions(); player.stats.update(dt); updateRegion(); }
+  if (!busy) { updateConditions(); game.climate(dt); player.stats.update(dt); updateRegion(); }   // (the cold and freezing: game.js climate)
   const focus = S.fly ? camera.position : player.pos;
   updateSky(S.time, dt, t, atmo.overcast, atmo.dark);
   atmo = updateWeather(dt, focus, LIGHT, { still: S.still });

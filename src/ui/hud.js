@@ -3,7 +3,7 @@ import { icon, glyph } from './icons.js';
 import { ITEMS } from '../game/items.js';
 import { usedIn } from '../game/crafting.js';
 import { COLS, ROWS, MAX_WEIGHT, hotKey } from '../game/inventory.js';
-import { CONDITIONS, SKILLS, xpForLevel, Stats } from '../player/stats.js';
+import { CONDITIONS, SKILLS, xpForLevel, Stats, REGEN } from '../player/stats.js';
 import { input, lock, unlock } from '../input.js';
 import { sound } from '../audio/sound.js';
 
@@ -107,11 +107,12 @@ export class HUD {
   // moment and fading
   hurtFrom(x, y, k = 0.5) { const e = $('hurtDir'), n = Math.hypot(x, y) || 1; e.style.transition = 'none'; e.style.background = `radial-gradient(ellipse 60% 60% at ${50 + (x / n) * 60}% ${50 - (y / n) * 60}%, rgba(215,24,16,${Math.min(0.85, 0.35 + k * 0.5)}) 0%, rgba(215,24,16,0) 70%)`; e.style.opacity = 1; void e.offsetWidth; e.style.transition = 'opacity .8s ease-in .2s'; e.style.opacity = 0; }
   hurt(k) { $('hurt').style.boxShadow = `inset 0 0 160px rgba(200,20,20,${Math.min(0.75, k)})`; clearTimeout(this.hurtT); this.hurtT = setTimeout(() => ($('hurt').style.boxShadow = ''), 250); }
-  // The death screen; lost: what death took of each skill (stats.js deathPenalty), named under the title, the most first
-  death(on, lost = []) {
+  // The death screen; lost: what death took of each skill (stats.js deathPenalty), named under the title, the most first;
+  // spared: none taken, No Skill Drain still on from the fall before
+  death(on, lost = [], spared = false) {
     const d = $('death'); d.classList.toggle('show', on); let el = d.querySelector('.toll'); if (!el) { el = document.createElement('div'); el.className = 'toll'; d.appendChild(el); }
     const top = on ? lost.slice().sort((a, b) => b[3] - a[3]).slice(0, 6) : [];
-    el.innerHTML = top.length ? `<small>Death takes 5% of all you have learned</small>${top.map(([n, a, b]) => `<span>${n} ${b < a ? `<b>${a} → ${b}</b>` : a}</span>`).join('')}` : '';
+    el.innerHTML = top.length ? `<small>Death takes 5% of all you have learned</small>${top.map(([n, a, b]) => `<span>${n} ${b < a ? `<b>${a} → ${b}</b>` : a}</span>`).join('')}` : on && spared ? '<small>No Skill Drain: this time death takes nothing of what you have learned</small>' : '';
   }
   // Fade out, let the night pass, fade back in
   sleep(cb) {
@@ -221,14 +222,14 @@ export class HUD {
   drawGrid() {
     const g = $('invGrid'), sl = this.inv.slots;
     g.innerHTML = sl.slice(0, COLS).map((s, i) => this.slotHTML(s, i, true)).join('') + '<div class="hot"></div>' + sl.slice(COLS).map((s, i) => this.slotHTML(s, i + COLS, false)).join('');
-    const w = this.inv.weight;
-    $('invFoot').innerHTML = `${icon('weight')}<span class="${w > MAX_WEIGHT ? 'heavy' : ''}">${w.toFixed(1)} / ${MAX_WEIGHT}</span><button class="btn small" id="invSort" title="Merge piles and sort by name (the hotbar and worn things stay put)">Sort Items</button>`;
+    const w = this.inv.weight, max = this.inv.maxWeight ?? MAX_WEIGHT;   // (more for a while on a Corpse Run: game.js carry)
+    $('invFoot').innerHTML = `${icon('weight')}<span class="${w > max ? 'heavy' : ''}">${w.toFixed(1)} / ${max}</span><button class="btn small" id="invSort" title="Merge piles and sort by name (the hotbar and worn things stay put)">Sort Items</button>`;
     void ROWS;
   }
   info(i) {
     const s = this.inv.slots[i], box = $('invInfo'); if (!s) { box.innerHTML = ''; return; }
     const d = ITEMS[s.id], bits = [];
-    if (d.food) bits.push(d.food.health >= 0 ? `+${d.food.health} health, +${d.food.stamina} stamina, ${d.food.regen} hp/s for ${fmtT(d.food.duration)}` : `Inedible like this (${d.food.health} health)`);
+    if (d.food) bits.push(d.food.health >= 0 ? `+${d.food.health} health, +${d.food.stamina} stamina, heals ${d.food.regen} every ${REGEN.tick} s, for ${fmtT(d.food.duration)}` : `Inedible like this (${d.food.health} health)`);
     if (d.dmg) bits.push('Damage ' + d.dmg.map(([n, k]) => `${n} ${k}`).join(' + '));
     if (d.draw) bits.push(`Full draw ${d.draw} s`);   // (a bow's: quicker with the Bowman skill, combat.js drawTime)
     if (d.block) bits.push(`Block ${d.block}`); if (d.armor) bits.push(`Armour ${d.armor}`);

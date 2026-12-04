@@ -1037,7 +1037,7 @@ export class Build {
       if (e.target.closest('#chestStore')) { const ids = new Set(C.slots.filter(Boolean).map((s) => s.id)); for (let i = COLS; i < I.slots.length; i++) { const it = I.slots[i]; if (!it || it.worn || !ids.has(it.id)) continue; const left = C.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else I.slots[i] = null; } I.onChange?.(); this.drawChest(); return; }
       const s = e.target.closest('.slot'); if (!s) return; this.takeOut(+s.dataset.i); this.drawChest();
     });
-    this.g.hud.onSlotClick = (i) => { if (!this.chest) return false; const it = this.g.inv.slots[i]; if (!it || it.worn) return true; const left = this.chest.inv.add(it.id, it.n, it.dur ? { dur: it.dur } : {}); if (left) it.n = left; else this.g.inv.slots[i] = null; this.g.inv.onChange?.(); this.drawChest(); return true; };
+    this.g.hud.onSlotClick = (i) => { if (!this.chest) return false; const it = this.g.inv.slots[i]; if (!it || it.worn) return true; const left = this.chest.inv.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else this.g.inv.slots[i] = null; this.g.inv.onChange?.(); this.drawChest(); return true; };
   }
   takeOut(i) { const C = this.chest.inv, it = C.slots[i]; if (!it) return; const left = this.g.inv.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else C.slots[i] = null; }
   openChest(p) { this.chest = p; this.chestEl.classList.remove('hidden'); document.getElementById('craftPanel').classList.add('hidden'); this.g.hud.toggle(true); this.drawChest(); this.g.sound?.('chest'); }
