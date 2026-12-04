@@ -17,15 +17,16 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+# Three jobs: the checks; then build, which stages and uploads the site; then deploy, which publishes it. deploy-pages
+# looks up the run's artifacts once, and straight after an upload in the same job GitHub's listing can still be empty
+# ("No artifacts named github-pages", PR #23's merge, Nov 2026); a separate job that starts after build is done doesn't
+# hit that.
 jobs:
   checks:
     uses: ./.github/workflows/ci.yml
-  deploy:
+  build:
     needs: checks
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       # The licensed pack files (models, sounds, interface art) live in the team's private repo, not this public one
@@ -58,5 +59,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
