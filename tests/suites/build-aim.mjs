@@ -70,7 +70,8 @@ const ROOF = `const click = () => { const before = new Set(B.placed); I.clicks.p
       const p = build(last, (opts.turn ?? 0) + Math.PI / 2, [0, y, z], aims); if (typeof p === 'string') return p; if (gap > 0.01 && Math.abs(p.def.peak - gap) > 0.01) return 'the top for ' + gap + ' m came out ' + p.def.peak + ' m'; log.push(p); }
     return { log, last, y: y + h };
   };
-  const open = (S) => { const T = AG.THREE, rc = new T.Raycaster(), meshes = []; for (const p of B.placed) if (p.def.cat === 'Roofs') p.inner.traverse((m) => { if (m.isMesh && m.visible) meshes.push(m); }); AG.scene.updateMatrixWorld(true);
+  const open = (S) => { const T = AG.THREE, rc = new T.Raycaster(), meshes = []; rc.layers.enableAll();   // (a piece's own meshes, drawn by its batch, are on a layer no camera draws: build/batch.js)
+    for (const p of B.placed) if (p.def.cat === 'Roofs') p.inner.traverse((m) => { if (m.isMesh && m.visible) meshes.push(m); }); AG.scene.updateMatrixWorld(true);
     let miss = 0; for (let x = -S / 2 + 0.2; x <= S / 2 - 0.2; x += 0.25) for (let z = -2.83; z <= 2.8; z += 0.37) { rc.set(W(x, 2, z), new V(0, 1, 0)); if (!rc.intersectObjects(meshes, false).length) miss++; } return miss; };
   // (every span and pitch in the list: k, S, opts; what went wrong in each, or the roof's pieces)
   const roofs = (list) => { const bad = []; let n = 0;
@@ -148,7 +149,7 @@ export default {
       ghostAt('roof63', [0, -7], [0, 6.3, 0]); B.update(0.016); const said = document.getElementById('prompt').textContent;
       if (!/Place Thatch Roof Top 6×3: it closes the gap/.test(said)) bad.push('the prompt said ' + said);
       ghostAt('top63', [0, -7], [0, 6.3, 0]); const before = inv.count('wood'), p = click(); B.recompute();
-      const rays = (() => { AG.scene.updateMatrixWorld(true); const T = AG.THREE, rc = new T.Raycaster(), ms = []; for (const q of B.placed) if (q.def.cat === 'Roofs') q.inner.traverse((m) => { if (m.isMesh && m.visible) ms.push(m); }); let miss = 0; for (let x = -4.3; x <= 4.3; x += 0.25) for (let z = -1.3; z <= 1.3; z += 0.37) { rc.set(W(x, 2, z), new V(0, 1, 0)); if (!rc.intersectObjects(ms, false).length) miss++; } return miss; })();
+      const rays = (() => { AG.scene.updateMatrixWorld(true); const T = AG.THREE, rc = new T.Raycaster(), ms = []; rc.layers.enableAll(); for (const q of B.placed) if (q.def.cat === 'Roofs') q.inner.traverse((m) => { if (m.isMesh && m.visible) ms.push(m); }); let miss = 0; for (let x = -4.3; x <= 4.3; x += 0.25) for (let z = -1.3; z <= 1.3; z += 0.37) { rc.set(W(x, 2, z), new V(0, 1, 0)); if (!rc.intersectObjects(ms, false).length) miss++; } return miss; })();
       if (!p || p.id !== 'top63' || p.support < 0.3 || before - inv.count('wood') !== 3 || rays) bad.push('clicked: ' + JSON.stringify({ id: p?.id, at: p && local(p.pos), rot: p && norm(p.rot - R), sup: p?.support, wood: before - inv.count('wood'), rays, roofs: B.placed.filter((q) => q.def.cat === 'Roofs').map((q) => q.id + '@' + local(q.pos).map((v) => v.toFixed(1))) }));
       drop(); return bad.length === 0 || bad.length + ': ' + bad.slice(0, 4).join(' || ');`);
     await t.step("the same house, before: the panels up and the gap open, seen from the ground", `${LIB} ${STAND} ${ROOF} ${LOOK} drop(); AG.S.freeBuild = true; user(); put('roof63', -4.5, 3, 0, -Math.PI / 2); put('roof63', 4.5, 3, 0, Math.PI / 2);

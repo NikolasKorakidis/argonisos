@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { PIECES, PIECE, BENCH_R } from './pieces.js';
 import { loadKit, loadPackLook } from './kit.js';
+import { Batches, pieceMatrix, PIECE_LAYER } from './batch.js';
 import { heightAt } from '../world/gen.js';
 import { clearGrass } from '../world/grass.js';
 import { setCut, SHAPE, groundAt } from '../world/groundcut.js';
@@ -36,6 +37,7 @@ const LINE_NEAR = 6, LINE_FAR = 0.25;
 // loses against one resting on its eave, in snapping: placeGhost)
 const STACK = 0.05, HANG = 0.6;
 const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
+_ray.layers.enableAll();   // (a batched piece's own meshes are on a layer of their own, which no camera draws: batch.js)
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
 const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
 // The ghost's depth, written by a twin of each of its parts drawn after everything else in the scene (GHOST_Z) and
@@ -206,7 +208,7 @@ export class Build {
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
     this.home = new Home(g, this);   // (comfort, rest, smoke, weathering)
     this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES.filter((p) => !p.variant)];   // (a roof top's other widths are its own: pieces.js PEAKS)
-    this.meshes = []; this.lights = [];
+    this.meshes = []; this.lights = []; this.batches = new Batches(g.scene);
     loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
       // (the RPGPP pieces are offered only where its models are: the kit's window wall is one of them, so if that came,
       // so can they; a copy of the game without the packs goes on with our own pieces, crafting.js list)
@@ -824,17 +826,24 @@ export class Build {
   dress(p) {
     const depth = this.depthRank(p.def, p.rot);
     for (const m of [...p.inner.children]) if (m.userData.piece === p || m.userData.leafOf === p) { p.inner.remove(m); m.traverse((q) => { const i = this.meshes.indexOf(q); if (i >= 0) this.meshes.splice(i, 1); }); }
-    p.mats.length = 0; const kit = p.def.build() !== p.def.carved();
+    p.mats.length = 0; const kit = p.def.build() !== p.def.carved(), batched = this.batchable(p);
     // (a gate's leaves: each a group of its own at its hinge, turned about it as it opens, its parts in it: setDoor)
     const L = p.def.door?.leaves; p.leaves = L ? L.map((l) => { const grp = new THREE.Group(); grp.position.x = l.hinge; grp.rotation.y = (p.targetA ?? 0) * l.s; grp.userData.leafOf = p; p.inner.add(grp); return grp; }) : null;
     const into = (m, leaf) => { if (p.leaves && leaf !== undefined) { m.position.x = -L[leaf].hinge; p.leaves[leaf].add(m); } else p.inner.add(m); };
-    for (const { geo, mat, leaf } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
+    for (const { geo, mat, leaf } of p.def.build()) { if (batched) { const m = new THREE.Mesh(geo, mat); m.layers.set(PIECE_LAYER); m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); continue; }   // (drawn by its batch: batch.js)
+      const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
     if (kit) for (const { geo, leaf } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; into(m, leaf); this.meshes.push(m); }
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
     this.lift(p);
+    if (batched) { this.batches.add(p, p.def.build(), depth, -depth.polygonOffsetUnits, pieceMatrix(p)); this.glow(p, this.tint ? supportColor(p.support, p.grounded) : 0, this.tint ? 0.2 : 0); } else this.batches.remove(p);
   }
+  // Drawn in its cell's batches (batch.js): what stands still, not a door or a gate (they swing) nor a bed (lying in it
+  // goes by its drawn shape: acts.js bedTop)
+  batchable(p) { return !p.def.door && !p.def.bed && !this.noBatch; }   // (noBatch: every piece its own meshes again, to compare)
+  // a piece's glow, the support's tint or the flash of what would fall: in its batch, or its own materials
+  glow(p, hex, k) { if (p.slots) this.batches.tint(p, hex, k); else for (const m of p.mats) { m.emissive.setHex(hex); m.emissiveIntensity = k; } }
   // A roof piece whose eave lies on the top edge of a panel below it (a course stacked on up the slope, a roof top, ours or
   // RPGPP's) overlaps that panel's top with its eave, as thatch does, in the same plane: laid STACK m proud of it, square
   // to the slope, so its thatch lies over the other's rather than flickering through it. Asked again of what stands on a
@@ -846,7 +855,7 @@ export class Build {
       for (const s of d.snaps) if (s[1] === top && low.some((m) => m.distanceTo(toWorld(q.pos, q.rot, s, _v)) < 0.05)) return true; }
     return false;
   }
-  lift(p) { if (p.def.roofPitch) p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; }
+  lift(p) { if (p.def.roofPitch) { p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; if (p.slots) this.batches.move(p, pieceMatrix(p)); } }
   place(id, pos, rot, opts = {}) {
     const def = PIECE[id]; if (!def) { console.warn('unknown piece', id); return null; }   // (a kind no longer built, in an old save)
     this.preview(null);
@@ -889,7 +898,7 @@ export class Build {
   // else it fell or was broken, and what it was made of drops where it stood (spill). A chest's things drop either way.
   // Its neighbours lose it and their support is settled again at the next recompute
   remove(p, refund) {
-    this.g.scene.remove(p.obj); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
+    this.g.scene.remove(p.obj); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
     this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
     const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
     for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
@@ -979,7 +988,7 @@ export class Build {
   damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
     const on = this.hammer;
-    for (const p of this.placed) for (const m of p.mats) { m.emissive.setHex(on ? supportColor(p.support, p.grounded) : 0); m.emissiveIntensity = on ? 0.2 : 0; }
+    for (const p of this.placed) this.glow(p, on ? supportColor(p.support, p.grounded) : 0, on ? 0.2 : 0);
     this.tint = on;
   }
   // (the rings of the benches within a few metres of their reach, while the hammer is out: each made as it comes into
@@ -1161,7 +1170,7 @@ export class Build {
     this.arm = { p: tp, fall, t: now, held: 0, off: 0 }; g.hud.toast(`It holds up ${fall.length} piece${fall.length > 1 ? 's' : ''}: press again, or hold <span class="kbd">X</span>, to take it down`);
   }
   takeOff(p) { this.remove(p, true); this.recompute(); this.g.sound?.('break', { at: p.pos }); }
-  flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) for (const m of p.mats) { m.emissive.setHex(0xff2010); m.emissiveIntensity = 0.25 + 0.5 * k; } }
+  flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) this.glow(p, 0xff2010, 0.25 + 0.5 * k); }
   // ---- per frame
   update(dt) {
     const g = this.g, hammer = this.hammer; this.dt = dt;

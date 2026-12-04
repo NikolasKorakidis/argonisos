@@ -151,6 +151,11 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Vegetation is batched.** Near trees are one `InstancedMesh` per species and variant across all cells, re-packed every
   frame in `veg.cull`. Hide or find a tree through `veg.hideTree(cell, i, on)` / `veg.treeAt(mesh, instanceId)` and remove
   it with `veg.remove(cx, cz, i)`; never edit instance matrices directly.
+- **Built pieces are batched too** (`build/batch.js`): what stands still (not doors, gates or beds) is an instance in its
+  32 m cell's batch for its model, material and depth priority; the support tint and the red flash are an instance colour
+  (`B.glow`). A piece keeps its own meshes for aiming and the shelter map, on a layer no camera draws (`PIECE_LAYER`):
+  a raycast at them needs `layers.enableAll()`. Change a piece's look or place through `B.dress` / `B.lift`, never its
+  meshes.
 - **Snapping** (`placeGhost` in `build.js`) scores each spot by how near the piece's reference point (a wall's foot, a
   roof panel's lower edge; a floor's whole surface) comes to where the aim lands, or to the line of aim metres before it;
   lining up more points only breaks ties. Gaps between pieces of the same kind are found by the line passing through
