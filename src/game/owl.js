@@ -7,7 +7,7 @@ import { SITES } from '../world/sites.js';
 import { icon } from '../ui/icons.js';
 import { loadGLB } from '../assets.js';
 import { pixelate } from '../render/pixel.js';
-import { input, lock, unlock } from '../input.js';
+import { input, lock, unlock, consume } from '../input.js';
 
 const K = (k) => `<span class="kbd">${k}</span>`;
 // What she has to say, topic by topic. Each topic is one or more cards.
@@ -17,8 +17,8 @@ export const TOPICS = {
     { title: 'Everything Teaches', body: `Whatever you pick up shows you what it can become. Fallen branches give you wood; wood and stone make a club, a dagger, a hammer.<br><br>Press ${K('C')} to see what you can make, ${K('Tab')} for your pack, ${K('M')} for your map. An abandoned house is marked on it. Somewhere out in the meadows stands Zeus's temple: find it.` },
     { title: 'How You Move', body: `${K('WASD')} move · ${K('Shift')} sprint · ${K('Space')} jump · ${K('Ctrl')} sneak<br>${K('LMB')} strike, or hold to draw the bow and let go to loose · ${K('RMB')} block · ${K('RMB')}+${K('Space')} dodge · ${K('Q')} kick (with the hammer, free placement) · ${K('E')} use · ${K('R')} put away or take up what you hold · ${K('1')}–${K('8')} hotbar<br>${K('X')} sit down (by a fire it rests you; ${K('F10')} hides the HUD, ${K('WASD')} stands you up) · ${K('G')} wave · ${K('H')} cheer<br><br>Hunt with care: a beast that hasn't noticed you takes a sneak attack hard.` },
   ],
-  fight: [{ title: 'Guard and Roll', body: `You took a blow. Hold ${K('RMB')} with a weapon, a shield or the bow to raise your guard: it soaks the blow for stamina. Raise it <b>just as the blow comes</b> and you parry it: the beast staggers, open to you. The biggest of them don't stagger, and a tower shield can't parry.<br><br>With ${K('RMB')} held, whatever is in your hands (the bow, or nothing at all), ${K('Space')} <b>rolls</b> you clear, the way you are pressing. It costs stamina, and in the heart of the roll nothing touches you.` }],
-  night: [{ title: 'Night Is Coming', body: `Night and rain make you cold, and the cold slows your healing. Light a <b>campfire</b> (10 stone, 10 wood) and keep it fed with wood; rain drowns a fire that has no roof over it.<br><br>Make a <b>hammer</b> and hold ${K('RMB')} to build. Build a <b>workbench</b> first (its ghost shows the ring of its reach): within twenty metres of it you can raise walls, a roof, a <b>bed</b>. Pieces snap to what you've built; ${K('Q')} places one freely instead, turned finely by the wheel. Sleep in it under a roof and the night passes, and you wake there if you fall.` }],
+  fight: [{ title: 'Guard and Roll', body: `You took a blow. Hold ${K('RMB')} with a weapon, a shield or the bow to raise your guard: it soaks the blow for stamina. Raise it <b>just as the blow comes</b> and you parry it: the beast staggers, open to you. The biggest of them don't stagger, and a tower shield can't parry.<br><br>With ${K('RMB')} held, whatever is in your hands (the bow, or nothing at all), ${K('Space')} <b>rolls</b> you clear, the way you are pressing. It costs stamina, and in the heart of the roll nothing touches you.<br><br>Wounds close only on food: without it you heal not at all. Eat what you pick (olives, acorns, tomatoes) from the hotbar, and later cooked meat; every few breaths each food heals you a little, and the more you have eaten the more.` }],
+  night: [{ title: 'Night Is Coming', body: `Night and rain make you cold, and the cold slows your healing. High in the hills and on Olympos the night and the rain <b>freeze</b> you, and the heights freeze you always: freezing, you heal not at all and slowly lose health. Warm armour keeps the worst of it off, and a cape of fox fur all of it. Light a <b>campfire</b> (10 stone, 10 wood) and keep it fed with wood; rain drowns a fire that has no roof over it.<br><br>Make a <b>hammer</b> and hold ${K('RMB')} to build. Build a <b>workbench</b> first (its ghost shows the ring of its reach): within twenty metres of it you can raise walls, a roof, a <b>bed</b>. Pieces snap to what you've built; ${K('Q')} places one freely instead, turned finely by the wheel. Sleep in it under a roof and the night passes, and you wake there if you fall.` }],
   house: [{ title: 'The Abandoned House', body: 'Someone lived here before you, and left in a hurry. Search the old chest: <b>rope</b> is precious early on, and you will need it for an axe and for building.<br><br>When it runs out, twist rope from the <b>fiber bushes</b> that grow in the meadows, or make it from <b>leather</b> at a workbench. Leather comes from the animals of the meadows.' }],
   temple: [
     { title: 'The Ancient Temple', body: 'This is Zeus\'s house on Argonisos. <b>Pray at the altar</b> before the steps once a day and he will bless you: more health, more speed, harder blows, for a while. Pray the first time and he will show you where the trial begins.<br><br>Its fire never dies. Warm yourself by it on cold nights.' },
@@ -35,7 +35,7 @@ export const TOPICS = {
   chimeraAltar: [{ title: 'The Altar of the Chimera', body: 'Lion, goat and serpent in one body. It bites, it claws, and its tail stings whoever stands behind it, with venom. The forest answers its call every half minute.<br><br>It is the strongest thing on Argonisos. Be ready.' }],
   chimeraDown: [{ title: 'The Chimera Is Dead', body: 'I did not think anyone could. Take its <b>head</b> to the Ancient Temple.' }],
   offered2: [{ title: 'The Trial So Far', body: `The Chimera's claws are yours (${K('F')}), with the Cretan bow, the lightstone sword and the Corinthian armour.<br><br>Beyond Zeus's storm lies the marsh of <b>Valtos</b>. The storm will not part for you yet: that trial is still to come. Until then, Argonisos is yours.` }],
-  death: [{ title: 'You Fell', body: 'Zeus lifted you up again, as he will. Everything you carried lies in your <b>grave</b> where you fell: go back and take it (' + K('E') + '). A bed under a roof decides where you wake.' }],
+  death: [{ title: 'You Fell', body: 'Zeus lifted you up again, as he will. Everything you carried lies in your <b>grave</b> where you fell: go back and take it (' + K('E') + '), and for a while you carry more and go quicker to bring it home. Fall again soon and you lose nothing of what you have learned. A bed under a roof decides where you wake.' }],
 };
 const ORDER = Object.keys(TOPICS);
 // What no longer needs saying (tr: the trial's state): an altar's counsel or a lair's tribute once its beast is dead,
@@ -162,8 +162,10 @@ export class Owl {
   }
   update(dt) {
     const g = this.g, o = this.o; this.t += dt;
-    if (this.open && (input.pressed.has('Enter') || input.pressed.has('KeyE') || input.pressed.has('Space'))) this.next();
-    if (this.open && input.pressed.has('Escape')) this.close();
+    // (the key that turns or closes a card is hers: taken, so the E that says farewell doesn't also use what's in front
+    // of you, nor the Space jump, in the frame the cards go)
+    if (this.open && (input.pressed.has('Enter') || input.pressed.has('KeyE') || input.pressed.has('Space'))) { this.next(); consume('Enter', 'KeyE', 'Space'); }
+    if (this.open && input.pressed.has('Escape')) { this.close(); consume('Escape'); }
     this.checkT -= dt; if (this.checkT <= 0) { this.checkT = 0.5; this.watch(); }
     // (not in a boss fight, from the summons until its ashes have blown away: trial.js fighting; what she would say waits
     // for it to end, and if she was by you as it began she flies off until then)
