@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { visit } from '../lib/places.mjs';
-import { REPORTS } from '../lib/harness.mjs';
+import { REPORTS, busy } from '../lib/harness.mjs';
 
 // Timings mean nothing while another heavy program runs (a browser with many tabs pushed 60 fps down to 22 in one run):
-// on a busy machine they are recorded but not judged. Draw calls and triangles are judged always.
-const busy = () => os.loadavg()[0] > os.cpus().length * 0.35;
+// on a busy machine they are recorded but not judged. Draw calls and triangles too are only warned about then (Run.budget):
+// a machine that slow is still streaming the place in when they are counted.
 const BUDGET = { fps: Number(process.env.PERF_FPS) || 50, p95: 28, render: Number(process.env.PERF_RENDER_MS) || 12, draws: 650, tris: 3.5e6 };
 const WHERE = ['meadow', 'forest', 'giantwood', 'temple', 'labyrinth', 'summit', 'night'];
 
@@ -35,7 +35,7 @@ export default {
       const judge = !busy(), note = judge ? '' : ' (machine busy: not judged)';
       t.check(`${name}: at least ${BUDGET.fps} fps, 95% of frames under ${BUDGET.p95} ms${note}`, !judge || (m.fps >= BUDGET.fps && m.p95 <= BUDGET.p95), `${m.fps} fps, p95 ${m.p95} ms`);
       t.check(`${name}: a frame renders in under ${BUDGET.render} ms${note}`, !judge || m.render <= BUDGET.render, `${m.render} ms`);
-      t.check(`${name}: under ${BUDGET.draws} draw calls and ${BUDGET.tris / 1e6}M triangles`, m.draws <= BUDGET.draws && m.tris <= BUDGET.tris, `${m.draws} draws, ${(m.tris / 1e6).toFixed(2)}M tris`);
+      t.budget(`${name}: under ${BUDGET.draws} draw calls and ${BUDGET.tris / 1e6}M triangles`, m.draws <= BUDGET.draws && m.tris <= BUDGET.tris, `${m.draws} draws, ${(m.tris / 1e6).toFixed(2)}M tris`);
     }
     // and a 40 s walk through the forest with the day running (perf review, 20 Nov: the woods hitched, a sky bake linking a
     // shader, trees streaming in, the far shadow map drawn again): no frame may take over 50 ms

@@ -27,7 +27,8 @@ export default {
       const a = performance.now(); const q = B.place('floor', new V(X + 16.5, AG.heightAt(X + 16.5, Z) + 0.5, Z), 0); const b = performance.now(); B.remove(q, true); B.recompute(); const c = performance.now();
       return { n: saved.length, after: B.placed.length, ms: Math.round(ms), place: +(b - a).toFixed(1), remove: +(c - b).toFixed(1) };`);
     t.metric('400-piece load', load);
-    t.check('a 400-piece base loads whole in well under a second', load.n === 400 && load.after === 400 && load.ms < 700, JSON.stringify(load));
+    t.check('a 400-piece base loads whole', load.n === 400 && load.after === 400, JSON.stringify(load));
+    t.budget('…in well under a second', load.ms < 700, JSON.stringify(load));
     t.check('…and a piece placed or taken down in it costs a few milliseconds', load.place < 25 && load.remove < 25, JSON.stringify(load));
     await t.step('no id is used twice after pieces are taken down, the game saved and loaded', `${AT} wipe(); const ps = [0, 1, 2, 3, 4].map((k) => B.place('floor', new V(X + k * 3, Y, Z), 0)); B.remove(ps[0], true); B.remove(ps[1], true); B.recompute();
       const saved = B.toJSON(); for (const q of [...B.placed]) B.remove(q, false); B.seq = 0; B.load(saved); const n = B.place('floor', new V(X, Y, Z + 3), 0), ids = B.placed.map((p) => p.uid);

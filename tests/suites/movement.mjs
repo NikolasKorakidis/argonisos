@@ -122,7 +122,7 @@ export default {
     t.check('up a hillside: no broken bones, planted feet never sink more than 3 cm, and you get somewhere', b.bad === 0 && b.sink > -0.03 && b.y - hy > 1, JSON.stringify({ ...b, climbed: b.y - hy }));
     const cost = await t.eval(`const h = P.hero, st = { speed: 3, onGround: true, ground: P.groundFn, rootY: P.pos.y }; let t0 = performance.now(); for (let i = 0; i < 300; i++) h.update(1 / 60, st); const on = (performance.now() - t0) / 300; st.ground = null; t0 = performance.now(); for (let i = 0; i < 300; i++) h.update(1 / 60, st); return { with: on, without: (performance.now() - t0) / 300 };`);
     t.metric('hero update ms (with / without feet)', `${cost.with.toFixed(3)} / ${cost.without.toFixed(3)}`);
-    t.check('foot placement costs under 0.2 ms a frame', cost.with - cost.without < 0.2, JSON.stringify(cost));
+    t.budget('foot placement costs under 0.2 ms a frame', cost.with - cost.without < 0.2, JSON.stringify(cost));
     // Sitting (X): cross-legged, the camera the follow camera still (Valheim's), square on and let down to the seated head
     // (in the meadows' wide clearing, nothing near to pull the camera in)
     await t.eval(`P.spawn(-220, 360); await new Promise((r) => { const w = () => (P.hero.has('sit') && P.hero.has('getUp') ? r() : setTimeout(w, 200)); w(); }); return true;`);

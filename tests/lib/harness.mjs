@@ -4,10 +4,15 @@
 // heard (her dialogue pauses the world), creatures peaceful until a test asks otherwise.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from './server.mjs';
 
 export const REPORTS = path.join(ROOT, 'tests/reports');
+// Whether the machine is too busy for a fixed budget to mean anything (another heavy program running: a browser with many
+// tabs pushed 60 fps down to 22 in one run): the 1-minute load average over a third of the cores. Timings and the like
+// are then recorded but not failed (Run.budget).
+export const busy = () => os.loadavg()[0] > os.cpus().length * 0.35;
 export const GPU_ARGS = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 export const launch = (headed = false, extra = []) => chromium.launch({ headless: !headed, args: [...GPU_ARGS, ...extra] });
 
@@ -30,8 +35,10 @@ export async function openGame(browser, base, { w = 1100, h = 620, setup = true,
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1]?.trim() || ''}`));
   page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300)); });
-  await page.goto(`${base}/?${query}`);
-  await page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });
+  try {   // (a page that never loads is closed, so a second try starts clean: run.mjs)
+    await page.goto(`${base}/?${query}`);
+    await page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });
+  } catch (e) { await ctx.close().catch(() => {}); throw e; }
   if (setup) await page.evaluate(() => {
     localStorage.removeItem('argonisos.world.v1'); const g = AG.game;
     g.save = () => false; AG.S.peaceful = true; AG.setWeather('clear'); g.weatherRain = () => 0;
@@ -46,9 +53,9 @@ export class Run {
     this.name = name; this.page = page; this.errors = errors; this.results = []; this.metrics = {}; this.quiet = quiet;
     this.dir = path.join(REPORTS, 'shots'); fs.mkdirSync(this.dir, { recursive: true });
   }
-  record(name, ok, why, ms = 0) {
-    this.results.push({ name, ok, why: ok ? undefined : String(why), ms });
-    if (!this.quiet) console.log(`  ${ok ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${name}${ok ? '' : `\x1b[31m → ${why}\x1b[0m`}`);
+  record(name, ok, why, ms = 0, warn = false) {
+    this.results.push({ name, ok, why: ok && !warn ? undefined : String(why), ms, ...(warn ? { warn: true } : {}) });
+    if (!this.quiet) console.log(`  ${warn ? '\x1b[33m!\x1b[0m' : ok ? '\x1b[32m✓\x1b[0m' : '\x1b[31m✗\x1b[0m'} ${name}${warn ? `\x1b[33m → ${why} (machine busy: a warning, not a failure)\x1b[0m` : ok ? '' : `\x1b[31m → ${why}\x1b[0m`}`);
     return ok;
   }
   async step(name, code) {
@@ -58,6 +65,9 @@ export class Run {
   }
   // a check decided on the Node side (e.g. from numbers a page snippet returned)
   check(name, ok, why) { return this.record(name, !!ok, why); }
+  // a fixed budget (a frame time, a cost in milliseconds, triangles drawn while the world is still streaming in): judged
+  // as a check on a quiet machine, only warned about on a busy one (busy, above)
+  budget(name, ok, why) { return ok || !busy() ? this.record(name, !!ok, why) : this.record(name, true, why, 0, true); }
   eval(code) { return this.page.evaluate(wrap(code)); }
   wait(ms) { return this.page.waitForTimeout(ms); }
   // wait in the page until an expression is truthy (checked every frame): its value, or false after ms
