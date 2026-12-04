@@ -24,31 +24,34 @@ const hist = new Float32Array(N); let histI = 0;          // (frame intervals ov
 // with the bytes it takes (by its size, format, samples and mipmaps), and what is freed taken off again. Kept always (a
 // few lines on each allocation, which are rare), so it is right whenever the overlay is opened. An estimate: the driver
 // pads and aligns, and what the browser itself holds isn't seen.
+// Only the calls that make or free something are watched; which texture or buffer they work on is asked of the context
+// then (what is bound to that target). Watching every bind as well, to know it beforehand, put a few lines in front of
+// the thousands of binds a frame makes, overlay or not.
 // (allocs: textures and render buffers made, the costly kind; bufs: vertex buffers, made as the world streams in)
 export const VRAM = { tex: 0, rb: 0, buf: 0, allocs: 0, bufs: 0, live: new Map() };
 const BPP = { 0x881A: 8, 0x8814: 16, 0x8058: 4, 0x8C43: 4, 0x8051: 4, 0x81A6: 4, 0x81A5: 2, 0x88F0: 4, 0x8CAC: 4, 0x8CAD: 8, 0x8229: 1, 0x822B: 2, 0x822D: 2, 0x822F: 4, 0x822E: 4, 0x8230: 8, 0x8C3A: 4, 0x881B: 6, 0x8815: 12, 0x8D62: 2 };
 const FMT = { 0x881A: 'RGBA16F', 0x8814: 'RGBA32F', 0x8058: 'RGBA8', 0x8C43: 'sRGB8A8', 0x81A6: 'depth24', 0x88F0: 'depth24s8', 0x8CAC: 'depth32F', 0x8229: 'R8', 0x822E: 'R32F', 0x822D: 'R16F', 0x822F: 'RG16F' };
+// (each target's binding, as getParameter names it: 2D, cube (and its faces), 3D, 2D array; the buffers' targets)
+const TEX_BINDING = { 0x0DE1: 0x8069, 0x8513: 0x8514, 0x806F: 0x806A, 0x8C1A: 0x8C1D };
+const BUF_BINDING = { 0x8892: 0x8894, 0x8893: 0x8895, 0x8A11: 0x8A28, 0x8F36: 0x8F36, 0x8F37: 0x8F37, 0x88EB: 0x88ED, 0x88EC: 0x88EF, 0x8C8E: 0x8C8F };
 (function track() {
   const P = globalThis.WebGL2RenderingContext?.prototype; if (!P) return;
-  const unit = new Map(), bound = new Map(); let active = 0x84C0, rbNow = null;   // (the texture bound to each target of each unit; the render buffer bound)
   const set = (obj, kind, bytes, desc, add) => { if (!obj) return; const o = VRAM.live.get(obj); if (o) { VRAM[o.kind] -= o.bytes; if (add) bytes += o.bytes; } VRAM.live.set(obj, { kind, bytes, desc }); VRAM[kind] += bytes; if (kind === 'buf') VRAM.bufs++; else VRAM.allocs++; };
   const drop = (obj) => { const o = VRAM.live.get(obj); if (o) { VRAM[o.kind] -= o.bytes; VRAM.live.delete(obj); } };
-  const texOf = (target) => unit.get(active)?.[target >= 0x8515 && target <= 0x851A ? 0x8513 : target];
-  const wrap = (name, f) => { const o = P[name]; if (o) P[name] = function (...a) { f.apply(this, a); return o.apply(this, a); }; };
-  wrap('activeTexture', (u) => { active = u; });
-  wrap('bindTexture', (target, t) => { let m = unit.get(active); if (!m) unit.set(active, (m = {})); m[target] = t; });
-  wrap('bindRenderbuffer', (target, rb) => { rbNow = rb; });
-  wrap('bindBuffer', (target, b) => { bound.set(target, b); });
-  wrap('texStorage2D', (target, levels, f, w, h) => set(texOf(target), 'tex', w * h * (BPP[f] || 4) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1), `${w}×${h} ${FMT[f] || f}${levels > 1 ? ' mips' : ''}`));
-  wrap('texStorage3D', (target, levels, f, w, h, d) => set(texOf(target), 'tex', w * h * d * (BPP[f] || 4) * (levels > 1 ? 4 / 3 : 1), `${w}×${h}×${d} ${FMT[f] || f}`));
-  wrap('texImage2D', (target, level, f, ...a) => { if (level !== 0) return; const im = a.length >= 6 ? null : a[a.length - 1], w = im ? im.width || im.videoWidth || 0 : a[0], h = im ? im.height || im.videoHeight || 0 : a[1];
-    const cube = target >= 0x8515 && target <= 0x851A; set(texOf(target), 'tex', w * h * (BPP[f] || 4), `${w}×${h} ${FMT[f] || f}${cube ? ' cube' : ''}`, cube); });
-  wrap('texImage3D', (target, level, f, w, h, d) => { if (level === 0) set(texOf(target), 'tex', w * h * d * (BPP[f] || 4), `${w}×${h}×${d} ${FMT[f] || f}`); });
-  wrap('generateMipmap', (target) => { const t = texOf(target), o = t && VRAM.live.get(t); if (o && !o.mips && !o.desc.includes('mips')) { VRAM.tex += o.bytes / 3; o.bytes *= 4 / 3; o.mips = true; } });
-  wrap('renderbufferStorage', (target, f, w, h) => set(rbNow, 'rb', w * h * (BPP[f] || 4), `${w}×${h} ${FMT[f] || f}`));
-  wrap('renderbufferStorageMultisample', (target, n, f, w, h) => set(rbNow, 'rb', w * h * (BPP[f] || 4) * Math.max(1, n), `${w}×${h} ${FMT[f] || f} ×${n}`));
-  wrap('bufferData', (target, d) => set(bound.get(target), 'buf', typeof d === 'number' ? d : d?.byteLength || 0, 'buffer'));
-  wrap('deleteTexture', drop); wrap('deleteRenderbuffer', drop); wrap('deleteBuffer', drop);
+  const texOf = (gl, target) => gl.getParameter(TEX_BINDING[target >= 0x8515 && target <= 0x851A ? 0x8513 : target] ?? 0x8069);
+  const wrap = (name, f) => { const o = P[name]; if (o) P[name] = function (...a) { f(this, ...a); return o.apply(this, a); }; };
+  wrap('texStorage2D', (gl, target, levels, f, w, h) => set(texOf(gl, target), 'tex', w * h * (BPP[f] || 4) * (levels > 1 ? 4 / 3 : 1) * (target === 0x8513 ? 6 : 1), `${w}×${h} ${FMT[f] || f}${levels > 1 ? ' mips' : ''}`));
+  wrap('texStorage3D', (gl, target, levels, f, w, h, d) => set(texOf(gl, target), 'tex', w * h * d * (BPP[f] || 4) * (levels > 1 ? 4 / 3 : 1), `${w}×${h}×${d} ${FMT[f] || f}`));
+  wrap('texImage2D', (gl, target, level, f, ...a) => { if (level !== 0) return; const im = a.length >= 6 ? null : a[a.length - 1], w = im ? im.width || im.videoWidth || 0 : a[0], h = im ? im.height || im.videoHeight || 0 : a[1];
+    const cube = target >= 0x8515 && target <= 0x851A; set(texOf(gl, target), 'tex', w * h * (BPP[f] || 4), `${w}×${h} ${FMT[f] || f}${cube ? ' cube' : ''}`, cube); });
+  wrap('texImage3D', (gl, target, level, f, w, h, d) => { if (level === 0) set(texOf(gl, target), 'tex', w * h * d * (BPP[f] || 4), `${w}×${h}×${d} ${FMT[f] || f}`); });
+  wrap('generateMipmap', (gl, target) => { const t = texOf(gl, target), o = t && VRAM.live.get(t); if (o && !o.mips && !o.desc.includes('mips')) { VRAM.tex += o.bytes / 3; o.bytes *= 4 / 3; o.mips = true; } });
+  wrap('renderbufferStorage', (gl, target, f, w, h) => set(gl.getParameter(0x8CA7), 'rb', w * h * (BPP[f] || 4), `${w}×${h} ${FMT[f] || f}`));
+  wrap('renderbufferStorageMultisample', (gl, target, n, f, w, h) => set(gl.getParameter(0x8CA7), 'rb', w * h * (BPP[f] || 4) * Math.max(1, n), `${w}×${h} ${FMT[f] || f} ×${n}`));
+  wrap('bufferData', (gl, target, d) => { const b = BUF_BINDING[target]; if (b) set(gl.getParameter(b), 'buf', typeof d === 'number' ? d : d?.byteLength || 0, 'buffer'); });
+  wrap('deleteTexture', (gl, o) => drop(o)); wrap('deleteRenderbuffer', (gl, o) => drop(o)); wrap('deleteBuffer', (gl, o) => drop(o));
+  // (a lost context takes everything it held with it: nothing is deleted one by one, so it is all let go of here)
+  addEventListener('webglcontextlost', () => { VRAM.live.clear(); VRAM.tex = VRAM.rb = VRAM.buf = 0; }, true);
 })();
 const MB = (b) => (b / 1048576).toFixed(0);
 // (the biggest things on the card, grouped by their size and format)
