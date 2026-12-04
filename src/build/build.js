@@ -3,7 +3,9 @@
 // places it, MMB (or X) takes a piece down for a full refund. Structures need support: what stands on the ground is
 // solid, and support weakens with each piece it passes through (more sideways than upwards). With the hammer out every
 // piece is tinted by its support (blue on the ground, then green, yellow, red); pieces left without enough support
-// collapse. Pieces have hit points: creatures and storms wear them down, the Repair tool mends them.
+// collapse. Pieces have hit points: creatures wear them down, and wood left out in the rain weathers, losing up to half
+// of them (home.js); the Repair tool mends them. Aimed at a piece, the prompt tells its hit points and its support.
+// Comfort, rest, a fire's smoke and the weathering are home.js, run from update.
 import * as THREE from 'three';
 import { PIECES, PIECE, BENCH_R } from './pieces.js';
 import { loadKit, loadPackLook } from './kit.js';
@@ -24,6 +26,7 @@ import { SPECIES, STRIDE, CELL } from '../world/flora.js';
 import { SITES } from '../world/sites.js';
 import { LAB_R } from '../world/maze.js';
 import { clamp, angDiff } from '../util/math.js';
+import { Home } from './home.js';
 
 const V_LOSS = 0.125, H_LOSS = 0.2, MIN_SUPPORT = 0.1, REACH = 12, G = 8;
 // (how far out from the camera a spot's distance from the line of aim counts as it is: nearer, it's grown in proportion,
@@ -71,8 +74,9 @@ function boundsOf(def) {
 }
 // A roof panel (ours or a pack's): a slope with a surface, not a ridge or a roof top
 const isPanel = (d) => !!d.roofPitch && !d.ridge && !!d.tops;
-// The roof top of a pitch, as the hammer's menu has it (pieces.js roofSet: one for each pitch, its widths its variants)
-const topOf = (pitch) => PIECES.find((p) => p.peaks && Math.abs(p.roofPitch - pitch) < 0.02) || null;
+// The roof top of a pitch, as the hammer's menu has it (pieces.js roofSet: one for each pitch, its widths its variants),
+// thatch or shingle (sh: for RPGPP's shingle slopes), the thatch where there's no shingle one of that pitch
+const topOf = (pitch, sh) => PIECES.find((p) => p.peaks && !!p.shingle === !!sh && Math.abs(p.roofPitch - pitch) < 0.02) || (sh ? topOf(pitch) : null);
 // (how far a point is from a slope's top edge: { c its middle, al along it, w its length })
 const edgeOff = (p, e) => { const s = clamp(_v.copy(p).sub(e.c).dot(e.al), -e.w / 2, e.w / 2); return _v.copy(e.c).addScaledVector(e.al, s).distanceTo(p); };
 // The nearest a line (o, dir, a unit vector) comes to a segment (its middle m, a unit vector al along it, half its length):
@@ -101,6 +105,8 @@ class SnapSet {
   near(x, y, z) { return !!this.find(x, y, z, (t) => Math.abs(t.x - x) + Math.abs(t.y - y) + Math.abs(t.z - z) < 0.2); }
 }
 const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 : s > 0.4 ? 0xe8d040 : 0xff4a2a);
+// (a piece's hit points and its support, as the prompt over it tells them, the support in its tint's colour, Valheim's)
+const health = (p) => `${Math.ceil(p.hp)} / ${p.def.hp} · <b style="color:#${supportColor(p.support, p.grounded).toString(16).padStart(6, '0')}">${p.grounded ? 'on the ground' : `support ${Math.round(p.support * 100)}%`}</b>`;
 // How much of a piece's support reaches a piece it holds up (p, from q): an eighth is lost going up, a fifth sideways
 // (Valheim's wood; a log less, def.loss), for every STEP metres between their middles, so it goes by how far a floor
 // reaches out and not by how many pieces it takes (review, Nov: our 3 m pieces let a floor reach 30 m from one wall,
@@ -198,6 +204,7 @@ export class Build {
   constructor(g) {
     this.g = g; this.placed = []; this.grid = new Map(); this.seq = 0; this.sel = null; this.rot = 0; this.ghost = null; this.ghostDef = null;
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
+    this.home = new Home(g, this);   // (comfort, rest, smoke, weathering)
     this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES.filter((p) => !p.variant)];   // (a roof top's other widths are its own: pieces.js PEAKS)
     this.meshes = []; this.lights = [];
     loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
@@ -322,7 +329,7 @@ export class Build {
     // A roof top goes only into an opening between two slopes, the one the crosshair is in, at the width that fills it;
     // a roof panel or a ridge aimed into one that a top closes becomes that top (the user, Dec: with the top of the wrong
     // width, or a panel, aimed into the gap, the ghost went down onto the walls' tops)
-    const topDef = def.peak ? PIECE[def.variant || def.id] : isPanel(def) || (def.ridge && !def.peak) ? topOf(def.roofPitch) : null;
+    const topDef = def.peak ? PIECE[def.variant || def.id] : isPanel(def) || (def.ridge && !def.peak) ? topOf(def.roofPitch, def.shingle) : null;
     if (topDef && !def.equip) {
       // (a panel offers it only for an opening it would reach past the middle of, so courses still stack up a wide one)
       const op = this.opening(topDef, a, o, dir, def.peak ? 0 : isPanel(def) ? -2 * Math.min(...def.snaps.map((q) => q[2])) - 0.01 : Infinity);
@@ -485,7 +492,9 @@ export class Build {
       const by = [A, E].some((q) => a.piece === q.p && a.p && edgeOff(a.p, q) < 1.2);
       if (t < 0.5 || (dist > g / 2 + (strict ? 0 : 1) && !by)) continue;
       if (a.piece && a.piece !== A.p && a.piece !== E.p && a.d < t - 1.5) continue;   // (something nearer is under the crosshair)
-      const fit = topDef.peaks.map((id) => PIECE[id]).find((q) => Math.abs(q.peak - g) < 0.05), def = fit || PIECE[topDef.peaks.at(-1)];
+      // (the top in the slopes' roofing: shingle between two of RPGPP's shingle slopes, thatch otherwise, whichever is held)
+      const sh = !!A.p.def.shingle && !!E.p.def.shingle, fam = sh === !!topDef.shingle ? topDef : topOf(pitch, sh) || topDef;
+      const fit = fam.peaks.map((id) => PIECE[id]).find((q) => Math.abs(q.peak - g) < 0.05), def = fit || PIECE[fam.peaks.at(-1)];
       if (this.blocked(def, pos, A.p.rot)) continue;   // (closed already)
       const why = fit ? null : g > def.peak ? `Too wide for one roof top (${g.toFixed(1)} m): carry the slopes on up with panels first` : `This gap is ${g.toFixed(2)} m across: a roof top closes 1.5 to 9 m, in steps of 1.5`;
       if (strict && (why || g > offered)) continue;
@@ -499,7 +508,10 @@ export class Build {
   // same rules as ever say whether it may go (held up, nothing in the way, a workbench near); it counts as built onto
   // what it touches (invalid). The ghost glides after the aim (FREE_EASE)
   placeFree(def, a) {
-    const air = this.midAir(a);
+    // (a roof top still takes the width of the opening the crosshair is in, Dec: placed freely it kept the width it had)
+    // (and aimed into the sky through a gap too wide for anything built to be near the line, it goes in the gap)
+    let gap = null; if (def.peak) { const op = this.opening(PIECE[def.variant || def.id], a, _ray.ray.origin, _ray.ray.direction, 0); if (op && !op.why) { def = op.def; this.ghostAs(def); gap = op.pos; } }
+    const air = this.midAir(a) || (a.air && gap ? gap.clone() : null);
     if (a.air && !air) { this.ghost.visible = false; this.freeShown = false; this.preview(null); return null; }   // (nothing under the aim, nor near it: no ghost)
     const rot = this.rot, pos = (air || a.p).clone(), b = def.bounds ||= boundsOf(def), n = a.n;
     if (air) { /* (in the air where the line passes what's built: the piece's own origin there) */ } else if (n && Math.abs(n.y) < 0.5 && !a.terrain) {
@@ -513,7 +525,7 @@ export class Build {
     if (!this.freeShown || g.position.distanceTo(pos) > 3) { g.position.copy(pos); g.rotation.y = rot; } else { g.position.lerp(pos, k); g.rotation.y += angDiff(rot, g.rotation.y) * k; }
     this.freeShown = true; this.lastSnap = null; this.aligned = false;
     const why = this.invalid(def, pos, rot, false, a); this.paint(why); this.preview(def, pos, rot);
-    return { pos, rot, why, snapped: false };
+    return { pos, rot, why, snapped: false, def };
   }
   // Where free placement puts a piece in mid-air (the user, Dec: a piece meant for the gap between two slopes went on the
   // ground behind them, or onto one slope): when the line of aim meets nothing (the sky), or lands well beyond what's built
@@ -1108,7 +1120,7 @@ export class Build {
     // nor wet through)
     if (g.trial?.fighting || (g.creatures?.list || []).some((c) => !c.dead && !c.gone && !c.T.passive && c.aware && c.pos.distanceTo(p.pos) < ENEMY_R)) { g.hud.toast('Your spawn point is set. You can\'t sleep now: enemies are near.'); return; }
     if (g.player.stats?.has?.('wet')) { g.hud.toast('Your spawn point is set. You are too wet to sleep: dry off by a fire first.'); return; }
-    const rest = () => { g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
+    const rest = () => { g.player.stats.add('rested', this.home.restedAt(p.pos)); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b> (comfort ${g.player.stats.comfort}). Day ${S.day}.`); };   // (as long as the comfort round the bed allows: home.js)
     if (g.acts) g.acts.sleep(p, rest); else g.hud.sleep?.(() => { S.time = 0.03; S.day++; rest(); });   // (lying down on it, the night, getting up again: game/acts.js)
   }
   // ---- chest window: click an item to move it between the chest and your pack
@@ -1175,7 +1187,7 @@ export class Build {
       const target = this.aim(), tp = target?.piece && target.p.distanceTo(g.player.pos) <= REACH ? target.piece : null;   // (taken down and mended within the hero's reach, as placed)
       this.takeDown(tp, dt);   // (MMB or X)
       if (this.sel === 'repair') {
-        g.hud.prompt(tp ? 'LMB' : null, tp ? `Repair ${tp.def.name}` : '', tp ? `${Math.ceil(tp.hp)} / ${tp.def.hp}` : '');
+        g.hud.prompt(tp ? 'LMB' : null, tp ? `Repair ${tp.def.name}` : '', tp ? health(tp) : '');
         if (tp && input.clicks.includes(0)) { if (!this.inReach(tp.def, tp.pos)) g.hud.toast(NO_BENCH); else if (tp.hp < tp.def.hp) { tp.hp = tp.def.hp; burst(target.p, { color: 0xffe0a0, n: 8, speed: 1.5, grav: -1 }); g.sound?.('repair'); } else g.hud.toast('Not damaged'); }
       } else if (this.sel && this.ghost) {
         const r = this.placeGhost();
@@ -1186,7 +1198,7 @@ export class Build {
           const p = this.place(pd.id, r.pos, r.rot); dust(p.pos.clone().setY(p.pos.y + 0.2), 8, 0xb8a684, 0.3); addShake(0.08); g.sound?.('build', { at: p.pos }); if (p.def.fire) g.sound?.('fireStart', { at: p.pos }); g.acts?.hammer(p.pos);   // (a campfire is lit as it's laid)
           if (!g.inv.has(pd.mats) && !g.S.freeBuild) g.hud.toast(`Out of materials for ${pd.name.toLowerCase()}`);
         }
-      } else if (tp) { const n = this.wouldFall(tp).length; g.hud.prompt('MMB', this.arm?.p === tp ? `Again to take it down: ${n} more will fall` : `Remove ${tp.def.name}`, `${Math.ceil(tp.hp)} / ${tp.def.hp}${n ? ` · holds up ${n}` : ''}`); }
+      } else if (tp) { const n = this.wouldFall(tp).length; g.hud.prompt('MMB', this.arm?.p === tp ? `Again to take it down: ${n} more will fall` : `Remove ${tp.def.name}`, `${health(tp)}${n ? ` · holds up ${n}` : ''}`); }
     }
     const placing = this.placing && !g.player.dead; if (!placing) this.freeShown = false;
     this.ghostReach(placing && this.ghost.visible && this.ghostDef.station === 'workbench' && !g.S.freeBuild ? this.ghost.position : null);
@@ -1223,6 +1235,7 @@ export class Build {
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
     for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
     if (this.chest && !input.uiOpen) this.closeChest();
+    this.home.update(dt);
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }
   // A save loading: every piece in first, then the ground shaped to them all and their support worked out once (placed one

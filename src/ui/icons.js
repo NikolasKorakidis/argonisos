@@ -51,6 +51,7 @@ Object.assign(ICONS, {
   rested: fill('M8 40 q0 -10 10 -10 h30 q8 0 8 8 v8 h-48z') + `<rect x="6" y="46" width="52" height="5" fill="${K}"/>` + inc('M40 10 h10 l-10 10 h10', 2),
   roof: fill('M4 30 L32 8 L60 30 h-8 v24 h-40 v-24z') + fill('M26 54 v-14 h12 v14z', C) + inc('M10 28 L32 12 L54 28', 1.3),
   wet: fill('M32 6 q18 24 18 34 a18 18 0 1 1 -36 0 q0 -10 18 -34z', '#3d6a8a') + ln('M32 6 q18 24 18 34 a18 18 0 1 1 -36 0 q0 -10 18 -34z', K, 2.4) + fill('M24 38 q-2 10 6 14 q-10 -2 -6 -14z', C),
+  smoke: fill('M14 50 a10 10 0 0 1 2 -19 a12 12 0 0 1 22 -6 a10 10 0 0 1 14 12 a8 8 0 0 1 -2 13z', '#6d6964') + fill('M22 22 a7 7 0 0 1 12 -8 a6 6 0 0 1 8 5', '#8c8781'),
   cold: ln('M32 6 V58 M9 19 L55 45 M9 45 L55 19', '#3d6a8a', 4) + ln('M26 10 L32 16 L38 10 M26 54 L32 48 L38 54', '#3d6a8a', 3) + circ(32, 32, 5, C),
   freezing: ln('M32 6 V58 M9 19 L55 45 M9 45 L55 19', K, 5) + ln('M32 6 V58 M9 19 L55 45 M9 45 L55 19', '#8fc2e0', 2.4) + circ(32, 32, 7, '#8fc2e0'),
   stunned: [0, 1, 2, 3, 4].map((i) => { const a = i / 5 * Math.PI * 2; return fill(`M${32 + Math.cos(a) * 20} ${30 + Math.sin(a) * 10} l3 -6 l3 6 l-3 6z`, G); }).join('') + circ(32, 44, 12),

@@ -19,9 +19,9 @@ import { GET_UP } from '../player/hero.js';
 const EAT = { time: 2.4, from: 2.0, to: 5.6, lock: 0.5, hurt: 8 };
 // Praying at the altar: kneeling this long before Zeus answers (then a moment more before getting up)
 const PRAY = { time: 3.6, after: 0.9 };
-// Sitting: this long by a burning fire rests you (Rested for rest seconds, half a night in bed); where the camera's pivot
-// comes down to (eye: the seated head's height, m, player.js SEAT_CAM)
-const SIT = { rest: 20, rested: 600, eye: 0.9 };
+// Sitting: where the camera's pivot comes down to (eye: the seated head's height, m, player.js SEAT_CAM). Resting by a
+// fire under a roof, sitting or standing, is build/home.js
+const SIT = { eye: 0.9 };
 // Sitting cross-legged. The library's sitting clip (Mixamo "Sitting Idle") sits with the knees drawn up and the arms
 // round them; over it (crossLegs) the legs are laid down and crossed, each knee out to its side and each shin across in
 // front, the foot tucked under the other knee (the right shin in front of the left), and the hands come down to rest
@@ -197,19 +197,13 @@ export class Acts {
   sit() {
     const g = this.g, P = this.P; if (!this.free() || P.speed > 3 || !this.H.has('sit')) return;
     const f = g.build.nearFire(P.pos, 4), yaw = f ? Math.atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z) : P.yaw;
-    const p = this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.6, fade: 0.3, pose: crossLegs }, { yaw, eye: SIT.eye }); p.rest = 0;
+    this.seatIn('sit', 'sit', { upper: false, loop: true, lock: true, feet: false, blend: 0.6, fade: 0.3, pose: crossLegs }, { yaw, eye: SIT.eye });
   }
   // from sitting to your feet: the second half of getting up off the ground, carried along by its own travel
   stand() {
     const p = this.pose; if (p?.kind !== 'sit') return;
     p.kind = 'stand'; p.seat.ease = 20; p.seat.eye = 0; this.bare(false); p.h.stop(0.3);
     p.h = this.H.action('getUp', { upper: 'auto', layer: true, from: 4.05, to: GET_UP.end, rate: 1.9, root: 'move', feet: false, lock: true, lockFor: 0.8, blend: 0.3, fade: GET_UP.fade(1.9) });
-  }
-  // sitting by a burning fire a while rests you, as a night in bed does (for less long)
-  sitStep(p, dt) {
-    const S = this.P.stats; if (!S.has('nearFire') || p.rested) return;
-    if ((p.rest += dt) < SIT.rest) return;
-    p.rested = true; if ((S.cond.rested || 0) < SIT.rested) { S.add('rested', SIT.rested); this.g.hud.toast('Resting by the fire, you feel <b>rested</b>'); }
   }
 
   // ---- sleeping (build.js sleep): lie down on the bed facing the side that's clear, the night passes (night.js: the
@@ -385,7 +379,6 @@ export class Acts {
       p.t += dt;
       if (p.kind === 'pray') this.prayStep(p, dt);
       else if (p.kind === 'kneel' && p.end !== undefined && p.t >= p.end) this.rise();
-      else if (p.kind === 'sit') this.sitStep(p, dt);
       else if (p.kind === 'stand' && (p.h.time >= WAKE.free || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
       else if (p.kind === 'wake') this.wakeStep(p);
       else if (p.kind === 'sleep' && p.wakeAt !== undefined && p.t >= p.wakeAt) this.wake(p, p.rouse ? ROUSED : {});   // (the first waking, a respawn at the bed)

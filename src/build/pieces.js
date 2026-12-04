@@ -140,11 +140,11 @@ const endDef = (id, name, span, rise, mats, hp, desc) => ({ id, name, cat: 'Roof
 // edges, which run along x at z ±peak / 2 and are what it snaps by; its two slopes rise from them to the ridge line over
 // the middle (y h, z 0), where its ridge points are (a gable end's apex snaps there), with the ridge's saddle and log over
 // them. A ridge, so the gap rule for panels leaves it alone (build.js placeGhost) and it is laid a little proud of the
-// thatch it rests on (build.js lift)
-function topDef(id, name, peak, a, mats, hp, desc) {
+// thatch it rests on (build.js lift). mat: the carved one's roofing (thatch, or for shingle the dark boards)
+function topDef(id, name, peak, a, mats, hp, desc, mat = MAT.thatch) {
   const run = peak / 2, h = run * Math.tan(a);
   return { id, name, cat: 'Roofs', icon: 'roof', mats, hp, roofPitch: a, ridge: true, peak, desc,
-    parts: () => { const side = (s) => [slab(W, run, h, 0.22, MAT.thatch), ...rafters(run, h)].map((q) => { q.geo.translate(0, 0, run); if (s) q.geo.rotateY(Math.PI); return q; });
+    parts: () => { const side = (s) => [slab(W, run, h, 0.22, mat), ...rafters(run, h)].map((q) => { q.geo.translate(0, 0, run); if (s) q.geo.rotateY(Math.PI); return q; });
       return [...side(0), ...side(1), ...ridgeParts(a).map((q) => { q.geo.translate(0, h, 0); return q; })]; },
     snaps: [-run, run].flatMap((z) => [[-W / 2, 0, z], [W / 2, 0, z], [0, 0, z]]).concat([[-W / 2, h, 0], [W / 2, h, 0], [0, h, 0]]), solids: [],
     tops: [run, -run].map((z) => ({ x0: -1.5, x1: 1.5, z0: z, z1: 0, y0: 0.25, y1: h + 0.25 })), roof: true };
@@ -152,16 +152,18 @@ function topDef(id, name, peak, a, mats, hp, desc) {
 // (the widths of opening a roof top closes: every one a player leaves with whole panels at any pitch, less than two runs,
 // and a step more; wider than that, the slopes are carried on up with panels first)
 export const PEAKS = [1.5, 3, 4.5, 6, 7.5, 9];
-// [span, rise, key, size, low (the name's tail), the panel's cost and hit points, the gable end's, and the rise of a gable
-// 9 m across at that pitch (the 9×4's own end is 9 m across)]
+// [span, rise, key, size, low (the name's tail), the panel's cost and hit points, the gable end's, and the other gable ends
+// of that pitch, for the houses one, two and three walls wider (6, 9 and 12 m across), each [span, cost, hit points]]
 const ROOF_SETS = [
-  [6, 3, '63', '6×3', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [4.5, { wood: 6, rope: 4 }, 400]],
-  [6, 5, '65', '6×5', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [7.5, { wood: 8, rope: 5 }, 450]],
-  [9, 4, '94', '9×4', '', [{ wood: 4, rope: 2 }, 500], [{ wood: 6, rope: 4 }, 400], null],
-  [6, 1.5, '615', '6×1.5', ' (low)', [{ wood: 2, rope: 1 }, 400], [{ wood: 2, rope: 1 }, 250], [2.25, { wood: 3, rope: 2 }, 300]],
+  [6, 3, '63', '6×3', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [[9, { wood: 6, rope: 4 }, 400], [12, { wood: 10, rope: 6 }, 500]]],
+  [6, 5, '65', '6×5', '', [{ wood: 2, rope: 1 }, 400], [{ wood: 4, rope: 2 }, 300], [[9, { wood: 8, rope: 5 }, 450], [12, { wood: 14, rope: 8 }, 550]]],
+  [9, 4, '94', '9×4', '', [{ wood: 4, rope: 2 }, 500], [{ wood: 6, rope: 4 }, 400], [[6, { wood: 4, rope: 2 }, 300], [12, { wood: 10, rope: 6 }, 500]]],
+  [6, 1.5, '615', '6×1.5', ' (low)', [{ wood: 2, rope: 1 }, 400], [{ wood: 2, rope: 1 }, 250], [[9, { wood: 3, rope: 2 }, 300], [12, { wood: 5, rope: 3 }, 350]]],
 ];
-const topId = (k, g) => (g === 3 ? 'top' + k : g === 1.5 ? 'topS' + k : `top${k}x${g * 10}`);
-function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], wide]) {
+// (a gable end's id: the one as wide as the pitch's name is the set's own; 9 m across keeps its old id, so saves load)
+const endId = (k, span) => (span === 9 ? `end${k}w` : `end${k}x${span}`);
+const topId = (k, g) => (g === 3 ? 'top' + k : g === 1.5 ? 'topS' + k : `top${k}x${g * 10}`), shId = (k, g) => (g === 3 ? 'topSh' + k : `topSh${k}x${g * 10}`);
+function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], ends]) {
   const run = span / 2, a = Math.atan2(rise, run), of = `Thatch Roof ${size}${low}`, R = RIDGE, top = (R.lift + R.t) / Math.cos(a) + 0.05, rr = R.leg * Math.cos(a);
   return [
     panelDef('roof' + k, of, run, rise, mats, hp),
@@ -177,8 +179,13 @@ function roofSet([span, rise, k, size, low, [mats, hp], [emats, ehp], wide]) {
     // were; the rest are its widths, never in the menu: variant)
     ...PEAKS.map((g) => Object.assign(topDef(topId(k, g), `Thatch Roof Top ${size}${low}`, g, a, { wood: 1 + g / 1.5, rope: 1 + Math.floor(g / 3) }, 350 + Math.round((50 * g) / 1.5),
       `Closes the opening along the top between two ${of} slopes, 1.5 to 9 m across: aim into it and it takes its width (its cost goes by the width). The slopes go on up to a ridge.`), g === 3 ? { peaks: PEAKS.map((w) => topId(k, w)) } : { variant: 'top' + k })),
+    // (and the same in shingle, for RPGPP's Shingle Roof panels, which come in this set's three steep pitches (Dec: the
+    // only top was thatch, standing out on a shingle roof); aimed into a gap between shingle slopes, either top becomes
+    // this one: build.js opening)
+    ...(k === '615' ? [] : PEAKS.map((g) => Object.assign(topDef(shId(k, g), `Shingle Roof Top ${size}`, g, a, { wood: 1 + g / 1.5, rope: 1 + Math.floor(g / 3) }, 350 + Math.round((50 * g) / 1.5),
+      `Closes the opening along the top between two Shingle Roof ${size} slopes, 1.5 to 9 m across: aim into it and it takes its width (its cost goes by the width).`, MAT.dark), { shingle: true }, g === 3 ? { peaks: PEAKS.map((w) => shId(k, w)) } : { variant: 'topSh' + k }))),
     endDef('end' + k, `Wooden Roof End ${size}${low}`, span, rise, emats, ehp),
-    ...(wide ? [endDef(`end${k}w`, `Wooden Roof End 9×${wide[0]}${low}`, 9, wide[0], wide[1], wide[2], `The gable end of a house 9 m across under ${of} slopes, with the Thatch Roof Top ${size}${low} at the top.`)] : []),
+    ...ends.map(([s, m, h]) => { const r = (s / 2) * Math.tan(a); return endDef(endId(k, s), `Wooden Roof End ${s}×${+r.toFixed(2)}${low}`, s, r, m, h, `The gable end of a house ${s} m across under ${of} slopes${s > span ? `, with ${s - span < span ? 'the Thatch Roof Top' : 'two courses of panels a side and the ridge'} at the top` : ''}.`); }),
   ];
 }
 export const PIECES = [
@@ -238,8 +245,13 @@ export const PIECES = [
     parts: () => { const P = []; for (let i = 0; i < 12; i++) { const x = -1.83 + i * 0.333, h = 3.6 + ((i * 7) % 5) * 0.08; P.push(part(new THREE.CylinderGeometry(0.16, 0.17, h, 7).translate(x, h / 2, 0), MAT.beam), part(new THREE.ConeGeometry(0.16, 0.4, 7).translate(x, h + 0.2, 0), MAT.beam)); }
       P.push(part(box(4, 0.16, 0.12, 0, 1.2, 0.17), MAT.dark), part(box(4, 0.16, 0.12, 0, 2.8, 0.17), MAT.dark)); return P; },
     snaps: [[-2, 0, 0], [2, 0, 0], [-2, 4, 0], [2, 4, 0]], solids: [[0, 2, 0, 4, 4, 0.4]] },
-  { id: 'awning', name: 'Wooden Awning', cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400,
-    parts: () => [slab(W, 1.5, 0.55, 0.12, MAT.plank, 0.2)], snaps: [[-1.5, 0.55, -1.5], [1.5, 0.55, -1.5], [0, 0.55, -1.5]], solids: [], tops: [{ x0: -1.5, x1: 1.5, z0: 0, z1: -1.5, y0: 0.12, y1: 0.67 }], roof: true },
+  // The awning: RPGPP's, as the pack made it (kit.js): a lean-to of logs hung from the top of a wall, AWN.run out from it
+  // and AWN.rise down to its eave, on two braces down to the wall's foot. It snaps by its top edge against the wall
+  // (at z -1.5, 0.55 up, where the old, smaller one's was, so a saved one hangs where it did); its eave is further out
+  ...[{ run: 2.35, rise: 1.44, brace: 2.84 }].map((A) => ({ id: 'awning', name: 'Wooden Awning', cat: 'Roofs', icon: 'roof', mats: { wood: 2, rope: 1 }, hp: 400, desc: 'A lean-to roof hung from the top of a wall, on two braces.',
+    parts: () => [slab(W, A.run, A.rise, 0.12, MAT.plank, 0.2), ...[-1.2, 1.2].map((x) => part(box(0.14, Math.hypot(A.run - 0.3, A.brace - A.rise), 0.14, x, 0, 0).rotateX(Math.atan2(A.run - 0.3, A.brace - A.rise)).translate(0, (A.rise - A.brace) / 2, -A.run / 2 - 0.15), MAT.beam))]
+      .map((q) => { q.geo.translate(0, 0.55 - A.rise, A.run - 1.5); return q; }),
+    snaps: [[-1.5, 0.55, -1.5], [1.5, 0.55, -1.5], [0, 0.55, -1.5]], solids: [], tops: [{ x0: -1.5, x1: 1.5, z0: A.run - 1.5, z1: -1.5, y0: 0.67 - A.rise, y1: 0.67 }], roof: true })),
   // Boards for the hole in an old house's tiled roof (structures.js leaves a panel out of each: no house is ever perfect).
   // The old roofs are the Ancient Empire kit's, on its 2.5 m grid and a low pitch (0.75 m up over 2.5 m), so this is one
   // of their panels in size and slope, its boards a little wider so they lap the tiles each side, with two battens across.
@@ -266,13 +278,13 @@ export const PIECES = [
       P.push(part(box(1.8, 0.08, 0.08, 0, 0.3, 0.38), MAT.beam), part(box(0.5, 0.4, 0.05, -0.6, 1.25, -0.42), MAT.plank), part(box(0.05, 0.3, 0.05, 0.3, 1.13, 0.1), MAT.beam), part(box(0.14, 0.08, 0.08, 0.3, 1.27, 0.1), MAT.iron),
         part(new THREE.CylinderGeometry(0.12, 0.14, 0.3, 10).translate(0.7, 1.13, -0.15), MAT.dark)); return P; },
     snaps: [[0, 0, 0]], solids: [[0, 0.5, 0, 2, 1, 0.9]], tops: [{ x0: -1, x1: 1, z0: -0.45, z1: 0.45, y: 0.98 }] },
-  { id: 'campfire', name: 'Campfire', cat: 'Crafting', icon: 'fire', mats: { stone: 10, wood: 10 }, hp: 100, fire: true, equip: true, desc: 'Warmth and light. Keep it fed with wood (E). Rain puts out a fire that has no roof over it.',
+  { id: 'campfire', name: 'Campfire', cat: 'Crafting', icon: 'fire', mats: { stone: 10, wood: 10 }, hp: 100, fire: true, equip: true, comfort: ['fire', 1], desc: 'Warmth and light. Keep it fed with wood (E). Rain puts out a fire that has no roof over it.',
     parts: () => { const P = []; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; P.push(part(new THREE.DodecahedronGeometry(0.17, 0).scale(1, 0.75, 1.2).rotateY(-a).translate(Math.cos(a) * 0.62, 0.1, Math.sin(a) * 0.62), MAT.stone)); }
       for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; P.push(part(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 6).rotateZ(1.1).rotateY(a).translate(Math.cos(a) * 0.18, 0.22, Math.sin(a) * 0.18), MAT.beam)); }
       P.push(part(new THREE.CylinderGeometry(0.4, 0.45, 0.06, 10).translate(0, 0.03, 0), MAT.ember)); return P; },
     snaps: [[0, 0, 0]], solids: [[0, 0.2, 0, 1.2, 0.4, 1.2]] },
   // (a hearth of stones: it holds twice the wood and burns it slower, and the rain doesn't put it out)
-  { id: 'hearth', name: 'Stone Hearth', cat: 'Crafting', icon: 'fire', mats: { stone: 15, wood: 5 }, hp: 400, fire: true, hearth: true, equip: true, desc: 'A fire in a ring of stones: it holds 20 wood, burns each longer, and the rain can\'t put it out.',
+  { id: 'hearth', name: 'Stone Hearth', cat: 'Crafting', icon: 'fire', mats: { stone: 15, wood: 5 }, hp: 400, fire: true, hearth: true, equip: true, comfort: ['fire', 2], desc: 'A fire in a ring of stones: it holds 20 wood, burns each longer, and the rain can\'t put it out.',
     parts: () => { const P = []; for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; P.push(part(new THREE.DodecahedronGeometry(0.2, 0).scale(1.1, 0.9 + (i % 3) * 0.15, 1.3).rotateY(-a).translate(Math.cos(a) * 0.72, 0.14, Math.sin(a) * 0.72), MAT.stone)); }
       for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; P.push(part(new THREE.CylinderGeometry(0.05, 0.065, 0.85, 6).rotateZ(1.1).rotateY(a).translate(Math.cos(a) * 0.2, 0.24, Math.sin(a) * 0.2), MAT.beam)); }
       P.push(part(new THREE.CylinderGeometry(0.5, 0.55, 0.06, 12).translate(0, 0.03, 0), MAT.ember)); return P; },
@@ -280,7 +292,7 @@ export const PIECES = [
   { id: 'cookingStand', name: 'Cooking Stand', cat: 'Crafting', icon: 'meat', mats: { wood: 6 }, hp: 50, cook: 3, equip: true, desc: 'Place it over a fire, then hang raw meat on it (E).',
     parts: () => [part(box(0.08, 1.1, 0.08, -0.75, 0.55, 0).rotateZ(-0.12), MAT.beam), part(box(0.08, 1.1, 0.08, 0.75, 0.55, 0).rotateZ(0.12), MAT.beam), part(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6).rotateZ(Math.PI / 2).translate(0, 1.0, 0), MAT.iron)],
     snaps: [[0, 0, 0]], solids: [] },
-  { id: 'bed', name: 'Bed', cat: 'Furniture', icon: 'rested', mats: { wood: 8, leather: 2 }, hp: 200, bed: true, equip: true, desc: 'Sleep the night away under a roof, wake rested, and come back here when you fall.',
+  { id: 'bed', name: 'Bed', cat: 'Furniture', icon: 'rested', mats: { wood: 8, leather: 2 }, hp: 200, bed: true, equip: true, comfort: ['bed', 1], desc: 'Sleep the night away under a roof, wake rested, and come back here when you fall.',
     parts: () => [part(box(1.1, 0.3, 2.1, 0, 0.25, 0), MAT.plank), part(box(1.15, 0.6, 0.12, 0, 0.4, -1.05), MAT.beam), part(box(1, 0.14, 1.9, 0, 0.46, 0.04), MAT.cloth), part(box(1.02, 0.08, 1.2, 0, 0.55, 0.38), MAT.fur), part(box(0.6, 0.12, 0.3, 0, 0.58, -0.75), MAT.cloth)],
     snaps: [[0, 0, 0]], solids: [[0, 0.3, 0, 1.1, 0.6, 2.1]] },
   { id: 'chest', name: 'Chest', cat: 'Furniture', icon: 'chest', mats: { wood: 10, rope: 1 }, hp: 200, chest: [5, 2], equip: true, desc: 'Keeps 10 piles of things safe.',
@@ -336,6 +348,7 @@ const PICON = { wall: 'wall', tri: 'roofEnd', gable: 'roofEnd', trim: 'roofEnd',
 const PHP = { wall: 800, tri: 400, gable: 400, trim: 200, roof: 400, ridge: 600, rafter: 300, floor: 800, deck: 600, stairs: 600, post: 300, ladder: 150, beam: 300, fence: 300, door: 800, block: 1500, canopy: 400 };
 // a wall's solids round a doorway: the posts either side and the lintel over it (x0..x1 the wall, h its height)
 const around = (x0, x1, h, [ox, ow, oh]) => [[(x0 + ox - ow / 2) / 2, h / 2, 0, ox - ow / 2 - x0, h, T + 0.1], [(ox + ow / 2 + x1) / 2, h / 2, 0, x1 - ox - ow / 2, h, T + 0.1], [ox, (oh + h) / 2, 0, ow, h - oh, T + 0.1]].filter((b) => b[3] > 0.05 && b[4] > 0.05);
+const LINTEL = 0.32;   // (the beam over a doorway as high as its wall: m deep)
 const flat = (w, d, y) => ({ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y });
 const grid9 = (w, d, y) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((k) => [(i * w) / 2, y, (k * d) / 2]));
 // the RPGPP pieces' tabs in the hammer's menu, from their kinds in the reviewer's list (its stone ones in Stone, but for
@@ -364,9 +377,13 @@ function packDef([id, file, cat, name, tpl, turn, fit, p, m, x]) {
   x ||= {};
   const ag = id.startsWith('ag.'), trial = !ag || /\(light\)/.test(name) || TWICE.has(id), tab = ag && !trial ? (m === 's' && !/Gables$/.test(cat) ? 'Stone' : AG_TAB[cat.split(' · ')[1]]) : cat;
   const d = { id, name, cat: tab, kind: PK[tpl] || 'Beams', icon: PICON[tpl] || 'beam', ...packCost(tpl, p, m, x), free: true, trial, pack: { file, tpl, turn, box: fit, m, half: !!x.half }, solids: [] };
-  const [w, h] = p, by1 = fit[3];
+  const [w, h] = p, by1 = fit[3]; if (/\bBanner\b/.test(name)) d.comfort = ['banner', 1]; if (/chimney/i.test(name)) d.vent = true; if (/^Shingle/.test(name)) d.shingle = true;   // (a chimney hole lets a fire's smoke out: home.js)
   switch (tpl) {
-    case 'wall': d.w = w; d.snaps = corners(w, h); d.solids = x.open ? around(-w / 2, w / 2, h, x.open) : [[0, h / 2, 0, w, h, T + 0.1]]; if (x.open) { d.frame = { ox: x.open[0], ow: x.open[1], oh: x.open[2] }; d.snaps.push([x.open[0] - x.open[1] / 2, 0, 0], [x.open[0] + x.open[1] / 2, 0, 0]); } break;
+    case 'wall': {
+      // (RPGPP's door walls as high as their doorway, 3×3, have nothing over it, two posts with a gap to the sky between:
+      // a beam across the top of the doorway, LINTEL high, closes it, kit.js lintel)
+      const open = x.open && x.open[2] >= h - 0.05 ? [x.open[0], x.open[1], h - LINTEL] : x.open; if (open !== x.open) d.lintel = [open[0] - open[1] / 2 - 0.12, open[0] + open[1] / 2 + 0.12, h - LINTEL, h, fit[4] * 0.8, fit[5] * 0.8];
+      d.w = w; d.snaps = corners(w, h); d.solids = open ? around(-w / 2, w / 2, h, open) : [[0, h / 2, 0, w, h, T + 0.1]]; if (open) { d.frame = { ox: open[0], ow: open[1], oh: open[2] }; d.snaps.push([open[0] - open[1] / 2, 0, 0], [open[0] + open[1] / 2, 0, 0]); } break; }
     case 'tri': d.w = w; d.snaps = [[-w / 2, 0, 0], [w / 2, 0, 0], [0, 0, 0], [w / 2, h, 0], [w / 2, h / 2, 0]]; d.solids = [[w / 6, h * 0.3, 0, (w * 2) / 3, h * 0.6, T + 0.1]]; d.veil = veil(-w / 2, w / 2, w / 2, h); break;
     case 'gable': case 'trim': {
       const half = x.half, s = w, r = h;
@@ -444,11 +461,16 @@ const FURN = [
   ['feastTable', 'all/polygonvikings/sm-prop-table-01', 'Feast Table', [1.13, 1.02, 2.86], { wood: 10 }, 250, { top: 1, s: 0.8 }],
   ['plankBench', 'all/polygonvikings/sm-prop-bench-01', 'Plank Bench', [2.38, 0.38, 0.53], { wood: 4 }, 120],
 ];
+// Comfort (Valheim's): [kind, level]. Where you rest, the best piece of each kind within 10 m adds its level (a second
+// chair adds nothing; a chair and a table both do); a piece of no kind counts once for itself (build/home.js comfortAt)
+const FURN_COMFORT = { longTable: ['table', 1], squareTable: ['table', 1], roundTable: ['table', 2], marbleTable: ['table', 2], feastTable: ['table', 2],
+  woodChair: ['seat', 1], woodStool: ['seat', 1], woodBench: ['seat', 1], backBench: ['seat', 1], plankBench: ['seat', 1], marbleStool: ['seat', 1], marbleBench: ['seat', 1], greekChair: ['seat', 2], couch: ['seat', 2],
+  wovenRug: ['rug', 1], greekRug: ['rug', 2], brazier: [null, 1], loom: [null, 1], amphora: [null, 1] };
 const FURN_DESC = { wovenRug: 'Something soft underfoot.', greekRug: 'Something soft underfoot.', brazier: 'Light that lasts while it has resin.', loom: 'Penelope\'s, as the songs have it.' };
 function furnDef([id, file, name, size, mats, hp, o = {}]) {
   const [x, y, z] = size.map((v) => v * (o.s || 1));
   const d = { id, name, cat: 'Furniture', icon: o.rug ? 'floor' : o.light ? 'torch' : 'chest', mats, hp, equip: true, furn: true, pack: { file, tpl: 'furn', turn: 0, box: [-x / 2, x / 2, 0, y, -z / 2, z / 2], m: o.m || 'w' },
-    snaps: [[0, 0, 0]], solids: o.rug ? [] : [[0, y / 2, 0, x, y, z]], ...(FURN_DESC[id] && { desc: FURN_DESC[id] }) };
+    snaps: [[0, 0, 0]], solids: o.rug ? [] : [[0, y / 2, 0, x, y, z]], ...(FURN_DESC[id] && { desc: FURN_DESC[id] }), ...(FURN_COMFORT[id] && { comfort: FURN_COMFORT[id] }) };
   if (o.top || o.rug) d.tops = [flat(x, z, y)];
   if (o.light) Object.assign(d, { torch: true, flame: o.light });
   // (the carved stand-in, without the packs or until the model is in: its box; a rug's as a thin sheet)
@@ -464,6 +486,8 @@ PIECES.push(...FURN.map(furnDef));
 export const BENCH_R = 20;
 const ANYWHERE = new Set(['workbench', 'campfire', 'cookingStand']);
 for (const p of PIECES) p.needs = ANYWHERE.has(p.id) ? null : 'workbench';
+// (what comfort a piece gives, told where Valheim tells it: in the hammer's menu)
+for (const p of PIECES) if (p.comfort) p.desc = `${p.desc ? p.desc + ' ' : ''}Comfort +${p.comfort[1]}${p.comfort[0] ? ` (the best ${p.comfort[0]} counts)` : ''}.`;
 // Trim (every part after the main panel) is grown by a couple of millimetres, a different amount per part, so that no two
 // parts of a piece ever share a face exactly: where they did (a wall's posts and top beam on its planks, a floor's edge
 // beams) the two surfaces flickered against each other

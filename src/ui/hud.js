@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const fmtT = (s) => (s >= 60 ? `${Math.ceil(s / 60)}m` : `${Math.ceil(s)}s`);
 const RETICLE = [46, 12];
-const BAD = new Set(['wet', 'cold', 'freezing', 'stunned']), GREAT = new Set(['zeusBuff', 'zeusBlessing']);
+const BAD = new Set(['wet', 'cold', 'freezing', 'stunned', 'smoked']), GREAT = new Set(['zeusBuff', 'zeusBlessing']);
 
 export class HUD {
   constructor() {
@@ -140,11 +140,11 @@ export class HUD {
       $('foods').innerHTML = [0, 1, 2].map((i) => { const f = S.food[i]; return f ? `<div class="food" style="--k:${Stats.foodK(f) * 100}%" title="${ITEMS[f.id].name}: ${fmtT(f.t)}">${icon(ITEMS[f.id].icon)}</div>` : '<div class="food empty"></div>'; }).join('');
     }
     // conditions
-    const ck = Object.entries(S.cond).map(([c, t]) => c + (t === Infinity ? '' : Math.ceil(t / (t > 60 ? 60 : 1)))).join();
+    const ck = Object.entries(S.cond).map(([c, t]) => c + (t === Infinity ? '' : Math.ceil(t / (t > 60 ? 60 : 1)))).join() + '|' + (S.comfort || 0);   // (and the comfort, which Resting and Rested tell: build/home.js)
     if (ck !== this.last.cond) {
       this.last.cond = ck;
       $('conds').innerHTML = Object.entries(S.cond).filter(([c]) => CONDITIONS[c]).map(([c, t]) => {
-        const C = CONDITIONS[c]; return `<div class="cond ${BAD.has(c) ? 'bad' : GREAT.has(c) ? 'great' : ''}">${glyph(C.icon)}${t !== Infinity ? `<small>${fmtT(t)}</small>` : ''}<div class="tip"><b>${C.name}</b>${C.desc}</div></div>`;
+        const C = CONDITIONS[c]; return `<div class="cond ${BAD.has(c) ? 'bad' : GREAT.has(c) ? 'great' : ''}">${glyph(C.icon)}${C.label ? `<small>${C.label(S)}</small>` : t !== Infinity ? `<small>${fmtT(t)}</small>` : ''}<div class="tip"><b>${C.name}</b>${C.tip?.(S) ?? ''}${C.desc}</div></div>`;
       }).join('');
     }
     if (clockText !== this.last.clock) { this.last.clock = clockText; $('clock').innerHTML = `${icon(night ? 'moon' : 'sun')}<span>${clockText}</span>`; }

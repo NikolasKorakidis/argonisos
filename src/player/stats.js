@@ -17,7 +17,10 @@ export const CORPSE_RUN = { carry: 150, speed: 0.1, stamina: 2 };
 // ---- Conditions. Timed ones count down; the others are switched on and off by the world every frame.
 export const CONDITIONS = {
   nearFire: { name: 'Near Fire', icon: 'fire', desc: 'Warm by the fire: no wet, cold or freezing.' },
-  rested: { name: 'Rested', icon: 'rested', time: 1200, desc: '+5% movement speed, 5% less stamina used.' },
+  // (Valheim's: as long as the comfort round where you rested allows, build/home.js restedFor; S.comfort is its level)
+  rested: { name: 'Rested', icon: 'rested', time: 480, desc: '+50% health regeneration, double stamina regeneration, +50% skill experience.', tip: (S) => (S.comfort ? `Comfort ${S.comfort}. ` : '') },
+  resting: { name: 'Resting', icon: 'rested', desc: 'Under a roof by a fire: soon you will be rested, for longer the more comfortable the place.', label: (S) => `Comfort ${S.comfort || 0}` },
+  smoked: { name: 'Smoked', icon: 'smoke', desc: 'Choking on smoke: losing health, and no rest here. Open the roof to let it out.' },
   underRoof: { name: 'Under Roof', icon: 'roof', desc: 'Sheltered: you can rest and sleep here.' },
   wet: { name: 'Wet', icon: 'wet', time: 120, desc: '-25% health and stamina regeneration.' },
   cold: { name: 'Cold', icon: 'cold', desc: '-15% health and stamina regeneration.' },
@@ -84,10 +87,10 @@ export class Stats {
   set(c, on) { if (on) this.cond[c] = Infinity; else delete this.cond[c]; }
   remove(c) { delete this.cond[c]; }
   // speed and stamina-use multipliers from conditions and skills
-  get speedK() { return 1 + (this.has('rested') ? 0.05 : 0) + (this.has('zeusBuff') ? 0.75 : 0) + (this.has('zeusBlessing') ? 0.1 : 0) + (this.has('swift') ? 0.1 : 0) + (this.has('corpseRun') ? CORPSE_RUN.speed : 0); }
-  get drainK() { return (1 - (this.has('rested') ? 0.05 : 0)) * (1 - (this.has('zeusBuff') ? 0.75 : 0)); }
-  get healthRegenK() { if (this.has('freezing')) return 0; return (1 - (this.has('wet') ? 0.25 : 0)) * (1 - (this.has('cold') ? 0.15 : 0)) * (1 + (this.gearRegen || 0)); }   // (gearRegen: what the armour worn adds, game.js)
-  get staminaRegenK() { return (1 - (this.has('wet') ? 0.25 : 0)) * (1 - (this.has('cold') ? 0.15 : 0)) * (this.has('freezing') ? 0.4 : 1) * (this.has('corpseRun') ? CORPSE_RUN.stamina : 1); }
+  get speedK() { return 1 + (this.has('zeusBuff') ? 0.75 : 0) + (this.has('zeusBlessing') ? 0.1 : 0) + (this.has('swift') ? 0.1 : 0) + (this.has('corpseRun') ? CORPSE_RUN.speed : 0); }
+  get drainK() { return 1 - (this.has('zeusBuff') ? 0.75 : 0); }
+  get healthRegenK() { if (this.has('freezing')) return 0; return (1 - (this.has('wet') ? 0.25 : 0)) * (1 - (this.has('cold') ? 0.15 : 0)) * (1 + (this.gearRegen || 0)) * (this.has('rested') ? 1.5 : 1); }   // (Rested: half as fast again, Valheim's; gearRegen: what the armour worn adds, game.js)
+  get staminaRegenK() { return (1 - (this.has('wet') ? 0.25 : 0)) * (1 - (this.has('cold') ? 0.15 : 0)) * (this.has('freezing') ? 0.4 : 1) * (this.has('rested') ? 2 : 1) * (this.has('corpseRun') ? CORPSE_RUN.stamina : 1); }
   // what each regeneration tick gives back (REGEN), before the conditions: the sum of the foods' regen
   get foodRegen() { let r = 0; for (const f of this.food) r += f.def.regen || 0; return r; }
   // ---- stamina
@@ -107,7 +110,7 @@ export class Stats {
   learn(s) { const k = this.skills[s]; if (!k || k.seen) return; k.seen = true; if (!(k.xp > 0 || k.level > 1)) this.onLearn?.(s, k.level); }
   train(s, xp) {
     const k = this.skills[s]; if (!k) return; if (xp > 0) this.learn(s); if (k.level >= 100) return;
-    k.xp += xp;
+    k.xp += xp * (this.has('rested') ? 1.5 : 1);   // (rested, you learn half as fast again, Valheim's)
     while (k.level < 100 && k.xp >= xpForLevel(k.level + 1)) { k.level++; this.onLevel?.(s, k.level); }
   }
   // Death's toll (Valheim's): DEATH of what you've learned of each skill you have used, levels and all, so a long-trained
