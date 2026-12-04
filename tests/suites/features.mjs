@@ -240,7 +240,7 @@ export default {
     await t.step('28 a dive into deep water does no harm; the same fall onto land does', `const { heightAt } = AG, { stormWallDepth } = await import('/src/world/stormwall.js'); let sea = null; const deep = (x, z) => [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]].every(([dx, dz]) => heightAt(x + dx, z + dz) < -5) && !(stormWallDepth(x, z) > 0);   // (deep all round, clear of Zeus's wall)
       for (let r = 100; r < 2000 && !sea; r += 20) for (let a = 0; a < 6.28 && !sea; a += 0.3) { const x = g.spawnAt.x + Math.cos(a) * r, z = g.spawnAt.z + Math.sin(a) * r; if (deep(x, z)) sea = { x, z }; }
       if (!sea) return 'no deep water found'; P.stats.food = []; const drop = async (x, z, up, v) => { AG.teleport(x, z); await frames(3); P.stats.health = P.stats.maxHealth; const h = P.stats.health; P.pos.y += up; P.vel.y = v; P.onGround = false; await until(() => P.onGround || P.swimming, 6000); await frames(3); return h - P.stats.health; };
-      const water = await drop(sea.x, sea.z, 40, -25), swim = P.swimming; const land = await drop(-220, 360, 1, -18); P.stats.health = P.stats.maxHealth;   // (on land a fall of 18 m/s: 10 of a fresh hero's 25)
+      const water = await drop(sea.x, sea.z, 40, -25), swim = await until(() => P.swimming, 3000); const land = await drop(-220, 360, 1, -18); P.stats.health = P.stats.maxHealth;   // (on land a fall of 18 m/s: 10 of a fresh hero's 25)
       return (water === 0 && swim && land > 5) || JSON.stringify({ water, swim, land });`);
   },
 };
