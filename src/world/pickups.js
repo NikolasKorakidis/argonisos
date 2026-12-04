@@ -178,7 +178,10 @@ export class Pickups {
       // laid out by a worker (it needs the cell's trees, too slow for a frame), shown once it arrives
       if (!this.pool) { this.cells.set(key, layoutPickups(cx, cz)); this.dirty = true; continue; }
       const cell = []; this.cells.set(key, cell);
-      this.pool.post({ type: 'pickups', cx, cz }, PRIORITY.near).then((m) => { if (this.cells.get(key) === cell) { this.cells.set(key, m.items); this.dirty = true; } });
+      // (dropped unsent if the cell is out of reach by its turn, as after a teleport; one whose layout failed is forgotten a
+      // couple of seconds later and asked for again: pool.js)
+      this.pool.post({ type: 'pickups', cx, cz }, PRIORITY.near, () => this.cells.get(key) !== cell).then((m) => { if (this.cells.get(key) === cell) { this.cells.set(key, m.items); this.dirty = true; } },
+        (err) => { if (!err?.stale) setTimeout(() => { if (this.cells.get(key) === cell) this.cells.delete(key); }, 2000); });
     }
     for (const key of this.cells.keys()) if (!want.has(key)) { this.cells.delete(key); this.dirty = true; }
     if (!this.dirty) return; this.dirty = false;
@@ -229,6 +232,7 @@ export class Pickups {
   }
   // fromY: the height it falls from (the player, a creature, a chest), so it lands on a floor rather than the ground below it
   drop(item, n, x, z, extra, fromY) { const y = this.landAt ? this.landAt(x, z, fromY) : Math.max(heightAt(x, z), -1.2); const d = { id: 'd' + this.seq++, kind: 'drop', item, n, x, y, z, rot: Math.random() * 6.28, extra }; this.drops.push(d); this.dirty = true; return d; }
-  toJSON() { return { taken: [...this.taken], drops: this.drops }; }
+  // (what was taken more than REGROW_DAYS ago has grown back: not kept, or a save held every stone ever picked up)
+  toJSON() { return { taken: [...this.taken].filter(([, d]) => this.day - d < REGROW_DAYS), drops: this.drops }; }
   load(o) { this.taken = new Map(o.taken); this.drops = o.drops || []; this.dirty = true; }
 }
