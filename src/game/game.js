@@ -281,7 +281,7 @@ export function installGame(g) {
       listen(camera.position, camera.getWorldDirection(_look)); fires(g.fires || []); waters(riverSounds(camera.position));   // (the river's water: river.js)
       updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, ...g.amb }); }
     if (hit('KeyC') && !g.map.open && !g.buildMenu.open) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
-    if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.stage(dt); return; }   // (a boss's coming goes on behind a menu)
+    if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)
     if (!g.build.active && !(g.build.hammer && g.build.aimPiece)) hud.prompt(t ? 'E' : null, t?.label, t?.sub, t?.alt);
     // (asleep or getting up, E uses nothing: on the bed it started the night again)

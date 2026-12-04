@@ -58,12 +58,15 @@ export class NavGrid {
   // hunters (a list of cell indices, n of them). False if (tx, tz) is off the grid.
   flow(tx, tz, hunters, n) {
     const N = this.n, s = this.cell(tx, tz); if (s < 0 || !this.ok) return false;
-    const G = ++this.gen, D = this.dist, B = this.block, seen = this.seen, done = this.done, W = this.want; let left = 0, stop = Infinity;
-    for (let k = 0; k < n; k++) { const c = hunters[k]; if (c >= 0 && W[c] !== G) { W[c] = G; left++; } }
+    const G = ++this.gen, D = this.dist, B = this.block, seen = this.seen, done = this.done, W = this.want; let left = 0, far = 0;
+    for (let k = 0; k < n; k++) { const c = hunters[k]; if (c >= 0 && W[c] !== G) { W[c] = G; left++; far = Math.max(far, Math.hypot(this.cx(c) - tx, this.cz(c) - tz) / CELL); } }
+    // (and never further than a long way round to the furthest of them: one shut in a pocket no way reaches, the flow
+    // still stops; out of a blocked ring round you, SOFT a step, counted in)
+    let stop = far * 4 + SOFT * 5 + 20;
     this.key = D; this.size = 0; D[s] = 0; seen[s] = G; this.push(s);
     while (this.size) {
       const u = this.pop(), du = D[u]; if (du > stop) break; done[u] = G;
-      if (W[u] === G && --left === 0) stop = du + 10;   // (every hunter reached: a little further, for the way they'll go next)
+      if (W[u] === G && --left === 0) stop = Math.min(stop, du + 10);   // (every hunter reached: a little further, for the way they'll go next)
       const ui = u % N, uj = (u - ui) / N, out = B[u] >= 2;
       for (let q = 0; q < 8; q++) {
         const i = ui + DI[q], j = uj + DJ[q]; if (i < 0 || j < 0 || i >= N || j >= N) continue; const v = j * N + i; if (done[v] === G) continue;
@@ -109,6 +112,17 @@ export class NavGrid {
     const B = this.block, dx = ex - x, dz = ez - z, steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / (CELL * 0.5)), far = ESCAPE / (CELL * 0.5); let start = true;
     for (let s = 1; s <= steps; s++) { const k = this.cell(x + (dx * s) / steps, z + (dz * s) / steps); if (k < 0) return false; if (B[k] >= 2) { if (!start || s > far) return false; } else start = false; }
     return true;
+  }
+  // the cell a hunter at (x, z) is reached in by a flow: its own, unless that's solid (a flow never enters one: a hunter
+  // stood in one was never reached, and the flow, waiting for it, ran on over the whole grid), then the nearest one that
+  // isn't, within a few metres; -1 if none
+  seed(x, z) {
+    const N = this.n, c = this.cell(x, z); if (c < 0 || this.block[c] < 3) return c;
+    const ci = c % N, cj = (c - ci) / N;
+    for (let r = 1; r <= 4; r++) { let best = -1, bd = Infinity; for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+      if (i < 0 || j < 0 || i >= N || j >= N || (Math.abs(i - ci) !== r && Math.abs(j - cj) !== r)) continue; const v = j * N + i; if (this.block[v] === 3) continue;
+      const d = (this.cx(v) - x) ** 2 + (this.cz(v) - z) ** 2; if (d < bd) { bd = d; best = v; } } if (best >= 0) return best; }
+    return -1;
   }
   // the nearest cell to (x, z) a body fits in (itself if it does), within a few metres; -1 if none
   free(x, z) {
@@ -170,15 +184,16 @@ export class NavGrid {
 }
 
 // The hunters' ways. In a boss's arena: a grid for the boss's body and one for a man's (its dead, the dryads), built
-// from the colliders when the fight starts, again when they change (a wall falling, what you build) and every REBUILD
-// seconds regardless, and a flow over each every FLOW seconds, in turn, while something of that size hunts you there.
+// from the colliders when the fight starts and again only when they change (a wall falling, what you build, the woods
+// streaming in: colliders.v), at most every REBUILD seconds, and a flow over each every FLOW seconds, in turn, while
+// something of that size hunts you there.
 // Anywhere else (roaming): the man's grid alone, for the creatures that find their way (TYPES smart: the skeletons),
 // laid round you whenever one of them is up and about near you, laid again once you've gone RECENTRE metres from its
 // middle or what stands has changed (at most once every REBUILD_ROAM seconds), and a flow over it from you while any of
 // them hunts you. Each hunter asks for its way (toward) and keeps it for a fifth of a second or so; a creature going
 // somewhere of its own asks for a path (goTo). stats: what it has cost.
 const AWAKE = new Set(['chase', 'attack', 'throw', 'alert', 'search', 'return']);
-const REBUILD = 2, FLOW = 0.25, MAN = 0.7, RECENTRE = 20, REBUILD_ROAM = 1, ROAM_R = 70, REPLAN = 2.5;
+const REBUILD = 0.5, FLOW = 0.25, MAN = 0.7, RECENTRE = 20, REBUILD_ROAM = 1, ROAM_R = 70, REPLAN = 2.5;
 export class Nav {
   // (clear(c): nothing solid on the straight line from c to you)
   constructor(colliders, bigFilter, clear) {
@@ -198,8 +213,8 @@ export class Nav {
     const S = this.stats; let boss = null; for (const c of list) if (c.boss && !c.dead) boss = c;
     if (boss && Math.abs(this.big.r - boss.T.r * 0.8) > 0.01) { this.big.r = boss.T.r * 0.8; this.big.ok = false; }   // (its body's own radius, as it's pushed out of things: creatures.js)
     // (again once what blocks has changed, a wall falling or something you built, though not more than twice a second)
-    this.buildT -= dt; if (!this.on || this.buildT <= 0 || (this.C.v !== this.v && this.buildT < REBUILD - 0.5) || !this.big.ok || !this.man.ok) {
-      this.on = true; this.buildT = REBUILD; this.v = this.C.v; const t0 = performance.now(); this.big.build(this.C, arena.x, arena.z); this.man.build(this.C, arena.x, arena.z);
+    this.buildT -= dt; if (!this.on || !this.big.ok || !this.man.ok || this.ax !== arena.x || this.az !== arena.z || (this.C.v !== this.v && this.buildT <= 0)) {
+      this.on = true; this.buildT = REBUILD; this.v = this.C.v; this.ax = arena.x; this.az = arena.z; const t0 = performance.now(); this.big.build(this.C, arena.x, arena.z); this.man.build(this.C, arena.x, arena.z);
       const ms = performance.now() - t0; S.builds++; S.buildMs += ms; S.buildMax = Math.max(S.buildMax, ms); this.flowT = 0;
     }
     if ((this.flowT -= dt) > 0) return; this.flowT = FLOW / 2; this.turn ^= 1;   // (the two grids' flows in turn, so a frame has one at most)
@@ -208,7 +223,7 @@ export class Nav {
   // a flow from you over grid G, if anything finding its way by it is hunting you
   flowFor(G, list, pp) {
     const S = this.stats; let n = 0;
-    for (const c of list) if (!c.dead && (c.state === 'chase' || c.state === 'attack') && this.grid(c) === G && n < this.cells.length) this.cells[n++] = G.cell(c.pos.x, c.pos.z);
+    for (const c of list) if (!c.dead && (c.state === 'chase' || c.state === 'attack') && this.grid(c) === G && n < this.cells.length) this.cells[n++] = G.seed(c.pos.x, c.pos.z);   // (one stood in a wall's core: from beside it)
     if (!n) return; const t0 = performance.now(); G.flow(pp.x, pp.z, this.cells, n); const ms = performance.now() - t0; S.flows++; S.flowMs += ms; S.flowMax = Math.max(S.flowMax, ms);
   }
   // ---- out of an arena: the man's grid round you while a creature that finds its way is up and about within ROAM_R of
