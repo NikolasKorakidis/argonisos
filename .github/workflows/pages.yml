@@ -2,6 +2,9 @@
 # and the old prototype in legacy/), with the licensed packs added from the team's private repo, and stamped with the
 # commit so the title screen shows which build is live. Not tests, tools (the asset manifest lists the packs), docs,
 # dev pages, .claude or CLAUDE.md.
+# Only once the checks have passed (ci.yml, run here as the first job): a push that breaks an import, the world's
+# fingerprint or the lint is never published (before, every push went live whatever the checks said: an export renamed
+# showed players a black screen).
 name: Deploy to GitHub Pages
 on:
   push:
@@ -15,7 +18,10 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     environment:
       name: github-pages
