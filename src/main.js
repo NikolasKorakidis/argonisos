@@ -129,15 +129,14 @@ function updateRegion() {
   const w = biomeWeights(player.pos.x, player.pos.z), b = biomeAt(player.pos.x, player.pos.z), k = [w.p, w.y, w.v][b];
   if (b !== regionNow && k > 0.75) { regionNow = b; hud.region(BIOME_NAMES[b], REGION_SUB[b]); }
 }
-// ---- Conditions the world puts on you: rain soaks you unless you're under a roof; night or wet makes you cold unless
-// you're by a fire (or dressed for it)
+// ---- Conditions the world puts on you: rain soaks you unless you're under a roof (cold and freezing follow in game.js
+// climate, run straight after)
 function updateConditions() {
-  const st = player.stats, night = S.time >= DAY_FRACTION - 0.01 || LIGHT.night > 0.4;
+  const st = player.stats;
   const roof = game.underRoof?.(player.pos) ?? false, fire = game.nearFire?.(player.pos) ?? false;
   st.set('underRoof', roof); st.set('nearFire', fire);
   if (WEATHER.k.rain > 0.3 && !roof) st.add('wet');
   if (fire) st.remove('wet');
-  st.set('cold', (night || st.has('wet')) && !fire && !(game.warmArmor?.() ?? false));
 }
 // Game systems (crafting, building, creatures...) plug in here
 export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN };
@@ -206,10 +205,10 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 // ---- Loop
 // (what the performance overlay shows besides its own measures: asked only when it writes its text, ui/perf.js)
 const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log });
+const LOW_FOG = 720;
 const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
 // island shows below through clear air: ui/summit.js)
-const LOW_FOG = 720;
 function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
@@ -240,13 +239,13 @@ function loop() {
   // high up the air clears: from the hills, and from the top of Olympos, you see out across the island
   const up = Math.min(1.6, Math.max(0, (camera.position.y - 60) / 160)), clear = Math.min(1, Math.max(0, (camera.position.y - 90) / 140));
   scene.fog.near = (scene.fog.near + (300 - scene.fog.near) * clear) * (1 + up); scene.fog.far = (scene.fog.far + (2400 - scene.fog.far) * clear) * (1 + up * 1.4);   // (above the forest's own haze)
-  if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
-  const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
-  const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
   // On Low, which has no player's mist (it is drawn in the post-processing, which Low leaves out), the fog itself comes in
   // from the mist's own start and has it all a little past where the trees end (FAR_R, 600 m: vegetation.js), so what
   // is thinned and dropped out there doesn't show against clear air; further out the higher you are, as the trees go
   if (!GFX.post) { scene.fog.near = Math.min(scene.fog.near, MIST_R0 * (1 + up)); scene.fog.far = Math.min(scene.fog.far, LOW_FOG * (1 + up * 1.4)); }
+  if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
+  const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
+  const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
   updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still); lap('wind, giants');
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));

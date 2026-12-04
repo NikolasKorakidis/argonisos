@@ -1070,7 +1070,7 @@ export class Structures {
       const keep = this.solids; this.solids = []; r.R.c = s.form; this.furnishCave(ctx, s, i, r, hx, hz);
       const mine = this.solids; this.solids = keep; keep.push(...mine); this.g.colliders.addGroup('cave' + i, mine.map((c) => ({ ...c, ref: { site: true } }))); delete ctx.grp.userData.top;
     };
-    if (this.g.pool) this.g.pool.post({ type: 'caveRock', i, o }).then(done); else done(caveRock(s.form, o));
+    if (this.g.pool) this.g.pool.post({ type: 'caveRock', i, o }).then(done, () => done(caveRock(s.form, o))); else done(caveRock(s.form, o));   // (a job the pool gave up on is made here instead)
   }
   furnishCave(ctx, s, i, { R, pos, nor, col, rock, index }, hx, hz) {
     const F = CAVE_FORM, P = ctx.P, lr = dice(50 + i), fy = (x, z) => this.groundY(ctx, x, z);
