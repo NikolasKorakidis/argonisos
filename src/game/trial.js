@@ -25,6 +25,7 @@ import { hit } from '../input.js';
 import { clamp, rr, angDiff } from '../util/math.js';
 import { loadGLB } from '../assets.js';
 import { LAB_R } from '../world/maze.js';
+import { warmKind } from '../creatures/models.js';
 
 // what stops a giant boss (creatures.js BIG): not rubble (low), not trees and rocks
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;
@@ -226,6 +227,7 @@ export class Trial {
     dust(u.center.clone().setY(u.center.y + 1), 40, 0x6a5a48, 0.9);
     g.hud.region(u.boss === 'minotaur' ? 'The Minotaur' : 'The Chimera', u.boss === 'minotaur' ? 'Lord of the Labyrinth' : 'The beast of three natures');
     this.arrival = { u, t: 0, at: (u.land || u.center).clone(), did: {} }; g.player.focus = this.arrival.at;
+    if (TYPES[u.boss]?.helpers) warmKind(TYPES[u.boss].helpers);   // (its help's shaders made while it comes down, not as the first wave rises: models.js)
   }
   // ---- the boss's coming (ARRIVE, seconds after the tribute is laid): the ground shakes harder and harder, dust and grit
   // falling from the walls; a pillar of light rises where it will come down, and it drops out of the sky inside it, roaring;

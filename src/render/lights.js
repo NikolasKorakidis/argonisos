@@ -95,7 +95,10 @@ export function updateLights() {
     else if (caster.intensity > 0) {
       const moved = caster.position.distanceToSquared(FIRE_SHADOW.at) > 0.01, near = c.d < SHADOW_NEAR * SHADOW_NEAR;
       const stir = near && stirring(), was = FIRE_SHADOW.stir; FIRE_SHADOW.stir = stir;   // (and once more as it stops, so nothing's shadow is left behind)
-      caster.shadow.needsUpdate = moved || (stir && (++FIRE_SHADOW.frame & 1) === 0) || (was && !stir); if (moved) FIRE_SHADOW.at.copy(caster.position);
+      // (every fourth frame instead when a crowd moves by it: a boss fight round a brazier, the giant and his dead, drew six
+      // faces of a dozen skinned bodies every other frame, some 4 ms each time, 4 Dec)
+      const every = FIRE_SHADOW.moving.length > 4 ? 4 : 2;
+      caster.shadow.needsUpdate = moved || (stir && ++FIRE_SHADOW.frame % every === 0) || (was && !stir); if (moved) FIRE_SHADOW.at.copy(caster.position);
       const now = performance.now(); if (moved || (near && now - FIRE_SHADOW.found > CASTS * 1000)) { FIRE_SHADOW.found = now; findCasters(); }   // (what has come near it since)
     }
     if (caster.shadow.needsUpdate) { listCasters(); FIRE_SHADOW.updates++; }
