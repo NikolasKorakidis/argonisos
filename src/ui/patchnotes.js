@@ -58,6 +58,7 @@ export const PATCHES = [
         'Nothing is saved on the title screen or in the character creator, so "Continue" no longer appears for a game you never began. The game also saves when you switch tabs or close the page, and the minute\'s autosave no longer stutters.',
       ] },
       { t: 'Under the hood', icon: 'gear', items: [
+        '<b>Smoother boss fights.</b> The Minotaur\'s fight froze for a quarter of a second every time his dead rose, and for up to half a second as the ruin\'s surroundings came into view while you circled him. Both are gone, and a crowd fighting round a brazier costs less to draw.',
         '<b>The land keeps loading.</b> A background task that failed could stop the ground, trees and grass loading for the rest of the game (and hold the loading screen for ever); now it is tried again. After a respawn or a jump the land round you comes in sooner.',
         '<b>Quiet in the background.</b> The game goes silent when you switch to another tab or minimise it, and the sound and music pick up where they left off.',
         '<b>Graphics settings.</b> Changing the preset no longer brings stutters the first time you look round afterwards, and a link that picks a preset no longer changes the one you chose. On Low a light haze now hides where the distant trees and grass end, and the far grass is thinned for speed.',
