@@ -18,7 +18,7 @@ const climb = (from, secs) =>   // (from: an index into the path, or an expressi
 export default {
   name: 'Olympos',
   async run(t) {
-    await t.eval(`AG.S.timeScale = 0; AG.S.time = 0.32; for (const c of [...g.creatures.list]) g.creatures.remove(c); g.owl.update = () => {}; return true;`);
+    await t.eval(`AG.S.timeScale = 0; AG.S.time = 0.32; for (const c of [...g.creatures.list]) g.creatures.remove(c); g.owl.update = () => {}; g.frostproof = () => true; return true;`);   // (dressed for the heights: up there the cold freezes a hero without warm gear, game.js climate, and the climb is about the path)
     await t.step('the path is laid from the foot of the steep ground to the summit, rock steps on its crest', `const G = await import('/src/world/gen.js'), R = G.PEAK.route, s = g.SITES.peak, e = R.at(-1);
       return (R.length > 200 && G.PEAK.steps.length >= 2 && Math.hypot(e.x - s.x, e.z - s.z) < 12 && Math.abs(e.y - s.y) < 1.5 && !G.climbable(R[0].x, R[0].z)) || JSON.stringify({ n: R.length, steps: G.PEAK.steps.length, end: [e.x - s.x, e.z - s.z, e.y - s.y] });`);
     // (the player, 21 Nov: the way up wasn't smooth) walked along its line every half metre below the crest, the ground
