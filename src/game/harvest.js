@@ -1,7 +1,7 @@
 // Gathering from the world. Trees take axe blows until they topple, crash down and leave a log; chop the log into wood.
 // Bushes, and the stumps, fallen logs and driftwood lying about, are cut up for wood where they stand. Rocks and boulders
-// give stone (and lightstone in the Yleos hills) to a pickaxe. Olive, pomegranate and oak trees can be picked for fruit
-// once a day, and the meadows' tomato bushes for tomatoes, which grow back in a day. Every blow that lands is felt
+// give stone (and lightstone in the Yleos hills) to a pickaxe. Olive, pomegranate and oak trees can be picked for fruit,
+// which grows back a day after the picking, and the meadows' tomato bushes for tomatoes, likewise. Every blow that lands is felt
 // (Valheim's way, tester 14 Nov): the camera kicks by how hard it was (render/fx.js punch), heavy ones hold the swing a
 // moment (player.hitStop), and chips, splinters, stone, sparks or leaves fly by what was struck; the wrong tool only clinks.
 // A felled tree falls with its own weight, crushing whatever it comes down on (crush), and as it crashes down it pops into
@@ -28,6 +28,11 @@ const TREE_DROPS = {
   qtree: [['feather', 0.3, 1, 2]], plane: [['feather', 0.4, 1, 2]], holm: [['acornSeed', 0.3, 1, 1]],
 };
 const FRUIT = { olive: ['olive', 3, 5], pomegranate: ['pomegranate', 2, 3], oak: ['acorn', 2, 4] };
+// A tree picked bears again a whole game day (FRUIT_REGROW, in days) after it was picked, timed from the picking (picked:
+// "cx,cz,i" → when, in days and the share of one, as the tomatoes are). It used to be by the calendar day: picked just
+// before dawn it bore again just after it, and every night slept in bed ripened every tree on the island. (An older
+// save's whole days count as picked at that day's dawn)
+const FRUIT_REGROW = 1;
 // How thick a felled tree's trunk really is: the solid model's points between 0.6 and 1.6 m above the ground (in its own
 // units at this scale), their middle distance from the trunk's axis; the log it leaves and its stump take that girth
 // (before, both came from the collider, about the same for every tree)
@@ -130,7 +135,7 @@ const CRUSH = { v: 2.5, least: 45, m0: 0.25, p: 0.307, most: 190, crown: 0.4, re
 // what it strikes at an angle (only the end that strikes is stopped); it floats where it reaches the sea, the river or the
 // lake, and in the river the current takes it downstream (Patch 24: over the falls, too). Still for a
 // moment, it sleeps (no more work) and is the splittable log there.
-const ROLL = { mu: 0.6, roll: 0.12, rolling: 0.07, bounce: 0.22, wall: 0.3, wallMu: 0.3, sleepV: 0.06, sleepT: 0.5, maxV: 16, maxStep: 0.1, iters: 3, life: 45, pop: 1.2, hurt: 2.2 };
+const ROLL = { mu: 0.6, roll: 0.12, rolling: 0.07, bounce: 0.22, wall: 0.3, wallMu: 0.3, sleepV: 0.06, sleepT: 0.5, maxV: 16, step: 1 / 120, steps: 8, iters: 3, life: 45, pop: 1.2, hurt: 2.2, most: 20 };
 const GROUND = { ground: true };   // (what fallHit returns for the ground)
 const _B = new THREE.Vector3(), _T = new THREE.Vector3(), _F = new THREE.Vector3(), _U = new THREE.Vector3();
 const _a = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Vector3(), _t = new THREE.Vector3(), _Q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
@@ -466,8 +471,11 @@ export class Harvest {
     for (const l of this.logs) {
       if (l.asleep) continue;
       l.life += dt; l.touch = false; l.bang = 0; l.struck = null; l.knock = null;
-      const obs = this.logObstacles(l, dt), n = clamp(Math.ceil((Math.max(l.V[0].length(), l.V[1].length()) * dt) / ROLL.maxStep), 2, 12);
-      for (let k = 0; k < n; k++) this.logStep(l, dt / n, obs);
+      // (a fixed step, ROLL.step: the same roll every time, whatever the frame rate; at most ROLL.steps a frame, a long
+      // frame's rest let go rather than piled up. It used to be the frame cut into 2 to 12 by its speed, so a log came to
+      // rest elsewhere on a slow machine than on a fast one)
+      const obs = this.logObstacles(l, dt); l.acc = Math.min((l.acc || 0) + dt, ROLL.step * ROLL.steps);
+      while (l.acc >= ROLL.step) { l.acc -= ROLL.step; this.logStep(l, ROLL.step, obs); }
       this.pose(l); this.logCols(l); this.shove(l); this.logFx(l, dt);
       if (l.knock) this.wake(l.knock);   // (a log struck hard enough by another rolls on too)
       l.still = Math.max(l.V[0].length(), l.V[1].length()) < ROLL.sleepV && l.touch ? l.still + dt : 0;
@@ -566,7 +574,7 @@ export class Harvest {
       return { u, mx: ux, mz: uz, push: need - d, v: _t.x * ux + _t.z * uz, at: new THREE.Vector3(qx, qy, qz) };
     };
     const ready = (who) => { if (l.life - (l.cd.get(who) ?? -9) < 2.5) return false; l.cd.set(who, l.life); return true; }, under = (who) => l.life - (l.cd.get(who) ?? -9) < 0.9;   // (just struck down: it rolls on over them, not shoving them ahead of it to strike again)
-    const dmg = (v) => clamp((v - ROLL.hurt) * (1 + 1.5 * mass), 0, 45);   // (a 5 m log at a run's pace: a few points; a great trunk coming fast: most of a fresh hero's health)
+    const dmg = (v) => clamp((v - ROLL.hurt) * (1 + 1.5 * mass), 0, ROLL.most);   // (a 5 m log at a run's pace: a few points; a great trunk coming fast: most of a fresh hero's health, ROLL.most of his 25, and so never all of it at once, as a falling tree's can be)
     const P = player.pos;
     if (!player.stats.dead && !under(player) && Math.hypot(P.x - mx, P.z - mz) < reach) {
       const m = meet(P, 0.38, 1.8);
@@ -686,21 +694,22 @@ export class Harvest {
     player.stats.train('gathering', 6);
     return true;
   }
-  // E on a fruit tree in reach: pick its fruit (once a day)
+  // E on a fruit tree in reach: pick its fruit (again a day after it was last picked: FRUIT_REGROW)
   fruitTree() {
     const P = this.g.player, dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     for (const c of this.g.colliders.near(P.pos.x, P.pos.z, 3)) {
       if (!c.ref || c.ref.sp === undefined) continue; const name = SPECIES[c.ref.sp].name; if (!FRUIT[name]) continue;
       const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z) - c.r; if (d > 1.6) continue;
       const fx = (c.x - P.pos.x) * dir.x + (c.z - P.pos.z) * dir.z; if (fx < -0.5) continue;
-      const id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`, ready = this.picked.get(id) !== this.g.S.day;
+      const id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`, S = this.g.S, at = this.picked.get(id), ready = at === undefined || S.day + S.time - at >= FRUIT_REGROW;
+      if (ready && at !== undefined) this.picked.delete(id);   // (grown back: forgotten, so the save doesn't keep every tree ever picked)
       return { c, name, id, ready, fruit: FRUIT[name] };
     }
     return null;
   }
   pick(t) {
-    if (!t.ready) { this.g.hud.toast('Nothing ripe left on this tree. Come back tomorrow.'); return; }
-    this.picked.set(t.id, this.g.S.day); const [item, a, b] = t.fruit;
+    if (!t.ready) { this.g.hud.toast('Nothing ripe left on this tree. It bears again a day after it was picked.'); return; }
+    this.picked.set(t.id, this.g.S.day + this.g.S.time); const [item, a, b] = t.fruit;
     this.g.give(item, a + Math.floor(Math.random() * (b - a + 1))); this.g.sound?.('pick');
     burst(new THREE.Vector3(t.c.x, t.c.y + 2.2, t.c.z), { color: 0x5d8a34, n: 8, speed: 1.2, size: 0.07, grav: 6 });
   }
