@@ -20,6 +20,7 @@ import { Pass, FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass
 import { MIST_R0, MIST_R1 } from '../world/reach.js';
 import { WET_U, SHELTER } from '../world/wetness.js';
 import { ULTRA } from './quality.js';
+import { CAPS, filterable } from './caps.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
@@ -119,7 +120,7 @@ export const SKY_HORIZON = `vec3 skyHorizon(vec3 d, vec3 hor, vec3 sunDir, vec3 
     return c; }`;
 // The woods texture, baked once by the worker pool (terrain-worker.js woodsTexture)
 export function setWoodsTexture({ data, N, extent }) {
-  const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const t = filterable(data, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   ATMO.tWoods.value = t; ATMO.woodsExt.value = extent;
 }
 const WOOD_STEPS = ULTRA ? 64 : 28, WOOD_LEN = MIST_R1 - 10;   // (marched as far as the player's mist leaves anything to see; denser near the eye. Ultra's mist lies twice as far out: a little more than twice the steps)
@@ -409,7 +410,7 @@ export class AtmospherePass extends Pass {
         }`,
     });
     this.fsQuad = new FullScreenQuad(this.material);
-    const rt = () => { const t = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
+    const rt = () => { const t = new THREE.WebGLRenderTarget(2, 2, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
     this.hazeRT = rt(); this.hist = [rt(), rt()]; this.hi = 0; this.histOK = false; this.sh = [rt(), rt()];
     this.hazeQuad = quad(HAZE_FRAG); this.resolveQuad = quad(RESOLVE_FRAG); this.maskQuad = quad(MASK_FRAG); this.blurQuad = quad(BLUR_FRAG);
     this.aoQuad = quad(AO_FRAG); this.aoBlurQuad = quad(AO_BLUR); this.aoRT = [rt(), rt()]; for (const t of this.aoRT) t.texture.magFilter = t.texture.minFilter = THREE.NearestFilter;

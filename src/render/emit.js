@@ -59,8 +59,11 @@ export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k 
   A.d[i * 4] = near ? -Math.max(soft, 1e-3) : soft; A.d[i * 4 + 1] = wind; A.d[i * 4 + 2] = flick; A.d[i * 4 + 3] = fade;
 }
 // per frame: the clock, the wind, and what was written since the last frame sent to the card
+// (the clock taken back by an hour and some every hour and some, each particle's birth with it, so their ages are just
+// as they were: the card's float holds a clock of hours too coarsely for the smooth motion of a particle a second old)
+const WRAP = 4096;
 export function updateEmit(dt) {
-  EMIT.now += dt; U.uNow.value = EMIT.now; U.uWind.value.set(WIND.dir.x, 0, WIND.dir.y).multiplyScalar(WIND.speed); U.uScale.value = renderer.domElement.height / 2;
+  EMIT.now += dt; if (EMIT.now > WRAP) { EMIT.now -= WRAP; for (let i = 0; i < N; i++) A.a[i * 4] -= WRAP; lo = 0; hi = N - 1; wrapped = true; } U.uNow.value = EMIT.now; U.uWind.value.set(WIND.dir.x, 0, WIND.dir.y).multiplyScalar(WIND.speed); U.uScale.value = renderer.domElement.height / 2;
   U.uFogR.value.set(scene.fog?.near ?? 300, scene.fog?.far ?? 2400);
   if (hi < 0) return;
   for (const k of ['p', 'v', 'a', 'c', 'b', 'd']) { const at = attr[k], w = A[k + 'w']; at.clearUpdateRanges(); if (wrapped) at.addUpdateRange(0, N * w); else at.addUpdateRange(lo * w, (hi - lo + 1) * w); at.needsUpdate = true; }

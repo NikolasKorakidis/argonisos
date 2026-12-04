@@ -17,8 +17,15 @@ import { ULTRA } from '../render/quality.js';
 import { loadPack, loadTex, bake } from '../assets.js';
 import { seeded } from '../util/math.js';
 import { PIXEL_GLSL, PIXEL_U, pxMapChunk } from '../render/pixel.js';
+import { CAPS } from '../render/caps.js';
 
-let s0 = 4242; const rand = () => ((s0 = (s0 * 16807) % 2147483647) - 1) / 2147483646, rr = (a, b) => a + rand() * (b - a);
+const rand = seeded(4242), rr = (a, b) => a + rand() * (b - a);
+// The ground texture is 32-bit floats (its heights and the amounts packed above them need them), filtered as it is looked
+// up; a card that can't filter such textures (render/caps.js) is given it unfiltered and each look made of the four
+// texels round the point, blended here as the card would have. Elsewhere the shaders are as they were.
+const BILINEAR = `vec4 heightTex(vec2 uv) { vec2 n = vec2(textureSize(uHeight, 0)), p = uv * n - 0.5, f = fract(p), t = 1.0 / n, b = (floor(p) + 0.5) * t;
+  return mix(mix(texture2D(uHeight, b), texture2D(uHeight, b + vec2(t.x, 0.0)), f.x), mix(texture2D(uHeight, b + vec2(0.0, t.y)), texture2D(uHeight, b + t), f.x), f.y); }\n`;
+const heightLooks = (v) => (CAPS.floatLinear ? v : v.replace(/(uniform sampler2D uHeight[^;]*;)/, `$1\n${BILINEAR}`).replaceAll('texture2D(uHeight, (', 'heightTex(('));
 export const GRASS = { mesh: null, far: null, flowers: [], clumps: [], settled: false };   // (settled: the clumps are in, or known not to be: main.js waits for it before compiling the shaders)
 export const TEX_N = ULTRA ? 710 : 400, TEX_SIZE = ULTRA ? 440 : 248;      // 0.62 m per texel over 248 m, re-centred when you move 25 m (the far carpet, 95 m out, never runs off it)
 // On Ultra (render/quality.js) both carpets reach further at the same density as High's: the dense one out to 48 m
@@ -126,9 +133,9 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
           vGust = wave; vWorld = p + vec3(wp.x, hm.r, wp.y); vPxB = vec2(rnd, sc * ${H.toFixed(2)});`);
       // each blade takes the sun's shadow from low on its stem (a quarter of its height up), so the shade of a tree, a rock
       // or the hero lies across the meadow as it would on bare ground, not only on the few blades it happens to cross
-      sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', `{ vec4 wSaved = worldPosition; worldPosition.y = hm.r + (worldPosition.y - hm.r) * 0.25;
+      sh.vertexShader = heightLooks(sh.vertexShader.replace('#include <shadowmap_vertex>', `{ vec4 wSaved = worldPosition; worldPosition.y = hm.r + (worldPosition.y - hm.r) * 0.25;
           #include <shadowmap_vertex>
-          worldPosition = wSaved; }`);
+          worldPosition = wSaved; }`));
       sh.fragmentShader = `uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uTexel; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${BLADE_PX}\n` + sh.fragmentShader
         .replace(UNFLIP.from, UNFLIP.to)
         .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb *= 1.0 + vGust * 0.2 * vGH;   // the gust's lighter band
@@ -170,7 +177,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         float bend = max(position.y, 0.0) * 0.12;
         p.x += sin(uWind * 1.9 + wp.x * 0.35 + wp.y * 0.22) * bend;
         p.xz += uWindDir * max(position.y, 0.0) * uWindStr * 0.18;   // (nodding downwind)
-        vec3 transformed = p + vec3(wp.x, hm.r - 0.03, wp.y) - ip;`);
+        vec3 transformed = p + vec3(wp.x, hm.r - 0.03, wp.y) - ip;`); sh.vertexShader = heightLooks(sh.vertexShader);
       // a petal (aPet: across it, from its foot to its tip, and whether it is one) deeper and a little warmer at its foot,
       // paler at its tip, with fine veins fanning up it from the foot; the veins only where they are wider than a pixel
       // (the Greek reviewer, 23 Nov: the flowers as worked over as the rocks)
@@ -283,7 +290,7 @@ const clumpCarpet = (geo, map, tall) => {
         vVar = clamp(vVar + (fract(sin(dot(floor(wp / 2.7), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.3, 0.0, 1.0);`)
       .replace('#include <shadowmap_vertex>', `{ vec4 wSaved = worldPosition; worldPosition.y = hv.r + (worldPosition.y - hv.r) * 0.25;
         #include <shadowmap_vertex>
-        worldPosition = wSaved; }`);   // (the shadow taken from low on the stem, as on the blades)
+        worldPosition = wSaved; }`); sh.vertexShader = heightLooks(sh.vertexShader);   // (the shadow taken from low on the stem, as on the blades)
     // coloured as the blades are (base to tip, the meadow's tints, darker in the woods), the picture giving only the light
     // and shade of its blades; and its cut-out kept as solid in the distance as near (the picture's smaller copies blur
     // the edges into half-seen, which a cut-out drops: the clumps would thin away with distance)
@@ -335,7 +342,7 @@ function showCarpets() {
   GRASS.mesh.material.visible = !grassU.uClumps.value || s[0] < 255;   // (the material: the carpet itself stays, holding its clumps)
   for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0; }
 }
-let pending = false, lastX = 1e9, lastZ = 1e9, cur = null;
+let pending = false, lastX = 1e9, lastZ = 1e9, cur = null, retryAt = 0;
 // the grass's ground texture baked round (x, z) and nothing on its way (after a jump: the title's start waits for it, main.js)
 export const grassAround = (p) => !pending && Math.hypot(p.x - lastX, p.z - lastZ) < 25;
 // Places where grass doesn't grow: under logs, floors, fires and the like. Each is a circle (x, z, r) or a rotated
@@ -401,13 +408,13 @@ export function updateGrass(pool, pos) {
   grassU.uCenter.value.set(pos.x, pos.z);
   if (dirty.length > MANY && cur) { dirty.length = 0; stamp(cur); cur.tex.needsUpdate = true; }
   else if (dirty.length && cur) restampDirty(cur);
-  if (pending || Math.hypot(pos.x - lastX, pos.z - lastZ) < 25) return;
+  if (pending || Math.hypot(pos.x - lastX, pos.z - lastZ) < 25 || performance.now() < retryAt) return;
   pending = true; const x0 = Math.round(pos.x) - TEX_SIZE / 2, z0 = Math.round(pos.z) - TEX_SIZE / 2;
   pool.post({ type: 'grassTex', N: TEX_N, x0, z0, size: TEX_SIZE, reach: SPAN_R }, PRIORITY.urgent).then((m) => {   // (ahead of everything queued: it's under your feet)
     // (the same texture each time, its data replaced: a new one was made on the card and the old freed, every 25 m)
     const old = grassU.uHeight.value; let t = old;
     if (old?.userData.grass && old.image.width === m.N) t.image.data = m.data;
-    else { old?.dispose(); t = new THREE.DataTexture(m.data, m.N, m.N, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.userData.grass = true; }
+    else { old?.dispose(); t = new THREE.DataTexture(m.data, m.N, m.N, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = CAPS.floatLinear ? THREE.LinearFilter : THREE.NearestFilter; t.userData.grass = true; }
     cur = { data: m.data, base: m.base, N: m.N, x0: m.x0, z0: m.z0, tex: t }; dirty.length = 0; stamp(cur); t.needsUpdate = true;
     grassU.uHeight.value = t; grassU.uOrigin.value.set(m.x0, m.z0);
     // and how much of Pedias each place is, where the clumps grow instead of the blades (one byte a texel, the same texture refilled)
@@ -415,5 +422,5 @@ export function updateGrass(pool, pos) {
     else { om?.dispose(); const mt = new THREE.DataTexture(m.meadow, m.N, m.N, THREE.RedFormat, THREE.UnsignedByteType); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.unpackAlignment = 1; mt.needsUpdate = true; grassU.uMeadow.value = mt; }
     meadowSpan = m.span; showCarpets();
     lastX = m.x0 + TEX_SIZE / 2; lastZ = m.z0 + TEX_SIZE / 2; pending = false;
-  });
+  }, () => { pending = false; retryAt = performance.now() + 2000; });   // (its job failed in the pool, pool.js: asked for again in a moment; before, the grass waited for it for good)
 }

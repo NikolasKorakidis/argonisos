@@ -23,6 +23,7 @@ import { stormAmbience } from '../audio/sound.js';
 import { buildStormRings, updateStormRings } from './storm-rings.js';
 import { COMMON, NOISE_FRAG, MARCH_FRAG, BLUR_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
 import { ULTRA } from '../render/quality.js';
+import { CAPS } from '../render/caps.js';
 import { lerp } from '../util/math.js';
 
 const WALL_V = 0.3, TOP = 790, SCALE = ULTRA ? 2 : 4;   // (the cloud is marched at a quarter of the resolution: it is soft, and it is costly. On Ultra at half: its billows' edges sharper)
@@ -137,7 +138,7 @@ const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _cc = new THREE.
 class StormPass extends Pass {
   constructor() {
     super(); this.needsSwap = false; this.wall = false; this.rings = false;
-    const rt = (w = 2) => { const t = new THREE.WebGLRenderTarget(w, w, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
+    const rt = (w = 2) => { const t = new THREE.WebGLRenderTarget(w, w, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
     this.rt = rt(); this.soft = rt(); this.lin = rt(); this.lin.texture.minFilter = this.lin.texture.magFilter = THREE.NearestFilter;
     this.march = quad(MARCH_FRAG); this.blur = quad(BLUR_FRAG); this.keep = quad(KEEP_FRAG);
   }
