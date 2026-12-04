@@ -195,15 +195,14 @@ export class Creatures {
     let broke = false;
     if (c.T.smart && c.T.block && !reeling && !opts.ranged && !opts.by && from) {
       // one that thinks takes a blow from in front on its shield while it holds it up (guarding, between its own blows,
-      // once it's raised), none while it swings or stands unaware; a heavy one breaks its guard and it reels: a weapon's
-      // blunt blow (a club's or a mace's, the dead's bane) with at least its block of weight behind it, or any blow three
-      // times its block. Not a kick or a bare fist (opts.armed: a weapon's swing, combat.js strike)
+      // once it's raised), none while it swings or stands unaware; a heavy one breaks its guard and it reels: any blunt
+      // blow of a weapon (a club's or a mace's, the dead's bane), or any blow three times its block. Never a kick or a bare
+      // fist (opts.armed: a weapon's swing, combat.js strike)
       const front = Math.abs(angDiff(Math.atan2(from.x - c.pos.x, from.z - c.pos.z), c.yaw)) < 1.2, up = was === 'chase' || was === 'alert' || was === 'search';
       if (front && up && c.guarding && (c.body.guardK ?? 0) > 0.8) {   // (only once it's up, plain to see: models.js raise)
         const raw = total; total = Math.max(0, total - c.T.block * 1.5); c.blocks = (c.blocks || 0) + 1;
         burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw)), 0.4), { color: 0xd8d0c0, n: 9, speed: 2.4 }); this.g.sound?.('boneRattle', { at: c.pos, k: 0.6 });
-        const blunt = dmgList.reduce((s, [n, kind]) => s + (kind === 'blunt' ? n * (c.T.weak?.includes('blunt') ? 1.5 : 1) : 0), 0) * (opts.k ?? 1);
-        if (raw >= c.T.block * 3 || (opts.armed && blunt >= c.T.block)) broke = true;
+        if (raw >= c.T.block * 3 || (opts.armed && dmgList.some(([n, kind]) => kind === 'blunt' && n > 0))) broke = true;
       }
     // (the others with a guard of their own, a dryad's, take one blow in four on it; not a boss: its guard is its moves)
     } else if (c.T.block && !c.boss && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
