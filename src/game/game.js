@@ -183,8 +183,9 @@ export function installGame(g) {
   const SWING = { unarmed: 4, dagger: 4, sword: 5, axe: 6, mace: 6, spear: 7 }, swingCost = (d) => (d?.type === 'weapon' || !d ? SWING[d?.skill ?? 'unarmed'] : null) ?? 5;
   player.holding = () => g.heldSlot();
   player.onStrike = () => {
-    // (struck with what the swing began with: had that left the hand meanwhile (dropped, broken), the blow is lost)
-    const slot = player.strikeSlot ?? null; if (slot && (slot.worn !== 'hand' || !inv.slots.includes(slot))) return;
+    // (struck with what the swing began with: had that left the hand meanwhile (dropped, broken), the blow is lost; a
+    // blow asked for outside a swing, as the tests do, is struck with what's in the hand)
+    const slot = player.swing > 0 ? player.strikeSlot ?? null : g.heldSlot(); if (slot && (slot.worn !== 'hand' || !inv.slots.includes(slot))) return;
     const item = slot ? ITEMS[slot.id] : null;
     const hitSomething = g.combat.strike(item) || g.harvest.strike(item) || false;
     // (a wrong tool's clink wears nothing; at naught a tool breaks but stays in the pack, put away until it's mended at a
