@@ -7,8 +7,9 @@ import { UnrealBloomPass } from '../../vendor/three/jsm/postprocessing/UnrealBlo
 import { OutputPass } from '../../vendor/three/jsm/postprocessing/OutputPass.js';
 import { AtmospherePass, ATMO } from './atmosphere.js';
 import { fitLens } from './lensdirt.js';
-import { tileNoise, hash21 } from '../util/math.js';
+import { tileNoise, hash21, seeded } from '../util/math.js';
 import { ULTRA } from './quality.js';
+import { CAPS } from './caps.js';
 
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
@@ -26,6 +27,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
+CAPS.floatLinear = renderer.extensions.has('OES_texture_float_linear'); CAPS.floatTarget = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');   // (render/caps.js)
 // On Ultra every mipmapped texture is filtered at the card's best (16× anisotropic on any desktop card), so the ground,
 // bark, marble and roof tiles stay sharp to the horizon at a glancing angle. Set on the prototype, before anything is
 // loaded, so each texture made anywhere takes it; three applies it only where it means something (mipmapped, linear).
@@ -158,7 +160,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 export const GFX = { level: 'high', post: true, scale: Math.min(devicePixelRatio, 2), samples: 4 };
 
 // (the scene's depth is kept with its colour, for the atmosphere pass)
-const sceneRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); sceneRT.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
+const sceneRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 }); sceneRT.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
 export const composer = new EffectComposer(renderer, sceneRT);
 // Only the scene needs the antialiasing samples and the depth: every pass after it draws a whole-screen picture, whose
 // samples would all be alike. So the composer's second buffer is a plain one, and each frame the scene goes into the
@@ -183,6 +185,12 @@ const MAX_SAMPLES = renderer.getContext().getParameter(renderer.getContext().MAX
 // The target the scene is drawn into this frame: shaders are compiled for it (main.js warmUp), as three makes a different
 // program for a picture drawn to the screen (tone mapped there) than for one drawn into the composer's buffer
 export const sceneTarget = () => (GFX.post ? sceneRT : null);
+// Every shader compiled again, behind the scenes, for what is in view: main.js's warm-up, run once more on its next frame.
+// A change of graphics preset that makes the programs anew (the shadows' filter, the fire's shadow, the post-processing,
+// which changes the buffer the scene is drawn into) calls it (settings.js), so the world isn't compiled piece by piece as
+// it comes into view, a hitch each.
+export const WARM = { again: null };
+export const rewarm = () => WARM.again?.();
 export function setSamples(n) { GFX.samples = n; fitSamples(); }
 function fitSamples() {
   const n = Math.min(ADAPT.k > 1 ? Math.min(GFX.samples, 4) : GFX.samples, MAX_SAMPLES); if (sceneRT.samples === n) return;
@@ -195,7 +203,7 @@ function fitSamples() {
 // (the distant trees' pictures, the sky's light, the storm's noise, the shadow maps) is drawn again by the hooks in
 // CONTEXT.restored. Each loss is counted and logged with what was being drawn (the performance overlay shows it, and
 // its copied report carries it, ui/perf.js); main.js saves the game and tells the player.
-export const CONTEXT = { lost: 0, back: 0, at: 0, log: [], onLost: [], restored: [] };
+export const CONTEXT = { lost: 0, back: 0, at: 0, log: [], onLost: [], restored: [], gone: false };   // (gone: lost and not back yet)
 const CTX_LOG = 'argonisos.gpu-log';
 try { CONTEXT.log = JSON.parse(localStorage.getItem(CTX_LOG) || '[]'); } catch { /* none kept */ }
 function ctxNote(what) {
@@ -203,15 +211,18 @@ function ctxNote(what) {
   CONTEXT.log = [...CONTEXT.log, e].slice(-10); try { localStorage.setItem(CTX_LOG, JSON.stringify(CONTEXT.log)); } catch { /* private mode */ }
   console.warn(`Argonisos: the graphics context was ${what}`, e);
 }
-renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); CONTEXT.lost++; CONTEXT.at = performance.now(); ctxNote('lost'); for (const f of CONTEXT.onLost) f(); });
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); CONTEXT.lost++; CONTEXT.gone = true; CONTEXT.at = performance.now(); ctxNote('lost'); for (const f of CONTEXT.onLost) f(); });
 renderer.domElement.addEventListener('webglcontextrestored', () => {
-  CONTEXT.back++; ctxNote('restored'); patchShadows(); redrawFar(); queries.length = 0; timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  CONTEXT.back++; CONTEXT.gone = false; ADAPT.drop = true; ctxNote('restored'); patchShadows(); redrawFar(); queries.length = 0; timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   for (const f of CONTEXT.restored) try { f(); } catch (err) { console.error('Argonisos: after the context came back', err); }
 });
 
+// (and the automatic resolution brought within what the new size allows above the screen's own: a window grown to full
+// screen on Ultra kept the factor it had, half again over a Retina screen's pixels, some 33 million of them a frame)
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  let k = ADAPT.k; while (k > 1 && !bigEnough(k)) k = Math.max(1, +(k - 0.1).toFixed(1));
+  if (k !== ADAPT.k) { ADAPT.k = k; setScale(); } else { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); }
 });
 
 // Render one frame, timing it on the GPU where the browser allows (EXT_disjoint_timer_query_webgl2): GPU.ms, smoothed.
@@ -245,10 +256,16 @@ export function render() {
 // It goes by the typical frame of the last second and a half (the middle one, and the one nine in ten beat), not an
 // average: one hitch (a shader compiled, a cell streamed in) dragged the average over the line, the picture dropped a
 // step, and changing the resolution makes every buffer again, a hitch of its own; the drawing was never too slow.
-export const ADAPT = { on: true, k: 1, t: 3, frame: 16.7, until: {}, min: 0.7, max: 1, changes: 0 };
+// (Nor while the graphics card has taken the picture away, CONTEXT.gone, when frames come quick for drawing nothing; and
+// once it is back a step lower, not tried again for a minute: a card that dropped the picture was likely asked too much.)
+// (busy: the loop's own word that the world is still streaming in, main.js: a backlog, not the few patches always on
+// their way as you walk)
+export const ADAPT = { on: true, k: 1, t: 3, frame: 16.7, until: {}, min: 0.7, max: 1, changes: 0, drop: false };
 const RECENT = new Float32Array(90), SORTED = new Float32Array(90); let recentN = 0, recentI = 0;
 export function adaptResolution(dt, loading) {
   const ms = Math.min(dt, 0.1) * 1000; ADAPT.frame += (ms - ADAPT.frame) * 0.05; RECENT[recentI] = ms; recentI = (recentI + 1) % RECENT.length; recentN = Math.min(recentN + 1, RECENT.length);
+  if (CONTEXT.gone) { ADAPT.t = Math.max(ADAPT.t, 1); recentN = 0; return; }
+  if (ADAPT.drop && ADAPT.on) { ADAPT.drop = false; const k = Math.max(ADAPT.min, +(ADAPT.k - 0.1).toFixed(1)); ADAPT.until[ADAPT.k] = performance.now() + 60000; if (k !== ADAPT.k) { ADAPT.k = k; recentN = 0; ADAPT.t = 2.5; setScale(); return; } }
   ADAPT.t -= dt; if (!ADAPT.on || ADAPT.t > 0) return;
   if (loading) { ADAPT.t = 1; return; }
   const n = recentN, q = SORTED.subarray(0, n); q.set(RECENT.subarray(0, n)); q.sort(); const mid = q[n >> 1], p90 = q[Math.floor(n * 0.9)];
@@ -311,7 +328,7 @@ ATMO.tWaterN.value = waterNormals;   // (the sea's reflections ripple with the w
 export const groundDetail = (() => {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
   const g = c.getContext('2d'); g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, N, N); g.lineCap = 'round';
-  let s = 7; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const r = seeded(7);
   for (let i = 0; i < 2600; i++) {
     const x = r() * N, y = r() * N, l = 3 + r() * 6, a = r() - 0.5, v = Math.floor(185 + r() * 70);
     g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 1 + r() * 1.2;

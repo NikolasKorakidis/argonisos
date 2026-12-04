@@ -12,17 +12,25 @@ import { CLIPS, GRIP, loadMoves } from '../player/hero.js';
 import { heldModel } from '../player/held.js';
 import { clamp, hash21 } from '../util/math.js';
 import { pixelate } from '../render/pixel.js';
+import { renderer, scene, camera, sceneTarget } from '../render/core.js';
 
 const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o });
 // When a creature goes, free what its body put on the GPU: the geometry built for it, its own materials and its
 // skeleton's bone texture. The loaded models' geometry and materials are shared by every body made from them (marked
 // shared) and stay; textures belong to the shared TEX set and stay too.
 const share = (root) => root.traverse((o) => { if (o.geometry) o.geometry.userData.shared = true; for (const m of [].concat(o.material || [])) m.userData.shared = true; });
+// One body's copy of each kind of material is kept, never disposed, so the shader programs it was drawn with stay made: a
+// material disposed takes its program with it once no other uses it, and when the last of a wave of the Minotaur's dead
+// was gone the next wave compiled the skeleton's program again as it rose, a frame of some 250 ms every wave (the user,
+// 4 Dec: the fight "way too laggy"). Keyed by what decides the program (the material's type, name and patch), so it is
+// one material per kind of creature, whatever their colours.
+const KEPT = new Map();
+function release(m) { const k = m.type + '|' + m.name + '|' + (m.customProgramCacheKey?.() ?? ''); if (KEPT.has(k)) m.dispose(); else KEPT.set(k, m); }
 function free(obj) {
   obj.traverse((o) => {
     if (o.isSkinnedMesh) o.skeleton.dispose();
     if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
-    for (const m of [].concat(o.material || [])) if (!m.userData.shared) m.dispose();
+    for (const m of [].concat(o.material || [])) if (!m.userData.shared) release(m);
   });
 }
 const mesh = (g, m, x = 0, y = 0, z = 0, parent) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent?.add(o); return o; };
@@ -409,5 +417,19 @@ export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 
   const ages = AGES[kind] || AGES.rabbit, lv = pick.age ?? clamp(level, 0, 2), small = pick.age !== undefined ? pick.age === 0 : young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);
   const b = new PackBody(ages[small ? 0 : Math.max(lv, 1)], lv === 2 && kind !== 'deer' && !small ? 1.12 : 1, pick.look);   // (the biggest of the grown ones a little bigger still, but a stag is big enough)
   b.young = small; return b;
+}
+// A kind's shader programs made before it first comes (a boss's help, while the boss is on its way down): one body made
+// out of sight, compiled for the buffer the scene is drawn into and with the scene's lights, each new program linked, and
+// then let go, its material kept (KEPT) and the programs with it. Without it the first wave of the Minotaur's dead stalled
+// the frame they rose in, some 250 ms.
+export function warmKind(kind) {
+  const b = makeBody(kind); let tries = 0;
+  const go = () => {
+    if (!b.mats.length) { if (++tries < 150) setTimeout(go, 200); else b.dispose(); return; }   // (its model still loading)
+    const rt = renderer.getRenderTarget(), had = new Set(renderer.info.programs);
+    try { scene.add(b.obj); b.obj.updateMatrixWorld(true); renderer.setRenderTarget(sceneTarget()); renderer.compile(b.obj, camera, scene); for (const p of renderer.info.programs) if (!had.has(p)) p.getUniforms(); } catch { /* a warm-up only */ }
+    scene.remove(b.obj); renderer.setRenderTarget(rt); b.dispose();
+  };
+  go();
 }
 export function preloadBodies() { for (const k of ['calf', 'rabbitCub']) packTemplate(k); rigTemplate('dryad'); rigTemplate('dryadling'); }

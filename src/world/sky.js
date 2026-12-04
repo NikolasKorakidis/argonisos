@@ -8,6 +8,7 @@ import { FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
 import { scene, camera, renderer, sun, hemi, CONTEXT } from '../render/core.js';
 import { clamp, lerp } from '../util/math.js';
 import { SKY_COL, SKY_HORIZON } from '../render/atmosphere.js';
+import { CAPS } from '../render/caps.js';
 
 export const DAY_SECONDS = 32 * 60, DAY_FRACTION = 24 / 32;
 // The night's light (the reviewer, 16 Nov; Valheim's nights: deep blue-black, a silver moon, the land read by its cool
@@ -118,7 +119,7 @@ const WOODS_TINT = new THREE.Color(0.86, 1.0, 0.82);
 // program with it: compiled again at every bake, the worst hitch of a walk. A box like it, drawn once the same way and
 // kept, holds that program. It must never be culled: drawn with the game's camera, which since Patch 22 starts at the hero
 // rather than the origin, it fell out of view, was never drawn, and every bake linked the program afresh: a freeze each time)
-const keepBg = Object.assign(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })), { frustumCulled: false }), keepRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+const keepBg = Object.assign(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })), { frustumCulled: false }), keepRT = new THREE.WebGLRenderTarget(1, 1, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false });   // (8-bit where the card can't draw into half floats: render/caps.js)
 function refreshEnvironment() {
   const fresh = pmrem.fromScene(envScene, 0.04);
   if (!envRT) { envRT = fresh; scene.environment = envRT.texture; const prev = renderer.getRenderTarget(); renderer.setRenderTarget(keepRT); renderer.render(keepBg, camera); renderer.setRenderTarget(prev); envRaw = pmrem.fromScene(envScene, 0.04); }

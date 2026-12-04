@@ -7,15 +7,14 @@ import { colliders } from '../world/colliders.js';
 import { stormWallDepth, stormWallOut } from '../world/stormwall.js';
 import { climbable, climbLimit, routeAt, CLIMB } from '../world/gen.js';
 import { waterAt, riverAt } from '../world/river.js';
-import { input, down, hit } from '../input.js';
+import { input, down, act } from '../input.js';
 import { Hero, strikeOf, DODGE_MOVE, GET_UP } from './hero.js';
 import { RUN, SPRINT, SWIM, SNEAK, AIM, BLOCK_K, GRAV, JUMP_V } from './speeds.js';
 import { SETTINGS } from '../ui/settings.js';
 import { Stats } from './stats.js';
-import { clamp, lerp, smooth } from '../util/math.js';
+import { clamp, lerp, smooth, angDiff } from '../util/math.js';
 import { GAIT } from '../audio/sound.js';
 
-const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
 const SWIM_DEPTH = 1.35, RADIUS = 0.38;
 // The water's surface over (x, z): the river's or the lake's where they are (river.js), else the sea's (0). You swim where
@@ -74,6 +73,7 @@ export class Player {
     this.speedMod = 0;            // from equipment (-0.05 per heavy item etc.)
     this.overweight = false; this.frozen = false;  // frozen: no control (menus, cutscenes)
     this.onStrike = null; this.onStep = null; this.onToast = null;
+    this.holding = null;          // what's in the hand (game.js): taken as a swing begins, so the blow is struck with what it was begun with
     // a seat: the hero held in one place by what he's doing (sitting, kneeling, lying in bed: game/acts.js), not walking.
     // { x, z } where the body goes (eased there; an action's own travel moves it), yaw the way it faces, lift how far over
     // the floor it lies (a bed), ease how quickly it gets there, leave(why) called when you try to move or jump ('move' |
@@ -93,7 +93,7 @@ export class Player {
     if (this.swing > 0 || this.dead || this.swimming || this.equip || this.hero.moveK < 0.5 || this.stats.has('stunned')) return false;
     if (!this.stats.use(cost, kind === 'punch' ? 'unarmed' : null)) { this.onToast?.('Too tired'); return false; }
     this.combo = this.comboT > 0 && this.swingKind === kind ? this.combo + 1 : 0; this.strikeMove = strikeOf(kind, this.combo);
-    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.stopT = 0; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
+    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
     this.stats.learn(kind === 'punch' ? 'unarmed' : kind);   // (the first swing finds its skill, before any blow lands; a tool's has none)
     return true;
   }
@@ -132,7 +132,7 @@ export class Player {
     const ix = ctl ? (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) : 0, iz = ctl ? (down('KeyW') ? 1 : 0) - (down('KeyS') ? 1 : 0) : 0, shift = down('ShiftLeft') || down('ShiftRight');
     const want = new THREE.Vector3();
     this.sprinting = false;
-    if (ctl && hit('ControlLeft')) this.sneaking = !this.sneaking;
+    if (ctl && act('ControlLeft')) this.sneaking = !this.sneaking;
     const H = this.hero, held = H.moveK;   // (an action may hold the player still or slow them: a hard landing, a stagger, a roll)
     if (ix || iz) {
       const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw), l = Math.hypot(ix, iz);
@@ -204,7 +204,7 @@ export class Player {
       if (!this.warnedS) { this.onToast?.('The storm of Zeus will not let you pass. Valtos is closed to you for now.'); this.warnedS = true; setTimeout(() => (this.warnedS = false), 8000); }
     }
     // ---- jump and gravity
-    if (ctl && hit('Space')) this.jumpBuf = 0.15;
+    if (ctl && act('Space')) this.jumpBuf = 0.15;
     if (this.jumpBuf > 0) this.jumpBuf -= dt;
     // ...or a dodge: with RMB held (the guard up, the bow drawn, or bare hands: guardUp, combat.js), the way the keys point
     // (straight back with none held). Shift + Space is a jump, a running leap when sprinting
@@ -232,7 +232,11 @@ export class Player {
       // walk down slopes without bouncing: snap to the ground if it's just below
       if (this.onGround && this.vel.y <= 0 && this.pos.y - fl < 0.35 + speed * dt * 1.5) this.pos.y = fl;
       if (this.pos.y <= fl) {
-        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (fall > 13) S.damage((fall - 13) * 2); H.landed(fall); }
+        // (water deep enough to swim in breaks a fall, Valheim's way: a dive off a cliff into the lake or the deep reach does
+        // no harm. Coming down fast, the hero passes the swimming depth within a frame, onto the floor the water makes for
+        // him there, SWIM_DEPTH under its surface, which counted as a hard landing)
+        const dive = w2 > g2 && fl === w2;
+        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) S.damage((fall - 13) * 2); H.landed(fall); } }
         this.pos.y = fl; this.vel.y = 0; this.onGround = true; this.jumped = false;
       } else if (this.pos.y > fl + 0.05) this.onGround = false;
     }
@@ -290,7 +294,7 @@ export class Player {
   // that put him there. Trying to move or jump asks the seat to let go (seat.leave)
   updateSeat(dt) {
     const s = this.seat, H = this.hero, k = Math.min(1, dt * (s.ease ?? 6)), ctl = !this.frozen && !this.stats.has('stunned');
-    const moving = ctl && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(down), jump = ctl && hit('Space');
+    const moving = ctl && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].some(down), jump = ctl && act('Space');
     s.x += H.step.x; s.z += H.step.z; H.step.set(0, 0, 0);   // (the travel an action asks for: getting up)
     this.pos.x += (s.x - this.pos.x) * k; this.pos.z += (s.z - this.pos.z) * k;
     const fl = this.groundHere(this.pos.x, this.pos.z, this.pos.y + 0.3); this.pos.y += (fl - this.pos.y) * Math.min(1, dt * 12);

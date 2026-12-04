@@ -30,14 +30,15 @@ import { WET_U, RIPPLES } from './wetness.js';
 import { WIND_U } from './trees.js';
 import { ULTRA } from '../render/quality.js';
 import { ATMO, MIST_TONE } from '../render/atmosphere.js';
-import { smooth } from '../util/math.js';
+import { smooth, seeded } from '../util/math.js';
+import { CAPS } from '../render/caps.js';
 
 const TILE = 32, G = 2, NT = TILE / G + 1, CHUNK = 75;   // (tile size and grid step, m; samples of the course per chunk)
 export const RIVER_GFX = { chunks: [], falls: [], grabbed: false, visible: 0, enabled: true };
 
 // ---- The copy of the scene the water is drawn over: the scene's buffer resolved into a plain one of the same size and
 // formats (colour and depth), by a framebuffer blit, the first time a chunk is drawn in a frame
-const grabRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+const grabRT = new THREE.WebGLRenderTarget(1, 1, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
 grabRT.depthTexture = new THREE.DepthTexture(1, 1); grabRT.depthTexture.minFilter = grabRT.depthTexture.magFilter = THREE.NearestFilter;
 let grabFrame = -1, frameNo = 0;
 function grab(r, cam) {
@@ -358,7 +359,7 @@ function sprayMat(mist) {
 }
 const SPRAY = sprayMat(false), MIST = sprayMat(true);
 function buildSpray() {
-  let s = 91; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const rnd = seeded(91);
   for (const F of RIVER_GFX.falls) {
     const f = F.f, k = Math.min(1, f.h / 60);
     for (const mist of [false, true]) {
@@ -389,7 +390,7 @@ function fishGeo() {
 }
 function buildFish() {
   const R = RIVER, deep = []; for (let i = 0; i < R.n; i++) if ((R.K[i] === 4 || R.K[i] === 3) && R.D[i] > 2.5) deep.push(i);   // (the lake's and the deep reach's samples)
-  if (!deep.length) return; let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+  if (!deep.length) return; const rnd = seeded(7);
   const geo = fishGeo(), ph = new Float32Array(FISH.n); for (let i = 0; i < FISH.n; i++) ph[i] = rnd() * 6.28; geo.setAttribute('phase', new THREE.InstancedBufferAttribute(ph, 1));
   const mesh = new THREE.InstancedMesh(geo, fishMat, FISH.n); mesh.frustumCulled = false; mesh.castShadow = false; mesh.name = 'fish'; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(mesh);
   const shoals = [...Array(FISH.shoals)].map(() => { const i = deep[Math.floor(rnd() * deep.length)]; return { x: R.X[i], z: R.Z[i], y: R.W[i] - 1.2, hx: 0, hz: 1, t: 0 }; });

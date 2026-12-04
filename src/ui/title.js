@@ -1,5 +1,5 @@
 // The title screen while the world streams in (Continue / New Game / Patch Notes), and the pause menu on Escape.
-import { hasSave, clearSave, SAVE_LOST } from '../game/save.js';
+import { hasSave, clearSave, SAVE_LOST, prevSave, restorePrev } from '../game/save.js';
 import { input, lock, unlock } from '../input.js';
 import { PATCHES, notesPanel, notesUnread } from './patchnotes.js';
 import { characterCreator } from './creator.js';
@@ -17,6 +17,9 @@ export function titleScreen(g, ready) {
   const el = document.createElement('div'); el.id = 'title'; document.body.classList.add('titling');
   const save = (() => { try { return JSON.parse(localStorage.getItem('argonisos.world.v1') || 'null'); } catch { return null; } })();
   const ago = save?.at ? agoText(Date.now() - save.at) : '';
+  // (the previous good save, a quarter of an hour or more before the last: to go back to if the last went wrong, or
+  // couldn't be read at all: save.js PREV)
+  const prev = prevSave(), prevAgo = prev?.at ? agoText(Date.now() - prev.at) : '';
   const item = (id, name, sub, extra = '') => `<button class="titem" id="${id}"><b>${name}</b>${extra}${sub ? `<small>${sub}</small>` : ''}</button>`;
   el.innerHTML = `<div class="tcover"></div><div class="tside">
       <div class="tlogo"><div class="sup">The Trial of Zeus</div><h1>Argonisos</h1><div class="meander"></div></div>
@@ -25,6 +28,7 @@ export function titleScreen(g, ready) {
       <nav class="tmenu hidden">
         ${g.loaded ? item('tCont', 'Continue', `Day ${g.S.day}${ago ? ` · saved ${ago}` : ''}`) : ''}
         ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake up by a river in Argonisos')}
+        ${prev ? item('tPrev', 'Restore previous save', `Day ${prev.day ?? '?'}${prevAgo ? ` · saved ${prevAgo}` : ''}`) : ''}
         ${item('tNotes', 'Patch Notes', `${PATCHES[0].name} · ${PATCHES[0].title}`, notesUnread() ? '<em class="new">New</em>' : '')}
         ${item('tFs', 'Fullscreen', 'Recommended')}
       </nav>
@@ -57,6 +61,11 @@ export function titleScreen(g, ready) {
   const create = () => { el.classList.add('hidden'); scene.stand(); g.creator.show({ first: true, onDone: start, onBack: () => { scene.down(); el.classList.remove('hidden'); } }); };
   el.querySelector('#tNew').addEventListener('click', () => { if (g.loaded) { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); removeEventListener('beforeunload', g.save); g.save = () => false; g.leaving = true; location.reload(); return; } create(); });
   el.querySelector('#tNotes').onclick = () => notes.open(() => el.querySelector('#tNotes .new')?.remove());
+  el.querySelector('#tPrev')?.addEventListener('click', () => {
+    if (!confirm(`Go back to your save from ${prevAgo || 'before'}? What you have done since is set aside (a copy is kept in this browser).`)) return;
+    if (!restorePrev()) { alert('The previous save could not be restored: the browser\'s storage is full or blocked.'); return; }
+    g.save = () => false; g.leaving = true; location.reload();
+  });
   el.querySelector('#tFs').onclick = () => toggleFullscreen((m) => g.hud.toast(m));
   void hasSave;
 }

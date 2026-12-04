@@ -3,10 +3,13 @@
 // places it, MMB (or X) takes a piece down for a full refund. Structures need support: what stands on the ground is
 // solid, and support weakens with each piece it passes through (more sideways than upwards). With the hammer out every
 // piece is tinted by its support (blue on the ground, then green, yellow, red); pieces left without enough support
-// collapse. Pieces have hit points: creatures and storms wear them down, the Repair tool mends them.
+// collapse. Pieces have hit points: creatures wear them down, and wood left out in the rain weathers, losing up to half
+// of them (home.js); the Repair tool mends them. Aimed at a piece, the prompt tells its hit points and its support.
+// Comfort, rest, a fire's smoke and the weathering are home.js, run from update.
 import * as THREE from 'three';
 import { PIECES, PIECE, BENCH_R } from './pieces.js';
 import { loadKit, loadPackLook } from './kit.js';
+import { Batches, pieceMatrix, PIECE_LAYER } from './batch.js';
 import { heightAt } from '../world/gen.js';
 import { clearGrass } from '../world/grass.js';
 import { setCut, SHAPE, groundAt } from '../world/groundcut.js';
@@ -21,7 +24,10 @@ import { askLight } from '../render/lights.js';
 import { wetLike } from '../world/wetness.js';
 import { pixelate, pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
+import { SITES } from '../world/sites.js';
+import { LAB_R } from '../world/maze.js';
 import { clamp, angDiff } from '../util/math.js';
+import { Home } from './home.js';
 
 const V_LOSS = 0.125, H_LOSS = 0.2, MIN_SUPPORT = 0.1, REACH = 12, G = 8;
 // (how far out from the camera a spot's distance from the line of aim counts as it is: nearer, it's grown in proportion,
@@ -31,10 +37,15 @@ const LINE_NEAR = 6, LINE_FAR = 0.25;
 // loses against one resting on its eave, in snapping: placeGhost)
 const STACK = 0.05, HANG = 0.6;
 const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
+_ray.layers.enableAll();   // (a batched piece's own meshes are on a layer of their own, which no camera draws: batch.js)
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
-// (it writes its depth, so the air painted after the scene from the depth (atmosphere.js) takes it for what it is: without,
-// a ghost against the sky, a roof top hovering in the gap along a roof's top, was taken for sky and painted over, unseen)
-const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: true, emissive, emissiveIntensity: 0.6 });
+const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
+// The ghost's depth, written by a twin of each of its parts drawn after everything else in the scene (GHOST_Z) and
+// nothing of its colour: the air painted after the scene from the depth (atmosphere.js) takes it for what it is (without,
+// a ghost against the sky, a roof top hovering in the gap along a roof's top, was taken for sky and painted over, unseen),
+// and nothing see-through drawn after the ghost (water, flames, rain, the bench's ring) is hidden behind it, as it was
+// while the ghost itself wrote its depth (review, Dec)
+const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true }), GHOST_Z = 1000;
 // The ghost is tinted by the support the piece would have, as the pieces already built are with the hammer out: green
 // standing on the ground or held up well, yellow, then orange as it weakens; red where it can't go at all
 const ghostOk = ghostMat(0x7fe08a, 0x2a8a3a), ghostMid = ghostMat(0xf0dc60, 0x8a7a1a), ghostWeak = ghostMat(0xffa050, 0x8a4a12), ghostBad = ghostMat(0xff6a5a, 0x8a2a1a);
@@ -48,7 +59,7 @@ reachMat.opacity = 0.5; reachMat.emissiveIntensity = 1;
 const MARK_GHOST = 0.6, GHOST_GEO = new THREE.OctahedronGeometry(0.11, 0).toNonIndexed();
 // (one of them, for the loading screen to compile: the ghosts' program and the rings' are one, so neither stalls the
 // frame the hammer's first piece comes up: main.js warmUp)
-export const warmBuild = () => [new THREE.Mesh(MARK_GEO, reachMat)];
+export const warmBuild = () => [new THREE.Mesh(MARK_GEO, reachMat), new THREE.Mesh(MARK_GEO, ghostDepth)];
 // Free placement (Q with a piece up, the user's wish, Dec): no snapping; the piece goes where the aim lands, on the ground
 // or on what's built, and turns by the wheel a few degrees a notch (FREE_STEP to a mouse's 100 px notch; a trackpad turns
 // it by as little as it glides), or with R held by the mouse as it moves (FREE_TURN radians a pixel; the camera held
@@ -65,8 +76,9 @@ function boundsOf(def) {
 }
 // A roof panel (ours or a pack's): a slope with a surface, not a ridge or a roof top
 const isPanel = (d) => !!d.roofPitch && !d.ridge && !!d.tops;
-// The roof top of a pitch, as the hammer's menu has it (pieces.js roofSet: one for each pitch, its widths its variants)
-const topOf = (pitch) => PIECES.find((p) => p.peaks && Math.abs(p.roofPitch - pitch) < 0.02) || null;
+// The roof top of a pitch, as the hammer's menu has it (pieces.js roofSet: one for each pitch, its widths its variants),
+// thatch or shingle (sh: for RPGPP's shingle slopes), the thatch where there's no shingle one of that pitch
+const topOf = (pitch, sh) => PIECES.find((p) => p.peaks && !!p.shingle === !!sh && Math.abs(p.roofPitch - pitch) < 0.02) || (sh ? topOf(pitch) : null);
 // (how far a point is from a slope's top edge: { c its middle, al along it, w its length })
 const edgeOff = (p, e) => { const s = clamp(_v.copy(p).sub(e.c).dot(e.al), -e.w / 2, e.w / 2); return _v.copy(e.c).addScaledVector(e.al, s).distanceTo(p); };
 // The nearest a line (o, dir, a unit vector) comes to a segment (its middle m, a unit vector al along it, half its length):
@@ -76,7 +88,27 @@ function lineSeg(o, dir, m, al, half) {
   let s = den < 1e-6 ? 0 : clamp((e - b * dd) / den, -half, half), t = b * s - dd; if (t < 0) t = 0; s = clamp(e + b * t, -half, half); t = Math.max(0, b * s - dd);
   return { dist: Math.hypot(w.x + dir.x * t - al.x * s, w.y + dir.y * t - al.y * s, w.z + dir.z * t - al.z * s), t };
 }
+// Points in a hash by where they are (cells k m across), for snapping (placeGhost): add keeps each point once (one within a
+// hair of it already there stands for it), near says whether one lies within 0.2 m of a point, summing the three axes as
+// the snapping always has, and find gives the first thing kept by a point within a cell of it that test passes. (A cell's
+// key is its numbers folded into 12 bits each: cells 4096 apart share one, which costs a test, never a wrong answer)
+const cellKey = (i, j, l) => ((i & 4095) * 4096 + (j & 4095)) * 4096 + (l & 4095);
+class SnapSet {
+  constructor(k = 0.2) { this.k = k; this.cells = new Map(); this.list = []; }
+  add(p, v = p) {
+    if (v === p) { if (this.find(p.x, p.y, p.z, (q) => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) + Math.abs(q.z - p.z) < 1e-6)) return; this.list.push(p); }
+    const k = cellKey(Math.floor(p.x / this.k), Math.floor(p.y / this.k), Math.floor(p.z / this.k)), a = this.cells.get(k); if (a) a.push(v); else this.cells.set(k, [v]);
+  }
+  find(x, y, z, test) {
+    const i = Math.floor(x / this.k), j = Math.floor(y / this.k), l = Math.floor(z / this.k);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (let c = l - 1; c <= l + 1; c++) { const q = this.cells.get(cellKey(a, b, c)); if (q) for (const v of q) if (test(v)) return v; }
+    return null;
+  }
+  near(x, y, z) { return !!this.find(x, y, z, (t) => Math.abs(t.x - x) + Math.abs(t.y - y) + Math.abs(t.z - z) < 0.2); }
+}
 const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 : s > 0.4 ? 0xe8d040 : 0xff4a2a);
+// (a piece's hit points and its support, as the prompt over it tells them, the support in its tint's colour, Valheim's)
+const health = (p) => `${Math.ceil(p.hp)} / ${p.def.hp} · <b style="color:#${supportColor(p.support, p.grounded).toString(16).padStart(6, '0')}">${p.grounded ? 'on the ground' : `support ${Math.round(p.support * 100)}%`}</b>`;
 // How much of a piece's support reaches a piece it holds up (p, from q): an eighth is lost going up, a fifth sideways
 // (Valheim's wood; a log less, def.loss), for every STEP metres between their middles, so it goes by how far a floor
 // reaches out and not by how many pieces it takes (review, Nov: our 3 m pieces let a floor reach 30 m from one wall,
@@ -84,6 +116,10 @@ const supportColor = (s, grounded) => (grounded ? 0x3a6cff : s > 0.7 ? 0x3fd060 
 // to its door
 const STEP = 2;
 const NO_BENCH = `Needs a workbench within ${BENCH_R} m`;   // (Valheim's "Requires: Workbench": the ghost goes red, and so do removing and mending)
+const SACRED = 'Sacred ground: nothing may be built here';   // (Valheim's no-build zones: sacred)
+// (the hero's body, as it collides: player.js; how much water over the ground a fire, a bed or a chest can't stand in; how
+// near a hostile beast that knows you're there keeps you from sleeping)
+const HERO_R = 0.38, WET = 0.05, ENEMY_R = 20;
 const carry = (p, q) => (hung(p.def) ? 1 : (1 - (p.pos.y - q.pos.y > 0.3 ? p.def.loss?.[0] ?? V_LOSS : p.def.loss?.[1] ?? H_LOSS)) ** (Math.max(1, p.mid.distanceTo(q.mid)) / STEP));
 const midOf = (def, pos, rot) => toWorld(pos, rot, (def.centre ||= centreOf(def)));
 // Which of our pieces a piece builds like (its kind: the packs' pieces are in menu categories of their own, pieces.js packDef)
@@ -170,8 +206,9 @@ export class Build {
   constructor(g) {
     this.g = g; this.placed = []; this.grid = new Map(); this.seq = 0; this.sel = null; this.rot = 0; this.ghost = null; this.ghostDef = null;
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
+    this.home = new Home(g, this);   // (comfort, rest, smoke, weathering)
     this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES.filter((p) => !p.variant)];   // (a roof top's other widths are its own: pieces.js PEAKS)
-    this.meshes = []; this.lights = [];
+    this.meshes = []; this.lights = []; this.batches = new Batches(g.scene);
     loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
       // (the RPGPP pieces are offered only where its models are: the kit's window wall is one of them, so if that came,
       // so can they; a copy of the game without the packs goes on with our own pieces, crafting.js list)
@@ -197,15 +234,17 @@ export class Build {
     loadPackLook(def).then(() => { if (!def.meshes) return; for (const p of this.placed) if (p.def === def) this.dress(p); if (this.ghost && this.ghostDef === def) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(def); this.ghost.visible = keep; } });
   }
   makeGhost(def) {
-    const grp = new THREE.Group(); for (const { geo } of def.build()) { const m = new THREE.Mesh(geo, ghostOk); m.renderOrder = 5; grp.add(m); }
+    const grp = new THREE.Group(); this.ghostParts(grp, def);
     this.ghost = grp; this.ghostDef = def; this.ghostShows = def; this.g.scene.add(grp);
   }
   // the ghost drawn as another piece than the one chosen (a roof top at the width of the opening aimed into: opening), or
   // as the chosen one again
   ghostAs(def) {
     if (this.ghostShows === def) return; this.ghostShows = def; this.look(def);
-    this.ghost.clear(); for (const { geo } of def.build()) { const m = new THREE.Mesh(geo, ghostOk); m.renderOrder = 5; this.ghost.add(m); }
+    this.ghost.clear(); this.ghostParts(this.ghost, def);
   }
+  // (each part, and its twin that writes its depth: ghostDepth)
+  ghostParts(grp, def) { for (const { geo } of def.build()) { const m = new THREE.Mesh(geo, ghostOk), z = new THREE.Mesh(geo, ghostDepth); m.renderOrder = 5; z.renderOrder = GHOST_Z; z.userData.depth = true; grp.add(m, z); } }
   // ---- spatial index of placed pieces (8 m cells)
   index(p, add) { const k = Math.floor(p.pos.x / G) + ',' + Math.floor(p.pos.z / G); if (add) (this.grid.get(k) || this.grid.set(k, []).get(k)).push(p); else { const a = this.grid.get(k); if (a) a.splice(a.indexOf(p), 1); } }
   *near(x, z, r) { const x0 = Math.floor((x - r - 5) / G), x1 = Math.floor((x + r + 5) / G), z0 = Math.floor((z - r - 5) / G), z1 = Math.floor((z + r + 5) / G); for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) { const a = this.grid.get(i + ',' + j); if (a) yield* a; } }
@@ -240,17 +279,19 @@ export class Build {
     const h = near.length ? _ray.intersectObjects(near, false) : []; return h.length ? h[0].distance : null;
   }
   // ---- placing
-  aim() {
+  // (ground: the land the ray is marched against; furniture, fires and the bench stand on the ground as the buildings
+  // shape it, groundAt, else they float or sink beside a floor's cut or a wall's bank)
+  aim(ground = heightAt) {
     _ray.setFromCamera({ x: 0, y: 0 }, camera); _ray.far = 30;
     const hits = _ray.intersectObjects(this.meshes, false); let best = hits[0] ? { p: hits[0].point.clone(), n: hits[0].face?.normal.clone().transformDirection(hits[0].object.matrixWorld), piece: hits[0].object.userData.piece, d: hits[0].distance } : null;
     // terrain: march the ray
     const o = _ray.ray.origin, dir = _ray.ray.direction; let prev = 0;
-    for (let t = 0.5; t < (best ? best.d : 30); t += 0.25) { _v.copy(o).addScaledVector(dir, t); if (_v.y < heightAt(_v.x, _v.z)) { let a = prev, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; _v.copy(o).addScaledVector(dir, m); if (_v.y < heightAt(_v.x, _v.z)) b = m; else a = m; } _v.copy(o).addScaledVector(dir, b); best = { p: _v.clone(), n: new THREE.Vector3(0, 1, 0), terrain: true, d: b }; _v.y = heightAt(_v.x, _v.z); best.p.y = _v.y; break; } prev = t; }
+    for (let t = 0.5; t < (best ? best.d : 30); t += 0.25) { _v.copy(o).addScaledVector(dir, t); if (_v.y < ground(_v.x, _v.z)) { let a = prev, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; _v.copy(o).addScaledVector(dir, m); if (_v.y < ground(_v.x, _v.z)) b = m; else a = m; } _v.copy(o).addScaledVector(dir, b); best = { p: _v.clone(), n: new THREE.Vector3(0, 1, 0), terrain: true, d: b }; _v.y = ground(_v.x, _v.z); best.p.y = _v.y; break; } prev = t; }
     return best;
   }
   snapsOf(def, pos, rot) { return def.snaps.map((s) => toWorld(pos, rot, s)); }
   placeGhost() {
-    const def = this.ghostDef; let a = this.aim(); this.ghostAs(def);
+    const def = this.ghostDef; let a = this.aim(def.equip ? groundAt : heightAt); this.ghostAs(def);
     // aiming at open sky (say, into the gap between two roof panels): structural pieces still snap along the line of aim
     // (and a roof panel the line passes through, all the way out to the hero's reach past where he stands: tX)
     if (!a) { if (def.equip) { this.ghost.visible = false; this.preview(null); return null; } a = { p: _ray.ray.origin.clone().addScaledVector(_ray.ray.direction, 9), d: 9, air: true }; }
@@ -290,7 +331,7 @@ export class Build {
     // A roof top goes only into an opening between two slopes, the one the crosshair is in, at the width that fills it;
     // a roof panel or a ridge aimed into one that a top closes becomes that top (the user, Dec: with the top of the wrong
     // width, or a panel, aimed into the gap, the ghost went down onto the walls' tops)
-    const topDef = def.peak ? PIECE[def.variant || def.id] : isPanel(def) || (def.ridge && !def.peak) ? topOf(def.roofPitch) : null;
+    const topDef = def.peak ? PIECE[def.variant || def.id] : isPanel(def) || (def.ridge && !def.peak) ? topOf(def.roofPitch, def.shingle) : null;
     if (topDef && !def.equip) {
       // (a panel offers it only for an opening it would reach past the middle of, so courses still stack up a wide one)
       const op = this.opening(topDef, a, o, dir, def.peak ? 0 : isPanel(def) ? -2 * Math.min(...def.snaps.map((q) => q[2])) - 0.01 : Infinity);
@@ -332,9 +373,12 @@ export class Build {
     // lining up more points only breaking near-ties; then take the best one that's actually allowed
     // (kin: points on pieces of this same kind, or roof panels of the same pitch, ours or a pack's: the user, Dec, a thatch
     // panel put between a pack's shingle panel and another wouldn't fill the gap)
-    const local = snapping ? def.snaps : [], targets = [], kin = new Set(), kinOf = (q) => q.id === def.id || (isPanel(def) && isPanel(q) && Math.abs(q.roofPitch - def.roofPitch) < 0.02);
-    if (snapping) { const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) if (structural(p)) { const k = kinOf(p.def); for (const s of p.snaps) if (onLine(s).raw < 6) { targets.push(s); if (k) kin.add(s); } } }
-    for (const s of holes) { targets.push(s); kin.add(s); }   // (and snaps to their edges, as if into a gap between its own kind)
+    // (each point once, though the corner four pieces share is a point of each of them, and in a hash by where it is, so
+    // asking whether a point lies on one is a lookup, not a walk through them all: in a big base the walk, for every
+    // point of every spot tried, cost up to 11 ms a frame; review, Dec)
+    const local = snapping ? def.snaps : [], targets = new SnapSet(), kin = new SnapSet(), kinOf = (q) => q.id === def.id || (isPanel(def) && isPanel(q) && Math.abs(q.roofPitch - def.roofPitch) < 0.02);
+    if (snapping) { const P = this.g.player.pos; for (const p of this.near(P.x, P.z, REACH + 4)) if (structural(p)) { const k = kinOf(p.def); for (const s of p.snaps) if (onLine(s).raw < 6) { targets.add(s); if (k) kin.add(s); } } }
+    for (const s of holes) { targets.add(s); kin.add(s); }   // (and snaps to their edges, as if into a gap between its own kind)
     // a flat piece aimed at the face of a wall or post (a floor laid off the top of a wall) comes out toward you, half a
     // tile back along your aim, rather than straddling the wall
     const flatAim = a.n && Math.abs(a.n.y) < 0.5 ? pos.clone().addScaledVector(_v.set(dir.x, 0, dir.z).normalize(), -0.75) : pos;
@@ -349,16 +393,27 @@ export class Build {
     // (tFront: where the line passes in front of the hero, past the camera pulled in by him: a panel it crosses nearer
     // than that would hang about his head)
     const lowY = Math.min(...local.map((l) => l[1])), lows = local.filter((l) => l[1] === lowY).length, heroT = _v.copy(this.g.player.pos).sub(o).dot(dir), flip = rot + Math.PI, tFront = Math.max(t0, 1.5, heroT + 0.5), tX = a.air ? Math.max(t1, heroT + REACH) : t1;
+    // (a spot is tried once: the same spot from another pair of points, kept or not, isn't scored again; tried)
+    const tried = new SnapSet(0.02);
     for (const [r2, pen] of anchor ? [[rot, 0], [rot + Math.PI / 2, 2.5], [rot - Math.PI / 2, 2.5], ...(sloped ? [[flip, 2.5]] : [])] : [[rot, 0]]) {
       const c = Math.cos(r2), sn = Math.sin(r2);
-      for (const s of targets) for (const l of local) {
+      for (const s of targets.list) for (const l of local) {
         const cand = new THREE.Vector3(s.x - (l[0] * c + l[2] * sn), s.y - l[1], s.z - (-l[0] * sn + l[2] * c));
-        if (cands.some((q) => q.pos.distanceTo(cand) < 0.02 && Math.abs(q.rot - r2) < 0.01)) continue;
-        let match = 0, kins = 0, eaves = 0; for (const m of local) { const wx = cand.x + m[0] * c + m[2] * sn, wy = cand.y + m[1], wz = cand.z - m[0] * sn + m[2] * c, at = (t) => Math.abs(t.x - wx) + Math.abs(t.y - wy) + Math.abs(t.z - wz) < 0.2; if (targets.some(at)) { match++; if (m[1] === lowY) eaves++; } for (const t of kin) if (at(t)) { kins++; break; } }
+        // (where the line passes through a sloped piece; without that, no gap and nothing passed through, and a spot already
+        // too far from the aim, by the least the rule below can make of it, goes without the rest: most of them, in a big base)
+        const x = sloped ? crossT(def, cand, r2, o, dir) : null;
+        if (x === null) {
+          if (r2 === flip) continue;
+          const at = def.ref ? toWorld(cand, r2, def.ref) : cand, L = onLine(at), near = Math.max(0, 3 - (t1 - L.t));
+          if ((onGround ? Math.min(Math.hypot(at.x - pos.x, at.z - pos.z), def.gate ? L.off + near : Infinity) : Math.min(flatReach(def, at, r2, flatAim), 2 * L.off + near)) > 1.7) continue;
+        }
+        if (tried.find(cand.x, cand.y, cand.z, (q) => q.rot === r2 && (q.kept ? q.pos.distanceTo(cand) < 0.02 : q.pos.distanceToSquared(cand) < 1e-12))) continue;
+        const was = { pos: cand, rot: r2, kept: false }; tried.add(cand, was);
+        let match = 0, kins = 0, eaves = 0; for (const m of local) { const wx = cand.x + m[0] * c + m[2] * sn, wy = cand.y + m[1], wz = cand.z - m[0] * sn + m[2] * c; if (targets.near(wx, wy, wz)) { match++; if (m[1] === lowY) eaves++; } if (kin.near(wx, wy, wz)) kins++; }
         // Filling a gap between roof panels (a sloped piece between two others, four points shared with them):
         // aim into the gap and the line passes through where the piece belongs and lands on whatever is behind, so if it
         // passes right through, well before it lands, that spot wins (nearest first)
-        const x = sloped ? crossT(def, cand, r2, o, dir) : null, gap = kins >= 4 && x !== null && x > tFront && x < tX - 0.6 && !this.blocked(def, cand, r2);
+        const gap = kins >= 4 && x !== null && x > tFront && x < tX - 0.6 && !this.blocked(def, cand, r2);
         // (and any roof panel the line passes through before it lands, or where it lands, is under the crosshair: the
         // panel's lower edge, which it snaps by, may lie a couple of metres down the slope from where you aim, past the
         // reach of the rule below; the user, Dec: a thatch panel aimed into a gap two panels wide, beside a gable or on
@@ -390,7 +445,7 @@ export class Build {
         // what's meant: aimed past the spot where a course belongs, the line ran on by its eave, which it is aimed with,
         // and it won over the course the line passed through)
         const hangs = sloped && eaves < Math.min(2, lows) ? HANG : 0;
-        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + pen + hangs, x: through && d === dx ? x : null });
+        cands.push({ pos: cand, rot: r2, score: (gap ? -100 + x : d) - 0.3 * (match - 1) + pen + hangs, x: through && d === dx ? x : null }); was.kept = true;
       }
     }
     // (of the panels the line passes through, the nearest is the one seen under the crosshair: one further on loses 0.3 a
@@ -439,7 +494,9 @@ export class Build {
       const by = [A, E].some((q) => a.piece === q.p && a.p && edgeOff(a.p, q) < 1.2);
       if (t < 0.5 || (dist > g / 2 + (strict ? 0 : 1) && !by)) continue;
       if (a.piece && a.piece !== A.p && a.piece !== E.p && a.d < t - 1.5) continue;   // (something nearer is under the crosshair)
-      const fit = topDef.peaks.map((id) => PIECE[id]).find((q) => Math.abs(q.peak - g) < 0.05), def = fit || PIECE[topDef.peaks.at(-1)];
+      // (the top in the slopes' roofing: shingle between two of RPGPP's shingle slopes, thatch otherwise, whichever is held)
+      const sh = !!A.p.def.shingle && !!E.p.def.shingle, fam = sh === !!topDef.shingle ? topDef : topOf(pitch, sh) || topDef;
+      const fit = fam.peaks.map((id) => PIECE[id]).find((q) => Math.abs(q.peak - g) < 0.05), def = fit || PIECE[fam.peaks.at(-1)];
       if (this.blocked(def, pos, A.p.rot)) continue;   // (closed already)
       const why = fit ? null : g > def.peak ? `Too wide for one roof top (${g.toFixed(1)} m): carry the slopes on up with panels first` : `This gap is ${g.toFixed(2)} m across: a roof top closes 1.5 to 9 m, in steps of 1.5`;
       if (strict && (why || g > offered)) continue;
@@ -453,7 +510,10 @@ export class Build {
   // same rules as ever say whether it may go (held up, nothing in the way, a workbench near); it counts as built onto
   // what it touches (invalid). The ghost glides after the aim (FREE_EASE)
   placeFree(def, a) {
-    const air = this.midAir(a);
+    // (a roof top still takes the width of the opening the crosshair is in, Dec: placed freely it kept the width it had)
+    // (and aimed into the sky through a gap too wide for anything built to be near the line, it goes in the gap)
+    let gap = null; if (def.peak) { const op = this.opening(PIECE[def.variant || def.id], a, _ray.ray.origin, _ray.ray.direction, 0); if (op && !op.why) { def = op.def; this.ghostAs(def); gap = op.pos; } }
+    const air = this.midAir(a) || (a.air && gap ? gap.clone() : null);
     if (a.air && !air) { this.ghost.visible = false; this.freeShown = false; this.preview(null); return null; }   // (nothing under the aim, nor near it: no ghost)
     const rot = this.rot, pos = (air || a.p).clone(), b = def.bounds ||= boundsOf(def), n = a.n;
     if (air) { /* (in the air where the line passes what's built: the piece's own origin there) */ } else if (n && Math.abs(n.y) < 0.5 && !a.terrain) {
@@ -467,7 +527,7 @@ export class Build {
     if (!this.freeShown || g.position.distanceTo(pos) > 3) { g.position.copy(pos); g.rotation.y = rot; } else { g.position.lerp(pos, k); g.rotation.y += angDiff(rot, g.rotation.y) * k; }
     this.freeShown = true; this.lastSnap = null; this.aligned = false;
     const why = this.invalid(def, pos, rot, false, a); this.paint(why); this.preview(def, pos, rot);
-    return { pos, rot, why, snapped: false };
+    return { pos, rot, why, snapped: false, def };
   }
   // Where free placement puts a piece in mid-air (the user, Dec: a piece meant for the gap between two slopes went on the
   // ground behind them, or onto one slope): when the line of aim meets nothing (the sky), or lands well beyond what's built
@@ -498,27 +558,56 @@ export class Build {
   invalid(def, pos, rot, snapped, a) {
     const P = this.g.player; this.lastSup = null;
     if (pos.distanceTo(P.pos) > REACH) return 'Too far away';
+    if (this.sacred(pos)) return SACRED;
     if (!this.inReach(def, pos)) return NO_BENCH;
     if (!this.g.inv.has(def.mats) && !this.g.S.freeBuild) return this.g.inv.need(def.mats);   // (what's short, and by how much)
     if (hung(def) && !this.doorFrameAt(pos, rot, def)) return 'Doors go in a door frame';
-    if (def.equip && !snapped && !(a.terrain || (a.piece && a.piece.def.tops))) return 'Place it on the ground or a floor';
+    if (def.equip && !snapped && !(a.terrain || this.onTop(a))) return 'Place it on the ground or a floor';
+    const w = waterAt(pos.x, pos.z); if ((def.fire || def.bed || def.chest) && w > pos.y + WET) return def.fire ? 'A fire won\'t burn in the water' : 'Not in the water';
     // (the ground across the whole footprint, not just under the aim: a bed on a steep slope stood half in the air)
     if (def.equip && a.terrain && this.footRange(def, pos, rot) > STEEP) return 'Too steep here';
     // building pieces stand on the ground or snap onto what's built (sharing a point with it): never just leaning on the
     // side of something in mid-air
     if (def.free && def.pack?.tpl === 'deco' && !a.piece && !a.terrain) return 'Aim at your building';
     // (placed freely, anything it touches holds it, as it does once built: neighbours)
-    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.snapsOf(def, pos, rot).some((m) => [...this.near(pos.x, pos.z, 8)].some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05))) && !(this.free && this.neighbours(def, pos, rot).length)) return 'Attach it to your building';
+    if (!def.equip && !hung(def) && !(def.free && def.pack?.tpl === 'deco') && !this.grounded(def, pos, rot) && !this.sharesPoint(def, pos, rot) && !(this.free && this.neighbours(def, pos, rot).length)) return 'Attach it to your building';
     const f = this.foot(def, pos, rot); if (f?.wall && this.gapUnder(f, rot).hi > FILL_MAX && !this.restsOn(def, pos, rot)) return 'Too high above the ground: build a wall under it first';
     const sup = this.lastSup = this.supportFor(def, pos, rot); if (sup.s < MIN_SUPPORT) return 'Nothing holds it up: build it nearer the ground or a wall';
     const tree = this.inTheWay(def, pos, rot); if (tree) return tree;
     if (this.overlaps(def, pos, rot)) return 'Something is in the way';
+    const body = this.bodyIn(def, pos, rot); if (body) return body;
     if (this.duplicate(def, pos, rot)) return 'Already built here';
     if (this.throughFloor(def, pos, rot)) return 'Something is in the way';
-    if (pos.y < waterAt(pos.x, pos.z) - 0.8) return 'Too deep in the water';   // (the sea's, the river's or the lake's: river.js)
+    if (pos.y < w - 0.8) return 'Too deep in the water';   // (the sea's, the river's or the lake's: river.js)
     return null;
   }
-  paint(why) { const s = this.lastSup, m = why ? ghostBad : !s || s.grounded || s.s > 0.7 ? ghostOk : s.s > 0.4 ? ghostMid : ghostWeak; for (const c of this.ghost.children) c.material = m; }
+  // Sacred ground, where nothing may be built, Valheim's way about its altars and the traders: the bosses' arenas (the
+  // whole Labyrinth and the Chimera's shrine, which their fights break up anyway), the temple, Olympos's old altar and the
+  // Giants' caves, each within so many metres of its middle. Free build may build there
+  sacred(pos) {
+    if (this.g.S.freeBuild) return false;
+    const Z = (this.holy ||= [[SITES.labyrinth, LAB_R + 8], [SITES.chimera, 45], [SITES.temple, 32], [SITES.peak, 20], ...SITES.caves.map((c) => [c, 16])].filter(([s]) => s));
+    return Z.some(([s, r]) => (pos.x - s.x) ** 2 + (pos.z - s.z) ** 2 < r * r);
+  }
+  // furniture's footing, aimed at a piece: a level top facing up (a floor, a rug, a table), not a roof's slope nor the
+  // underside of a ceiling (review, Dec: a chest aimed up at one stood through the floor above it, a bed hung under one,
+  // and both sat half sunk in a roof)
+  onTop(a) {
+    const p = a.piece; if (!p?.def.tops || !a.n || a.n.y < 0.7) return false;
+    const [lx, lz] = toLocal(p, a.p.x, a.p.z);
+    return p.def.tops.some((t) => t.y !== undefined && Math.abs(p.pos.y + t.y - a.p.y) < 0.2 && lx > Math.min(t.x0, t.x1) - 0.1 && lx < Math.max(t.x0, t.x1) + 0.1 && lz > Math.min(t.z0, t.z1) - 0.1 && lz < Math.max(t.z0, t.z1) + 0.1);
+  }
+  // Someone where the piece's body would stand: the hero or a creature (their bodies upright cylinders, as they collide)
+  bodyIn(def, pos, rot) {
+    const A = rects(def.solids, pos, rot, 0.15, 'solid'); if (!A.length) return null;
+    const hit = (q, r, h) => A.some((b) => b.y1 > q.y && b.y0 < q.y + h && rectOut(b, q.x, q.z) < r);
+    const P = this.g.player; if (!P.dead && hit(P.pos, HERO_R, 1.8)) return 'You are standing in the way';
+    for (const c of this.g.creatures?.list || []) if (!c.dead && !c.gone && Math.abs(c.pos.x - pos.x) < 16 && Math.abs(c.pos.z - pos.z) < 16 && hit(c.pos, c.T.r, c.T.h)) return `A ${c.T.name.toLowerCase()} is in the way`;
+    return null;
+  }
+  // (a snap point of this placement on one of what's built)
+  sharesPoint(def, pos, rot) { const near = [...this.near(pos.x, pos.z, 8)]; return this.snapsOf(def, pos, rot).some((m) => near.some((p) => p.snaps.some((q) => q.distanceTo(m) < 0.05))); }
+  paint(why) { const s = this.lastSup, m = why ? ghostBad : !s || s.grounded || s.s > 0.7 ? ghostOk : s.s > 0.4 ? ghostMid : ghostWeak; for (const c of this.ghost.children) if (!c.userData.depth) c.material = m; }
   // how far the ground rises and falls across a piece's footprint (its body's corners and middle, else a metre round it)
   footRange(def, pos, rot) {
     const b = def.solids?.[0] || [0, 0, 0, 1, 0, 1]; let lo = Infinity, hi = -Infinity;
@@ -527,16 +616,17 @@ export class Build {
   }
   // A tree's trunk or a rock where the piece's body would stand (walls, posts and furniture: floors and roofs, which have
   // no body, still go over them, and building round a tree stays your choice). Felled trees, and the slots the layout
-  // left empty, have no collider
+  // left empty, have no collider. And the island's old buildings (structures.js: walls, columns, the caves' rock, rubble),
+  // which a wall went straight through (review, Dec); a roof patch sits on its old roof by design
   inTheWay(def, pos, rot) {
     const A = rects(def.solids, pos, rot, 0.15, 'solid'); if (!A.length) return null;
     for (const c of this.g.colliders?.near(pos.x, pos.z, 6) || []) {
-      const sp = c.ref?.cx !== undefined ? SPECIES[c.ref.sp] : null; if (!sp || (sp.res !== 'tree' && sp.res !== 'rock') || !(c.r > 0)) continue;
+      const site = !!c.ref?.site && !def.patch, sp = c.ref?.cx !== undefined ? SPECIES[c.ref.sp] : null; if ((!site && (!sp || (sp.res !== 'tree' && sp.res !== 'rock'))) || !(c.r > 0)) continue;
       const y0 = c.y ?? -1e9, y1 = c.h !== undefined ? y0 + c.h : 1e9;
       for (const r of A) {
         if (r.y1 <= y0 || r.y0 >= y1) continue;
         const dx = c.x - r.x, dz = c.z - r.z, cs = Math.cos(r.rot), sn = Math.sin(r.rot), u = Math.abs(dx * cs - dz * sn) - r.hx, v = Math.abs(dx * sn + dz * cs) - r.hz;
-        if (Math.hypot(Math.max(u, 0), Math.max(v, 0)) < c.r) return sp.res === 'tree' ? 'A tree is in the way' : 'A rock is in the way';
+        if (Math.hypot(Math.max(u, 0), Math.max(v, 0)) < c.r) return site ? 'Something is in the way' : sp.res === 'tree' ? 'A tree is in the way' : 'A rock is in the way';
       }
     }
     return null;
@@ -678,6 +768,9 @@ export class Build {
   duplicate(def, pos, rot) {
     // (surfaces shrunk sideways by 0.2 m, so pieces meeting edge to edge don't count; turned with the piece, so a floor
     // at any angle leaves room for the next one beside it)
+    // (one door to a doorway, whoever made it, but for the two halves of a pair hung from its two sides: review, Dec, a
+    // pack's door hung in the frame with ours)
+    if (hung(def)) { const fr = this.doorFrameAt(pos, rot, def), f = fr && frameOf(fr.def); if (fr) for (const p of this.near(pos.x, pos.z, 4)) if (hung(p.def) && this.doorFrameAt(p.pos, p.rot, p.def) === fr && (fill(def, f) === f.ow || fill(p.def, f) === f.ow || p.pos.distanceTo(pos) < 0.05)) return true; }
     const mine = this.snapsOf(def, pos, rot), A = rects(def.tops, pos, rot, 0.2, 'top');
     for (const p of this.near(pos.x, pos.z, 6)) {
       if (p.id !== def.id && !this.alike(def, p.def) && !this.overRoof(def, p.def)) continue;
@@ -690,7 +783,8 @@ export class Build {
   // are only ever compared with their own kind, as they always were)
   // (and not a ridge or roof top and a panel: a ridge's saddle lies over the panels' tops by design, and RPGPP's panels
   // refused ours as already built there)
-  alike(a, b) { return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams' && !!a.ridge === !!b.ridge; }
+  // (and any two roof panels, whatever their pitch: review, Dec, a 45° and a 26° panel shared one eave, one through the other)
+  alike(a, b) { if (isPanel(a) && isPanel(b)) return true; return (a.free || b.free) && !!a.tops && !!b.tops && !a.aimAt && !b.aimAt && kindOf(a) === kindOf(b) && kindOf(a) !== 'Beams' && !!a.ridge === !!b.ridge; }
   // (a roof top over a panel or another top: it belongs in the opening between slopes, never lying on one)
   overRoof(a, b) { const roofish = (d) => !!d.roofPitch && !!d.tops && (!d.ridge || !!d.peak); return (!!a.peak || !!b.peak) && roofish(a) && roofish(b); }
   blocked(def, pos, rot) { return this.overlaps(def, pos, rot) || this.duplicate(def, pos, rot) || this.throughFloor(def, pos, rot); }
@@ -732,17 +826,24 @@ export class Build {
   dress(p) {
     const depth = this.depthRank(p.def, p.rot);
     for (const m of [...p.inner.children]) if (m.userData.piece === p || m.userData.leafOf === p) { p.inner.remove(m); m.traverse((q) => { const i = this.meshes.indexOf(q); if (i >= 0) this.meshes.splice(i, 1); }); }
-    p.mats.length = 0; const kit = p.def.build() !== p.def.carved();
+    p.mats.length = 0; const kit = p.def.build() !== p.def.carved(), batched = this.batchable(p);
     // (a gate's leaves: each a group of its own at its hinge, turned about it as it opens, its parts in it: setDoor)
     const L = p.def.door?.leaves; p.leaves = L ? L.map((l) => { const grp = new THREE.Group(); grp.position.x = l.hinge; grp.rotation.y = (p.targetA ?? 0) * l.s; grp.userData.leafOf = p; p.inner.add(grp); return grp; }) : null;
     const into = (m, leaf) => { if (p.leaves && leaf !== undefined) { m.position.x = -L[leaf].hinge; p.leaves[leaf].add(m); } else p.inner.add(m); };
-    for (const { geo, mat, leaf } of p.def.build()) { const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
+    for (const { geo, mat, leaf } of p.def.build()) { if (batched) { const m = new THREE.Mesh(geo, mat); m.layers.set(PIECE_LAYER); m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); continue; }   // (drawn by its batch: batch.js)
+      const m2 = pixelLike(wetLike(mat.clone(), mat), mat); Object.assign(m2, depth); p.mats.push(m2); const m = new THREE.Mesh(geo, m2); m.castShadow = m.receiveShadow = true; m.userData.piece = p; into(m, leaf); if (!kit) this.meshes.push(m); }
     if (kit) for (const { geo, leaf } of p.def.carved()) { const m = new THREE.Mesh(geo, proxyMat); m.visible = false; m.userData.piece = p; into(m, leaf); this.meshes.push(m); }
     // (a pack's door stretched across the doorway it hangs in, and to its height if it's near it: our own door, made to
     // our frame, is left as it is)
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
     this.lift(p);
+    if (batched) { this.batches.add(p, p.def.build(), depth, -depth.polygonOffsetUnits, pieceMatrix(p)); this.glow(p, this.tint ? supportColor(p.support, p.grounded) : 0, this.tint ? 0.2 : 0); } else this.batches.remove(p);
   }
+  // Drawn in its cell's batches (batch.js): what stands still, not a door or a gate (they swing) nor a bed (lying in it
+  // goes by its drawn shape: acts.js bedTop)
+  batchable(p) { return !p.def.door && !p.def.bed && !this.noBatch; }   // (noBatch: every piece its own meshes again, to compare)
+  // a piece's glow, the support's tint or the flash of what would fall: in its batch, or its own materials
+  glow(p, hex, k) { if (p.slots) this.batches.tint(p, hex, k); else for (const m of p.mats) { m.emissive.setHex(hex); m.emissiveIntensity = k; } }
   // A roof piece whose eave lies on the top edge of a panel below it (a course stacked on up the slope, a roof top, ours or
   // RPGPP's) overlaps that panel's top with its eave, as thatch does, in the same plane: laid STACK m proud of it, square
   // to the slope, so its thatch lies over the other's rather than flickering through it. Asked again of what stands on a
@@ -754,7 +855,7 @@ export class Build {
       for (const s of d.snaps) if (s[1] === top && low.some((m) => m.distanceTo(toWorld(q.pos, q.rot, s, _v)) < 0.05)) return true; }
     return false;
   }
-  lift(p) { if (p.def.roofPitch) p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; }
+  lift(p) { if (p.def.roofPitch) { p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; if (p.slots) this.batches.move(p, pieceMatrix(p)); } }
   place(id, pos, rot, opts = {}) {
     const def = PIECE[id]; if (!def) { console.warn('unknown piece', id); return null; }   // (a kind no longer built, in an old save)
     this.preview(null);
@@ -797,7 +898,7 @@ export class Build {
   // else it fell or was broken, and what it was made of drops where it stood (spill). A chest's things drop either way.
   // Its neighbours lose it and their support is settled again at the next recompute
   remove(p, refund) {
-    this.g.scene.remove(p.obj); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
+    this.g.scene.remove(p.obj); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
     this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
     const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
     for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
@@ -805,6 +906,9 @@ export class Build {
     if (p.inv) for (const s of p.inv.slots) if (s) this.g.pickups.drop(s.id, s.n, p.pos.x + Math.random() - 0.5, p.pos.z + Math.random() - 0.5, s.dur !== undefined ? { dur: s.dur } : undefined, p.pos.y);
     if (p.flame) p.flame = null;
     if (this.chest === p) this.closeChest();
+    // (the bed you wake by gone, taken down or broken: you wake where a new trial does until you sleep in another; the map
+    // loses its spawn point with it)
+    const S = this.g.S, bed = S?.bed; if (p.def.bed && bed && (bed.bx !== undefined ? Math.hypot(bed.bx - p.pos.x, bed.bz - p.pos.z) < 0.05 : Math.hypot(bed.x - p.pos.x, bed.z - p.pos.z) < 2.5)) S.bed = null;
     p.gone = true; this.dirty.delete(p); this.moved.push(p.pos);
     for (const q of p.nb || []) { const i = q.nb?.indexOf(p) ?? -1; if (i >= 0) q.nb.splice(i, 1); q.held = false; this.dirty.add(q); }
   }
@@ -884,7 +988,7 @@ export class Build {
   damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
     const on = this.hammer;
-    for (const p of this.placed) for (const m of p.mats) { m.emissive.setHex(on ? supportColor(p.support, p.grounded) : 0); m.emissiveIntensity = on ? 0.2 : 0; }
+    for (const p of this.placed) this.glow(p, on ? supportColor(p.support, p.grounded) : 0, on ? 0.2 : 0);
     this.tint = on;
   }
   // (the rings of the benches within a few metres of their reach, while the hammer is out: each made as it comes into
@@ -1021,7 +1125,11 @@ export class Build {
     const g = this.g, S = g.S, at = g.acts?.wakeSpot(p, g.player.pos) ?? { x: p.pos.x + Math.sin(p.rot) * 1.4, z: p.pos.z + Math.cos(p.rot) * 1.4 }; S.bed = { x: at.x, z: at.z, bx: p.pos.x, bz: p.pos.z };
     if (!this.sheltered(p.pos.clone().setY(p.pos.y + 0.3))) { g.hud.toast('Your spawn point is set. You need a roof over the bed to sleep.'); return; }
     if (S.time < 0.68) { g.hud.toast('Your spawn point is set. You can only sleep once evening comes.'); return; }
-    const rest = () => { g.player.stats.add('rested'); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b>. Day ${S.day}.`); };
+    // (Valheim's: not with enemies about, a beast's fight on or anything hostile that knows you're there within ENEMY_R,
+    // nor wet through)
+    if (g.trial?.fighting || (g.creatures?.list || []).some((c) => !c.dead && !c.gone && !c.T.passive && c.aware && c.pos.distanceTo(p.pos) < ENEMY_R)) { g.hud.toast('Your spawn point is set. You can\'t sleep now: enemies are near.'); return; }
+    if (g.player.stats?.has?.('wet')) { g.hud.toast('Your spawn point is set. You are too wet to sleep: dry off by a fire first.'); return; }
+    const rest = () => { g.player.stats.add('rested', this.home.restedAt(p.pos)); g.player.stats.heal(99); g.hud.toast(`You wake <b>rested</b> (comfort ${g.player.stats.comfort}). Day ${S.day}.`); };   // (as long as the comfort round the bed allows: home.js)
     if (g.acts) g.acts.sleep(p, rest); else g.hud.sleep?.(() => { S.time = 0.03; S.day++; rest(); });   // (lying down on it, the night, getting up again: game/acts.js)
   }
   // ---- chest window: click an item to move it between the chest and your pack
@@ -1037,7 +1145,7 @@ export class Build {
       if (e.target.closest('#chestStore')) { const ids = new Set(C.slots.filter(Boolean).map((s) => s.id)); for (let i = COLS; i < I.slots.length; i++) { const it = I.slots[i]; if (!it || it.worn || !ids.has(it.id)) continue; const left = C.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else I.slots[i] = null; } I.onChange?.(); this.drawChest(); return; }
       const s = e.target.closest('.slot'); if (!s) return; this.takeOut(+s.dataset.i); this.drawChest();
     });
-    this.g.hud.onSlotClick = (i) => { if (!this.chest) return false; const it = this.g.inv.slots[i]; if (!it || it.worn) return true; const left = this.chest.inv.add(it.id, it.n, it.dur ? { dur: it.dur } : {}); if (left) it.n = left; else this.g.inv.slots[i] = null; this.g.inv.onChange?.(); this.drawChest(); return true; };
+    this.g.hud.onSlotClick = (i) => { if (!this.chest) return false; const it = this.g.inv.slots[i]; if (!it || it.worn) return true; const left = this.chest.inv.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else this.g.inv.slots[i] = null; this.g.inv.onChange?.(); this.drawChest(); return true; };
   }
   takeOut(i) { const C = this.chest.inv, it = C.slots[i]; if (!it) return; const left = this.g.inv.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else C.slots[i] = null; }
   openChest(p) { this.chest = p; this.chestEl.classList.remove('hidden'); document.getElementById('craftPanel').classList.add('hidden'); this.g.hud.toggle(true); this.drawChest(); this.g.sound?.('chest'); }
@@ -1062,7 +1170,7 @@ export class Build {
     this.arm = { p: tp, fall, t: now, held: 0, off: 0 }; g.hud.toast(`It holds up ${fall.length} piece${fall.length > 1 ? 's' : ''}: press again, or hold <span class="kbd">X</span>, to take it down`);
   }
   takeOff(p) { this.remove(p, true); this.recompute(); this.g.sound?.('break', { at: p.pos }); }
-  flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) for (const m of p.mats) { m.emissive.setHex(0xff2010); m.emissiveIntensity = 0.25 + 0.5 * k; } }
+  flash(list, now) { const k = 0.5 + 0.5 * Math.sin(now * 0.012); for (const p of list) this.glow(p, 0xff2010, 0.25 + 0.5 * k); }
   // ---- per frame
   update(dt) {
     const g = this.g, hammer = this.hammer; this.dt = dt;
@@ -1085,10 +1193,10 @@ export class Build {
         }
         if (hit('Escape')) { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
       }
-      const target = this.aim(), tp = target?.piece;
+      const target = this.aim(), tp = target?.piece && target.p.distanceTo(g.player.pos) <= REACH ? target.piece : null;   // (taken down and mended within the hero's reach, as placed)
       this.takeDown(tp, dt);   // (MMB or X)
       if (this.sel === 'repair') {
-        g.hud.prompt(tp ? 'LMB' : null, tp ? `Repair ${tp.def.name}` : '', tp ? `${Math.ceil(tp.hp)} / ${tp.def.hp}` : '');
+        g.hud.prompt(tp ? 'LMB' : null, tp ? `Repair ${tp.def.name}` : '', tp ? health(tp) : '');
         if (tp && input.clicks.includes(0)) { if (!this.inReach(tp.def, tp.pos)) g.hud.toast(NO_BENCH); else if (tp.hp < tp.def.hp) { tp.hp = tp.def.hp; burst(target.p, { color: 0xffe0a0, n: 8, speed: 1.5, grav: -1 }); g.sound?.('repair'); } else g.hud.toast('Not damaged'); }
       } else if (this.sel && this.ghost) {
         const r = this.placeGhost();
@@ -1099,7 +1207,7 @@ export class Build {
           const p = this.place(pd.id, r.pos, r.rot); dust(p.pos.clone().setY(p.pos.y + 0.2), 8, 0xb8a684, 0.3); addShake(0.08); g.sound?.('build', { at: p.pos }); if (p.def.fire) g.sound?.('fireStart', { at: p.pos }); g.acts?.hammer(p.pos);   // (a campfire is lit as it's laid)
           if (!g.inv.has(pd.mats) && !g.S.freeBuild) g.hud.toast(`Out of materials for ${pd.name.toLowerCase()}`);
         }
-      } else if (tp) { const n = this.wouldFall(tp).length; g.hud.prompt('MMB', this.arm?.p === tp ? `Again to take it down: ${n} more will fall` : `Remove ${tp.def.name}`, `${Math.ceil(tp.hp)} / ${tp.def.hp}${n ? ` · holds up ${n}` : ''}`); }
+      } else if (tp) { const n = this.wouldFall(tp).length; g.hud.prompt('MMB', this.arm?.p === tp ? `Again to take it down: ${n} more will fall` : `Remove ${tp.def.name}`, `${health(tp)}${n ? ` · holds up ${n}` : ''}`); }
     }
     const placing = this.placing && !g.player.dead; if (!placing) this.freeShown = false;
     this.ghostReach(placing && this.ghost.visible && this.ghostDef.station === 'workbench' && !g.S.freeBuild ? this.ghost.position : null);
@@ -1109,6 +1217,8 @@ export class Build {
     for (const p of this.placed) {
       if (p.def.door && p.targetA !== undefined) this.swing(p, Math.min(1, dt * (p.def.gate ? 5 : 8)));   // (a gate swings a little slower than a door)
       if ((p.def.fire || p.def.torch) && p.state.lit) {
+        // (a fire standing in water, as an old save may have one, goes out: the water's level doesn't change, so asked once)
+        if (p.def.fire && (p.inWater ??= waterAt(p.pos.x, p.pos.z) > p.pos.y + WET)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); g.nearMsg?.(p.pos, 'The water put the fire out'); g.sound?.('douse', { at: p.pos }); continue; }
         p.state.fuel -= dt / (p.def.hearth ? 360 : p.def.fire ? 240 : 600);   // (a hearth's banked fire burns each log a half longer, and the rain doesn't reach it)
         const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8);
         p.state.rainT = wet ? (p.state.rainT || 0) + dt : 0;
@@ -1134,6 +1244,7 @@ export class Build {
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
     for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
     if (this.chest && !input.uiOpen) this.closeChest();
+    this.home.update(dt);
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }
   // A save loading: every piece in first, then the ground shaped to them all and their support worked out once (placed one

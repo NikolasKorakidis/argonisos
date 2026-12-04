@@ -3,6 +3,7 @@
 // Where the swamp mask is set the water turns murky green-brown and grows rafts of duckweed.
 import * as THREE from 'three';
 import { scene, waterNormals } from '../render/core.js';
+import { filterable } from '../render/caps.js';
 import { WET_U, RIPPLES } from './wetness.js';
 import { ATMO, SKY_HORIZON } from '../render/atmosphere.js';
 
@@ -102,7 +103,7 @@ sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
 export const seabed = new THREE.Mesh(SEA_GEO, new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
 seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
 export function setHeightTexture({ data, N, extent }) {
-  const t = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  const t = filterable(data, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   WATER_U.uH.value = t; WATER_U.uHExt.value = extent; return t;
 }
 export function updateWater(time, camPos, light, skyDome, sunDir, moonDir) {

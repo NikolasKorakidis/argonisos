@@ -74,6 +74,46 @@ const CAUGHT = (boss) => `const A = g.arena, T = g.trial, c = T.boss, Cs = g.cre
   for (const q of [...Cs.list]) if (!q.boss) Cs.remove(q); c.pos.copy(o0); c.move = null; A.set('freeze', was.freeze); A.set('god', was.god); await frames(3);
   return { bad, seen };`;
 
+// in the page: an arrow of yours loosed from o along v (m/s), as the bow's own are (combat.js shoot), and waited for until
+// it has stuck or struck
+const ARROW = `const loose = async (o, v) => { const m = new AG.THREE.Group(); m.position.copy(o); g.scene.add(m); const a = { id: 'crudeArrow', m, v: v.clone(), life: 0, flat: 0.6, dmg: [[40, 'pierce']], k: 1, backstab: 1, knock: 0, stuck: false };
+  g.combat.arrows.push(a); await until(() => a.stuck || !g.combat.arrows.includes(a), 3000); return { stuck: a.stuck, at: a.m.position.clone(), hit: !g.combat.arrows.includes(a) }; };`;
+// The fight's rules (the audit, 4 Dec), against the Minotaur: Zeus's bolt can't be blocked; a rock in his hand goes when
+// his move is broken off (carried past his leash, he walks home by his path, healing nothing, and comes on again); his
+// dead come no more than HELP.cap at once, a wave due at the cap let go by, each risen where a body fits
+const RULES = [
+  ['Zeus\'s bolt goes through a raised guard (nothing but getting out of its way holds lightning)', `const T = g.trial, c = T.boss, A = g.arena, { input } = await import('/src/input.js'); if (!c) return 'no boss';
+    A.set('freeze', true); const st0 = T.storm; T.storm = () => {}; T.calm(); const x = c.pos.x + 30, z = c.pos.z; P.spawn(x, z); const pin = setInterval(() => { P.pos.x = x; P.pos.z = z; P.hv.set(0, 0, 0); }, 50);
+    input.rmb = true; await until(() => P.blocking, 2000); const real = g.combat.hitPlayer; let r = null;
+    g.combat.hitPlayer = function (cc, d, o) { const face = Math.abs(Math.atan2(Math.sin(Math.atan2(cc.pos.x - P.pos.x, cc.pos.z - P.pos.z) - P.yaw), Math.cos(Math.atan2(cc.pos.x - P.pos.x, cc.pos.z - P.pos.z) - P.yaw))) < 1.2, out = real.call(this, cc, d, o); if (!cc.T?.name) r = { out, blocking: P.blocking, face }; return out; };
+    T.bolt(new V(P.pos.x + Math.sin(P.yaw), 0, P.pos.z + Math.cos(P.yaw)), { warn: 0.4 }); await until(() => r, 4000);
+    g.combat.hitPlayer = real; input.rmb = false; clearInterval(pin); T.storm = st0; P.stats.health = P.stats.maxHealth;
+    return (r && r.blocking && r.face && typeof r.out === 'number' && r.out > 0) || JSON.stringify(r);`],
+  ['…a rock in his hand goes with the throw broken off; carried past his leash he walks home by his way, healing nothing, then comes on again', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, a = c?.arena; if (!c) return 'no boss';
+    let u = null; for (let i = 0; i < 16 && !u; i++) { const q = (i / 16) * 6.283, ok = [20, 45, 85, 96, 105, 115, 122].every((r) => AG.heightAt(a.x + Math.sin(q) * r, a.z + Math.cos(q) * r) > 1); if (ok) u = new V(Math.sin(q), 0, Math.cos(q)); } if (!u) return 'no dry ground out past his leash';
+    const at = (r) => new V(a.x + u.x * r, 0, a.z + u.z * r), put = (r) => { const q = at(r); c.pos.set(q.x, Cs.groundAt(q.x, q.z, c.pos.y + 3), q.z); };
+    A.set('freeze', true); const st0 = T.storm; T.storm = () => {}; T.calm(); put(20); let px = at(45).x, pz = at(45).z; P.spawn(px, pz); const pin = setInterval(() => { P.pos.x = px; P.pos.z = pz; P.hv.set(0, 0, 0); P.stats.health = P.stats.maxHealth; }, 50);
+    c.state = 'chase'; c.rest = 0; c.hitT = 0; c.move = { k: 'throw', ph: 0, ...T.timed(c, 'throw', 0.65) }; A.set('freeze', false);
+    const got = await until(() => c.move?.k === 'throw' && c.move.rock?.parent && !c.move.hit0, 3000), rock = c.move?.rock;
+    put(122); px = at(96).x; pz = at(96).z; await frames(4);
+    const r = { got, rockGone: !!rock && !rock.parent, move: c.move?.k ?? null, homing: !!c.homing }; const h0 = c.hp, d0 = Math.hypot(c.pos.x - a.x, c.pos.z - a.z);
+    r.back = await until(() => !c.homing, 45000); r.d0 = +d0.toFixed(1); r.d = +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1); r.healed = +(c.hp - h0).toFixed(2); r.state = c.state;
+    clearInterval(pin); T.storm = st0; A.set('freeze', true);
+    return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < 86 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
+  ['…his dead come no more than six at once: a wave due at the cap is let go by, and each rises where a body fits', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, G = Cs.nav.man; if (!c) return 'no boss';
+    A.set('freeze', false); for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); const six = []; for (let i = 0; i < 6; i++) six.push(Cs.spawn(c.T.helpers, c.arena.x + 20 + i * 2, c.arena.z, { summoned: true }));
+    const s0 = T.skipped || 0, w0 = T.waves, up = () => Cs.list.filter((k) => k.summoned && !k.dead).length; T.help(c); const capped = up();
+    for (const k of six.slice(1)) Cs.remove(k); T.help(c); const fresh = Cs.list.filter((k) => k.summoned && !k.dead && !six.includes(k));
+    const onFree = fresh.every((k) => { const q = G.cell(k.pos.x, k.pos.z); return q >= 0 && G.block[q] < 2; }), r = { capped, skipped: (T.skipped || 0) - s0, waves: T.waves - w0, fresh: fresh.length, ok: G.ok, onFree };
+    for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); A.set('freeze', true);
+    return (r.capped === 6 && r.skipped === 1 && r.waves === 1 && r.fresh === 2 && r.ok && r.onFree) || JSON.stringify(r);`],
+];
+// ...and against the Chimera: an arrow into its tail strikes it (its long body is hit along its whole length: gap)
+const TAIL = `${ARROW} const c = g.trial.boss, A = g.arena; if (!c) return 'no boss'; A.set('freeze', true); await frames(3);
+  const f = new V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), sd = new V(f.z, 0, -f.x), tail = c.pos.clone().addScaledVector(f, c.T.body[0] + 2).setY(c.pos.y + c.T.h * 0.35);
+  let o = null; for (const s of [1, -1]) { const q = tail.clone().addScaledVector(sd, 14 * s); if (!g.combat.sweep(q, tail)) { o = q; break; } } if (!o) return 'no clear line to its tail';
+  P.spawn(o.x, o.z); const h0 = c.hp, r = await loose(o, tail.clone().sub(o).normalize().multiplyScalar(70)); return (r.hit && c.hp < h0) || JSON.stringify({ ...r, hp: c.hp, h0 });`;
+
 export default {
   name: 'Fight arena',
   viewport: { w: 1280, h: 720, query: 'arena', setup: false },
@@ -120,6 +160,12 @@ export default {
     await t.step('a fight with a hog: it comes for you, its blows read on the panel\'s log', `const A = g.arena; for (const c of [...g.creatures.list]) g.creatures.remove(c); A.set('god', true); Object.assign(A.A, { kind: 'hog', age: 1, look: -1, n: 1, dist: 4, level: 0, aware: true }); const [c] = A.spawn(); P.camYaw = P.yaw + Math.PI; P.camPitch = -0.3;
       const hit = await until(() => A.R.log.some((l) => l.cls === 'in'), 15000); return (hit && P.stats.health > 0) || JSON.stringify({ state: c.state, d: c.pos.distanceTo(P.pos), log: A.R.log });`);
     await t.shot('hog');
+    await t.step('an arrow stops at a wall between you and a deer (its whole flight tested, not only where it ends), and strikes the deer once the wall is gone', `${ARROW} const A = g.arena; for (const c of [...g.creatures.list]) g.creatures.remove(c); A.set('freeze', true); A.set('god', false);
+      const f = new V(Math.sin(P.yaw), 0, Math.cos(P.yaw)), d = g.creatures.spawn('deer', P.pos.x + f.x * 9, P.pos.z + f.z * 9, { level: 0, young: false }); d.state = 'idle'; await frames(5);
+      const o = new V(P.pos.x, d.pos.y + 0.8, P.pos.z).addScaledVector(f, 0.5), v = f.clone().multiplyScalar(70); g.colliders.addGroup('test:wall', [{ x: P.pos.x + f.x * 5, z: P.pos.z + f.z * 5, r: 0.5, ref: { site: true } }]);
+      const hp0 = d.hp, a = await loose(o, v); const r = { stuck: a.stuck, at: +a.at.distanceTo(o).toFixed(2), hp0, hp: d.hp }; g.colliders.removeGroup('test:wall');
+      const b = await loose(o, v); r.after = d.hp; r.hit = b.hit; g.creatures.remove(d); A.set('freeze', false);
+      return (r.stuck && r.hp === r.hp0 && r.at < 5 && r.hit && r.after < r.hp0) || JSON.stringify(r);`);
 
     // the bosses, each twice: the second time reset as soon as it falls, Zeus's bolt and the ashes still to come
     for (const [boss, site] of [['minotaur', 'labyrinth'], ['chimera', 'chimera']]) {
@@ -127,7 +173,9 @@ export default {
         await t.step(`${boss} ${round}: called at its altar, it comes down, breaks its arena and brings the storm`, SUMMON(boss, site));
         if (round === 1) { await t.wait(4000); await t.shot(`${boss}-fight`);
           const r = await t.eval(CAUGHT(boss)); if (typeof r === 'string') t.check(`${boss}: its blows fall on the creatures caught in them`, false, r);
-          else { t.metric(`${boss}: what its blows dealt the creatures caught in them (†: killed)`, r.seen); t.check(`${boss}: its blows strike down the creatures caught in them (a giant takes what you would), the one out of each untouched, the beast unhurt`, !r.bad.length, r.bad.join('; ')); } }
+          else { t.metric(`${boss}: what its blows dealt the creatures caught in them (†: killed)`, r.seen); t.check(`${boss}: its blows strike down the creatures caught in them (a giant takes what you would), the one out of each untouched, the beast unhurt`, !r.bad.length, r.bad.join('; ')); }
+          if (boss === 'minotaur') for (const [name, snip] of RULES) await t.step(`${boss}: ${name}`, snip);
+          else await t.step(`${boss}: an arrow into its tail strikes it`, TAIL); }
         await t.step(`${boss} ${round}: struck down, the kill read${round === 1 ? ', and Zeus takes the body' : ''}`, KILL(boss, round === 1));
         await t.step(`${boss} ${round}: the fight reset, its arena standing again, the altar ready to call it`, RESET(boss, site));
       }

@@ -6,8 +6,8 @@
 // closing the tab mid-sneak: input.js BROWSER_KEYS). Where it doesn't (Safari, Firefox), Esc leaves fullscreen and the
 // game puts it back on your next click.
 import * as THREE from 'three';
-import { renderer, bloom, sun, sunFar, SHADOW, shadowSoftness, camera, GFX, ADAPT, setScale, setSamples } from '../render/core.js';
-import { SETTINGS_KEY, BOOT_GFX, ULTRA } from '../render/quality.js';
+import { renderer, bloom, sun, sunFar, SHADOW, shadowSoftness, camera, GFX, ADAPT, setScale, setSamples, rewarm } from '../render/core.js';
+import { SETTINGS_KEY, BOOT_GFX, STORED_GFX, ULTRA } from '../render/quality.js';
 import { ATMO, AQ } from '../render/atmosphere.js';
 import { PIXEL, PIXEL_U } from '../render/pixel.js';
 import { setFireShadow } from '../render/lights.js';
@@ -23,8 +23,10 @@ export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambienc
 // (a colour of exactly a half kept from before 24 Nov, when that was the default, is the old default and not a choice:
 // every setting is stored whenever any one changes. colourSet marks a colour the player chose with the slider)
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (saved.colour === 0.5 && !saved.colourSet) delete saved.colour; Object.assign(SETTINGS, saved); } catch { /* defaults */ }
-SETTINGS.graphics = BOOT_GFX;   // (?gfx=… in the address picks one for this visit: quality.js)
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(SETTINGS)); } catch { /* private mode */ } };
+// (?gfx=… in the address picks one for this visit only, quality.js: what is stored stays the player's own choice, kept,
+// until they choose another in the settings. It was saved over by the visit's the next time any setting was stored.)
+let kept = STORED_GFX; SETTINGS.graphics = BOOT_GFX;
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...SETTINGS, graphics: kept })); } catch { /* private mode */ } };
 
 // Low: lower resolution, no post effects, hard small shadows near you only, a third of the grass. High: everything.
 // (shadow: the near shadow map's size; farShadow: the far one's, 0 for none; ao: the shade in corners and at the feet;
@@ -44,9 +46,12 @@ export const PRESETS = {
 export const ULTRA_NOTE = 'Ultra is meant for high-end PCs (a recent graphics card such as an RTX 4080). It draws the world twice as far and sharper; its view distance comes in after a reload.';
 export const RES = [[0.6, '60%'], [0.75, '75%'], [0.85, '85%'], [1, '100%']];
 
+// (when the programs come out new, the shadows' filter, the fire's shadow or the post-processing changed, every shader
+// is compiled again at once behind the scenes rather than as each thing comes into view: core.js rewarm)
+let made = null;
 export function applyGraphics() {
   const Q = PRESETS[SETTINGS.graphics] || PRESETS.high;
-  GFX.level = SETTINGS.graphics; GFX.post = Q.post; bloom.enabled = Q.bloom; ATMO.rays.value = Q.bloom ? 1 : 0;   // (shafts of sun on High)
+  GFX.level = PRESETS[SETTINGS.graphics] ? SETTINGS.graphics : 'high'; GFX.post = Q.post; bloom.enabled = Q.bloom; ATMO.rays.value = Q.bloom ? 1 : 0;   // (shafts of sun on High)
   GFX.scale = Math.min(devicePixelRatio, Q.scale) * SETTINGS.res;
   setScale();   // (times the automatic resolution factor)
   const type = Q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -57,12 +62,14 @@ export function applyGraphics() {
   applyColour(); applyPixel();
   setSamples(Q.msaa || 4); [ADAPT.min, ADAPT.max] = Q.adapt || [0.7, 1]; if (ADAPT.k > ADAPT.max || ADAPT.k < ADAPT.min) { ADAPT.k = Math.min(ADAPT.max, Math.max(ADAPT.min, ADAPT.k)); setScale(); }
   if (GRASS.mesh) GRASS.mesh.count = Math.floor(GRASS.mesh.instanceMatrix.count * Q.grass);
+  if (GRASS.far) GRASS.far.count = Math.floor(GRASS.far.userData.max * Q.grass);   // (the far carpet thinned as the near one: Low drew all of it)
   for (const f of GRASS.flowers) f.count = Math.floor(f.userData.max * Q.flowers);
   clumpShare(Q.grass);   // (the meadow's clumps, as its blades)
   camera.far = Q.far; camera.updateProjectionMatrix();
+  const now = `${type}|${!!Q.fireShadow}|${Q.post}`; if (made !== null && now !== made) rewarm(); made = now;
 }
 // (true when the choice needs a reload to take in full: to or from Ultra, whose view distances are built in at load)
-export function setGraphics(level) { SETTINGS.graphics = level; store(); applyGraphics(); return (level === 'ultra') !== ULTRA; }
+export function setGraphics(level) { SETTINGS.graphics = kept = level; store(); applyGraphics(); return (level === 'ultra') !== ULTRA; }
 export function setRes(r) { SETTINGS.res = r; store(); applyGraphics(); }
 export function setVol(v) { SETTINGS.volume = v; store(); setVolume(v); }
 export function setMusic(v) { SETTINGS.music = v; store(); setMusicVolume(v); }

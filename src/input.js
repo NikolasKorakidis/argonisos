@@ -37,3 +37,9 @@ export function unlock() { if (document.pointerLockElement) document.exitPointer
 export function endFrame() { input.pressed.clear(); input.clicks.length = 0; input.wheel = input.wheelPx = 0; input.dx = input.dy = 0; }
 export const down = (c) => !!input.keys[c] && !input.uiOpen;
 export const hit = (c) => input.pressed.has(c);
+// The one gate between the keys and the hero: a key pressed this frame for doing something in the world (jumping,
+// sneaking, using, the hotbar), never while a menu, the pack, the map or the Owl's cards are up. The menus themselves
+// read hit for their own keys (Escape, Tab, Enter), and a panel that closes on a key takes it (consume), so the same
+// press doesn't reach the hero in the frame it closes
+export const act = (c) => input.pressed.has(c) && !input.uiOpen;
+export const consume = (...codes) => { for (const c of codes) input.pressed.delete(c); };

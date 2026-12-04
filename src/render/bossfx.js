@@ -18,7 +18,7 @@ import { WIND } from '../world/wind.js';
 import { spawn, rr, updateEmit, emitWarm } from './emit.js';
 import { updateBlows, blowsWarm } from './bossblows.js';
 import { askLight } from './lights.js';
-import { smooth } from '../util/math.js';
+import { smooth, seeded } from '../util/math.js';
 
 export const BOSSFX = { aura: null, dissolves: 0, bits: 0, t: 0 };   // (for the tests: who the aura is on, how many bodies went and into how many bits, how long the last has been going)
 const BLEND = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
@@ -38,8 +38,7 @@ const N = 1100;
 const AURA_U = { uCenter: { value: new THREE.Vector3() }, uYaw: { value: 0 }, uVel: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector3() }, uTime: { value: 0 }, uAmount: { value: 0 },
   uKind: { value: 0 }, uH: { value: 10 }, uR: { value: 2.4 }, uBody: { value: new THREE.Vector2(-1, 1) }, uWind: { value: new THREE.Vector2(1, 0) }, uScale: { value: 400 }, uFogR: { value: new THREE.Vector2(300, 2400) } };
 const auraGeo = (() => {
-  const g = new THREE.BufferGeometry(), a = new Float32Array(N * 4), b = new Float32Array(N * 4); let s = 7;
-  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  const g = new THREE.BufferGeometry(), a = new Float32Array(N * 4), b = new Float32Array(N * 4), r = seeded(7);   // (Park–Miller: util/math.js)
   for (let i = 0; i < N * 4; i++) { a[i] = r(); b[i] = r(); }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(a, 4)); g.setAttribute('aSeed2', new THREE.BufferAttribute(b, 4)); return g;
 })();

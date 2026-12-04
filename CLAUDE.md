@@ -151,6 +151,11 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Vegetation is batched.** Near trees are one `InstancedMesh` per species and variant across all cells, re-packed every
   frame in `veg.cull`. Hide or find a tree through `veg.hideTree(cell, i, on)` / `veg.treeAt(mesh, instanceId)` and remove
   it with `veg.remove(cx, cz, i)`; never edit instance matrices directly.
+- **Built pieces are batched too** (`build/batch.js`): what stands still (not doors, gates or beds) is an instance in its
+  32 m cell's batch for its model, material and depth priority; the support tint and the red flash are an instance colour
+  (`B.glow`). A piece keeps its own meshes for aiming and the shelter map, on a layer no camera draws (`PIECE_LAYER`):
+  a raycast at them needs `layers.enableAll()`. Change a piece's look or place through `B.dress` / `B.lift`, never its
+  meshes.
 - **Snapping** (`placeGhost` in `build.js`) scores each spot by how near the piece's reference point (a wall's foot, a
   roof panel's lower edge; a floor's whole surface) comes to where the aim lands, or to the line of aim metres before it;
   lining up more points only breaks ties. Gaps between pieces of the same kind are found by the line passing through
@@ -229,7 +234,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
-- `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support. `src/creatures`: `creatures.js`
+- `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure

@@ -2,18 +2,22 @@
 # GitHub's runners have no GPU (WebGL falls back to slow software rendering), so the game's own suites, which time
 # frames and compare pictures, run on a real machine (npm test). Here runs everything that needs no GPU, as
 # `npm run check` does locally: the repository guard (nothing private or licensed tracked, every JSON file parses), lint,
-# the stylesheet, the tests' in-page imports, import cycles, unused files and dependencies, and the world's fingerprint
-# (the generated land, sites and trees must come out exactly as recorded). The licensed pack files are not in this
-# repo, so none of it may need them.
+# the stylesheet, the tests' in-page imports, the game's own imports (every name imported exported, the worker free of
+# three.js and the DOM), import cycles, unused files and dependencies, and the world's fingerprint (the generated land,
+# sites and trees must come out exactly as recorded). The licensed pack files are not in this repo, so none of it may
+# need them. The deploy (pages.yml) runs these same checks first and publishes nothing if they fail.
 name: Checks
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:   # (the deploy's first job: pages.yml)
 permissions:
   contents: read
+# (named by the workflow that runs it too: called from the deploy, github.workflow is the deploy's, so its run of the
+# checks and this one's on the same push to main don't cancel each other)
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   base:

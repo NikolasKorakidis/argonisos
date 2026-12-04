@@ -24,6 +24,7 @@
 //   A boss fight (setFight, from music.js while a boss's track plays): its music comes up over the storm, the loudest of
 //   the music and level with the blows, and dips less under thunder; the world's ambience goes down under it; the giants'
 //   roars, steps, slams and fire are layered with a deep synthesised boom (sub) you feel more than hear.
+import { smooth } from '../util/math.js';
 let ctx = null, out = null, mix = null, sfxSend = null, ambSend = null, level = null, comp = null, compT = null, lim = null, limT = null, stunF = null, sfxBus = null, ambBus = null, ambW = null, musicBus = null, recBus = null, duckG = null, fightG = null, verb = null, airOut = null, hallOut = null, noiseBuf = null, brownBuf = null;
 let volume = 0.8, musicVol = 0.5, sfxVol = 1, ambVol = 1, fightK = 0;
 // (one gain for the whole mix before the limiter: what the old shared compressors' hidden makeup gain gave everything,
@@ -55,7 +56,7 @@ export const PLACE = { cave: 0, hall: 0, house: 0, alt: 0, fog: 0, morning: true
 // fall came down (m/s, for the landing)
 export const GAIT = { k: 1, fall: 8 };
 const amb = {};
-const rnd = (a, b) => a + Math.random() * (b - a), sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const rnd = (a, b) => a + Math.random() * (b - a), sstep = smooth;
 const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 function makeNoise(seconds, brown) {
@@ -120,12 +121,24 @@ function init() {
     // (the recorded music, dry, under the slider and the duck that lowers it under loud thunder)
     recBus = ctx.createGain(); recBus.gain.value = REC_MUSIC * musicVol; duckG = ctx.createGain(); fightG = ctx.createGain(); fightG.gain.value = 1 + (FIGHT.music - 1) * fightK; recBus.connect(duckG).connect(fightG).connect(mix);
     noiseBuf = makeNoise(4, false); brownBuf = makeNoise(4, true);
+    // (the brook's babble made now, while the world loads, when the browser is idle: made the first time water came near,
+    // nine seconds of bubbles worked out sample by sample on the spot, it held up that frame)
+    (globalThis.requestIdleCallback || setTimeout)(() => { babbleBuf ||= makeBabble(9); });
     loadBank();
     return true;
   } catch { return false; }
 }
-addEventListener('pointerdown', () => { init(); ctx?.resume?.(); });
-addEventListener('keydown', () => { init(); ctx?.resume?.(); });
+addEventListener('pointerdown', () => { init(); if (!document.hidden) ctx?.resume?.(); });
+addEventListener('keydown', () => { init(); if (!document.hidden) ctx?.resume?.(); });
+// A tab put away (another tab, the window minimised) is silent: the whole mix stops where it is and takes up again on the
+// way back (only if it was playing then: a context still waiting for its first click stays waiting). music.js pauses the
+// recorded tracks with it.
+let hiddenRunning = false;
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { hiddenRunning = ctx.state === 'running'; if (hiddenRunning) ctx.suspend().catch(() => {}); }
+  else if (hiddenRunning) { hiddenRunning = false; ctx.resume().catch(() => {}); }
+});
 // Opening the audio device takes the browser over a tenth of a second: do it while the world loads, so the first click
 // or key only resumes it. (A context made before any click starts suspended and stays silent until then.)
 (globalThis.requestIdleCallback || setTimeout)(() => init());

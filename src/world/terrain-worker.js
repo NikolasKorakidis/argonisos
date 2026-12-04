@@ -68,8 +68,13 @@ function woodsTexture({ id, N, extent }) {
   return { id, data, N, extent };
 }
 
+// Every job answers, whatever happens: one that throws answers with the error (pool.js tries it again, then gives up on it),
+// where before it never answered and its worker was taken up by it for good
 self.onmessage = (e) => {
   const msg = e.data;
+  try { run(msg); } catch (err) { CAVE.cut = true; self.postMessage({ type: msg?.type, id: msg?.id, error: String(err?.stack || err) }); }   // (and the cave's cut put back, which the grass's texture turns off while it works)
+};
+function run(msg) {
   if (msg.type === 'patch') { const r = patch(msg); self.postMessage({ type: 'patch', ...r }, [r.pos.buffer, r.nor.buffer, r.col.buffer, r.uv.buffer, r.rock.buffer, r.bio.buffer]); }
   else if (msg.type === 'heightTex') { const r = heightTexture(msg); self.postMessage({ type: 'heightTex', ...r }, [r.data.buffer]); }
   else if (msg.type === 'woodsTex') { const r = woodsTexture(msg); self.postMessage({ type: 'woodsTex', ...r }, [r.data.buffer]); }
@@ -160,4 +165,5 @@ self.onmessage = (e) => {
     const items = new Float32Array(len); let o = 0; for (const a of parts) { items.set(a, o); o += a.length; }
     self.postMessage({ type: 'flora', id: msg.id, items, cell: CELL }, [items.buffer]);
   }
-};
+  else throw new Error(`no such job: ${msg.type}`);
+}

@@ -8,10 +8,9 @@ import { FootIK, soleOf } from './footik.js';
 import { Cape, CAPE_MODEL } from './cape.js';
 import { heroMaterial, restLook, KIND } from './hero-look.js';
 import { loadFBX, loadGLB, loadPack, loadTex } from '../assets.js';
-import { clamp, lerp, smooth } from '../util/math.js';
+import { clamp, lerp, smooth, angDiff } from '../util/math.js';
 
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/, UPV = new THREE.Vector3(0, 1, 0);
 // The bodies to choose from (the character creator, ui/creator.js): Synty's plain man and woman in their underwear, fitted
 // onto the Mixamo rig (tools/assets/fbx-page.mjs refit: same bones, same clips), each this tall; the tint takes the

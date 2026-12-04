@@ -19,7 +19,7 @@ export class WorldMap {
     this.fog = document.createElement('canvas'); this.fog.width = this.fog.height = FOG; this.fctx = this.fog.getContext('2d'); this.fctx.fillStyle = '#d4c49a'; this.fctx.fillRect(0, 0, FOG, FOG);   // unexplored: blank parchment
     this.base = document.createElement('canvas'); this.base.width = this.base.height = N;
     // (painted after the land round you is in, background work: a few seconds of one worker's time)
-    g.pool.post({ type: 'mapImage', N, extent: EXT }, PRIORITY.background).then((m) => { const c = this.base.getContext('2d'), id = c.createImageData(N, N); id.data.set(m.data); c.putImageData(id, 0, 0); this.img = true; });
+    g.pool.post({ type: 'mapImage', N, extent: EXT }, PRIORITY.background).then((m) => { const c = this.base.getContext('2d'), id = c.createImageData(N, N); id.data.set(m.data); c.putImageData(id, 0, 0); this.img = true; }, (err) => console.warn('Argonisos: the map\'s picture could not be made', err));   // (the pool already retried it: world/pool.js)
     // panel
     const p = document.createElement('div'); p.id = 'mapPanel'; p.className = 'hidden';
     p.innerHTML = `<div class="pnl"><h2>Argonisos</h2><button class="xbtn" id="mapX">${icon('close')}</button><div class="pbody"><canvas id="mapCanvas"></canvas><div id="mapLegend"></div></div></div>`;

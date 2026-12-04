@@ -264,12 +264,21 @@ function speciesTop(veg, sp) {   // how tall a species stands at scale 1 (its fi
   if (TOPS[sp] === undefined) { const P = veg.geoFor(sp, 0); P.geo.computeBoundingBox(); let t = P.geo.boundingBox.max.y; if (P.cards) { P.cards.computeBoundingBox(); t = Math.max(t, P.cards.boundingBox.max.y); } TOPS[sp] = t; }
   return TOPS[sp];
 }
+// A set of "cx,cz,i" ids (trees felled, bushes picked bare, ground cover under something built) that keeps count of how
+// many lie in each cell as ids come and go, so a rebuild of the near band asks it which cells have any (rebuildNear)
+// rather than cutting the cell out of every id it holds, each time
+class CellIds extends Set {
+  cells = new Map();
+  add(id) { if (!this.has(id)) { const c = id.slice(0, id.lastIndexOf(',')); this.cells.set(c, (this.cells.get(c) || 0) + 1); } return super.add(id); }
+  delete(id) { if (!super.delete(id)) return false; const c = id.slice(0, id.lastIndexOf(',')), n = this.cells.get(c) - 1; if (n > 0) this.cells.set(c, n); else this.cells.delete(c); return true; }
+  clear() { super.clear(); this.cells.clear(); }
+}
 export class Vegetation {
   constructor(scene, pool) {
     this.scene = scene; this.pool = pool; this.group = new THREE.Group(); this.group.name = 'vegetation'; scene.add(this.group);
-    this.near = new Map(); this.far = new Map(); this.timer = 0; this.removed = new Set();   // removed: "cx,cz,i" of felled trees
-    this.bare = new Set();                               // "cx,cz,i" of the tomato bushes picked bare: drawn as their variant 1 (setBare)
-    this.covered = new Set();                            // "cx,cz,i" of the ground cover under something built: hidden while it stands (cover)
+    this.near = new Map(); this.far = new Map(); this.timer = 0; this.removed = new CellIds();   // removed: "cx,cz,i" of felled trees
+    this.bare = new CellIds();                             // "cx,cz,i" of the tomato bushes picked bare: drawn as their variant 1 (setBare)
+    this.covered = new CellIds();                          // "cx,cz,i" of the ground cover under something built: hidden while it stands (cover)
     this.batches = new Map(); this.nearDirty = false;   // the near band, batched (see rebuildNear)
     this.shaken = new Set();                             // near cells with a tree shaking (shake)
     this.mids = new Map(); this.midDirty = false; this.midT = 0;   // and the mid band, batched the same way (rebuildMid; midT: when last rebuilt)
@@ -321,7 +330,7 @@ export class Vegetation {
     for (let sp = 0; sp < SPECIES.length; sp++) for (let v = 0; v < 3; v++) { const P = this.geoFor(sp, v);
       for (const band of ULTRA ? 'nfgr' : 'nf') { add(P.geo, cut(P.mat || propMat, band), band === 'n'); if (P.cards) add(P.cards, cut(P.cardMat || leafMat, band), band === 'n'); } }
     add(this.geoFor(SPECIES.findIndex((s) => s.name === 'rock'), 0).geo, ROCK_MAT);   // (and the stone as the stones you pick up are drawn in it, uncut: pickups.js)
-    const im = this.buildImpostors(new Float32Array(STRIDE), new Set()); this.group.remove(im); im.frustumCulled = false; g.add(im);   // (and the impostors')
+    const im = this.buildImpostors(new Float32Array(STRIDE), new Set()); this.group.remove(im); im.frustumCulled = false; im.userData.ownGeometry = true; g.add(im);   // (and the impostors'; its geometry its own, for the warm-up to dispose)
     return g;
   }
   // all of a block's trees as impostors: one instanced mesh. Each stands where its light mesh does (sunk as matrixOf sinks
@@ -379,10 +388,10 @@ export class Vegetation {
       const cx = pcx + i, cz = pcz + j, key = cx + ',' + cz, dx = Math.max(0, Math.abs((cx + 0.5) * CELL - pos.x) - CELL / 2), dz = Math.max(0, Math.abs((cz + 0.5) * CELL - pos.z) - CELL / 2);
       if (Math.hypot(dx, dz) > NEAR_R + 8 || this.near.has(key)) continue;
       const cell = { meshes: null }; this.near.set(key, cell);
-      this.pool.post({ type: 'flora', cx, cz, n: 1 }, PRIORITY.near).then((m) => {   // (the trees round you before the far blocks)
+      this.pool.post({ type: 'flora', cx, cz, n: 1 }, PRIORITY.near, () => this.near.get(key) !== cell).then((m) => {   // (the trees round you before the far blocks; dropped unsent if the cell is by then: pool.js)
         if (this.near.get(key) !== cell) return;
         cell.items = m.items; cell.cx = cx; cell.cz = cz; this.nearDirty = true; this.onCell?.(key, m.items, cx, cz);
-      });
+      }, (err) => this.retry(this.near, key, cell, err));
     }
     for (const [key, c] of this.near) { const [cx, cz] = key.split(',').map(Number); if (Math.hypot((cx + 0.5) * CELL - pos.x, (cz + 0.5) * CELL - pos.z) > NEAR_KEEP + CELL) this.dropCell(this.near, key); void c; }
     // far blocks (further out the higher you stand: from the top of Olympos the forests reach to the coast)
@@ -397,14 +406,14 @@ export class Vegetation {
     want.sort((a, b) => a[0] - b[0]);
     for (const [, bx, bz, key] of want) {
       const blk = { meshes: null }; this.far.set(key, blk);
-      this.pool.post({ type: 'flora', cx: bx * per, cz: bz * per, n: per }, PRIORITY.background).then((m) => {
+      this.pool.post({ type: 'flora', cx: bx * per, cz: bz * per, n: per }, PRIORITY.background, () => this.far.get(key) !== blk).then((m) => {
         if (this.far.get(key) !== blk) return;
         // items come cell by cell, in order: recover each one's "cx,cz,i" id
         const ids = new Map(), cnt = new Map();
         for (let i = 0; i < m.items.length / STRIDE; i++) { const ck = Math.floor(m.items[i * STRIDE + 2] / CELL) + ',' + Math.floor(m.items[i * STRIDE + 4] / CELL), k = cnt.get(ck) || 0; cnt.set(ck, k + 1); ids.set(ck + ',' + k, i); }
         blk.items = m.items; blk.ids = ids; blk.bx = bx; blk.bz = bz; blk.idOf = []; for (const [id, i] of ids) blk.idOf[i] = id;   // (the mid band is rebuilt only for a block that comes into it, below: every block arriving, out to the horizon, rebuilt it all, 5-9 ms a time on Ultra)
         const hidden = new Set(); for (const [id, i] of ids) if (this.removed.has(id)) hidden.add(i); blk.imp = this.buildImpostors(m.items, hidden);
-      });
+      }, (err) => this.retry(this.far, key, blk, err));
     }
     let ring = ULTRA ? 2 : 0;   // (at most two ring blocks made a tick)
     for (const [key, blk] of this.far) {
@@ -418,6 +427,10 @@ export class Vegetation {
       if (!inRing && blk.ring) this.dropRing(blk); else if (inRing && (!blk.ring || blk.ringDirty || moved) && ring) { ring--; blk.ringDirty = false; this.buildRing(blk, pos); }
     }
   }
+  // A cell or block whose layout failed in the pool (pool.js, after its tries): forgotten a couple of seconds later, so the
+  // next update asks for it again (before, it waited for an answer that never came, its trees missing for good). One that
+  // was dropped as no longer wanted is already gone.
+  retry(map, key, c, err) { if (!err?.stale) setTimeout(() => { if (map.get(key) === c && !c.items) map.delete(key); }, 2000); }
   // Remove one tree/rock (felled or mined): hidden in its near cell and far block now, and remembered for when they are rebuilt
   remove(cx, cz, i) {
     const key = cx + ',' + cz; this.removed.add(`${cx},${cz},${i}`);
@@ -452,13 +465,13 @@ export class Vegetation {
   // shadow box round you (so shadows still fall from behind the camera), are packed to the front and only those drawn.
   rebuildNear() {
     this.nearDirty = false; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
-    const groups = new Map(), rmCells = new Set(), bareCells = new Set(); for (const S of [this.removed, this.covered]) for (const id of S) rmCells.add(id.slice(0, id.lastIndexOf(','))); for (const id of this.bare) bareCells.add(id.slice(0, id.lastIndexOf(',')));
+    const groups = new Map(), rm = this.removed.cells, cov = this.covered.cells, bare = this.bare.cells;
     for (const cell of this.near.values()) {
       const it = cell.items; if (!it) continue;
       // (each tree's matrix is worked out once, when its cell comes in: a rebuild, which comes with every cell that streams
       // in or tree that falls, then only copies them. Each took three looks at the land's height, for its sink)
       if (!cell.mats) { cell.mats = new Float32Array(it.length / STRIDE * 16); for (let i = 0; i < it.length / STRIDE; i++) { matrixOf(it, i, false); cell.mats.set(_m.elements, i * 16); } }
-      const ck = cell.cx + ',' + cell.cz, felled = rmCells.has(ck), picked = bareCells.has(ck);   // (a tree's own id is looked up only in a cell where something was felled: thousands of strings a rebuild otherwise)
+      const ck = cell.cx + ',' + cell.cz, felled = rm.has(ck) || cov.has(ck), picked = bare.has(ck);   // (a tree's own id is looked up only in a cell where something was felled: thousands of strings a rebuild otherwise)
       for (let i = 0; i < it.length / STRIDE; i++) { const o = i * STRIDE; if (it[o + 6] <= 0 || (felled && this.gone(ck + ',' + i))) continue;
         const key = it[o] * 64 + (picked && this.bare.has(ck + ',' + i) ? 1 : it[o + 1]); (groups.get(key) || groups.set(key, []).get(key)).push(cell, i); }   // (species and variant in one number)
     }

@@ -31,7 +31,8 @@ const twin = (id, squash = 1) => { const b = TWIN.get(id); if (!b) throw new Err
 // (k: its heights times k, as twin's squash; kw: its width too)
 const wider = (b, kw) => [b[0] * kw, b[1] * kw, ...b.slice(2)];
 const end = (file, trim, pitch, k = 1, kw = 1) => ({ file, box: wider(twin(`ag.roof-end-01-${pitch}-wall-a`, k), kw), trim: { file: trim, box: wider(twin(`ag.roof-02-${pitch}x3-end-01`, k), kw) } });
-const roof = (pitch, k = 1) => ({ box: twin(`ag.roof-02b-${pitch}x3-half`, k), slope: true });
+// (set: RPGPP's thatch, 02b, or its shingle, 01a)
+const roof = (pitch, k = 1, set = '02b') => ({ box: twin(`ag.roof-${set}-${pitch}x3-half`, k), slope: true });
 const KIT = {
   wall: { file: 'kWall', box: twin('ag.wall-01-3x3-a') }, wallHalf: { file: 'kWallLow', box: twin('ag.wall-01-3x1-a') }, doorframe: { file: 'kDoorWall', box: twin('ag.door-frame-05') },
   door: { file: 'kDoor', box: [0, 1.36, 0, 2.28, -0.05, 0.05], whole: true },   // (the carved door's box, then made to the frame's opening: hang; whole as it comes, close)
@@ -45,7 +46,10 @@ const KIT = {
   // Stairs 3 m, whose models they are: 2 m wide, where theirs are 2.5 and 2.24)
   stairs: { file: 'kStairsShort', box: [-1, 1, 0, 1.5, -2, 0], slope: true }, stairsLong: { file: 'kStairs', box: [-1, 1, 0, 3, -4, 0], slope: true },
   fence: { file: 'kFence', box: [-1, 1, 0, 1.2, -0.12, 0.12] }, stockade: { file: 'kStockade', box: twin('ag.stockade-01d-4x4') },
-  awning: { file: 'kAwning', box: [-1.5, 1.5, 0, 0.67, -1.5, 0.1], slope: true },
+  // (RPGPP's awning as the pack made it, 2.82 m from its top at the wall down to its braces' feet and 2.35 out from the
+  // wall, only stretched from 2.74 to our 3 m across: until Dec it was squeezed into 0.67 × 1.6, its braces flattened
+  // under the roof. Its top edge at the piece's snap points, pieces.js awning)
+  awning: { file: 'kAwning', box: [-1.5, 1.5, 0.55 - 2.82, 0.55, -1.54, 0.81], slope: true },
   // (the field gates: the meadow pack's own field gate, as tall as our fence and a little over; batch 9, they were the
   // RPGPP stockade gate's leaves squeezed to 2.4 m. The stockade's gate: the stockade itself in two leaves, split)
   gateL: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [0, 2, 0, 1.4, -0.08, 0.08] }, gateR: { file: 'all/pnb-meadow-forest/sm-prop-meadow-fence-gate-01', box: [-2, 0, 0, 1.4, -0.08, 0.08] },
@@ -71,22 +75,30 @@ const KIT = {
   // course on course where half the width is more than its run: courses)
   ...Object.fromEntries([['63', 'kRoof63', '6x3', 3, 3], ['65', 'kRoof65', '6x5', 3, 5], ['94', 'kRoof94', '9x4', 4.5, 4], ['615', 'kRoof63', '6x3', 3, 1.5, 0.5]]
     .flatMap(([k, file, pitch, run, rise, sq]) => PEAKS.map((g) => [g === 3 ? 'top' + k : g === 1.5 ? 'topS' + k : `top${k}x${g * 10}`, peak(file, pitch, run, rise, g, sq)]))),
+  // (the shingle roof tops, pieces.js: the same, made of RPGPP's Shingle Roof panel of the pitch)
+  ...Object.fromEntries([['63', '6x3', 3, 3], ['65', '6x5', 3, 5], ['94', '9x4', 4.5, 4]]
+    .flatMap(([k, pitch, run, rise]) => PEAKS.map((g) => [g === 3 ? 'topSh' + k : `topSh${k}x${g * 10}`, peak(`all/rpgpp-ag/rpgpp-ag-roof-01a-${pitch}x3-half`, pitch, run, rise, g, 1, '01a')]))),
   // (the gable ends 9 m across: RPGPP's 9×4 gable and its cap raised or laid lower to the pitch, as the low one is; the
   // steepest, 9×7.5, its 6×5 one half as big again every way, which keeps its logs' shape)
   end63w: end('kEnd94', 'kTrim94', '9x4', 4.5 / 4), end615w: end('kEnd94', 'kTrim94', '9x4', 2.25 / 4), end65w: end('kEnd65', 'kTrim65', '6x5', 1.5, 1.5),
+  // (and 6 and 12 m across, Dec: each from RPGPP's gable nearest its shape, as wide as it goes and raised or laid lower to
+  // the pitch: the 9×4's 6 m one the 6×3's laid lower, the 12 m ones the 9×4's a third wider (the steepest, 12×10, the
+  // 6×5's twice as big every way))
+  end94x6: end('kEnd63', 'kTrim63', '6x3', 8 / 9), end63x12: end('kEnd94', 'kTrim94', '9x4', 6 / 4, 12 / 9), end94x12: end('kEnd94', 'kTrim94', '9x4', 12 / 9, 12 / 9),
+  end615x12: end('kEnd94', 'kTrim94', '9x4', 3 / 4, 12 / 9), end65x12: end('kEnd65', 'kTrim65', '6x5', 2, 2),
 };
 // A ridge's look: its pitch's panel fitted as the panel is (roof), then only its top strip kept, keep metres of it back
 // from the ridge, raised lift (vertically) onto the panels' thatch, which stands 0.3 m over the ridge line there, and laid on
 // both slopes (ridgeStrip); and the cut log of the log beam along the top, over where the two strips cross
-function ridge(file, pitch, run, rise, k = 1) {
+function ridge(file, pitch, run, rise, k = 1, set) {
   const R = { run, rise, keep: 0.8 * Math.cos(Math.atan2(rise, run)) + 0.1, lift: 0.32 }, y = 0.3 + R.lift;
-  return { file, ...roof(pitch, k), ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
+  return { file, ...roof(pitch, k, set), roofing: true, ridge: R, also: [{ file: 'pLog2', vc: true, lay: 'x', box: [-1.55, 1.55, y - 0.16, y + 0.16, -0.16, 0.16] }] };
 }
 // A roof top's look (pieces.js topDef): the ridge's, raised to its ridge line h over the slopes' top edges, and the lower
 // part of the panel up each side (peak: run, how far up each side reaches)
-function peak(file, pitch, run, rise, g, k = 1) {
-  const r = ridge(file, pitch, run, rise, k), h = ((g / 2) * rise) / run;
-  return { file, box: r.box, slope: true, peak: { run: g / 2, h, R: r.ridge }, also: r.also.map((q) => ({ ...q, box: [q.box[0], q.box[1], q.box[2] + h, q.box[3] + h, q.box[4], q.box[5]] })) };
+function peak(file, pitch, run, rise, g, k = 1, set) {
+  const r = ridge(file, pitch, run, rise, k, set), h = ((g / 2) * rise) / run;
+  return { file, box: r.box, slope: true, roofing: true, peak: { run: g / 2, h, R: r.ridge }, also: r.also.map((q) => ({ ...q, box: [q.box[0], q.box[1], q.box[2] + h, q.box[3] + h, q.box[4], q.box[5]] })) };
 }
 
 const size = (g) => { g.computeBoundingBox(); return g.boundingBox.getSize(new THREE.Vector3()); };
@@ -108,10 +120,12 @@ function fit(geo, K) {
 // The door made to its frame's opening. The kit's door is narrower than the frame's (a gap of a hand's width each side)
 // and square, where the opening is arched over the top and its sill curves up into the posts. So the opening is
 // measured off the fitted frame itself (rays out from its middle, in the door's plane), the door is stretched across it
-// and its plank ends are bent to follow the arch and the sill, leaving clear only gap (m) all round: a snug, even fit
-// however the frame's model changes. Only the top and bottom ends bend (bend m of each), so the straps and the planks
-// between stay straight. hinge: where the door hangs in the frame (pieces.js: the door's own x 0)
-const DOOR = { gap: 0.012, bend: 0.3 };
+// and its plank ends are bent to follow the arch and the sill, reaching gap (m) into the frame all round (enough to cover the
+// straight run of a plank's end between its corners under the curve), so no light shows between them: a snug fit however the frame's model changes. (Until Dec it stopped 1.2 cm short, and between its
+// planks' corners, the arch and the sill curving away from the straight ends, light showed through, 3 to 5 cm at the
+// middle of the sill: the user saw the gap.) Only the top and bottom ends bend (bend m of each), so the straps and the
+// planks between stay straight. hinge: where the door hangs in the frame (pieces.js: the door's own x 0)
+const DOOR = { gap: -0.05, bend: 0.3 };
 function hang(door, frame, hinge) {
   const m = new THREE.Mesh(frame, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3();
   const cast = (x, y, dx, dy) => { rc.set(o.set(x, y, 0), dir.set(dx, dy, 0)); return rc.intersectObject(m, false)[0]?.distance ?? NaN; };
@@ -227,7 +241,7 @@ function leaves(geo) {
 // Load every piece's model and give the piece its look ({ geo, mat } like the carved ones); resolves when all are in.
 // The wooden ones in worked wood (wood.js: grain along each plank, seams, worn edges, each piece its own tone; the thatch,
 // roofs and their end caps, keep the plain paint), their planks found once per model (woodFrame, after the door is hung)
-const THATCH = (K) => /^k(Roof|Trim)/.test(K.file);
+const THATCH = (K) => /^k(Roof|Trim)/.test(K.file) || !!K.roofing;   // (roofing: a roof top's look from RPGPP's shingle)
 export function loadKit(pieces) {
   const mats = new Map(); let vcMat = null;   // (one material per atlas and kind, made wettable like the carved planks)
   // (the kit's paint is pale in our light: taken down a little)
@@ -297,8 +311,16 @@ export function loadPackLook(def) {
       let geo = mergeAll(geos); if (cls !== 't' && CLOSE.has(P.tpl)) geo = close(geo); if (P.tpl === 'floor') geo = underside(geo);
       geo.computeVertexNormals(); geo.computeBoundingSphere(); if (cls === 'w') woodFrame(geo); return { geo, mat, wood: cls === 'w' };
     });
-    return def;
+    return def.lintel ? lintel(def).then(() => def) : def;
   }).catch(() => { def.meshes = null; return def; }));
+}
+// (the beam over a door wall's doorway as high as the wall, pieces.js lintel: the kit's squared beam, RPGPP's own, in
+// worked wood, into the box it's given, a little into the posts either side)
+function lintel(def) {
+  return loadPack('kBeamH').then((gl) => {
+    let src = null; gl.scene.traverse((m) => { if (m.isMesh && !src) src = m.material; });
+    const geo = fit(close(bake(gl.scene)), { box: def.lintel }); woodFrame(geo); def.meshes.push({ geo, mat: packMat(src?.map ?? null, 'w'), wood: true });
+  }).catch(() => {});
 }
 function plasterTex() { const t = loadTex(`pack/tex/${PLASTER}.webp`); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 // the triangles (by their first vertex) of a geometry, as a geometry of their own

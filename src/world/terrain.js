@@ -29,71 +29,89 @@ const INDEX = (() => {
   return new THREE.BufferAttribute(new Uint32Array(idx), 1);
 })();
 
+// (each node keyed by a number, its size and its corner on the smallest patches' grid: a string key made several hundred
+// strings a frame in the selection below)
+const nodeKey = (x0, z0, size) => size * 4096 + ((x0 + ROOT / 2) / MIN_SIZE) * 64 + (z0 + ROOT / 2) / MIN_SIZE;
 export class Terrain {
   constructor(scene, material, pool) {
     this.scene = scene; this.material = material; this.pool = pool;
     this.group = new THREE.Group(); this.group.name = 'terrain'; scene.add(this.group);
-    this.nodes = new Map();           // key -> { key, x0, z0, size, mesh, state: 'none'|'queued'|'pending'|'ready', lastUsed, empty }
-    this.queue = []; this.inflight = 0; this.frame = 0;
-    this.visible = new Set();
+    this.nodes = new Map();           // nodeKey -> { key, x0, z0, size, mesh, state: 'none'|'queued'|'pending'|'ready', lastUsed, empty, shown, retry }
+    this.queue = []; this.inflight = 0; this.frame = 0; this.ready = 0;
+    this.visible = []; this.sel = [];   // (this frame's patches and last frame's, swapped: no list made a frame)
   }
   requestHeightTexture(N, extent) { return this.pool.post({ type: 'heightTex', N, extent }); }
   node(x0, z0, size) {
-    const key = `${size}:${x0}:${z0}`; let nd = this.nodes.get(key);
-    if (!nd) { nd = { key, x0, z0, size, mesh: null, state: 'none', lastUsed: 0, empty: false }; this.nodes.set(key, nd); }
+    const k = nodeKey(x0, z0, size); let nd = this.nodes.get(k);
+    if (!nd) { nd = { key: `${size}:${x0}:${z0}`, k, x0, z0, size, mesh: null, state: 'none', lastUsed: 0, empty: false, shown: 0, retry: 0 }; this.nodes.set(k, nd); }
     return nd;
   }
-  want(nd, dist) { if (nd.state === 'none') { nd.state = 'queued'; nd.dist = dist; this.queue.push(nd); } else if (nd.state === 'queued') nd.dist = Math.min(nd.dist, dist); }
-  receive(m) {
+  // (a patch whose job failed is asked for again a couple of seconds later, not every frame: retry)
+  want(nd, dist) { if (nd.state === 'none' && nd.retry <= this.frame) { nd.state = 'queued'; nd.dist = dist; this.queue.push(nd); } else if (nd.state === 'queued') nd.dist = Math.min(nd.dist, dist); }
+  receive(nd, m) {
     this.inflight--;
-    const nd = this.nodes.get(m.id); if (!nd) return;
+    if (nd.state !== 'pending') return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('rock', new THREE.BufferAttribute(m.rock, 1)); g.setAttribute('bio', new THREE.BufferAttribute(m.bio, 2)); g.setIndex(INDEX);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(nd.x0, m.minH - 4, nd.z0), new THREE.Vector3(nd.x0 + nd.size, m.maxH, nd.z0 + nd.size));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
-    nd.mesh = mesh; nd.state = 'ready'; nd.empty = m.maxH < -6;   // all deep sea: the ocean surface covers it, skip drawing
+    nd.mesh = mesh; nd.state = 'ready'; nd.empty = m.maxH < -6; this.ready++;   // (empty: all deep sea, the ocean surface covers it, skip drawing)
     this.group.add(mesh);
   }
-  // Pick the patches to draw around point p (camera). Returns true if the ground near p is fully covered.
+  // A job that failed (pool.js: after its tries) or was dropped as no longer wanted: the patch is asked for again when it's
+  // next wanted, a failed one not before a couple of seconds have passed. (Before, a failed job never answered: the patches
+  // in flight stayed counted for good, and after six of them the ground streamed in no more.)
+  lost(nd, err) { this.inflight--; if (nd.state === 'pending') { nd.state = 'none'; nd.retry = err?.stale ? 0 : this.frame + 120; } }
+  // Pick the patches to draw around point p (camera). Returns true if the ground near p is fully covered. The children's
+  // picks go straight into out, and are taken back out again if this patch is drawn in their place: no lists made.
   select(nd, p, out) {
     const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + Math.max(0, p.y - 120) * 0.5;
     nd.lastUsed = this.frame;
     if (nd.size > MIN_SIZE && d < nd.size * SPLIT) {
-      const h = nd.size / 2, kids = [this.node(nd.x0, nd.z0, h), this.node(nd.x0 + h, nd.z0, h), this.node(nd.x0, nd.z0 + h, h), this.node(nd.x0 + h, nd.z0 + h, h)];
-      const sub = []; let all = true;
-      for (const k of kids) if (!this.select(k, p, sub)) all = false;
-      if (all) { out.push(...sub); return true; }
+      const h = nd.size / 2, start = out.length;
+      const a = this.select(this.node(nd.x0, nd.z0, h), p, out), b = this.select(this.node(nd.x0 + h, nd.z0, h), p, out);
+      const c = this.select(this.node(nd.x0, nd.z0 + h, h), p, out), e = this.select(this.node(nd.x0 + h, nd.z0 + h, h), p, out);
+      if (a && b && c && e) return true;
       this.want(nd, d);                                    // children not ready yet: draw this level meanwhile
-      if (nd.state === 'ready') { out.push(nd); return true; }
-      out.push(...sub); return false;
+      if (nd.state === 'ready') { out.length = start; out.push(nd); return true; }
+      return false;
     }
     this.want(nd, d);
     if (nd.state === 'ready') { out.push(nd); return true; }
     return false;
   }
   update(camPos) {
-    this.frame++;
-    const sel = []; this.select(this.node(-ROOT / 2, -ROOT / 2, ROOT), camPos, sel);
-    const now = new Set(sel);
-    for (const nd of this.visible) if (!now.has(nd) && nd.mesh) nd.mesh.visible = false;
-    for (const nd of sel) if (nd.mesh) nd.mesh.visible = !nd.empty;
-    this.visible = now;
+    const f = ++this.frame, sel = this.sel; sel.length = 0;
+    this.select(this.node(-ROOT / 2, -ROOT / 2, ROOT), camPos, sel);
+    for (const nd of sel) { nd.shown = f; if (nd.mesh) nd.mesh.visible = !nd.empty; }
+    for (const nd of this.visible) if (nd.shown !== f && nd.mesh) nd.mesh.visible = false;
+    this.sel = this.visible; this.visible = sel;
     // dispatch the nearest queued patches
     if (this.queue.length) {
       this.queue.sort((a, b) => a.dist - b.dist);
-      while (this.inflight < MAX_INFLIGHT && this.queue.length) {
-        const nd = this.queue.shift(); if (nd.state !== 'queued') continue;
-        if (this.frame - nd.lastUsed > 3) { nd.state = 'none'; continue; }   // no longer wanted (the camera moved on)
+      let i = 0;
+      while (this.inflight < MAX_INFLIGHT && i < this.queue.length) {
+        const nd = this.queue[i++]; if (nd.state !== 'queued') continue;
+        if (f - nd.lastUsed > 3) { nd.state = 'none'; continue; }   // no longer wanted (the camera moved on)
         nd.state = 'pending'; this.inflight++;
-        this.pool.post({ type: 'patch', id: nd.key, x0: nd.x0, z0: nd.z0, size: nd.size, res: RES }, PRIORITY.near).then((m) => this.receive(m));
+        // (dropped unsent if the camera has moved on by its turn in the pool, as after a teleport: pool.js)
+        this.pool.post({ type: 'patch', id: nd.key, x0: nd.x0, z0: nd.z0, size: nd.size, res: RES }, PRIORITY.near, () => this.frame - nd.lastUsed > 3).then((m) => this.receive(nd, m), (err) => this.lost(nd, err));
       }
+      this.queue.splice(0, i);
     }
-    // forget patches nobody has looked at for a while
-    if (this.frame % 120 === 0 && this.nodes.size > CACHE) {
-      const old = [...this.nodes.values()].filter((nd) => nd.state === 'ready' && this.frame - nd.lastUsed > 300).sort((a, b) => a.lastUsed - b.lastUsed);
-      for (const nd of old.slice(0, this.nodes.size - CACHE)) { this.group.remove(nd.mesh); nd.mesh.geometry.dispose(); this.nodes.delete(nd.key); }
+    // Forget what nobody has looked at for a while: nodes that were never built (or no longer wanted) at once, and the built
+    // patches beyond CACHE, the longest unseen first. (Only built ones count against it: the never-built ones left behind
+    // by travelling counted too, so after a long walk almost every built patch was thrown away every two seconds.)
+    if (f % 120 === 0) {
+      this.queue = this.queue.filter((nd) => { if (nd.state === 'queued' && f - nd.lastUsed > 3) nd.state = 'none'; return nd.state === 'queued'; });
+      for (const [k, nd] of this.nodes) if (nd.state === 'none' && f - nd.lastUsed > 300) this.nodes.delete(k);
+      if (this.ready > CACHE) {
+        const old = []; for (const nd of this.nodes.values()) if (nd.state === 'ready' && f - nd.lastUsed > 300) old.push(nd);
+        old.sort((a, b) => a.lastUsed - b.lastUsed);
+        for (const nd of old.slice(0, this.ready - CACHE)) { this.group.remove(nd.mesh); nd.mesh.geometry.dispose(); nd.mesh = null; this.ready--; this.nodes.delete(nd.k); }
+      }
     }
   }
   get pending() { return this.inflight + this.queue.length; }

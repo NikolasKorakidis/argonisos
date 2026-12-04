@@ -65,7 +65,7 @@ export default {
     await shot('arena', `const L = g.structures.lab, a = L.maze.door.at, x = L.c.x + Math.cos(a) * 21, z = L.c.z + Math.sin(a) * 21; AG.teleport(x, z, Math.atan2(x - L.c.x, z - L.c.z), 0.15); P.camDist = 7; return true;`);
     await shot('above', `const L = g.structures.lab.c, F = new V(L.x + 150, L.y + 180, L.z + 200); g.setFly(true); AG.fly.pos.copy(F); AG.fly.yaw = Math.atan2(F.x - L.x, F.z - L.z); AG.fly.pitch = -Math.atan2(F.y - L.y, Math.hypot(F.x - L.x, F.z - L.z)); return true;`, 4000);
     t.metric('drawn (draws, millions of triangles)', cost);
-    t.check('within the draw and triangle budgets standing, from its gate and inside it (650 draws, 3.5M triangles)', Object.values(cost).every((c) => c.draws <= 650 && c.tris <= 3.5), JSON.stringify(cost));
+    t.budget('within the draw and triangle budgets standing, from its gate and inside it (650 draws, 3.5M triangles)', Object.values(cost).every((c) => c.draws <= 650 && c.tris <= 3.5), JSON.stringify(cost));
 
     // its guards: ten of the dead at their posts while you're about the maze; one destroyed stays down that day and is
     // back the next, never rising where you can see it

@@ -17,13 +17,13 @@ import { Owl } from './owl.js';
 import { Guide } from './guide.js';
 import { BuildMenu } from '../ui/buildmenu.js';
 import { Occlusion } from '../render/occlusion.js';
-import { save, load, Graves, SAVE_LOST } from './save.js';
+import { save, load, Graves, SAVE_LOST, savePart, freshenFog } from './save.js';
 import { sound, updateAmbience, listen, fires, waters, GAIT } from '../audio/sound.js';
 import { riverSounds } from '../world/river.js';
 import { WIND } from '../world/wind.js';
-import { LIGHT } from '../world/sky.js';
+import { LIGHT, DAY_FRACTION } from '../world/sky.js';
 import { WEATHER, flashSky } from '../world/weather.js';
-import { heightAt, biomeWeights, isRock } from '../world/gen.js';
+import { heightAt, biomeWeights, isRock, PEAK } from '../world/gen.js';
 import { treeDensity } from '../world/flora.js';
 import { groundAt } from '../world/groundcut.js';
 import { heldModel, isLeftHanded } from '../player/held.js';
@@ -31,7 +31,9 @@ import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
 import { askLight, updateLights } from '../render/lights.js';
 import { camera } from '../render/core.js';
-import { input, hit } from '../input.js';
+import { input, hit, act } from '../input.js';
+import { extraOf } from './inventory.js';
+import { CONDITIONS, CORPSE_RUN } from '../player/stats.js';
 
 export function installGame(g) {
   const { player, inv, hud } = g;
@@ -45,6 +47,9 @@ export function installGame(g) {
   g.trial = new Trial(g);
   g.loot = new Loot(g);   // (the jars, baskets and woodpiles left about the places: E searches them)
   g.map = new WorldMap(g);
+  // (the explored map's fog counted each time new ground is uncovered, so a save makes its picture again only then:
+  // save.js FOG. Standing still it's uncovered at the same spot twice a second, which changes nothing)
+  { const m = g.map, un = m.uncover.bind(m); let lx = NaN, lz = NaN; m.fogV = 0; m.uncover = (x, z, r) => { if (!(Math.hypot(x - lx, z - lz) < 1)) { m.fogV++; lx = x; lz = z; } un(x, z, r); }; }
   g.owl = new Owl(g);
   g.guide = new Guide(g);
   g.buildMenu = new BuildMenu(g);
@@ -91,7 +96,7 @@ export function installGame(g) {
   hud.onDrop = (i) => { const s = inv.slots[i]; if (!s) return; g.acts.toss((far) => {
     const j = inv.slots.indexOf(s); if (j < 0) return;   // (gone meanwhile: into a chest, a grave)
     if (s.worn) unequip(j); const d = inv.drop(j), f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-    g.pickups.drop(d.id, d.n, player.pos.x + f.x * far, player.pos.z + f.z * far, d.dur ? { dur: d.dur } : undefined, player.pos.y); }); };
+    g.pickups.drop(d.id, d.n, player.pos.x + f.x * far, player.pos.z + f.z * far, extraOf(d), player.pos.y); }); };
 
   // ---- equipment: one item in the right hand, a shield or bow in the left; armour in its own slots
   const worn = (slot) => inv.slots.findIndex((s) => s?.worn === slot);
@@ -106,14 +111,17 @@ export function installGame(g) {
   };
   g.equippedTool = (tool) => g.held()?.tool === tool;
   g.torchLit = () => g.equippedTool('light') && !player.swimming && !player.dead;   // (a torch in your hand burns, out of the water: a fire the creatures that fear fire keep clear of, creatures.js)
-  g.warmArmor = () => inv.slots.some((s) => s?.worn && ITEMS[s.id].warm);
-  g.resists = (kind) => inv.slots.some((s) => s?.worn && ITEMS[s.id].resist?.includes(kind));   // (combat.js: a blow of that kind halved)
-  g.armor = () => { let a = 0; const sets = {}; for (const s of inv.slots) if (s?.worn && ITEMS[s.id].armor) { a += ITEMS[s.id].armor; const st = ITEMS[s.id].set; sets[st] = (sets[st] || 0) + 1; } if (Object.values(sets).some((n) => n >= 3)) a *= SET_BONUS; return Math.round(a); };
+  // (armour worn through, at no durability, protects not at all: no armour, no resistance, no warmth, until it's mended at a
+  // workbench; the HUD marks it broken. It used to protect as if new)
+  const wornWhole = (s) => s?.worn && !(s.dur !== undefined && s.dur <= 0);
+  g.warmArmor = () => inv.slots.some((s) => wornWhole(s) && ITEMS[s.id].warm);
+  g.frostproof = () => inv.slots.some((s) => wornWhole(s) && ITEMS[s.id].noFreeze);   // (the Cretan Cape: no cold at all where it freezes)
+  g.resists = (kind) => inv.slots.some((s) => wornWhole(s) && ITEMS[s.id].resist?.includes(kind));   // (combat.js: a blow of that kind halved)
+  g.armor = () => { let a = 0; const sets = {}; for (const s of inv.slots) if (wornWhole(s) && ITEMS[s.id].armor) { a += ITEMS[s.id].armor; const st = ITEMS[s.id].set; sets[st] = (sets[st] || 0) + 1; } if (Object.values(sets).some((n) => n >= 3)) a *= SET_BONUS; return Math.round(a); };
   hud.armor = g.armor;
   function refreshLook() {
     const r = worn('hand'), l = worn('left');
     const rid = r >= 0 ? inv.slots[r].id : null, lid = l >= 0 ? inv.slots[l].id : null;
-    if (r >= 0 || l >= 0) g._lastHeld = [r, l].filter((i) => i >= 0).map((i) => inv.slots[i]);   // (what R takes up again: g.holster)
     if (rid !== g._rid) { g._rid = rid; player.hero.holdRight(null); if (rid && !isLeftHanded(rid)) heldModel(rid).then((m) => { if (g._rid === rid) { player.hero.holdRight(m); g.torchLight = m?.userData.light || null; } }); else g.torchLight = null; }
     if (lid !== g._lid) { g._lid = lid; player.hero.holdLeft(null); if (lid) heldModel(lid).then((m) => { if (g._lid === lid) player.hero.holdLeft(m); }); }
     // the shield last carried, taken off (or put away for a bow or a spear) but still in the pack, hangs on the back, as a
@@ -124,17 +132,22 @@ export function installGame(g) {
     const id = (slot) => { const i = worn(slot); return i >= 0 ? inv.slots[i].id : null; };
     player.hero.wear({ head: id('head'), body: id('body'), legs: id('legs'), cape: id('cape') });
     let sp = 0; for (const s of inv.slots) if (s?.worn && ITEMS[s.id].speed) sp += ITEMS[s.id].speed; player.speedMod = sp;
-    let rg = 0; for (const s of inv.slots) if (s?.worn && ITEMS[s.id].regen) rg += ITEMS[s.id].regen; player.stats.gearRegen = rg;   // (stats.js healthRegenK)
+    let rg = 0; for (const s of inv.slots) if (wornWhole(s) && ITEMS[s.id].regen) rg += ITEMS[s.id].regen; player.stats.gearRegen = rg;   // (stats.js healthRegenK)
     player.overweight = inv.overweight;
     hud.dirtyInv = true;
   }
   function unequip(i) { const s = inv.slots[i]; if (!s) return; delete s.worn; refreshLook(); }
-  g.equip = (i) => {
+  // (quiet: no draw sound, R taking up a weapon and its shield together plays it once)
+  g.equip = (i, { quiet = false } = {}) => {
     const s = inv.slots[i]; if (!s) return; const d = ITEMS[s.id];
-    if (!s.worn && d.dur && s.dur <= 0 && d.type !== 'armor') { hud.toast(`Your ${d.name.toLowerCase()} is broken: mend it at a workbench`); return; }   // (broken tools stay in the pack)
+    if (!s.worn && d.dur && s.dur <= 0) { hud.toast(`Your ${d.name.toLowerCase()} is broken: mend it at a workbench`); return; }   // (broken tools, weapons and armour stay in the pack)
+    // (what's in the hands changes only between swings, Valheim's way: pressed mid-swing it waits for the swing to end,
+    // as the blow is struck with what it was begun with: player.strikeSlot. Before, a sword swapped in before the blow
+    // landed struck a punch with the sword's damage)
+    if (player.swing > 0 && d.type !== 'armor' && d.type !== 'ammo') { g.afterSwing = () => g.equip(i, { quiet }); return; }
     // (arrows: chosen for the bow, or no longer; nothing is drawn or put away, so no clip and no sound but the pack's)
     if (d.type === 'ammo') { const o = worn('ammo'); if (o >= 0) delete inv.slots[o].worn; if (o !== i) { s.worn = 'ammo'; hud.toast(`Arrows: ${d.name.toLowerCase()}`); } hud.dirtyInv = true; return; }
-    if (s.worn) { player.equip = { kind: 'disarm', t: 0 }; unequip(i); if (d.type !== 'armor') g.sound('sheathe'); return; }
+    if (s.worn) { player.equip = { kind: 'disarm', t: 0 }; unequip(i); if (d.type !== 'armor' && !quiet) g.sound('sheathe'); return; }
     if (d.type === 'armor') { const o = inv.slots.findIndex((x) => x?.worn === d.slot); if (o >= 0) delete inv.slots[o].worn; s.worn = d.slot; refreshLook(); hud.toast(`Wearing ${d.name.toLowerCase()}`); return; }
     const slot = d.type === 'shield' || d.bow ? 'left' : 'hand';
     const clear = (w) => { const o = worn(w); if (o >= 0) delete inv.slots[o].worn; };
@@ -143,16 +156,24 @@ export function installGame(g) {
     if (slot === 'left') { const o = worn('hand'); if (o >= 0 && ITEMS[inv.slots[o].id].hands === 2) clear('hand'); }
     if (slot === 'hand') { const o = worn('left'); if (o >= 0 && ITEMS[inv.slots[o].id].bow) clear('left'); }
     s.worn = slot;
-    player.equip = { kind: 'equip', t: 0 }; g.sound('draw');
+    player.equip = { kind: 'equip', t: 0 }; if (!quiet) g.sound('draw');
+    g.lastHeld = ['hand', 'left'].map(worn).filter((k) => k >= 0).map((k) => inv.slots[k].id);   // (what R takes up again: by kind, so it outlasts the very thing breaking, or going through a chest or the grave)
     refreshLook();
   };
   // R, Valheim's hide and show: with anything in your hands it all goes away; with your hands empty, what you last held
-  // comes out again (a weapon and its shield, a tool, the bow), if it's still in the pack and not broken
+  // comes out again (a weapon and its shield, a tool, the bow), if one like it is still in the pack and not broken: the
+  // best worn of them (g.lastHeld: their ids, kept with the save)
   g.holster = () => {
+    if (player.swing > 0) { g.afterSwing = () => g.holster(); return true; }   // (not mid-swing: g.equip)
     const held = ['hand', 'left'].map(worn).filter((i) => i >= 0).map((i) => inv.slots[i]);
     if (held.length) { for (const s of held) delete s.worn; player.equip = { kind: 'disarm', t: 0 }; g.sound('sheathe'); refreshLook(); return true; }
-    const back = (g._lastHeld || []).filter((s) => inv.slots.includes(s) && s.n && !(ITEMS[s.id].dur && s.dur <= 0));
-    for (const s of back) g.equip(inv.slots.indexOf(s));
+    const back = [];
+    for (const id of g.lastHeld || []) {
+      let best = -1; inv.slots.forEach((s, i) => { if (s?.id === id && s.n && !(ITEMS[id].dur && s.dur <= 0) && (best < 0 || (s.dur ?? 0) > (inv.slots[best].dur ?? 0))) best = i; });
+      if (best >= 0) back.push(best);
+    }
+    const keep = g.lastHeld; for (const i of back) g.equip(i, { quiet: true }); g.lastHeld = keep;
+    if (back.length) g.sound('draw');
     return back.length > 0;
   };
   inv.onChange = ((base) => () => { base?.(); for (const s of inv.slots) if (s?.worn && !s.n) delete s.worn; refreshLook(); })(inv.onChange);
@@ -160,8 +181,12 @@ export function installGame(g) {
   // ---- strikes. A swing's stamina goes by the weapon's heft (SWING): a dagger or a fist is quick and cheap, a sword a
   // little more, an axe or a club dearer, a spear's two-handed thrust the dearest; a tool's swing costs what it always has
   const SWING = { unarmed: 4, dagger: 4, sword: 5, axe: 6, mace: 6, spear: 7 }, swingCost = (d) => (d?.type === 'weapon' || !d ? SWING[d?.skill ?? 'unarmed'] : null) ?? 5;
+  player.holding = () => g.heldSlot();
   player.onStrike = () => {
-    const slot = g.heldSlot(), item = slot ? ITEMS[slot.id] : null;
+    // (struck with what the swing began with: had that left the hand meanwhile (dropped, broken), the blow is lost; a
+    // blow asked for outside a swing, as the tests do, is struck with what's in the hand)
+    const slot = player.swing > 0 ? player.strikeSlot ?? null : g.heldSlot(); if (slot && (slot.worn !== 'hand' || !inv.slots.includes(slot))) return;
+    const item = slot ? ITEMS[slot.id] : null;
     const hitSomething = g.combat.strike(item) || g.harvest.strike(item) || false;
     // (a wrong tool's clink wears nothing; at naught a tool breaks but stays in the pack, put away until it's mended at a
     // workbench, Valheim's way: review, Nov, it used to be lost for good)
@@ -190,7 +215,7 @@ export function installGame(g) {
   }
   g.interact = () => {
     const t = target(); if (!t) return;
-    if (t.kind === 'pickup') { if (t.p.kind !== 'drop') player.stats.learn('gathering'); const [id, n, extra] = g.pickups.take(t.p); g.give(id, n, extra?.dur ? { dur: extra.dur } : undefined); g.sound('pick'); g.acts.reach(); return; }   // (the first thing picked up off the land finds Gathering)
+    if (t.kind === 'pickup') { if (t.p.kind !== 'drop') player.stats.learn('gathering'); const [id, n, extra] = g.pickups.take(t.p); g.give(id, n, extraOf(extra)); g.sound('pick'); g.acts.reach(); return; }   // (the first thing picked up off the land finds Gathering)
     if (t.kind === 'fruit') { g.harvest.pick(t.t); return; }
     t.use?.();
   };
@@ -202,6 +227,38 @@ export function installGame(g) {
   // reaching the top of Olympos
   const olympos = (P) => { const pk = SITES.peak; if (!pk) return; const d = Math.hypot(P.x - pk.x, P.z - pk.z);
     if (d < 40 && P.y > pk.y - 25 && !g.atPeak) { g.atPeak = true; hud.region('Olympos', 'The seat of Zeus. All Argonisos lies below you'); sound('reveal'); } else if (d > 140) g.atPeak = false; };
+  // A torch burns down while it's lit in your hand (Valheim's: some ten minutes from new), going out at naught; mended
+  // at a workbench like any tool
+  const TORCH_LIFE = 600, _burnt = { n: -1 };
+  function burnTorch(dt) {
+    const s = g.heldSlot(); if (!s || !g.torchLit() || s.dur === undefined) return;
+    s.dur = Math.max(0, s.dur - (ITEMS[s.id].dur / TORCH_LIFE) * dt); const n = Math.ceil(s.dur); if (n !== _burnt.n) { _burnt.n = n; hud.dirtyInv = true; }
+    if (s.dur <= 0) { hud.toast(`Your ${ITEMS[s.id].name.toLowerCase()} burned out: mend it at a workbench`); delete s.worn; player.equip = { kind: 'disarm', t: 0 }; refreshLook(); }
+  }
+  // armour worn through says so once (it stays on, protecting nothing: g.armor)
+  const told = new WeakSet();
+  function wearCheck() { for (const s of inv.slots) if (s?.worn && ITEMS[s.id].type === 'armor' && s.dur <= 0 && !told.has(s)) { told.add(s); hud.toast(`Your ${ITEMS[s.id].name.toLowerCase()} is worn through and protects you no more: mend it at a workbench`); } }
+  // What you can carry: more on a Corpse Run (stats.js)
+  g.carry = () => { const b = player.stats.has('corpseRun') ? CORPSE_RUN.carry : 0; if (b !== inv.bonus) { inv.bonus = b; hud.dirtyInv = true; } player.overweight = inv.overweight; };
+  // ---- the cold, Valheim's way (main.js, after the world's other conditions). Anywhere, night or being wet makes you
+  // Cold (wet: rain with no roof over you, or a swim). High in the hills (HILLS) and on Olympos, the night or the rain
+  // freeze you, and the heights (HEIGHTS: Olympos's upper slopes and its snow) freeze you always; out in it a while
+  // (FREEZE_AFTER s, Cold meanwhile) you're Freezing: no health comes back and it slowly goes (stats.js FREEZE). A fire
+  // near you (under a roof by one too) keeps all of it off; warm armour turns Freezing to Cold and keeps Cold off, and the
+  // Cretan Cape (noFreeze) keeps off all of it. Gear worn through warms no more (g.warmArmor)
+  const HILLS = 120, HEIGHTS = 280, FREEZE_AFTER = 15;
+  let chill = 0, warned = false;
+  g.climate = (dt = 0) => {
+    const st = player.stats, P = player.pos, night = g.S.time >= DAY_FRACTION - 0.01 || LIGHT.night > 0.4, wet = st.has('wet');
+    const fire = st.has('nearFire'), warm = g.warmArmor(), proof = g.frostproof();
+    const peak = PEAK.on && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r, high = Math.max(P.y, heightAt(P.x, P.z));
+    const freezes = !fire && (high > HEIGHTS || ((high > HILLS || peak) && (night || wet)));
+    const cold = !fire && !proof && (freezes || ((night || wet) && !warm));
+    chill = freezes && !warm && !proof ? chill + dt : 0;
+    const freezing = chill >= FREEZE_AFTER;
+    st.set('cold', cold && !freezing); st.set('freezing', freezing);
+    if (freezing && !warned) { warned = true; hud.toast(`<b>${CONDITIONS.freezing.name}</b>: you are losing health to the cold. Get to a fire, or wear something warm.`); }
+  };
   g.update = (dt) => {
     g.altUsed = null; g.acts.update(dt);
     g.owl.update(dt); g.guide.update(dt); g.buildMenu.update();
@@ -225,12 +282,14 @@ export function installGame(g) {
       listen(camera.position, camera.getWorldDirection(_look)); fires(g.fires || []); waters(riverSounds(camera.position));   // (the river's water: river.js)
       updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, ...g.amb }); }
     if (hit('KeyC') && !g.map.open && !g.buildMenu.open) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
-    if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.stage(dt); return; }   // (a boss's coming goes on behind a menu)
+    if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)
     if (!g.build.active && !(g.build.hammer && g.build.aimPiece)) hud.prompt(t ? 'E' : null, t?.label, t?.sub, t?.alt);
-    if (hit('KeyE')) g.interact();
-    if (hit('KeyR') && !g.build.placing && !g.acts.held) g.holster();   // (while a building piece is up, R turns it instead: build.js)
-    if (t?.alt && hit(`Key${t.alt.key}`)) { t.alt.use(); g.altUsed = t.alt.key; }   // e.g. F: put out the fire (and not the boss power)
+    // (asleep or getting up, E uses nothing: on the bed it started the night again)
+    if (act('KeyE') && !g.acts.held) g.interact();
+    if (act('KeyR') && !g.build.placing && !g.acts.held) g.holster();   // (while a building piece is up, R turns it instead: build.js)
+    if (t?.alt && act(`Key${t.alt.key}`)) { t.alt.use(); g.altUsed = t.alt.key; }   // e.g. F: put out the fire (and not the boss power)
+    if (g.afterSwing && player.swing <= 0) { const f = g.afterSwing; g.afterSwing = null; if (!player.dead) f(); }   // (a hotbar key or R pressed mid-swing: g.equip)
     // attack / use with LMB (the hammer and the bow have their own handlers: the bow's is held to draw, combat.js updateBow)
     for (const b of input.clicks) {
       if (b !== 0) continue;
@@ -247,6 +306,7 @@ export function installGame(g) {
     g.combat.update(dt);
     g.structures.update(dt);
     g.graves.update(dt);
+    burnTorch(dt); wearCheck(); g.carry();
     g.trial.update(dt);
     // loot from kills is picked up as you walk over it
     for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
@@ -262,12 +322,24 @@ export function installGame(g) {
   else if (g.S.arena) g.save = () => false;
   else {
     if (g.saveLost) setTimeout(() => hud.toast(SAVE_LOST), 3000);
+    if (g.saveDamaged) setTimeout(() => hud.toast(savePart(g.saveDamaged)), 3500);
     // (a save that fails, the browser's storage full, says so on the HUD, once in a while rather than every minute; a
     // death saves at once, the grave and where you'll wake, so closing the page on the death screen keeps the grave)
     let warnedT = -1e9;
-    g.save = () => { if (g.saveBlocked) return false; const ok = save(g); if (!ok && performance.now() - warnedT > 300000) { warnedT = performance.now(); hud.toast('<b>Could not save</b>: the browser\'s storage for this page is full or blocked'); } return ok; };
+    // (nothing is saved before the game has begun: on the title screen, in the creator or the loading screen a save
+    // of the new trial's first moments went over the old one, and Continue offered "Day 1")
+    g.save = (o) => { if (g.saveBlocked || !g.started) return false; const ok = save(g, o); if (!ok && performance.now() - warnedT > 300000) { warnedT = performance.now(); hud.toast('<b>Could not save</b>: the browser\'s storage for this page is full or blocked'); } return ok; };
     const od = g.onDeath; g.onDeath = () => { od?.(); g.save(); };
-    setInterval(() => g.save(), 60000); addEventListener('beforeunload', () => g.save());
+    // the minute's save: the map's fog made off the main thread first, then the rest when the browser has a moment
+    // (requestIdleCallback, at most a few seconds late), so it doesn't stall a frame in a fight
+    const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 0));
+    setInterval(() => { if (g.started) freshenFog(g).then(() => idle(() => g.save({ auto: true }))); }, 60000);
+    // ...and as the page goes: closed, reloaded, or hidden (a tab switched, the window minimised, a phone's app put
+    // away: the page may never get to say it's closing). Audio's own pause on hiding is main.js's
+    let byeT = -1e9; const bye = () => { if (performance.now() - byeT < 2000) return; byeT = performance.now(); g.save(); };   // (closing fires two or three of these at once: one save)
+    addEventListener('beforeunload', bye); addEventListener('pagehide', bye);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) bye(); });
   }
   refreshLook();
+  if (!g.lastHeld?.length) g.lastHeld = ['hand', 'left'].map(worn).filter((k) => k >= 0).map((k) => inv.slots[k].id);   // (an older save: what's in the hands now)
 }

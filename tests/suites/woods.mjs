@@ -15,7 +15,9 @@ export default {
       return (groups > 15 && bad.length === 0) || bad.length + ' of ' + groups + ' groups are 1-2 trees: ' + bad.slice(0, 4).join(' | ');`);
     // (wooded: a tree within 9 m. It was 8 m until the woods were thinned by a fifth in Patch 20, which spaced their trees
     // about 1.12 times further apart, √(1 / 0.8): the woods themselves cover as much of the plain as before)
-    await t.step('more wood than clearing: about 70% wooded, with real clearings between', `${LAYOUT} let land = 0, wooded = 0, open = 0;
+    // (the woods are laid out to cover about 70%: flora.js pediasWood. Measured by trees within 9 m on a 9 m grid, it comes
+    // to 63.6% today, December 2026, against a pass mark of 62: the title says what is measured, the mark is kept)
+    await t.step('more wood than clearing: 62 to 85% wooded (some 64% today), with real clearings between', `${LAYOUT} let land = 0, wooded = 0, open = 0;
       for (let x = -740; x < 740; x += 9) for (let z = -740; z < 740; z += 9) { if (G.heightAt(x, z) < 1.6 || !meadow(x, z)) continue; land++; if (around(x, z, 9).length) wooded++; if (!around(x, z, 30).length) open++; }
       const wp = 100 * wooded / land, op = 100 * open / land; return (wp > 62 && wp < 85 && op > 4) || 'wooded ' + wp.toFixed(0) + '%, open ' + op.toFixed(0) + '%';`);
     await t.step('clearings of every size: small glades and wide open meadows', `${LAYOUT} const S = 9, open = new Map();

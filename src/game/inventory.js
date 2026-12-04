@@ -7,6 +7,28 @@ import { ITEMS } from './items.js';
 const kept = (s) => !!s.worn && s.worn !== 'ammo';
 
 export const COLS = 10, ROWS = 4, MAX_WEIGHT = 300;
+// What a thing carries of its own as it leaves one place for another (the pack, the ground, a chest, a grave): its wear.
+// A broken axe (dur 0) stays broken wherever it goes (review, Dec: dropped and picked up, or through a chest or the
+// grave, it came back whole, a test of dur's truth rather than of its being there)
+export const extraOf = (s) => (s && s.dur !== undefined ? { dur: s.dur } : undefined);
+// The grave's side (save.js Graves): what you carried, each thing with the slot it was in and whether it was worn, and
+// back into the pack from it, each into its old slot if that's free and worn again as it was (Valheim's way: gear you
+// fell in is on you again when you take it back, if nothing else has taken its place and it isn't broken). Returns what
+// didn't fit, for the ground
+export const graveOf = (slots) => slots.map((s, at) => (s ? { ...s, at } : null)).filter(Boolean);
+export function regain(inv, list) {
+  const left = [], hands = inv.slots.some((o) => o?.worn === 'hand' || o?.worn === 'left');   // (something already taken up since: the grave's weapons go back in the pack unworn)
+  for (const g of list) {
+    const def = ITEMS[g.id]; if (!def) continue; const { at, worn, ...s } = g;
+    // (its old slot, if free; a pile otherwise joins the pack's own piles, and gear goes to the first free slot, worn still)
+    let i = Number.isInteger(at) && at >= 0 && at < inv.slots.length && !inv.slots[at] ? at : -1;
+    if (i < 0 && def.stack > 1) { const n = inv.add(s.id, s.n, extraOf(s)); if (n) left.push({ ...s, n }); continue; }
+    if (i < 0) i = inv.slots.indexOf(null); if (i < 0) { left.push(s); continue; }
+    inv.slots[i] = s; inv.seen.add(s.id);
+    if (worn && !(def.dur && s.dur <= 0) && !(hands && (worn === 'hand' || worn === 'left')) && !inv.slots.some((o) => o && o !== s && o.worn === worn)) s.worn = worn;
+  }
+  inv.onChange?.(); return left;
+}
 // The number key of each hotbar slot: 1 to 9, then 0 for the tenth, as on the keyboard's top row
 export const hotKey = (i) => String((i + 1) % 10);
 // A pack saved by a version with another width (8 until Patch 25) laid out on this one: each thing keeps its row and its
@@ -25,9 +47,11 @@ export class Inventory {
     this.slots = new Array(COLS * ROWS).fill(null);    // { id, n, dur?, worn? }
     this.seen = new Set();                              // every item id ever held (recipes are discovered from these)
     this.onChange = null; this.onNew = null;
+    this.bonus = 0;                                     // carried over MAX_WEIGHT for a while (Corpse Run: game.js)
   }
   get weight() { let w = 0; for (const s of this.slots) if (s) w += ITEMS[s.id].weight * s.n; return w; }
-  get overweight() { return this.weight > MAX_WEIGHT; }
+  get maxWeight() { return MAX_WEIGHT + this.bonus; }
+  get overweight() { return this.weight > this.maxWeight; }
   count(id) { let n = 0; for (const s of this.slots) if (s?.id === id) n += s.n; return n; }
   has(mats) { return Object.entries(mats).every(([id, n]) => this.count(id) >= n); }
   // what's short of mats, said plainly: "Need 1 more wood, 2 more rope" (review: "Missing materials" never said what)

@@ -73,6 +73,53 @@ export default {
       for (const q of [...B.placed]) B.remove(q, false); B.load(saved); const now = B.placed.map((q) => q.id + '@' + [q.pos.x - x0, q.pos.y - y0, q.pos.z - z0].map((v) => v.toFixed(2)) + (q.state.open ? ' open' : '')).sort().join(' ');
       const S = B.placed.find((q) => q.id === 'stockadeGate'), weak = B.placed.filter((q) => q.support < 0.1).map((q) => q.id);
       return (was === now && !weak.length && Math.abs(S.leaves[0].rotation.y) > 1.4 && Math.abs(S.leaves[1].rotation.y) > 1.4) || JSON.stringify({ was, now, weak });`);
+    // the review (Dec): what the hammer let through. Nothing on sacred ground (the bosses' arenas, the temple, Olympos's
+    // altar, the caves) but in Free build, and nothing through the island's old walls; no wall through the hero or a beast;
+    // no fire, bed or chest in the water, and a fire in it goes out; one door to a doorway; one roof panel to an eave,
+    // whatever their pitches; furniture only on a level top facing up, never under a ceiling or on a roof's slope; nothing
+    // taken down out of reach; no sleep with enemies about or a fight on; and a bed gone is no longer where you wake
+    const rules = `AG.S.freeBuild = true; for (const q of [...B.placed]) B.remove(q, false); const { SITES } = await import('/src/world/sites.js'), { groundAt } = await import('/src/world/groundcut.js'), { waterAt } = await import('/src/world/river.js');
+      const x0 = window._h.x0 + 60, z0 = window._h.z0 - 40, y0 = AG.heightAt(x0, z0) + 0.03; P.spawn(x0, z0 - 5); for (const q of [...g.colliders.near(x0, z0, 16)]) if (q.ref?.cx !== undefined) { AG.veg.remove(q.ref.cx, q.ref.cz, q.ref.i); g.colliders.removeOne(q); }
+      const at = (x, y, z) => new V(x0 + x, y0 + y, z0 + z), put = (id, x, y, z, r = 0) => B.place(id, at(x, y, z), r), why = (id, pos, r = 0, a = {}, snapped = true) => B.invalid(B.piece(id), pos, r, snapped, a);
+      const house = (up) => { for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) put('floor', x, 0, z); for (const [x, z, r] of [[-1.5, -3, 0], [1.5, -3, 0], [-1.5, 3, 0], [1.5, 3, 0], [-3, -1.5, 1], [-3, 1.5, 1], [3, -1.5, 1], [3, 1.5, 1]]) put('wall', x, 0, z, (r * Math.PI) / 2); if (up) for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) put('floor', x, 3, z); };`;
+    await t.step('nothing is built on sacred ground (but in Free build), nor through the old walls of the farmhouse', `${rules}
+      const out = []; for (const k of ['labyrinth', 'chimera', 'temple']) { const s = SITES[k], p = new V(s.x + 4, AG.heightAt(s.x + 4, s.z + 4), s.z + 4); P.spawn(s.x + 2, s.z + 2); AG.S.freeBuild = false; const w = why('wall', p); AG.S.freeBuild = true; const f = why('wall', p); if (!/Sacred ground/.test(w) || /Sacred ground/.test(f || '')) out.push(k + ': ' + w + ' / free: ' + f); }
+      const H = SITES.house; P.spawn(H.x + 25, H.z); const c = await until(() => [...g.colliders.near(H.x, H.z, 30)].find((q) => q.ref?.site && q.wall), 20000); if (!c) return 'no wall at the farmhouse';
+      P.spawn(c.x + 3, c.z + 3); const w = why('wall', new V(c.x, groundAt(c.x, c.z), c.z)); if (w !== 'Something is in the way') out.push('through the farmhouse wall: ' + w);
+      P.spawn(x0, z0 - 5); return out.length === 0 || out.join('; ');`);
+    await t.step("a wall can't go up through the hero, nor through a beast", `${rules}
+      const me = why('wall', P.pos.clone(), 0.3); const c = g.creatures.spawn('hog', x0 + 4, z0 - 5, {}); await frames(2); const it = why('wall', c.pos.clone(), 0.3); g.creatures.remove(c); const away = why('wall', at(0, 0, 4));
+      return (me === 'You are standing in the way' && /hog is in the way/.test(it) && !/in the way/.test(away || '')) || JSON.stringify({ me, it, away });`);
+    await t.step("no campfire, bed or chest in the river's shallows, and a fire standing in water goes out", `${rules}
+      let s = null; for (let r = 20; r < 400 && !s; r += 3) for (let a = 0; a < 6.28 && !s; a += 0.05) { const x = -286 + Math.cos(a) * r, z = -380 + Math.sin(a) * r, d = waterAt(x, z) - groundAt(x, z); if (d > 0.25 && d < 0.6) s = new V(x, groundAt(x, z), z); }
+      if (!s) return 'no shallows found'; P.spawn(s.x + 2, s.z); const fire = why('campfire', s, 0, { terrain: true }), bed = why('bed', s, 0, { terrain: true }), chest = why('chest', s, 0, { terrain: true });
+      const p = B.place('campfire', s, 0); p.state.lit = true; B.update(0.016); const out = !p.state.lit; B.remove(p, false);
+      return (fire === 'A fire won\\'t burn in the water' && bed === 'Not in the water' && chest === 'Not in the water' && out) || JSON.stringify({ fire, bed, chest, out });`);
+    await t.step("one door to a doorway: a second, ours or a pack's, is already built there", `${rules}
+      const fr = put('doorframe', 0, 0, 0), hinge = at(-0.7, 0, 0); put('door', -0.7, 0, 0); const ours = why('door', at(0.7, 0, 0), Math.PI), same = why('door', hinge, 0), pack = B.piece('ag.door-03a') ? why('ag.door-03a', hinge, 0) : 'Already built here';
+      return (ours === 'Already built here' && same === 'Already built here' && pack === 'Already built here') || JSON.stringify({ ours, same, pack, fr: !!fr });`);
+    await t.step('one roof panel to an eave, whatever their pitches', `${rules}
+      put('wall', 0, 0, 3); put('roof63', 0, 3, 3, 0); const low = why('roof615', at(0, 3, 3), 0), steep = why('roof65', at(0, 3, 3), 0), short = why('short63', at(0, 3, 3), 0);
+      return (low === 'Already built here' && steep === 'Already built here' && short === 'Already built here') || JSON.stringify({ low, steep, short });`);
+    await t.step("a chest aimed at a ceiling's underside or a roof's slope is refused; on the floor it goes", `${rules}
+      house(true); const up = B.placed.find((q) => q.id === 'floor' && q.pos.y > y0 + 2); if (!up) return 'the upper floor fell';
+      const T = up.def.tops[0], under = why('chest', at(-1.5, 3 + T.y - 0.25, -1.5), 0, { piece: up, n: new V(0, -1, 0), p: at(-1.5, 3 + T.y - 0.25, -1.5) }, false);
+      const on = why('chest', at(-1.5, 3 + T.y, -1.5), 0, { piece: up, n: new V(0, 1, 0), p: at(-1.5, 3 + T.y, -1.5) }, false);
+      const roof = put('roof63', 1.5, 3, -3, Math.PI), slope = why('chest', at(1.5, 4.5, -1.5), 0, { piece: roof, n: new V(0, 0.71, 0.7), p: at(1.5, 4.5, -1.5) }, false);
+      g.give('hammer'); if (!g.equippedTool('build')) g.useSlot(inv.slots.findIndex((s) => s?.id === 'hammer')); B.select('chest'); P.spawn(x0 - 1.5, z0 - 1); AG.camera.position.copy(at(-1.5, 1.6, 0)); AG.camera.lookAt(at(-1.5, 3, -2)); AG.camera.updateMatrixWorld(); AG.scene.updateMatrixWorld(true);
+      const r = B.placeGhost(); B.sel = null; AG.scene.remove(B.ghost); B.ghost = null;
+      return (under === 'Place it on the ground or a floor' && on === null && slope === 'Place it on the ground or a floor' && r?.why === 'Place it on the ground or a floor') || JSON.stringify({ under, on, slope, aimed: r && [r.why, r.pos.y - y0] });`);
+    await t.step("a wall 23 m off isn't taken down; within reach it is", `${rules}
+      const I = (await import('/src/input.js')).input; g.give('hammer'); if (!g.equippedTool('build')) g.useSlot(inv.slots.findIndex((s) => s?.id === 'hammer')); B.sel = null; const w = put('wall', 0, 0, 0);
+      const tryAt = (d) => { P.spawn(x0, z0 - d); AG.camera.position.copy(at(0, 1.8, -d - 2)); AG.camera.lookAt(at(0, 1.5, 0)); AG.camera.updateMatrixWorld(); AG.scene.updateMatrixWorld(true); I.clicks.push(1); B.update(0.016); I.clicks.length = 0; return !B.placed.includes(w); };
+      const far = tryAt(23), near = tryAt(6); return (!far && near) || JSON.stringify({ far, near });`);
+    await t.step('no sleep with a hostile beast about or a fight on; a bed taken down is no longer where you wake', `${rules}
+      house(false); put('roof63', -1.5, 3, -3, Math.PI); put('roof63', 1.5, 3, -3, Math.PI); put('roof63', -1.5, 3, 3, 0); put('roof63', 1.5, 3, 3, 0);
+      const bed = put('bed', -1.8, 0, -1.6, Math.PI / 2); AG.S.time = 0.8; P.stats.remove('wet'); P.spawn(x0 - 0.5, z0 - 1.6); let slept = 0; const was = g.acts.sleep; g.acts.sleep = () => { slept++; };
+      try { const c = g.creatures.spawn('hog', x0 + 8, z0 + 6, { aware: true }); B.sleep(bed); const withHog = slept; g.creatures.remove(c);
+        Object.defineProperty(g.trial, 'fighting', { get: () => true, configurable: true }); B.sleep(bed); const inFight = slept; delete g.trial.fighting;
+        B.sleep(bed); const clear = slept; const set = !!AG.S.bed; B.remove(bed, true); const gone = AG.S.bed;
+        return (withHog === 0 && inFight === 0 && clear === 1 && set && gone === null) || JSON.stringify({ withHog, inFight, clear, set, gone }); } finally { g.acts.sleep = was; }`);
     // the user, 26 Nov: walls empty from the inside, almost invisible from some angles (the kit's logs were open tubes, a
     // floor only its boards' tops: kit.js close, underside). Rays from every side at each one-sided model: the first face
     // a ray meets must face it, or the picture shows through to what lies behind

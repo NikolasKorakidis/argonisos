@@ -76,6 +76,9 @@ function release(p) {
 // a track now (key; loop: round and round; vol), or all of them faded out (the director picks up again from there, or
 // after rest seconds)
 export const playTrack = (key, o) => start(key, o);
+// (a tab put away pauses the tracks playing, and they go on from there on the way back: sound.js suspends the mix itself,
+// but an <audio> element runs on by itself, and came back further on, or ended, as if played to nobody)
+document.addEventListener('visibilitychange', () => { for (const p of MUSIC.playing) if (p.el) { if (document.hidden) { p.held = !p.el.paused; p.el.pause(); } else if (p.held) { p.held = false; p.el.play().catch(() => {}); } } });
 export function stopMusic(fade = FADE, rest = 0) { for (const p of MUSIC.playing) stop(p, fade); MUSIC.rest = rest; }
 
 // a place's track, if it may play now: nothing playing, the quiet over, and not the one just heard (unless it was long ago)
