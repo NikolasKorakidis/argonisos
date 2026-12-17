@@ -280,7 +280,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 
 /* title and pause */
 /* title screen: a main menu over the living world, the menu down the left, the HUD hidden behind it */
-body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading), body.creating > *:not(canvas):not(#creator) { visibility:hidden; }
+body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading):not(#film), body.creating > *:not(canvas):not(#creator) { visibility:hidden; }
 #title { position:fixed; inset:0; z-index:60; color:var(--cream); transition:opacity .9s;
          background:linear-gradient(90deg, rgba(12,8,5,.9) 0%, rgba(12,8,5,.72) 30%, rgba(12,8,5,.15) 58%, rgba(12,8,5,0) 75%),
                     linear-gradient(0deg, rgba(12,8,5,.55), rgba(12,8,5,0) 22%), radial-gradient(ellipse at 70% 45%, rgba(0,0,0,0) 40%, rgba(8,5,3,.5) 100%); }
@@ -307,6 +307,22 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading)
 #title .titem:hover::before { transform:scaleY(1); } #title .titem:hover b { color:#fff4d8; }
 #title .titem:first-child b { color:var(--gold); }
 #title .titem .new { justify-self:start; margin-left:12px; font:700 10px/1 Stoix,Cinzel,serif; letter-spacing:.12em; text-transform:uppercase; padding:4px 7px; border-radius:2px; color:#fff6e0; background:var(--red); box-shadow:0 0 12px rgba(154,52,32,.7); }
+/* the intro film's samples (intros.js): a card each, and the one playing over everything */
+#intros { position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; background:rgba(8,5,3,.6); }
+#intros .pnl { width:min(1080px,94vw); max-height:92vh; display:flex; flex-direction:column; }
+#intros .x { position:absolute; right:10px; top:7px; width:30px; height:30px; border:0; background:none; color:var(--cream); font:26px/1 serif; cursor:pointer; opacity:.8; } #intros .x:hover { opacity:1; }
+#intros .iwrap { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; padding:24px 22px; }
+#intros .icard { display:flex; flex-direction:column; gap:3px; padding:8px 8px 12px; border:0; border-radius:var(--r); background:rgba(120,80,30,.1); color:var(--ink); text-align:left; cursor:pointer; } #intros .icard:hover { background:rgba(120,80,30,.26); }
+#intros .icard img { width:100%; aspect-ratio:2.39; object-fit:cover; margin-bottom:6px; background:#0c0805; }
+#intros .icard b { font:700 16px Stoix,Cinzel,serif; letter-spacing:.06em; color:var(--red); } #intros .icard span { font:15px/1.35 'Alegreya Sans',sans-serif; color:var(--ink2); }
+#intros .iall { justify-content:center; align-items:center; text-align:center; }
+#introPlay { position:absolute; inset:0; z-index:3; background:#000; cursor:pointer; } #introPlay video { width:100%; height:100%; object-fit:contain; }
+#introPlay p { position:absolute; left:0; right:0; bottom:2.5vh; margin:0; text-align:center; font:600 15px Stoix,Cinzel,serif; letter-spacing:.12em; color:rgba(244,230,196,.55); }
+/* the intro film before the title (film.js): over everything, fading out into the title when it ends or is skipped */
+#film { position:fixed; inset:0; z-index:200; background:#000; cursor:none; transition:opacity .6s ease-out; } #film.out { opacity:0; pointer-events:none; }
+#film video { width:100%; height:100%; object-fit:contain; }
+#film p { position:absolute; left:0; right:0; top:50%; margin:0; text-align:center; font:600 17px Stoix,Cinzel,serif; letter-spacing:.3em; text-transform:uppercase; color:rgba(232,201,138,.75); animation:filmAsk 2.4s ease-in-out infinite; } #film p.hidden { display:none; }
+@keyframes filmAsk { 50% { opacity:.35; } }
 /* the loading screen between the title and play (title.js loadingScreen): fades in over the summit, out into the game */
 #loading { position:fixed; inset:0; z-index:70; display:grid; place-items:center; color:var(--cream); opacity:0; transition:opacity .65s ease-in;
            background:radial-gradient(ellipse at 50% 45%, #1d140d 0%, #0c0805 70%); }

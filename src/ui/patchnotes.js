@@ -7,6 +7,9 @@ export const PATCHES = [
     id: 'patch-34', name: 'Patch 34', title: 'Hearth and Cold', date: '4 December 2026',
     intro: 'A home worth coming back to, a cold that bites, death and the bosses the way Valheim has them, and a long list of holes closed.',
     sections: [
+      { t: 'The story', icon: 'zeus', items: [
+        '<b>An intro film.</b> The game now opens with a short film of how Argonisos came to be: Hera\'s hatred, the death of Herakles, Zeus\'s fury and the island he made. It plays every time the game starts, like Valheim\'s; press any key or click to skip it. With Calm Flashes on, its lightning is softer too.',
+      ] },
       { t: 'Home', icon: 'fire', items: [
         '<b>Comfort and rest, Valheim\'s way.</b> Stand or sit by a burning fire under a roof and you start Resting; after a short while you are Rested for 8 minutes, and a minute more for each level of comfort round you. The Resting icon shows how comfortable the place is.',
         '<b>Furniture makes a home.</b> A bed, a chair or bench, a table, a rug, a hearth instead of a campfire, banners and a few ornaments each add comfort; one of each kind counts. The hammer\'s menu tells you what each piece gives.',

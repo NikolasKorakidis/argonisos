@@ -22,7 +22,13 @@ export default {
     // a game somewhere known, saved: in the meadows, day 5, a few things in the pack, mid-morning
     await t.eval(`${SETUP.replace('return true;', '')} AG.teleport(30, 20); await until(() => P.onGround, 5000); P.yaw = 1.1; P.camYaw = 2.2; g.S.day = 5; g.S.time = 0.21; inv.slots.fill(null); g.give('wood', 7); g.give('stone', 3); g.give('crudeAxe', 1); g.equip(inv.slots.findIndex((q) => q?.id === 'crudeAxe')); P.equip = null; await frames(5); return g.save();`);
     const at = await t.eval(`return { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw };`);
-    await t.page.goto(`${base}/`); await titleUp(t.page);
+    // the intro film first, every time (ui/film.js), over the title as it loads; any key skips it. (A browser that won't
+    // play sound before a key asks for one first: that key begins the film, the next skips it.)
+    await t.page.goto(`${base}/`); await t.page.waitForFunction(() => window.AG?.game, null, { timeout: 120000 });   // (the film is up long before the game is)
+    await t.step('the intro film plays first, over everything, the title\'s music held', `const on = await until(() => { const v = document.querySelector('#film video'); return v && (v.currentTime > 0.5 || !document.querySelector('#film p').classList.contains('hidden')); }, 30000); return (on && AG.MUSIC.hold) || JSON.stringify({ film: !!document.querySelector('#film'), hold: AG.MUSIC.hold, error: document.querySelector('#film video')?.error?.code });`);
+    await t.page.keyboard.press('KeyG'); if (await t.eval(`const b = document.querySelector('#film'); return !!b && !b.classList.contains('out');`)) { await t.wait(300); await t.page.keyboard.press('KeyG'); }
+    await t.step('…and a key skips it into the title, the music let go', `return (await until(() => !document.querySelector('#film') && !AG.MUSIC.hold, 3000)) || JSON.stringify({ film: !!document.querySelector('#film'), hold: AG.MUSIC.hold });`);
+    await titleUp(t.page);
     await t.step('the title opens on the summit: the hero standing at the edge of his crag, the camera swaying behind him', `${ON_TOP}`);
     await t.step('…the light and the air held for it: late in the day, clear, no rain', `const M = (await import('/src/ui/summit.js')).SUMMIT; return (Math.abs(g.S.time - M.time) < 1e-6 && AG.WEATHER.forced === 'clear' && AG.WEATHER.k.rain < 0.01) || JSON.stringify({ time: g.S.time, forced: AG.WEATHER.forced, rain: AG.WEATHER.k.rain });`);
     const p0 = await t.eval(`return AG.camera.position.toArray();`); await t.wait(2500);
@@ -47,6 +53,7 @@ export default {
     await t.eval(`g.pause(true); return true;`);
     await Promise.all([t.page.waitForNavigation({ timeout: 120000 }), t.page.click('#pMain')]); await titleUp(t.page);
     await t.step('Return to Main Menu brings the summit back', ON_TOP);
+    await t.step('…without the intro film again: that is for starting the game', `return (!document.querySelector('#film') && !AG.MUSIC.hold) || 'the film came up again';`);
     // a new trial: the creator (the hero on his feet on the summit), then the loading screen and the river
     t.page.once('dialog', (d) => d.accept());
     await Promise.all([t.page.waitForNavigation({ timeout: 120000 }), t.page.click('#tNew')]); await titleUp(t.page);

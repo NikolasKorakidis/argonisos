@@ -34,6 +34,7 @@ import { updateAtmosphere, setWoodsTexture } from './render/atmosphere.js';
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
+import { introFilm, backToTitle } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, WET } from './world/wetness.js';
@@ -194,12 +195,12 @@ CONTEXT.onLost.push(() => {
   try { game.save?.(); } catch { /* the save is best-effort here */ }
   gpuNote.innerHTML = 'The graphics card stopped drawing the game (its driver reset, or it ran out of memory). Your game is saved; waiting for it to come back…';
   gpuNote.classList.remove('hidden'); const n = CONTEXT.lost;
-  setTimeout(() => { if (CONTEXT.back >= n) return; gpuNote.innerHTML += '<br><br>It hasn\'t come back. <button id="gpuReload">Reload the game</button><br><small>If this happens again, a lower graphics preset or resolution may help. F3 then F4 copies a report for us.</small>'; gpuNote.querySelector('#gpuReload').onclick = () => location.reload(); }, 10000);
+  setTimeout(() => { if (CONTEXT.back >= n) return; gpuNote.innerHTML += '<br><br>It hasn\'t come back. <button id="gpuReload">Reload the game</button><br><small>If this happens again, a lower graphics preset or resolution may help. F3 then F4 copies a report for us.</small>'; gpuNote.querySelector('#gpuReload').onclick = () => { backToTitle(); location.reload(); }; }, 10000);
 });
 CONTEXT.restored.push(() => { veg.bakeImpostors(); warmed = 0; gpuNote.classList.add('hidden'); hud.toast('The picture is back. If the game stutters, try a lower graphics preset (F3 shows the details).'); });   // (and the warm-up run again, below)
 pauseMenu(game); devMenu(game);
 if (S.arena) { game.started = true; import('./dev/arena.js').then((m) => m.arena(game)); }   // (no title, no creator, no owl: straight into the fight)
-else if (QUERY.has('play')) game.started = true; else titleScreen(game, readiness);
+else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); if (!QUERY.has('nofilm')) introFilm(); }   // (the film first, every time, over the title as it loads; ?nofilm leaves it out, for the tests)
 const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_FRACTION) * 15 : (21 + ((t - DAY_FRACTION) / (1 - DAY_FRACTION)) * 9) % 24; return `Day ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 
 // ---- Loop

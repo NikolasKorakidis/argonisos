@@ -13,6 +13,10 @@ assets/models/pack/
 assets/sounds/pack/
 # Item icons rendered from the pack models and the SharpUI interface sprites (tools/assets/icons.mjs): the same
 assets/ui/pack/
+# The intro film (src/ui/film.js): it shows the packs' models and carries their sounds, so it goes the packs' private way
+assets/video/pack/
+# Samples of the intro film (src/ui/intros.js): private until it is done, and some show the pack's models
+assets/video/intros/
 # The private backup of the above (tools/assets/backup.mjs): its own git history, pushed to the team's private repo
 .assets-git/
 

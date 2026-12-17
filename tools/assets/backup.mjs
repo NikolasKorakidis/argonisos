@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), DIR = path.join(ROOT, '.assets-git');
 const REMOTE = process.env.ASSETS_REMOTE || 'https://github.com/NikolasKorakidis/argonisos-assets.git';
-const PATHS = ['assets/models/pack', 'assets/sounds/pack', 'assets/ui/pack', 'incoming assets/catalogue'];
+const PATHS = ['assets/models/pack', 'assets/sounds/pack', 'assets/ui/pack', 'assets/video/pack', 'incoming assets/catalogue'];
 const git = (...a) => execFileSync('git', ['--git-dir', DIR, '--work-tree', ROOT, '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...a], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 if (!fs.existsSync(DIR)) { execFileSync('git', ['init', '-q', '--bare', '-b', 'main', DIR]); git('config', 'core.bare', 'false'); git('remote', 'add', 'origin', REMOTE); }
 git('add', '-f', '--all', '--', ...PATHS, ':(exclude)incoming assets/catalogue/*.blend*', ':(exclude)assets/models/pack/all', ':(exclude)assets/models/pack/all-lod*');   // (-f: this repo's .gitignore names them; every model on its own is made again by everything.mjs)
