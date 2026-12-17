@@ -42,7 +42,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // what plays and what has: the tracks sounding now (the last one is the current one, the others fading out), when each
 // last ended, and the director's state; log (an array, for the tests) gets every track started ({ key, t }); rest: for so
 // many seconds the director starts nothing (after a boss falls; the tests, weighing the world without music)
-export const MUSIC = { playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
+export const MUSIC = { hold: false, playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
 const same = (a, b) => !!a && !!b && (AUDIO.music[a]?.same || a) === (AUDIO.music[b]?.same || b);
 const current = () => MUSIC.playing.find((p) => !p.out) || null;
 
@@ -106,6 +106,7 @@ export function updateMusic(dt, g) {
   if (!current()) { MUSIC.quiet -= dt; if (!MUSIC.playing.length && !Object.keys(AUDIO.music).length) LYRE.off = false; }
   if (g.started && g.player && (D.placeT -= dt) <= 0) { D.placeT = 0.5; sense(g, D); }
   const o = AUDIO.musicOut(); if (!o || o.ctx.state !== 'running' || !Object.keys(AUDIO.music).length) return;   // (nothing until the first click lets sound play, and the pack is read)
+  if (MUSIC.hold) return;   // (the intro film is playing: ui/film.js)
   const cur = current();
   // the title screen and the character creator
   if (!g.started) { if (cur?.key !== 'menu') start('menu', { loop: true }); return; }

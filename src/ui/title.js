@@ -4,6 +4,8 @@ import { input, lock, unlock } from '../input.js';
 import { PATCHES, notesPanel, notesUnread } from './patchnotes.js';
 import { characterCreator } from './creator.js';
 import { summitScene } from './summit.js';
+import { introsPanel } from './intros.js';
+import { backToTitle } from './film.js';
 import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setColour, PIXELS, setPixel, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
 // which build this is (the commit and date the deploy stamps into index.html), so we can tell what GitHub Pages is serving
 const BUILD = document.querySelector('meta[name=build]')?.content || '';
@@ -13,7 +15,8 @@ const BUILD = document.querySelector('meta[name=build]')?.content || '';
 // (Continue, New Game, Patch Notes, Fullscreen). Starting goes through a short loading screen (Valheim's way): it fades
 // in over the summit, the hero is set down where the game was behind it and the land round him streamed in, then it
 // fades out into play (the world only runs from then: g.started).
-export function titleScreen(g, ready) {
+// (local: served from this computer or the local network, where the intro film's samples can be watched)
+export function titleScreen(g, ready, local = false) {
   const el = document.createElement('div'); el.id = 'title'; document.body.classList.add('titling');
   const save = (() => { try { return JSON.parse(localStorage.getItem('argonisos.world.v1') || 'null'); } catch { return null; } })();
   const ago = save?.at ? agoText(Date.now() - save.at) : '';
@@ -30,6 +33,7 @@ export function titleScreen(g, ready) {
         ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake up by a river in Argonisos')}
         ${prev ? item('tPrev', 'Restore previous save', `Day ${prev.day ?? '?'}${prevAgo ? ` · saved ${prevAgo}` : ''}`) : ''}
         ${item('tNotes', 'Patch Notes', `${PATCHES[0].name} · ${PATCHES[0].title}`, notesUnread() ? '<em class="new">New</em>' : '')}
+        ${local ? item('tIntros', 'Intros', 'Five looks for the intro film, to choose from') : ''}
         ${item('tFs', 'Fullscreen', 'Recommended')}
       </nav>
     </div>
@@ -59,12 +63,13 @@ export function titleScreen(g, ready) {
   el.querySelector('#tCont')?.addEventListener('click', start);
   // a new trial: who wakes by the river first (the character creator, the hero on his feet on the summit), then the trial begins
   const create = () => { el.classList.add('hidden'); scene.stand(); g.creator.show({ first: true, onDone: start, onBack: () => { scene.down(); el.classList.remove('hidden'); } }); };
-  el.querySelector('#tNew').addEventListener('click', () => { if (g.loaded) { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); removeEventListener('beforeunload', g.save); g.save = () => false; g.leaving = true; location.reload(); return; } create(); });
+  el.querySelector('#tNew').addEventListener('click', () => { if (g.loaded) { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); removeEventListener('beforeunload', g.save); g.save = () => false; g.leaving = true; backToTitle(); location.reload(); return; } create(); });
   el.querySelector('#tNotes').onclick = () => notes.open(() => el.querySelector('#tNotes .new')?.remove());
+  if (local) { const intros = introsPanel(el); el.querySelector('#tIntros').onclick = () => intros.open(); }
   el.querySelector('#tPrev')?.addEventListener('click', () => {
     if (!confirm(`Go back to your save from ${prevAgo || 'before'}? What you have done since is set aside (a copy is kept in this browser).`)) return;
     if (!restorePrev()) { alert('The previous save could not be restored: the browser\'s storage is full or blocked.'); return; }
-    g.save = () => false; g.leaving = true; location.reload();
+    g.save = () => false; g.leaving = true; backToTitle(); location.reload();
   });
   el.querySelector('#tFs').onclick = () => toggleFullscreen((m) => g.hud.toast(m));
   void hasSave;
@@ -143,13 +148,13 @@ export function pauseMenu(g) {
     if (!on && g.creator.open) { g.creator.close(false); return; } pm.classList.toggle('hidden', !on); if (!on) document.getElementById('devPanel')?.classList.add('hidden'); g.paused = on; input.uiOpen = on; if (on) { unlock(); sync(); g.pausedAt = performance.now(); } else lock(); };
   pm.querySelector('#pResume').onclick = () => g.pause(false);
   pm.querySelector('#pSave').onclick = () => { g.hud.toast(g.save() ? 'Saved' : 'Could not save'); g.pause(false); };
-  pm.querySelector('#pNew').onclick = () => { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); g.save = () => false; g.leaving = true; location.reload(); };
+  pm.querySelector('#pNew').onclick = () => { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); g.save = () => false; g.leaving = true; backToTitle(); location.reload(); };
   // Back to the title screen: the game saved as it saves every minute (save.js), then the page started again without
   // ?play, so the title comes up over the world as on a first visit, its Continue and New Game as ever. (Taking the world
   // down and building it again in place would mean undoing every system's state: a fresh page is the clean way back.)
   pm.querySelector('#pMain').onclick = () => {
     if (!g.save() && !confirm('The game could not be saved. Return to the main menu anyway? What you have done since it last saved will be lost.')) return;
-    g.leaving = true; const u = new URL(location.href); u.searchParams.delete('play'); location.replace(u.href);
+    g.leaving = true; const u = new URL(location.href); u.searchParams.delete('play'); backToTitle(); location.replace(u.href);
   };
   // Leaving the page mid-game (Ctrl+W, which a page can't stop outside fullscreen, the tab's ×, a reload) asks first,
   // "Leave site?": not on the title screen, not when the game itself goes (g.leaving), nor for the tests and the playtest

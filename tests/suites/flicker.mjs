@@ -68,7 +68,7 @@ export default {
     r = await measure('play-turn', 16, 0, 0.0002, false, 3);
     t.check('…and turned very slowly, under 0.25% of it flickers (it was 4.7%, the sea\'s floor showing through the sea)', r.all < 0.25, JSON.stringify(r));
     // the title: the hero on his crag over the sea of cloud, the sway held at its middle so the camera is the same each run
-    await t.page.goto(`${base}/`);
+    await t.page.goto(`${base}/?nofilm`);
     await t.page.waitForFunction(() => document.querySelector('#title .tmenu:not(.hidden)') && window.AG?.player.hero.model, null, { timeout: 180000 });
     await t.eval(`const M = (await import('/src/ui/summit.js')).SUMMIT; Object.assign(M.view, { turn: 1e9, rk: 0, hk: 0 }); await until(() => AG.terrain.pending === 0, 60000); await frames(120); ${HOOK}`);
     r = await measure('title-turn', 16, 0, 0.0002);

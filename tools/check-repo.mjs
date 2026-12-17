@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), bad = [];
 // (compared lower-cased: the Mac's disk ignores case, so Concept/ is the same folder as concept/)
-const PRIVATE = ['concept/', 'incoming assets/', 'assets/models/pack/', 'assets/sounds/pack/', 'assets/ui/pack/', '.assets-git/'];
+const PRIVATE = ['concept/', 'incoming assets/', 'assets/models/pack/', 'assets/sounds/pack/', 'assets/ui/pack/', 'assets/video/pack/', '.assets-git/'];
 const isPrivate = (f) => { const l = f.toLowerCase(); return PRIVATE.some((p) => l.startsWith(p)) || (!l.includes('/') && l.endsWith('.xlsx')); };
 const git = (...a) => { try { return execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\0').filter(Boolean); } catch { return null; } };
 const index = git('ls-files', '-z'), head = git('ls-tree', '-r', '-z', '--name-only', 'HEAD') || [];
