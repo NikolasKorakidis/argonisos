@@ -52,7 +52,8 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   // river from where you wake, in the river's bend under the north-western hills (the footbridge leads there), its middle
   // where the field is evenest and 175 m from the water's edge, so neither its flat ground (LAB.pad) nor the river's
   // valley (layRiver: kept out of LAB.pad[1]) touches the other; the ground made flat at the field's own mean height
-  { const x = -330, z = -620; let h = 0, n = 0; for (let r = 0; r <= LAB.pad[0]; r += 10) for (let a = 0; a < 6.283; a += r ? 10 / r : 7) { h += heightAt(x + Math.cos(a) * r, z + Math.sin(a) * r); n++; }
+  // (measured within 101 m, the flat ground's reach before the maze grew (18 Dec), so it stands where it stood)
+  { const x = -330, z = -620; let h = 0, n = 0; for (let r = 0; r <= 101; r += 10) for (let a = 0; a < 6.283; a += r ? 10 / r : 7) { h += heightAt(x + Math.cos(a) * r, z + Math.sin(a) * r); n++; }
     SITES.labyrinth = pad({ x, z }, LAB.pad[0], LAB.pad[1], 'labyrinth', h / n); }
   // five marked olive trees across Pedias
   for (let k = 0; k < 5; k++) {

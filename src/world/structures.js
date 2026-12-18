@@ -21,7 +21,7 @@ import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
-import { buildLabyrinth, labNav } from './labyrinth.js';
+import { buildLabyrinth, labNav, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
@@ -1522,7 +1522,7 @@ export class Structures {
     for (const k of this.caveRocks || []) { if (Math.abs(x - k.ctx.s.x) > 70 || Math.abs(z - k.ctx.s.z) > 70) continue; const [u, v] = this.local(k, x, z), ty = k.ctx.s.y + roofAt(k.R, u, v); if (ty <= y + step && ty > best) best = ty; }   // (the hill's rock over a cave)
     return best; }
   // (above: how far over p a roof must be; the old houses' roofs are registered bay by bay, less the holes in them)
-  underRoof(p, above = 1) { if (this.inCave(p)) return true; for (const t of this.roofs) { if (Math.abs(p.x - t.ctx.s.x) > 75 || Math.abs(p.z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, p.x, p.z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1 && t.ctx.s.y + t.y > p.y + above) return true; } return false; }
+  underRoof(p, above = 1) { if (this.inCave(p) || underLab(this.lab, p)) return true; for (const t of this.roofs) { if (Math.abs(p.x - t.ctx.s.x) > 75 || Math.abs(p.z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, p.x, p.z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1 && t.ctx.s.y + t.y > p.y + above) return true; } return false; }
   anchorsNear(x, z, r) { return this.anchors.filter((a) => Math.abs(a.x - x) < r && Math.abs(a.z - z) < r); }
   // in a cave, under its rock (out of the rain, the wind and the sky)
   inCave(p) { for (const k of this.caveRocks || []) { if (Math.abs(p.x - k.ctx.s.x) > 40 || Math.abs(p.z - k.ctx.s.z) > 40) continue; const [u, v] = this.local(k, p.x, p.z), y = p.y - k.ctx.s.y; if (densityAt(k.R, u, y + 1, v) <= 0 && surfaceFrom(k.R, [u, y + 1, v], [0, 1, 0], 16)) return true; } return false; }
@@ -1539,7 +1539,7 @@ export class Structures {
     for (const f of this.ticks) f(dt);
     for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { R.glow.m.emissiveIntensity = 1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3); askLight(R.glow.p, 22, 26, 0xff7a30); }   // (the Chimera's fissures, glowing)
     this.flames.forEach((f, i) => { f.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.12 + Math.sin(t * 5.3 + i * 2) * 0.08, 1); f.rotation.y = t * 0.6; });
-    this.lights.forEach((p, i) => { if (p.distanceToSquared(P) < 80 * 80) askLight(p, 18 * (1 + Math.sin(t * 13 + i) * 0.08), 18); });
+    this.lights.forEach((p, i) => { if (p.distanceToSquared(P) < 80 * 80) askLight(p, (p.k ?? 18) * (1 + Math.sin(t * 13 + i) * 0.08), p.d ?? 18); });   // (k, d: a fire's own strength and reach, the Labyrinth's dimmer)
     for (const q of this.glows || []) if (q.p.distanceToSquared(P) < 40 * 40) askLight(q.p, q.k, q.d, q.c);   // (the caves' steles, lit cold)
     for (const u of this.uses) if (u.glyphs) u.glyphs.material.emissiveIntensity = u.taken ? 0.15 : 1.2 + Math.sin(t * 2 + u.at.x) * 0.4;
     for (const u of this.uses) if (u.beacon?.visible) { moveBeacon(u.beacon, t, this.cam); askLight(u.at.clone().setY(u.at.y + 2.4), 14, 12, 0xffc860); }   // (the stand lit gold too)

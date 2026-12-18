@@ -138,6 +138,13 @@ export default {
       t.check('…a pickaxe\'s kick turns the view more than 2.5° (before Patch 29, 0.7°) and jolts the camera, and is over within 0.4 s; Reduced about a third of it; Off not at all', ladder.on.turn > 0.045 && ladder.on.jolt > 0.04 && !ladder.on.left && ladder.reduced.turn > 0 && ladder.reduced.turn < ladder.on.turn * 0.4 && ladder.off.turn === 0 && ladder.off.jolt === 0, JSON.stringify(ladder));
     }
 
+    // ---- a boss's boulder that meets nothing but the ground bursts there and is gone (Patch 34: it threw an error each
+    // frame from then on, the game's picture stuck with its sounds going on, until you paused)
+    await t.step('a boulder that misses you bursts on the ground, and the game goes on', `${H} clear(); const c = place('minotaur', 30, Math.PI); if (!(await ready(c))) return 'body never came in'; c.boss = true; const hp = P.stats.health;
+      const b = g.combat.throwAt(c, [1, 1], { rock: true, size: 2, from: P.pos.clone().add(new V(14, 5, 0)) }); b.v.set(0, -4, 0); const landed = await until(() => !g.combat.thorns.includes(b), 4000);
+      const n0 = AG.renderer.info.render.frame; await sleep(500); const drawn = AG.renderer.info.render.frame - n0, hit = P.stats.health < hp - 0.5; clear();
+      return (landed && drawn > 5 && !hit && !b.m.parent) || JSON.stringify({ landed, drawn, hit, y: +b.m.position.y.toFixed(1) });`);
+
     // ---- the bosses' moves keep time with their clips
     const moves = [['minotaur', 'slam', 3], ['minotaur', 'throw', 12], ['minotaur', 'roar', 4], ['chimera', 'claw', 4], ['chimera', 'sting', 4], ['chimera', 'breath', 7]];
     for (const [k, mv, d] of moves) {

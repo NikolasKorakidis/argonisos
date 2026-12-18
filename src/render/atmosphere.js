@@ -97,6 +97,10 @@ export const ATMO = {
   // clock (core.js and water.js set them), and how strong (less in rain, whose rings break the mirror up)
   viewProj: { value: new THREE.Matrix4() }, tWaterN: { value: null }, wT: { value: 0 }, seaK: { value: 1 },
   night: { value: 0 },   // (how much it is night: the ground's bare earth darkens by it, terrain.js)
+  // aerial perspective (docs/plans/far-view.md, phase 3): how thick the air is per metre at sea level (apK), the height
+  // over which it thins to a third (apH), how much more of each colour it takes away (apBeta: blue most, so distance
+  // turns blue before it turns pale), and the sun's light scattered forward through it (apSun)
+  apK: { value: 0 }, apH: { value: 320 }, apBeta: { value: new THREE.Vector3(0.55, 0.85, 1.35) }, apSun: { value: new THREE.Color() },
 };
 ATMO.mzSunDir = ATMO.sunDir;   // (the sun's glow in the mist: MIST_TONE)
 // The sky dome's own colours (sky.js paints the dome with these very colours, and the fog greys them: fogSky), for the
@@ -273,7 +277,7 @@ export class AtmospherePass extends Pass {
       fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, cloudCover, cloudK;
-        uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes;
+        uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
         ${MIST_TONE}
         float h12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
@@ -358,6 +362,14 @@ export class AtmospherePass extends Pass {
             col.rgb = mix(col.rgb, mistCol + sunCol * pow(toSun, 6.0) * 0.5, clamp(mist, 0.0, 0.92));
             // haze glowing towards the sun, deeper with distance
             col.rgb += hazeCol * pow(toSun, 5.0) * (1.0 - exp(-dist / 900.0)) * hazeAmt;
+            // aerial perspective: the light lost along the line of sight, each colour by its own share (blue most), through air
+            // thinning with height (the exact integral of an exponential from the eye's height to the point's), and the light
+            // gained, the sky's own colour along that line (so nothing far off stands brighter than the sky behind it), warmer
+            // towards the sun (Henyey-Greenstein, mostly forward). Over the true distance, not the capped one the mist uses
+            if (apK > 0.0) { vec3 Q = camPos + vd * sTrue; float a0 = max(camPos.y, 0.0), a1 = max(Q.y, 0.0), da = a1 - a0;
+              float am = abs(da) < 0.5 ? exp(-a0 / apH) : apH * (exp(-a0 / apH) - exp(-a1 / apH)) / da;
+              vec3 tr = exp(-apK * am * sTrue * apBeta); float mu = dot(vd, sunDir), hg = 0.51 / pow(1.49 - 1.4 * mu, 1.5);   // (g 0.7)
+              col.rgb = col.rgb * tr + (mistTone(vd) + apSun * hg) * (1.0 - tr); }
             // in a thick fog what the fog has hidden stays hidden: none of the above may show the land through it
             if (fogHide.z > 0.0) col.rgb = mix(col.rgb, drawn, fogHide.z * smoothstep(fogHide.x, fogHide.y, linD(d)));
           }
@@ -488,8 +500,11 @@ export const BLUR = { hold: null };
 // per metre at the ground in a full wood, by day and by night; how much sun and moonlight it scatters; how much of the
 // sky's light round it (by night a moonlit blue haze among the trunks, so a wood reads by night as Valheim's do, gone
 // under cloud, dimmer since the night was darkened, 23 Nov); and the shafts of sun
-export const AIR = { woodDay: 0.004, woodNight: 0.009, lit: 0.25, litNight: 0.1, amb: 0.15, ambNight: 0.65, shafts: 1.2, ao: 0.8, woodsDark: 0.3 };
+export const AIR = { ap: 0.00025, apSun: 0.005, apFog: 0.6, woodDay: 0.004, woodNight: 0.009, lit: 0.25, litNight: 0.1, amb: 0.15, ambNight: 0.65, shafts: 1.2, ao: 0.8, woodsDark: 0.3 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+// how much of the aerial perspective there is for the sun's height: less with a low sun, when the warm haze already fills
+// the distance and a blue veil over it greyed the gold (main.js pushes the scene's fog back by the same share)
+export const apShare = (sunY) => 0.15 + 0.85 * sstep(0.06, 0.35, sunY);
 export function updateAtmosphere(camera, o) {
   grade(o); ATMO.night.value = o.night;
   ATMO.cloudOff.value.x += o.dt * (3 + o.overcast * 9); ATMO.cloudOff.value.y += o.dt * 1.2;
@@ -515,6 +530,8 @@ export function updateAtmosphere(camera, o) {
   ATMO.mzCol.value.copy(SKY_COL.hor); ATMO.mzColUp.value.copy(SKY_COL.top); ATMO.mzSun.value.copy(o.sunCol).multiplyScalar(0.3 * o.sunK * o.day * (1 - o.overcast) * (1 - ATMO.fogHide.value.z));
   ATMO.mistAmt.value = o.mist * (1 - ATMO.lowSky.value * 0.8); ATMO.mistBase.value = o.ground - 6; ATMO.mistDen.value = o.mistDen;   // (in a deep fog the low fog is the air: the valley mist would pale the crowns too)
   ATMO.hazeCol.value.copy(o.sunCol).multiplyScalar(0.35 * o.sunK); ATMO.hazeAmt.value = (0.25 + o.dusk * 0.9) * o.day;
+  ATMO.apK.value = AIR.ap * apShare(o.sunDir.y);
+  ATMO.apSun.value.copy(o.sunCol).multiplyScalar(AIR.apSun * o.sunK * o.day * (1 - o.overcast));
   // the woods' air: thin by day, a little thicker with the sun low, thicker in rain or fog; by night thinner still and
   // only faintly lit by the moon. Lit only from the sky round it, it takes the fog's colour, a little warmed by the sun by
   // day, a dim blue by night.

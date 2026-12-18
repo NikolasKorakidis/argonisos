@@ -246,7 +246,7 @@ export class Trial {
     if (t > 1.0 && once('thunder')) { g.sound?.('thunder', 1.2); g.flashSky(0.35); }
     if (t > ARRIVE.light && once('light')) { pillar(at, { rise: ARRIVE.drop - ARRIVE.light, high: 80, r: u.boss === 'chimera' ? 4 : 3 }); g.flashSky(0.7); }
     if (t > ARRIVE.drop && once('drop')) {   // out of the sky, roaring
-      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); if (u.boss === 'minotaur') c.arena.navR = LAB_R + 8; this.begin(c, u.boss);   // (navR: the hunters' grids cover the whole fallen Labyrinth, nav.js)
+      this.calling = null; const c = g.creatures.spawn(u.boss, at.x, at.z, { level: 0, boss: true, aware: true }); c.state = 'chase'; c.arena = u.center.clone(); if (u.boss === 'minotaur') { c.arena.navR = LAB_R + 8; c.arena.fleeR = LAB_R + 9; } this.begin(c, u.boss);   // (navR: the hunters' grids cover the whole fallen Labyrinth, nav.js; fleeR: the fight's reach, all of it)
       c.yaw = Math.atan2(P.pos.x - at.x, P.pos.z - at.z); c.intro = 99; c.ctl = { want: 0, at, air: ARRIVE.high }; A.c = c; bossAura(c);
       g.sound?.('roar', { boss: true, long: true, at }); this.bar.classList.remove('hidden'); this.bar.querySelector('.bn').textContent = c.T.name; }
     if (A.c && !A.landed) { const k = Math.min(1, (t - ARRIVE.drop) / (ARRIVE.land - ARRIVE.drop)); A.c.fall = ARRIVE.high * (1 - k * k); }
@@ -369,9 +369,9 @@ export class Trial {
     // leash: a boss doesn't wander off its arena. It follows you over all the ground the fight counts (FLEE.r), so only a
     // charge or a leap carrying it out past that and FLEE.leash more turns it home: walking back by its path, healing
     // nothing, until it's within FLEE.r - FLEE.turn of its middle, and then it comes for you again
-    if (c.arena) { const far = Math.hypot(c.pos.x - c.arena.x, c.pos.z - c.arena.z);
-      if (!c.homing && far > (T.leash ?? FLEE.r + FLEE.leash)) { c.homing = true; this.cancelMove(c); this.unspend(c); }
-      if (c.homing && far < FLEE.r - FLEE.turn) { c.homing = false; c.state = 'chase'; }
+    if (c.arena) { const far = Math.hypot(c.pos.x - c.arena.x, c.pos.z - c.arena.z), fr = c.arena.fleeR ?? FLEE.r;
+      if (!c.homing && far > (T.leash ?? fr + FLEE.leash)) { c.homing = true; this.cancelMove(c); this.unspend(c); }
+      if (c.homing && far < fr - FLEE.turn) { c.homing = false; c.state = 'chase'; }
       if (c.homing) { c.state = 'idle'; this.home(c, dt); return null; } }
     if (!c.enraged && c.hp < c.max * 0.5) {
       c.enraged = true; c.dmgK *= 1.15; if (!T.helpAt) this.helperT = Math.min(this.helperT, 1.5);   // (the Minotaur's dead keep their own time: help)
@@ -673,7 +673,7 @@ export class Trial {
       const c = this.boss; this.bar.querySelector('i').style.width = (c.hp / c.max) * 100 + '%';
       if (this.fell && !P.dead && !c.dead) { this.end(); g.hud.toast(`You fell. Your tribute still lies on the altar: call ${BOSS_NAME[this.bossKind]} again when you're ready.`); }
       else if (!c.dead && c.arena) {
-        const d = Math.hypot(P.pos.x - c.arena.x, P.pos.z - c.arena.z), away = !P.dead && (d > FLEE.r || (this.away && d > FLEE.r - FLEE.back));
+        const d = Math.hypot(P.pos.x - c.arena.x, P.pos.z - c.arena.z), fr = c.arena.fleeR ?? FLEE.r, away = !P.dead && (d > fr || (this.away && d > fr - FLEE.back));
         if (away !== this.away) { this.away = away; this.healBar(away); if (away) g.hud.toast(`You have left the arena. ${big(BOSS_NAME[this.bossKind])} goes back to it and gathers ${BOSS_HIS[this.bossKind]} strength while you're away.`); else if (c.state === 'idle') c.state = 'chase'; }   // (back in: it comes for you)
         if (away) c.hp = Math.min(c.max, c.hp + c.max * FLEE.heal * dt);
         else if (!P.dead) { this.helperT -= dt; if (this.helperT <= 0 || (!this.waves && c.hp <= (c.T.helpAt ?? -1))) this.help(c); }

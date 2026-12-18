@@ -9,12 +9,18 @@
 // their way by it, and the tests and sites.js measure it. Its own dice, so nothing else on the island changes.
 import { seeded } from '../util/math.js';
 
-// arena: the open round floor in the middle (its wall's radius); ring: a corridor's width, wall to wall's middle; wall:
-// how thick the walls are; door: a doorway between two rings; gate: the way in through the outer wall; arc: a cell's length
-// along its ring; h: the walls' height, twice the Minotaur's (10.5 m); pad: the flat ground under it all and how
-// far out the land is eased back to its own (sites.js)
-export const LAB = { arena: 26, ring: 10, rings: 7, wall: 2.2, door: 5.2, gate: 8.5, arc: 12, h: 21, pad: [101, 136], seed: 206 };
-export const LAB_R = LAB.arena + LAB.ring * LAB.rings;   // (the outer wall's radius: 96 m, 192 m across)
+// arena: the round floor in the middle under its dome (its wall's radius); ring: a corridor's width, wall to wall's
+// middle; wall: how thick the walls are; door: a doorway between two rings, doorH: how high (a lintel over it, up to the
+// roof); gate: the way in through the outer wall; arc: a cell's length along its ring; h: the height of the outer ring's
+// roof, two and a half times the Minotaur's (10.5 m); step: how much higher each ring's roof is than the one outside it
+// (the user, 18 Dec: "even larger, more epic… an epic roof": the whole of it roofed over, in terraces rising to the
+// dome); pad: the flat ground under it all and how far out the land is eased back to its own (sites.js)
+export const LAB = { arena: 30, ring: 11, rings: 7, wall: 2.6, door: 5.8, doorH: 12, gate: 11, arc: 13, h: 26, step: 2, pad: [118, 136], seed: 5 };
+export const LAB_R = LAB.arena + LAB.ring * LAB.rings;   // (the outer wall's radius: 107 m, 214 m across)
+// The roof over ring j (0 the innermost), metres up, and the height of the wall on ring boundary k (0 the arena's, RINGS the
+// outer): as high as the roof of the ring inside it, which rests on it (the arena's wall carries the dome)
+export const roofH = (j) => LAB.h + (LAB.rings - 1 - Math.min(LAB.rings - 1, Math.max(0, j))) * LAB.step;
+export const wallH = (k) => roofH(k - 1);
 const TAU = Math.PI * 2, JAMB = 1.6, LOOPS = 20, LOOP_KEEP = 0.7, HALLS = 3, POSTS = 6;
 const wrap = (a) => ((a % TAU) + TAU) % TAU;
 

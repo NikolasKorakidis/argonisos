@@ -89,17 +89,17 @@ const RULES = [
     T.bolt(new V(P.pos.x + Math.sin(P.yaw), 0, P.pos.z + Math.cos(P.yaw)), { warn: 0.4 }); await until(() => r, 4000);
     g.combat.hitPlayer = real; input.rmb = false; clearInterval(pin); T.storm = st0; P.stats.health = P.stats.maxHealth;
     return (r && r.blocking && r.face && typeof r.out === 'number' && r.out > 0) || JSON.stringify(r);`],
-  ['…a rock in his hand goes with the throw broken off; carried past his leash he walks home by his way, healing nothing, then comes on again', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, a = c?.arena; if (!c) return 'no boss';
-    let u = null; for (let i = 0; i < 16 && !u; i++) { const q = (i / 16) * 6.283, ok = [20, 45, 85, 96, 105, 115, 122].every((r) => AG.heightAt(a.x + Math.sin(q) * r, a.z + Math.cos(q) * r) > 1); if (ok) u = new V(Math.sin(q), 0, Math.cos(q)); } if (!u) return 'no dry ground out past his leash';
+  ['…a rock in his hand goes with the throw broken off; carried past his leash he walks home by his way, healing nothing, then comes on again', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, a = c?.arena; if (!c) return 'no boss'; const R = a.fleeR ?? 105;   // (how far the fight reaches: the Labyrinth's is its own, trial.js)
+    let u = null; for (let i = 0; i < 16 && !u; i++) { const q = (i / 16) * 6.283, ok = [20, 45, 85, 96, R, R + 10, R + 17].every((r) => AG.heightAt(a.x + Math.sin(q) * r, a.z + Math.cos(q) * r) > 1); if (ok) u = new V(Math.sin(q), 0, Math.cos(q)); } if (!u) return 'no dry ground out past his leash';
     const at = (r) => new V(a.x + u.x * r, 0, a.z + u.z * r), put = (r) => { const q = at(r); c.pos.set(q.x, Cs.groundAt(q.x, q.z, c.pos.y + 3), q.z); };
     A.set('freeze', true); const st0 = T.storm; T.storm = () => {}; T.calm(); put(20); let px = at(45).x, pz = at(45).z; P.spawn(px, pz); const pin = setInterval(() => { P.pos.x = px; P.pos.z = pz; P.hv.set(0, 0, 0); P.stats.health = P.stats.maxHealth; }, 50);
     c.state = 'chase'; c.rest = 0; c.hitT = 0; c.move = { k: 'throw', ph: 0, ...T.timed(c, 'throw', 0.65) }; A.set('freeze', false);
     const got = await until(() => c.move?.k === 'throw' && c.move.rock?.parent && !c.move.hit0, 3000), rock = c.move?.rock;
-    put(122); px = at(96).x; pz = at(96).z; await frames(4);
+    put(R + 17); px = at(96).x; pz = at(96).z; await frames(4);
     const r = { got, rockGone: !!rock && !rock.parent, move: c.move?.k ?? null, homing: !!c.homing }; const h0 = c.hp, d0 = Math.hypot(c.pos.x - a.x, c.pos.z - a.z);
     r.back = await until(() => !c.homing, 45000); r.d0 = +d0.toFixed(1); r.d = +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1); r.healed = +(c.hp - h0).toFixed(2); r.state = c.state;
     clearInterval(pin); T.storm = st0; A.set('freeze', true);
-    return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < 86 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
+    return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < R - 19 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
   ['…his dead come no more than six at once: a wave due at the cap is let go by, and each rises where a body fits', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, G = Cs.nav.man; if (!c) return 'no boss';
     A.set('freeze', false); for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); const six = []; for (let i = 0; i < 6; i++) six.push(Cs.spawn(c.T.helpers, c.arena.x + 20 + i * 2, c.arena.z, { summoned: true }));
     const s0 = T.skipped || 0, w0 = T.waves, up = () => Cs.list.filter((k) => k.summoned && !k.dead).length; T.help(c); const capped = up();

@@ -52,7 +52,7 @@ export function updateAmbient(dt, c, amounts, t) {
   frame = (frame + 1) % REGROUND; const scale = renderer.domElement.height / 2, ease = dt === 0 ? 1 : Math.min(1, dt * 0.8);
   // fireflies want a clear night: fewer under cloud, none in the rain (the amount brings that)
   fireflies += (Math.max(0, Math.min(1, amounts.firefly || 0)) * (1 - WEATHER.k.overcast * 0.7) - fireflies) * ease; updateFireflies(fireflies, c, t);
-  updateDrift(dt, c, t);
+  updateDrift(dt, c, t, 1 - Math.min(1, amounts.inside || 0));   // (inside: under the Labyrinth's roof, where nothing flies)
   for (const [name, S] of Object.entries(systems)) {
     const amt = Math.max(0, Math.min(1, amounts[name] || 0)), m = S.pts.material; m.uniforms.uOp.value += (amt - m.uniforms.uOp.value) * ease;
     const op = m.uniforms.uOp.value; S.pts.visible = op > 0.01; if (!S.pts.visible) { S.init = false; continue; }
@@ -144,9 +144,9 @@ const drift = {};
 }
 const _bw = { p: 1, y: 0, v: 0, r: 0 };
 // The biomes' kinds: how many by where the camera is, the hour and the weather, eased (at once in still pictures, dt 0)
-function updateDrift(dt, c, t) {
+function updateDrift(dt, c, t, open = 1) {
   const w = biomeWeights(c.x, c.z, _bw), marsh = Math.min(1, w.v / 0.3), dry = 1 - Math.min(1, WEATHER.k.rain * 1.5), clear = 1 - WEATHER.k.overcast * 0.8, day = LIGHT.day * Math.min(1, Math.max(0, LIGHT.elev / 0.1));
-  const want = { butterfly: day * w.p * dry * clear * (1 - WEATHER.k.fog), mote: day * w.y * dry * clear, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night) };
+  const want = { butterfly: day * w.p * dry * clear * (1 - WEATHER.k.fog) * open, mote: day * w.y * dry * clear * open, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night) };
   const ease = dt === 0 ? 1 : Math.min(1, dt * 0.5), scale = renderer.domElement.height / 2;
   for (const [name, D] of Object.entries(drift)) {
     D.k += (want[name] - D.k) * ease; D.pts.visible = D.k > 0.01; if (!D.pts.visible) continue;

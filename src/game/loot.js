@@ -30,6 +30,7 @@ export const KINDS = {
   baskets: { name: 'baskets', one: BASKET, rolls: 2, none: 0.05, look: 'basket' },
   sack: { name: 'sack', one: SACK, none: 0.2, look: 'heap' },
   sacks: { name: 'sacks', one: SACK, rolls: 2, none: 0.05, look: 'heap' },
+  torches: { name: 'torches', take: true, give: [['torch', 2, 2]], look: 'basket' },   // (left inside the Labyrinth's gate, where it is dark: world/labyrinth.js)
   // (the smithy's forge stands in for a tool rack: charcoal and stones about it, and now and then a tool left to mend)
   forge: { name: 'forge', give: [['coal', 1, 3], ['stone', 2, 4]], rare: [0.3, ['crudeAxe', 'crudeClub'], [0.2, 0.45]], look: null },
 };

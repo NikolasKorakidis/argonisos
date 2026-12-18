@@ -410,6 +410,18 @@ class KitBody {
 // The body says which it is (body.young). (pick: the fight arena's own choice, src/dev/arena.js: age 0 young, 1 grown, 2
 // the biggest, a deer's stag, whatever the level; look, which of the pack's looks)
 const YOUNG = 0.25;
+// A creature held in one pose of one of its clips (at seconds into it), as one plain geometry: its skin worked out corner by
+// corner, no bones, feet on the ground and its own height (KIT h) in metres; for the Labyrinth's stone colossi
+// (world/labyrinth.js), and null where the pack's model isn't there
+export function poseOf(kind, clip, at = 0) {
+  return kitTemplate(kind).then((T) => {
+    const root = cloneSkinned(T.root), c = T.clips[clip]; if (c) { const mx = new THREE.AnimationMixer(root), a = mx.clipAction(c); a.play(); mx.setTime(at); } root.updateMatrixWorld(true);
+    const pos = [], v = new THREE.Vector3(), box = new THREE.Box3();
+    root.traverse((m) => { if (!m.isMesh) return; const g = m.geometry, ix = g.index, n = ix ? ix.count : g.attributes.position.count;
+      for (let k = 0; k < n; k++) { const i = ix ? ix.getX(k) : k; m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); box.expandByPoint(v); } });
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).translate(0, -box.min.y, 0); g.computeVertexNormals(); return g;
+  }).catch(() => null);
+}
 export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1, pick = {}) {
   if (kind === 'chimera' || kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
   if (kind === 'dryadling') return new RigBody('dryadling', 1 + level * 0.1);

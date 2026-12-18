@@ -355,7 +355,7 @@ export class Combat {
         return null; }, prev);
       // (a thorn into a trunk or a wall stops there; a boss's boulder too, against what stands in its way: a wall, a column,
       // the boulders round the ruin, what you built, where it bursts as on the ground)
-      const landed = p.y < heightAt(p.x, p.z), wall = !landed && this.sweep(prev, p, t.rock ? 0.25 + 0.45 * t.size : 0), tree = !!wall; if (wall) p.copy(wall.at);
+      const landed = p.y < heightAt(p.x, p.z), wall = landed ? null : this.sweep(prev, p, t.rock ? 0.25 + 0.45 * t.size : 0), tree = !!wall; if (wall) p.copy(wall.at);
       if (t.rock && wall?.k.ref?.piece) g.build?.damage(wall.k.ref.piece, rr(t.dmg[0], t.dmg[1]) * (t.c.dmgK ?? 1) * 2);   // (a boulder into a wall of yours breaks it as a blow would: creatures.js smash)
       if (t.life <= 0 || landed || tree) { if (t.rock) { const k = Math.sqrt(t.size); dust(p.clone(), Math.round(16 * k), 0x9a9080, 0.6 * k); burst(p.clone(), { color: 0x8f8678, n: Math.round(8 * k), speed: 4 * k, size: 0.12 * k }); addShake(0.25 * k); g.sound?.('boulder', { at: p.clone(), land: true }); if (t.size > 1.5) g.sound?.('slam', { at: p.clone(), big: true }); } else if (t.life > 0) this.thornBurst(p, false, clamp(1 - P.pos.distanceTo(p) / 40, 0.2, 1)); this.drop(i); }
     }

@@ -15,6 +15,7 @@ import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECON
 import { updateWeather, setWeather, snapWeather, WEATHER } from './world/weather.js';
 import { updateClouds } from './world/clouds.js';
 import { setHeightTexture, updateWater } from './world/water.js';
+import { setFarHeights, updateFarLight, farGround } from './world/farlight.js';
 import { buildRiverWater, updateRiverWater, riverWarm, RIVER_GFX } from './world/river-water.js';
 import { FIRE_SHADOW, warmFireShadow } from './render/lights.js';
 import { buildStormWall, updateStormWall, STORM_WALL } from './world/stormwall.js';
@@ -28,9 +29,10 @@ import { ITEMS } from './game/items.js';
 import { cutTerrain, updateCuts } from './world/groundcut.js';
 import { LIGHT_U } from './world/trees.js';
 import { updateGiantwood, GIANTWOOD } from './world/giantwood.js';
+import { updateLabDark, LAB_DARK } from './world/labyrinth.js';
 import { updateAmbient } from './world/ambient.js';
 import { PEAK } from './world/gen.js';
-import { updateAtmosphere, setWoodsTexture } from './render/atmosphere.js';
+import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosphere.js';
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
@@ -57,8 +59,9 @@ const pool = new WorkerPool(Math.max(2, Math.min(4, (navigator.hardwareConcurren
 rockGround(terrainMat);           // the rock surface on steep ground
 cutTerrain(terrainMat);           // floors press the ground down under them
 wettable(terrainMat, { dark: 0.54, gloss: 0.4, puddles: true, shine: 0.3 });   // wet in the rain, puddles on flat open ground
+farGround(terrainMat);            // the far ground lit by the land's own facing (world/farlight.js)
 const terrain = new Terrain(scene, terrainMat, pool);
-terrain.requestHeightTexture(1024, WORLD.SIZE).then(setHeightTexture);
+terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
 await Promise.all([loadFlora(), loadSiteProps(), loadPieces()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
 const veg = new Vegetation(scene, pool);
@@ -236,7 +239,7 @@ function loop() {
   atmo = updateWeather(dt, focus, LIGHT, { still: S.still });
   updateStormWall(t, dt, { light: LIGHT, focus, still: S.still, atmo, sun, sunDir: lightDir, fogCol: scene.fog.color, inside: game.structures?.inCave?.(camera.position) });   // (near it the wind turns into the wall: before the wind lines)
   updateLightning(dt, S.still);   // (the world lit by the storms' lightning: after the sky has set its light)
-  lap('sky, weather'); updateWindLines(dt, { light: Math.max(0.12, LIGHT.day), rain: WEATHER.k.rain, still: S.still });   // the wind drawn in the air (wind.js)
+  lap('sky, weather'); updateWindLines(dt, { light: Math.max(0.12, LIGHT.day) * (1 - 0.9 * LAB_DARK.k), rain: WEATHER.k.rain, still: S.still });   // the wind drawn in the air (wind.js; dark under the Labyrinth's roof)
   // high up the air clears: from the hills, and from the top of Olympos, you see out across the island
   const up = Math.min(1.6, Math.max(0, (camera.position.y - 60) / 160)), clear = Math.min(1, Math.max(0, (camera.position.y - 90) / 140));
   scene.fog.near = (scene.fog.near + (300 - scene.fog.near) * clear) * (1 + up); scene.fog.far = (scene.fog.far + (2400 - scene.fog.far) * clear) * (1 + up * 1.4);   // (above the forest's own haze)
@@ -244,14 +247,18 @@ function loop() {
   // from the mist's own start and has it all a little past where the trees end (FAR_R, 600 m: vegetation.js), so what
   // is thinned and dropped out there doesn't show against clear air; further out the higher you are, as the trees go
   if (!GFX.post) { scene.fog.near = Math.min(scene.fog.near, MIST_R0 * (1 + up)); scene.fog.far = Math.min(scene.fog.far, LOW_FOG * (1 + up * 1.4)); }
+  // (with the post-processing, a clear day's distance is the aerial perspective's, render/atmosphere.js: the scene's flat
+  // grey fog pushed back, as much as the day is clear; a fog's and the rain's, much nearer, are left as they are)
+  if (GFX.post) { const k = 1 + AIR.apFog * apShare(sunDir.y) * Math.min(1, Math.max(0, (scene.fog.far - 1200) / 1200)); scene.fog.near *= k; scene.fog.far *= k; }
   if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
   const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
   const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
-  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still); lap('wind, giants');
+  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still); updateLabDark(dt, camera.position, S.still); lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);
-  followShadow(focus, lightDir, !LIGHT.moon); setShadowSky(SHADOW.sky * (LIGHT.day + 0.6 * LIGHT.night) * (1 - atmo.overcast * 0.8), LIGHT.moon ? SHADOW.nightFade : 0);   // (the share of sky light a shadow takes: core.js)
+  { const sk = SHADOW.sky * (LIGHT.day + 0.6 * LIGHT.night) * (1 - atmo.overcast * 0.8); followShadow(focus, lightDir, !LIGHT.moon); setShadowSky(sk + (LAB_DARK.sky - sk) * LAB_DARK.k, LIGHT.moon ? SHADOW.nightFade : 0); }   // (the share of sky light a shadow takes: core.js; nearly all of it under the Labyrinth's roof)
+  updateFarLight(lightDir);   // (the land's shadow, drawn again as the light moves on: world/farlight.js)
   LIGHT_U.uSunDir.value.copy(lightDir); LIGHT_U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.32);
   lap('water, shadows'); terrain.update(camera.position); lap('terrain');
   // (the wind's clock wrapped at a thousand turns, as wind.js wraps its own, so the sway keeps its precision on the card after
@@ -268,8 +275,9 @@ function loop() {
   const bw = biomeWeights(focus.x, focus.z);
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)
-  updateAmbient(fx, camera.position, { pollen: SUMMIT.on ? SUMMIT.motes : LIGHT.day * bw.p * wet * (1 - atmo.overcast * 0.7), firefly: (LIGHT.dusk * 0.6 + LIGHT.night) * (bw.p + bw.y * 0.7) * wet,
-    leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k), snow: snowK }, t);
+  const open = 1 - LAB_DARK.k;   // (none of it under the Labyrinth's roof)
+  updateAmbient(fx, camera.position, { pollen: SUMMIT.on ? SUMMIT.motes : LIGHT.day * bw.p * wet * (1 - atmo.overcast * 0.7) * open, firefly: (LIGHT.dusk * 0.6 + LIGHT.night) * (bw.p + bw.y * 0.7) * wet * open,
+    leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k) * open, snow: snowK, inside: LAB_DARK.k }, t);
   // the player's mist: its ceiling a little over the tallest thing standing near you (trees, giants, buildings), eased so
   // it doesn't jump, and never lower than a few metres over the ground you stand on
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
