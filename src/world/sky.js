@@ -96,6 +96,11 @@ const sky = new Sky(); sky.material.uniforms.turbidity.value = 1.8; sky.material
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = new Sky(); envSky.material = sky.material; envSky.scale.setScalar(1000); envScene.add(envSky);
 let envRT = null, envRaw = null, envTimer = 0, envE = 9, envOv = 9, envK = 1, envKDone = -1;
+// (three r163 on: a material's own envMapIntensity counts only with an envMap of its own; lit by scene.environment it takes
+// scene.environmentIntensity, the same for all, so the ground, the marble and the maze's stone, all turned down to 0.3 to
+// 0.5 of the sky's light, took the whole of it and came out pale. A material that asks for its own share is given the
+// scene's own environment as its envMap, the same lasting texture and so the same program, and its share counts again)
+Object.defineProperty(THREE.MeshStandardMaterial.prototype, 'envMap', { configurable: true, get() { return this._envMap ?? (this.envMapIntensity !== 1 && envRT ? envRT.texture : null); }, set(v) { this._envMap = v === envRT?.texture ? null : v; } });
 // (three's bake makes a new 768 × 1024 target with a depth buffer of its own each time, and the one before was thrown
 // away: 9 MB made and freed on the card every second or two as the sun moves. The first bake becomes the lasting copy
 // below; every later one goes into one of two kept targets in turn, so the last bake can be read while the next is made)

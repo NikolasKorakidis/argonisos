@@ -161,6 +161,18 @@ THREE.ShaderChunk.shadowmap_pars_fragment += `\n#ifdef USE_SHADOWMAP\n${SUN_SHAD
     #endif`);
 }
 
+// How much of the sky a rough surface throws back towards you at a glancing angle: since r181 three looks it up in a
+// table, where r160 worked it out with a formula that gave leaves, bark and cypresses seen edge-on far less of it. The
+// game's colours were chosen under the formula, so it is kept (with the table, foliage by day has a grey sheen and the
+// picture is some ten in 255 brighter: take this out to see it).
+{
+  const line = 'material.dfg = texture2D( dfgLUT, vec2( material.roughness, dotNVms ) ).rg;';
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(line)) throw new Error('lights_fragment_begin has changed: the sky\'s reflection at a glance needs patching anew');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(line, `
+    { vec4 r = material.roughness * vec4( - 1.0, - 0.0275, - 0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, - 0.04 );
+      material.dfg = vec2( - 1.04, 1.04 ) * ( min( r.x * r.x, exp2( - 9.28 * dotNVms ) ) * r.x + r.y ) + r.zw; }`);
+}
+
 export const GFX = { level: 'high', post: true, scale: Math.min(devicePixelRatio, 2), samples: 4 };
 
 // (the scene's depth is kept with its colour, for the atmosphere pass)
