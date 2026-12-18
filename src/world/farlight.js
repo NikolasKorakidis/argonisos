@@ -15,6 +15,7 @@ import { FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
 import { renderer, TERRAIN_SUN } from '../render/core.js';
 import { ATMO } from '../render/atmosphere.js';
 import { ULTRA } from '../render/quality.js';
+import { VEG_U } from './vegetation.js';
 
 const EXT = TERRAIN_SUN.p[1];   // (the shadow map's width, metres, centred on the island, its coasts included: 3.5 m a texel)
 const CANOPY = 11;              // (how high the woods' crowns stand as casters: a little under the trees' own, so the tops of the crowns stay lit)
@@ -78,16 +79,35 @@ export function updateFarLight(dir) {
 }
 const CAPS_OK = TERRAIN_SUN.rt.texture.type === THREE.HalfFloatType;   // (8-bit buffers can't hold heights: no land shadow there)
 
-// The far terrain lit by the land's facing rather than its patches' own (main.js, on the terrain's material, after
-// terrain.js rockGround, whose world position vRockP it reads): faded in from where the patches' corners are 4 m apart
-// (about 100 m out; on Ultra, whose patches stay fine further, 160 m), before rockGround's relief tilts the normal.
-const FN0 = ULTRA ? 160 : 100, FN1 = ULTRA ? 280 : 180;
+// The far ground (main.js, on the terrain's material, after terrain.js rockGround, whose world position vRockP, biome
+// weights vBio and textures it reads):
+//   lit by the land's facing rather than its patches' own, faded in from where the patches' corners are 4 m apart (about
+//   100 m out; on Ultra, whose patches stay fine further, 160 m), before rockGround's relief tilts the normal;
+//   and past where the trees end (the impostors shrink away over the last fifth of vegetation.js's uFarR round the
+//   player: 600 m on High, 1.4 km on Ultra, further out from high up), the woods painted onto it as a canopy (phase 2):
+//   the ground raised to about two-thirds of the trees' height as the impostors shrink, so the far woods keep their bulk
+//   and a wooded ridge its height, and coloured as crowns in clumps the size of the trees' own, the meadows' broadleaf
+//   woods lighter than the forest's conifers, darker in the gaps. From the woods texture, the same density the trees are
+//   laid out by, so the painted woods lie where the real ones stand when you come nearer.
+const FN0 = ULTRA ? 160 : 100, FN1 = ULTRA ? 280 : 180, CANOPY_H = 12;
 export function farGround(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r);
-    sh.uniforms.uFarN = { value: FAR_N.tex.texture }; sh.uniforms.uFarNExt = FAR_N.ext; sh.uniforms.uFarNOn = FAR_N.on;
-    sh.fragmentShader = 'uniform sampler2D uFarN; uniform float uFarNExt, uFarNOn;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    Object.assign(sh.uniforms, { uFarN: { value: FAR_N.tex.texture }, uFarNExt: FAR_N.ext, uFarNOn: FAR_N.on, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, uVegC: VEG_U.uVegC, uFarR: VEG_U.uFarR });
+    sh.vertexShader = 'uniform sampler2D uWoods; uniform float uWoodsExt, uFarR; uniform vec2 uVegC; varying float vCanopy;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      { vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vCanopy = smoothstep(0.25, 0.6, texture2D(uWoods, wp.xz / uWoodsExt + 0.5).r) * smoothstep(uFarR * 0.78, uFarR * 0.98, distance(wp.xz, uVegC));
+        transformed.y += vCanopy * ${CANOPY_H}.0; }
+      #include <project_vertex>`);
+    sh.fragmentShader = 'uniform sampler2D uFarN; uniform float uFarNExt, uFarNOn; varying float vCanopy;\n' + sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+      if (vCanopy > 0.001) {   // (the far woods' crowns: clumps some 7 m across from the floor texture's moss noise, groves' tones from the rock's broad one)
+        float cb = texture2D(uFloorTex, vRockP.xz / 41.0).g * 0.65 + texture2D(uFloorTex, vRockP.xz / 17.0 + 0.3).g * 0.35, cl = texture2D(uRockTex, vRockP.xz / 157.0).a;
+        vec3 cc = mix(vec3(0.09, 0.14, 0.045), vec3(0.045, 0.08, 0.04), smoothstep(0.2, 0.7, vBio.x)) * (0.75 + cl * 0.5) * mix(0.45, 1.15, smoothstep(0.35, 0.75, cb));
+        diffuseColor.rgb = mix(diffuseColor.rgb, cc, vCanopy); }
+      #include <roughnessmap_fragment>`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float k = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn;
         if (k > 0.0) { vec2 fn = texture2D(uFarN, vRockP.xz / uFarNExt + 0.5).rg * 2.0 - 1.0; vec3 nw = vec3(fn.x, sqrt(max(0.0, 1.0 - dot(fn, fn))), fn.y);
           normal = normalize(mix(normal, (viewMatrix * vec4(nw, 0.0)).xyz, k)); } }`);

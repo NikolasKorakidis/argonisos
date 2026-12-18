@@ -1,6 +1,6 @@
 # The far view: the plan
 
-> Status: in progress (18 December 2026): phase 1 built (`world/farlight.js`, `terrSun` in `render/core.js`). Phases are
+> Status: in progress (18 December 2026): phases 1 and 2 built (`world/farlight.js`, `terrSun` in `render/core.js`). Phases are
 > marked as they are built.
 
 The player asked for better graphics, "especially the ones that show far away, like trees and mountains", using the
@@ -94,7 +94,7 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
   steps over 1024² every 0.3° of sun (about every two and a half seconds of play; none while the hour is held); 8 MB
   and 4 MB of textures.
 
-### Phase 2: the far woods (canopy on the land past the trees)
+### Phase 2: the far woods (canopy on the land past the trees): built
 
 - Past where the impostors shrink away, the ground under the woods is painted as a canopy: crowns in clumps the size of
   the trees' own, in the woods' leaf colour, darker between them, lit by the normal map and shaded by phase 1's map. The
@@ -102,7 +102,9 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
   away, so the far woods keep their bulk and a wooded ridge its height.
 - From the same density the trees are laid out by (the woods texture, `terrain-worker.js woodsTexture`), so the
   painted woods stand exactly where the real ones do when you come closer.
-- Cost: one look in the woods texture per terrain vertex and pixel, a few noise lookups; nothing new to draw.
+- Built in `farlight.js farGround`, on the terrain's own material: the crowns' clumps from the floor texture's moss
+  noise (some 7 m across), the groves' tones from the rock texture's broad one; the canopy 12 m up.
+- Cost: one look in the woods texture per terrain vertex, three texture looks per far terrain pixel; nothing new to draw.
 
 ### Phase 3: aerial perspective
 
@@ -136,7 +138,7 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
   Ultra, before and after each phase, with the machine's load noted (other GPU work on the machine makes the numbers
   meaningless; they are taken again on a quiet moment).
 - No new shader may compile after load: the bakes are data, the materials are patched once.
-- Bakes go to the worker pool; the main thread only uploads a texture.
+- Bakes are passes on the card over textures it already holds (the world's heights, the woods); nothing new is sent to it.
 
 ## What the three.js upgrade (WebGPU, TSL) would make easier later
 
@@ -147,8 +149,8 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
 - **Global textures without tricks**: TSL nodes can read a shared texture from any material; today phase 1's map
   reaches every lit material through the shader chunks and a sampler array in three's built-in uniform sets (so all
   materials share it by reference).
-- **Compute shaders** (WebGPU only): the shadow-height map and the normal map could be made on the GPU each frame from
-  the height texture instead of in a worker, and the impostors culled and sorted on the GPU, so the woods could reach the
+- **Compute shaders** (WebGPU only): the shadow-height map could be made every frame rather than every 0.3° of sun, and
+  the impostors culled and sorted on the GPU, so the woods could reach the
   horizon (as the nanites demo's do).
 - **`BatchedMesh` with per-instance LOD** (`@three.ez/batched-mesh-extensions`, in the official examples from r168 on):
   the far woods as true trees at a low LOD in one draw, rather than impostors over a painted canopy.
