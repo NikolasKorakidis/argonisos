@@ -22,45 +22,65 @@
 // down off the walls' tops, whole lengths of wall and great dressed blocks and fragments of the carved frieze, sitting
 // square on the floor, each big enough to hide behind and too tall for him to stride over, spaced to lead him round. The
 // braziers and the chambers' statues go with the walls. The guards (trial.js) keep their posts (posts) until it falls.
+//   Then (the user, 18 Dec: "even larger, more epic, like God of War… an epic roof and when you go in it should be dark…
+// navigate in there with a torch but also have some fires on the walls here and there, also the skeletons stay"): the
+// whole maze roofed over in great slabs on stone beams, each ring's roof a step higher than the one outside it, so from
+// afar it is a dark mountain of masonry in terraces rising to the dome over the arena, a corbelled vault of stepped
+// courses (the Mycenaeans' tholos) open to the sky at its crown; the walls under it as high as the roofs they carry (none
+// to see over), lintels over every doorway up to the roof. Here and there a slab has fallen in and lies on the floor, the
+// sun falling through the hole; under the roof it is dark at noon (updateLabDark: the sky's light cut out of the
+// shade, the fog turned dark), and you find your way by your torch (a basket of them left inside the gate), the fires on
+// the walls (sconces, some lit, some long cold) and the shafts of light. The roof and the dome come down with the rest.
 //   Drawn in CHUNKS of the plan, each one mesh for each material, so what is out of view is left out (and the far
 // version, past FAR_SITE, a plain block for each length: farAs).
 import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
-import { LAB, LAB_R, layMaze, mazeWalls, cellAt } from './maze.js';
+import { LAB, LAB_R, layMaze, mazeWalls, cellAt, roofH, wallH } from './maze.js';
+import { scene, sun } from '../render/core.js';
 import { wettable } from './wetness.js';
 import { pixelate } from '../render/pixel.js';
 import { piece, pieceAt, hasPiece, sitePropAt } from './site-pack.js';
 import { seeded } from '../util/math.js';
 import { spawn as emit } from '../render/emit.js';
 import { addShake, rumble, burst } from '../render/fx.js';
-import { LIGHT } from './sky.js';
+import { LIGHT, sunDir } from './sky.js';
 import { WEATHER } from './weather.js';
 import { clearGrass } from './grass.js';
 import { RIVER } from './river.js';
 
 const H = LAB.h, T = LAB.wall, TAU = Math.PI * 2;
-// the tiers a length of wall comes down in (from, to, metres up), the plinth's height, the cornice's
-const TIERS = [[0.3, 7], [7, 13.5], [13.5, H - 0.8]], PLINTH = 0.3, CORNICE = 0.8;
+// the tiers a length of wall comes down in (the share of its height each starts at), the plinth's height, the cornice's
+const TIERS = [0.012, 0.33, 0.65], PLINTH = 0.3, CORNICE = 0.8;
+// the roof: its slabs' thickness, the beams under them (how deep and wide, how far apart along a corridor), how far the
+// walls stand up through it (a ridge: from above the maze's plan shows in the roof), how high the outer wall's parapet is,
+// and the share of the cells whose roof has fallen in
+const ROOF = { slab: 1.2, beam: 1.3, beamW: 1.0, every: 4.6, ridge: 0.9, parapet: [1.2, 3.2], holes: 0.11 };
+// the dome over the arena (a tholos): how many courses, each how high, how thick, the oculus's radius at its crown, and
+// how many pieces each course comes down in
+const DOME = { courses: 13, course: 1.55, thick: 3.2, oculus: 10, pieces: 10 };
 // the collapse: how fast its wave runs out from the arena (m/s), how long each tier takes to come down (s), how far out
 // it lands (m) and how far over it turns (rad), top tier first
-const WAVE = 13, FALL = [[0.95, 1.15], [1.1, 1.4], [1.3, 1.7]], OUT = [[1.5, 3], [3.5, 6], [6, 9.5]], TURN = [[0.5, 0.85], [0.9, 1.3], [1.25, 1.65]];
-// how uneven: a length's height below and above the walls' (m), its thickness either way, its tiers' lean (rad) and
-// bulge (m), the share of lengths slumped and how far, the share with a cornice
-const ROUGH = { low: 2.4, high: 0.6, thick: [-0.2, 0.3], lean: 0.018, bulge: 0.14, slump: 0.1, sag: [1, 2.5], cornice: 0.65 };
+const WAVE = 13, FALL = [[0.95, 1.15], [1.1, 1.4], [1.3, 1.7]], OUT = [[1.5, 3], [3.5, 6.5], [6.5, 11]], TURN = [[0.5, 0.85], [0.9, 1.3], [1.25, 1.65]];
+// how uneven: a length's thickness either way, its tiers' lean (rad, a little: the roof rests on them) and bulge (m), the
+// share of the outer wall's lengths with a cornice under their parapet
+const ROUGH = { thick: [-0.2, 0.3], lean: 0.005, bulge: 0.14, cornice: 0.65 };
 // the lengths that stand through it, all at the edge (the outer wall's and the ring inside it: ring boundary and angle,
 // picked as the nearest length there), each left 6.5 to 10 m high
 const STANDS = [[7, 0.3], [7, 2.0], [7, 3.2], [7, 4.4], [7, 5.5], [6, 1.0], [6, 2.6], [6, 3.9], [6, 5.0]];
 const CHUNK = 4, CW = (2 * (LAB_R + 8)) / CHUNK;
 // the cover left in the ruin: how many pieces and of what (block: a great dressed block; wall: a whole length of wall
 // come down upright; frieze: a fragment of the carved panels), how far apart at the least and how far from the middle
-const COVER = { kinds: ['block', 'wall', 'block', 'frieze', 'block', 'wall', 'block', 'block', 'wall', 'frieze', 'block', 'wall', 'block', 'block'], apart: 20, r: [32, 78] };
+const COVER = { kinds: ['block', 'wall', 'block', 'frieze', 'block', 'wall', 'block', 'block', 'wall', 'frieze', 'block', 'wall', 'block', 'block'], apart: 21, r: [37, 88] };
+// the fires on the walls (sconces): the share of cells with one, how high, and the share of them lit; and what one lit
+// gives (the light pool, render/lights.js: enough to find the way by, not to see without a torch)
+const SCONCE = { share: 0.2, y: 4.4, lit: 0.6, k: 7, d: 12 };
 
 // ---- the stone: clean dressed ashlar (the coordinator, 2 Dec: "clean, weathered ashlar… coursed blocks with crisp
 // joints, gentle tonal variation per block, edge wear, a few cracks, moss low down and in the joints. No large noise
-// blobs"). Courses two metres high, blocks two to four metres long, each its own even tone a touch lighter at its top;
+// blobs"). Courses two and a half metres high (since the maze grew, 18 Dec), blocks three to five metres long, each its own even tone a touch lighter at its top;
 // joints narrow and dark (the moss low down is in the vertex colours: box); the arrises worn pale with a few small chips out of them; a fine grain, a
 // crack now and then, faint rain streaks. A texture ST metres across, laid on in metres (box).
-const ST = 8;
+const ST = 10;
 function canvasTex(w, h, seed, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, seeded(seed));
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
@@ -153,6 +173,11 @@ const shaftTex = canvasTex(64, 256, 917, (g, W, Hh) => {
   g.putImageData(im, 0, 0);
 });
 const SHAFT = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+// (each card's foot pushed along the way the sunlight goes, as far as the hole it falls through is high (aTop), so the
+// shaft lands where the sun's own patch does: uShear, the sun's direction over its height)
+const SHAFT_U = { uShear: { value: new THREE.Vector2() } };
+SHAFT.onBeforeCompile = (sh) => { sh.uniforms.uShear = SHAFT_U.uShear; sh.vertexShader = 'attribute float aTop; uniform vec2 uShear;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.xz -= uShear * (aTop - transformed.y);'); };
+SHAFT.customProgramCacheKey = () => 'labShaft';
 const MIST = new THREE.PointsMaterial({ size: 9, sizeAttenuation: true, color: 0xb6bebb, transparent: true, opacity: 0.32, depthWrite: false, map: null });
 const mistTex = canvasTex(128, 128, 919, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
 MIST.map = mistTex;
@@ -202,6 +227,30 @@ function ivy(w, drop, x, z, tx, tz, nx, nz, seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.computeVertexNormals(); return g;
 }
+// A curved slab (the roof's, a course of the dome): the ring between radii r0 and r1 from angle a0 to a1 (site-local: x =
+// cos, z = sin), y0 to y1 high, in lengths about step metres round it; its picture laid on in metres as box's, its top
+// weathered (moss in the noise's patches, moss), its underside darker (under: the soot of a thousand years of torches)
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function sector(r0, r1, a0, a1, y0, y1, { tint = 1, under = 0.6, moss = 0, step = 3, open = '' } = {}) {
+  const n = Math.max(1, Math.ceil(((a1 - a0) * r1) / step)), pos = [], uv = [], col = [], P = (r, a, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+  // (each triangle wound to face want)
+  const tri = (A, B, C, want, k, top) => {
+    _a.set(B[0] - A[0], B[1] - A[1], B[2] - A[2]); _b.set(C[0] - A[0], C[1] - A[1], C[2] - A[2]); if (_a.cross(_b).dot(want) < 0) [B, C] = [C, B];
+    for (const p of [A, B, C]) { pos.push(...p); const m = top ? moss * (0.25 + 0.75 * vnoise(p[0] * 0.12, p[2] * 0.12)) : 0, kk = k * (top ? 0.85 + 0.3 * vnoise(p[0] * 0.5 + 3, p[2] * 0.5) : 1);
+      col.push(kk * (1 - 0.42 * m), kk * (1 - 0.12 * m), kk * (1 - 0.5 * m)); uv.push(Math.abs(want.y) > 0.5 ? p[0] / ST : (Math.atan2(p[2], p[0]) * Math.hypot(p[0], p[2])) / ST, Math.abs(want.y) > 0.5 ? p[2] / ST : p[1] / ST); }
+  };
+  const quad = (A, B, C, D, want, k, top) => { tri(A, B, C, want, k, top); tri(A, C, D, want, k, top); }, up = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0), w = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const s = a0 + ((a1 - a0) * i) / n, e = a0 + ((a1 - a0) * (i + 1)) / n, m = (s + e) / 2;
+    if (!open.includes('t')) quad(P(r0, s, y1), P(r1, s, y1), P(r1, e, y1), P(r0, e, y1), up, tint, true);
+    if (!open.includes('b')) quad(P(r0, s, y0), P(r1, s, y0), P(r1, e, y0), P(r0, e, y0), dn, tint * under);
+    quad(P(r1, s, y0), P(r1, e, y0), P(r1, e, y1), P(r1, s, y1), w.set(Math.cos(m), 0, Math.sin(m)), tint * 0.92);
+    quad(P(r0, s, y0), P(r0, e, y0), P(r0, e, y1), P(r0, s, y1), w.set(-Math.cos(m), 0, -Math.sin(m)), tint * 0.8);
+  }
+  for (const [a, sd] of [[a0, -1], [a1, 1]]) quad(P(r0, a, y0), P(r1, a, y0), P(r1, a, y1), P(r0, a, y1), w.set(-Math.sin(a) * sd, 0, Math.cos(a) * sd), tint * 0.85);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); return g;
+}
 
 let FLOOR = null;
 // ---- the site (structures.js labyrinth(): St the Structures, ctx the site, K its kit: SMAT, mergeByMat, crater, rr…)
@@ -221,9 +270,9 @@ export function buildLabyrinth(St, ctx, K) {
   const sink = (g, x, z, t) => add('whole', x, z, W, fallOn(g, { a: [x, 0, z], b: [x, 0, z], t0: t, dur: 0.25, mode: 1, yaw: 0, ang: 0, arc: 0 }));
   const wave = (x, z) => 0.15 + (Math.hypot(x, z) - LAB.arena) / WAVE;
   // A length of wall from (x0, z0) to (x1, z1): plinth, three tiers (each leaning a little, the middle one bulging),
-  // string courses, blocks standing proud and gaps where blocks have gone, a cornice or a broken top; o: { nx, nz: the
-  // side its top falls to, t0: when it starts, h: its height, t: its thickness, stub: the height it is left standing to
-  // (its upper part falls), slump: its top sagged and cracked, relief, ivy }
+  // string courses, blocks standing proud and gaps where blocks have gone; the outer wall's parapet a cornice or a broken
+  // top; o: { nx, nz: the side its top falls to, t0: when it starts, h: its height, t: its thickness, stub: the height it
+  // is left standing to (its upper part falls), outer: the outer wall's (its top open to the sky), relief, ivy }
   const wallRun = (x0, z0, x1, z1, o) => {
     const L = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / L, tz = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, tint = 0.92 + dr() * 0.14, hh = o.h ?? H, Tw = o.t ?? T;
     const { nx, nz } = o, fyaw = Math.atan2(-nx, nz), axis = new THREE.Vector3(tx, 0, tz);   // (fyaw: the axis the top turns about to go nx, nz)
@@ -232,10 +281,10 @@ export function buildLabyrinth(St, ctx, K) {
     // (stones fallen at its feet, shin-high at most)
     for (let b = 0, n = 1 + Math.floor(lr(0, 3)); b < n; b++) { const sd = dr() < 0.5 ? 1 : -1, u = lr(-L / 2, L / 2), off = sd * (Tw / 2 + lr(0.3, 1.1)), x = mx + tx * u - tz * off, z = mz + tz * u + tx * off, yaw = lr(0, TAU), hb = lr(0.22, 0.45);
       const g = box(lr(0.4, 1.1), hb, lr(0.4, 0.9), 0, -hb * 0.15, 0, Math.cos(yaw), Math.sin(yaw), { tint: tint * lr(0.85, 1), moss: 0.4 }).rotateZ(lr(-0.2, 0.2)).translate(x, 0, z); if (o.stub) add('keep', x, z, W, g); else sink(g, x, z, o.t0 + 0.8); }
-    const sag = o.slump ? lr(...ROUGH.sag) : 0, top = hh - CORNICE - sag, cornice = !sag && dr() < ROUGH.cornice;
-    TIERS.forEach(([y0, y1], q) => {
-      if (q === 2) y1 = top;
-      const lean = lr(-ROUGH.lean, ROUGH.lean) + (q === 2 && sag ? (dr() < 0.5 ? 1 : -1) * 0.05 : 0), bulge = q === 1 ? lr(-ROUGH.bulge, ROUGH.bulge) : 0;
+    const top = o.outer ? hh - CORNICE : hh, cornice = o.outer && dr() < ROUGH.cornice;
+    TIERS.forEach((f0, q) => {
+      let y0 = q ? f0 * hh : PLINTH; const y1 = q === 2 ? top : TIERS[q + 1] * hh;
+      const lean = lr(-ROUGH.lean, ROUGH.lean), bulge = q === 1 ? lr(-ROUGH.bulge, ROUGH.bulge) : 0;
       // (a tier's parts leaned about the foot of its face and bulged out along the wall's normal)
       const set = (g, ya) => g.translate(-mx, -ya, -mz).applyMatrix4(_r.makeRotationAxis(axis, lean)).translate(mx - tz * bulge, ya, mz + tx * bulge);
       const parts = [], stubbed = o.stub && y1 <= o.stub + 0.01, cut = o.stub && !stubbed && y0 < o.stub;   // (a stub: the tiers below its height stay, the one it breaks in is split)
@@ -248,13 +297,12 @@ export function buildLabyrinth(St, ctx, K) {
         for (let b = 0; b < 3; b++) { const w = lr(1.2, 2.4), u = lr(-L / 2 + w / 2, L / 2 - w / 2); kept.push([box(w, lr(0.8, 2.2), Tw - 0.1, mx + tx * u, o.stub, mz + tz * u, tx, tz, { tint }), W]); }   // (its broken top: a few blocks still in place)
         for (const [g, m] of kept) add('keep', mx, mz, m, set(g, y0)); y0 = o.stub; }
       lay(y0, y1, parts);
-      if (q === 2) {
+      if (q === 2 && o.outer) {   // (the outer wall's parapet, over the roof: a cornice, or broken, a few blocks higher; ivy down its outer face)
         if (cornice) parts.push([box(L + 0.14, CORNICE, Tw + 0.6, mx, top, mz, tx, tz, { tint: tint * 1.04, open: 'b' }), W]);
-        for (let b = 0, n = Math.floor(lr(0, 3)) + (cornice ? 0 : 2); b < n; b++) { const w = lr(1.2, 2.6), u = lr(-L / 2 + w / 2, L / 2 - w / 2); parts.push([box(w, lr(0.6, 1.9), Tw - 0.2, mx + tx * u, cornice ? hh : top, mz + tz * u, tx, tz, { tint }), W]); }   // (the top broken, a few blocks higher)
-        if (sag) { const u = lr(-L / 3, L / 3); parts.push([box(0.22, y1 - y0, Tw + 0.05, mx + tx * u, y0, mz + tz * u, tx, tz, { tint: 0.32, moss: 0 }), W]); }   // (the crack down the slumped part)
-        if (o.ivy) parts.push([ivy(L * lr(0.5, 0.9), lr(3, 9), mx, mz, tx, tz, nx * o.ivy, nz * o.ivy, Math.floor(dr() * 1e6)).translate(0, top + CORNICE - H, 0), LMAT.ivy]); }
-      // (a panel of the carved frieze let into a face, in the middle tier)
-      if (q === 1 && o.relief) { const pw = 3.6, ox = mx - nx * o.relief * (Tw / 2 + 0.06), oz = mz - nz * o.relief * (Tw / 2 + 0.06), g = new THREE.BoxGeometry(pw, pw, 0.24).translate(0, pw / 2, 0).rotateY(Math.atan2(-tz, tx)).translate(ox, 8.6, oz), uv = g.attributes.uv, pick = dr() < 0.55 ? 0 : 0.5;
+        for (let b = 0, n = Math.floor(lr(0, 3)) + (cornice ? 0 : 2); b < n; b++) { const w = lr(1.2, 2.6), u = lr(-L / 2 + w / 2, L / 2 - w / 2); parts.push([box(w, lr(0.6, 1.9), Tw - 0.2, mx + tx * u, cornice ? hh : top, mz + tz * u, tx, tz, { tint }), W]); }
+        if (o.ivy) parts.push([ivy(L * lr(0.5, 0.9), lr(3, 11), mx, mz, tx, tz, nx, nz, Math.floor(dr() * 1e6)).translate(0, top + CORNICE - H, 0), LMAT.ivy]); }
+      // (a panel of the carved frieze let into a face low down, at a torch's height: the bull or the double axe)
+      if (q === 0 && o.relief) { const pw = 3.6, ox = mx - nx * o.relief * (Tw / 2 + 0.06), oz = mz - nz * o.relief * (Tw / 2 + 0.06), g = new THREE.BoxGeometry(pw, pw, 0.24).translate(0, pw / 2, 0).rotateY(Math.atan2(-tz, tx)).translate(ox, 1.6, oz), uv = g.attributes.uv, pick = dr() < 0.55 ? 0 : 0.5;
         for (let i = 0; i < uv.count; i++) uv.setX(i, pick + uv.getX(i) * 0.5);
         g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(tint), 3)); parts.push([g, LMAT.relief]); }
       // the fall: this tier's middle tipping over away from the middle and coming down OUT metres off, sinking away
@@ -276,37 +324,49 @@ export function buildLabyrinth(St, ctx, K) {
     const mx = (w.x0 + w.x1) / 2, mz = (w.z0 + w.z1) / 2, R = Math.hypot(mx, mz);
     let nx, nz; if (w.radial) { const s2 = dr() < 0.5 ? 1 : -1; nx = -Math.sin(w.a) * s2; nz = Math.cos(w.a) * s2; } else { nx = mx / R; nz = mz / R; }   // (a ring's walls fall outward, those across a ring to one side)
     const stub = standAt.includes(w) ? rd(6.5, 10) : 0, outer = w.k === LAB.rings, t0 = wave(mx, mz) + rd(0, 0.7);
-    const o = { nx, nz, t0, stub, h: (outer ? H + 2 : H) - (stub ? 0 : lr(-ROUGH.high, ROUGH.low)), t: T + lr(...ROUGH.thick), slump: !outer && !stub && dr() < ROUGH.slump,
-      relief: !outer && w.k > 0 && dr() < 0.22 ? (dr() < 0.5 ? 1 : -1) : 0, ivy: dr() < 0.2 ? (dr() < 0.5 ? 1 : -1) : 0 };
+    // (as high as the roof it carries, standing up through it a little; the outer wall its parapet over the outer roof)
+    const base = w.radial ? roofH(w.ring) : wallH(w.k), par = outer ? lr(...ROOF.parapet) : ROOF.ridge;
+    const o = { nx, nz, t0, stub, outer, h: base + par, t: T + lr(...ROUGH.thick), relief: !outer && w.k > 0 && dr() < 0.3 ? (dr() < 0.5 ? 1 : -1) : 0, ivy: outer && dr() < 0.3 };
     wallRun(w.x0, w.z0, w.x1, w.z1, o);
     // (its colliders: the whole height while it stands; a stub's own, as high as it's left, for good)
     const p0 = [w.x0, w.z0], p1 = [w.x1, w.z1]; into(RU.walls, () => St.wall(ctx, ...p0, ...p1, o.h, o.t / 2));
     if (stub) St.wall(ctx, ...p0, ...p1, stub, o.t / 2);
     // the outer wall's buttresses, battered, stepping out at their feet
-    if (outer && L > 3) { const x = mx + nx * (T / 2 + 1.3), z = mz + nz * (T / 2 + 1.3), tx = (w.x1 - w.x0) / L, tz = (w.z1 - w.z0) / L, tint = 0.9 + dr() * 0.15, t0b = t0 + 0.3, bh = H + 1 - lr(0, 2.5);
+    if (outer && L > 3) { const x = mx + nx * (T / 2 + 1.3), z = mz + nz * (T / 2 + 1.3), tx = (w.x1 - w.x0) / L, tz = (w.z1 - w.z0) / L, tint = 0.9 + dr() * 0.15, t0b = t0 + 0.3, bh = H + 1.5 - lr(0, 2.5);
       const g0 = box(3.4, 1.2, 3.2, x, 0, z, tx, tz, { tint }); if (stub) add('keep', x, z, W, g0); else sink(g0, x, z, t0b + 0.8);
       const g = box(2.6, bh, 2.6, x, 1.2, z, tx, tz, { taper: 0.25, tint }), f = { a: [x, bh / 2, z], b: [x + nx * 7, 1.5, z + nz * 7], t0: t0b, dur: rd(1.3, 1.6), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1.2, 1.5), arc: 0 };
       add('whole', x, z, W, fallOn(g, f)); coarse.push(box(2.6, bh, 2.6, x, 0, z, tx, tz, { moss: 0 })); into(RU.walls, () => St.solid(ctx, x, z, 1.5, H)); }
   }
-  // pilasters: either side of every doorway, and wherever a wall across a ring meets a ring's wall, a tall square pier on
-  // a base with a capital, falling with the walls
-  const pier = (x, z, w, ax, az, t0, nx, nz, h = H + 0.6) => {
-    const tint = 0.92 + dr() * 0.14; h -= lr(0, 1.8); sink(box(w + 0.5, 0.9, w + 0.5, x, 0, z, ax, az, { tint: tint * 0.9 }), x, z, t0 + 0.9);
+  // pilasters: either side of every doorway, up to its lintel, and wherever a wall across a ring meets a ring's wall, up
+  // to the beams of the roof: a tall square pier on a base with a capital, falling with the walls
+  // the wall over a doorway (d, maze.js mazeWalls' openings), from y0 up to y1: a great lintel block on its jambs and the
+  // courses over it, coming down with the wall's top
+  function lintel(d, y0, y1, t0) {
+    const tx = -Math.sin(d.a), tz = Math.cos(d.a), nx = Math.cos(d.a), nz = Math.sin(d.a), span = d.w + 1.4, f = { a: [d.x, (y0 + y1) / 2, d.z], b: [d.x + nx * rd(4, 7), 1.5, d.z + nz * rd(4, 7)], t0: t0 + rd(0, 0.4), dur: rd(1.4, 1.8), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1, 1.5), arc: 0 };
+    add('whole', d.x, d.z, W, fallOn(box(span + 1.2, 1.5, T + 0.5, d.x, y0, d.z, tx, tz, { tint: 1.04, moss: 0 }), f));
+    add('whole', d.x, d.z, W, fallOn(box(span, y1 - y0 - 1.5, T, d.x, y0 + 1.5, d.z, tx, tz, { tint: 0.95, moss: 0, open: 'b' }), f));
+    coarse.push(box(span, y1 - y0, T, d.x, y0, d.z, tx, tz, { moss: 0 }));
+  }
+  const pier = (x, z, w, ax, az, t0, nx, nz, h) => {
+    const tint = 0.92 + dr() * 0.14; sink(box(w + 0.5, 0.9, w + 0.5, x, 0, z, ax, az, { tint: tint * 0.9 }), x, z, t0 + 0.9);
     const shaft = box(w, h - 2.1, w, x, 0.9, z, ax, az, { tint }), cap = box(w + 0.6, 1.2, w + 0.6, x, h - 1.2, z, ax, az, { tint: tint * 1.05 });
     const f = { a: [x, h / 2, z], b: [x + nx * rd(5, 8), 1.2, z + nz * rd(5, 8)], t0: t0 + rd(0, 0.3), dur: rd(1.3, 1.7), mode: 1, yaw: Math.atan2(-nx, nz), ang: rd(1.2, 1.6), arc: 0 };
     add('whole', x, z, W, fallOn(shaft, f)); add('whole', x, z, W, fallOn(cap, f)); coarse.push(box(w, h, w, x, 0, z, ax, az, { moss: 0 }));
     into(RU.walls, () => St.solid(ctx, x, z, w * 0.62, h));
   };
+  const ceil = (j) => roofH(j) - ROOF.slab - ROOF.beam;   // (a corridor's ceiling: the beams' undersides)
   for (const d of doors) { if (d.kind !== 'door') continue; const tx = -Math.sin(d.a), tz = Math.cos(d.a), R = d.R, t0 = wave(d.x, d.z);
-    for (const sd of [-1, 1]) { const x = d.x + tx * sd * (d.w / 2 + 0.75), z = d.z + tz * sd * (d.w / 2 + 0.75); pier(x, z, 1.9, tx, tz, t0, d.x / R, d.z / R); } }
-  for (const e of M.edges) if (e.kind === 'radial' && !e.open) for (const R of [e.r0, e.r1]) { if (R < LAB.arena + 0.1) continue; const x = Math.cos(e.ang) * R, z = Math.sin(e.ang) * R; pier(x, z, 2.5, -Math.sin(e.ang), Math.cos(e.ang), wave(x, z), Math.cos(e.ang), Math.sin(e.ang), R >= LAB_R - 0.1 ? H + 2.6 : H + 0.6); }
+    for (const sd of [-1, 1]) { const x = d.x + tx * sd * (d.w / 2 + 0.9), z = d.z + tz * sd * (d.w / 2 + 0.9); pier(x, z, T + 0.6, tx, tz, t0, d.x / R, d.z / R, LAB.doorH + 1.2); }
+    lintel(d, LAB.doorH + 1.2, wallH(d.k) + ROOF.ridge, t0); }
+  for (const e of M.edges) if (e.kind === 'radial' && !e.open) { const j = Math.round((e.r0 - LAB.arena) / LAB.ring); for (const R of [e.r0, e.r1]) { if (R < LAB.arena + 0.1) continue; const x = Math.cos(e.ang) * R, z = Math.sin(e.ang) * R; pier(x, z, T + 0.5, -Math.sin(e.ang), Math.cos(e.ang), wave(x, z), Math.cos(e.ang), Math.sin(e.ang), ceil(j)); } }
 
   // ---- the gate and the arena's door: two battered pylons, a lintel, the horns of consecration over it; the gate's pylons'
   // feet stand through the fall, at the edge of the ruin; the arena's door comes down whole, so the middle is clear
   const portal = (d, big) => {
-    const a = d.a, nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, pw = big ? 6.5 : 4.6, pd = big ? 8.5 : 5.5, open = d.w, lin = big ? H - 3.4 : H - 4.4, ph = lin + 4.4, t0 = wave(d.x, d.z) + 0.4, stub = big ? 9 : 1.4;
+    const a = d.a, nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, pw = big ? 8 : 4.6, pd = big ? 11 : 5.5, open = d.w, lin = big ? H - 2 : LAB.doorH + 2, ph = lin + 4.4, t0 = wave(d.x, d.z) + 0.4, stub = big ? 11 : 1.4;
+    lintel(d, lin, big ? H + ROOF.parapet[1] : wallH(0) + ROOF.ridge, t0);   // (the wall over it, up to the roof)
     for (const sd of [-1, 1]) {
-      const x = d.x + tx * sd * (open / 2 + pw / 2) + nx * (big ? 1.5 : 0), z = d.z + tz * sd * (open / 2 + pw / 2) + nz * (big ? 1.5 : 0), tint = 0.95;
+      const x = d.x + tx * sd * (open / 2 + pw / 2) + nx * (big ? 2.5 : 0), z = d.z + tz * sd * (open / 2 + pw / 2) + nz * (big ? 2.5 : 0), tint = 0.95;
       const base = box(pw + 1, 1.4, pd + 1, x, 0, z, tx, tz, { tint: tint * 0.88 }); if (big) add('keep', x, z, W, base); else sink(base, x, z, t0 + 0.9);
       if (big) add('keep', x, z, W, box(pw, stub - 1.4, pd, x, 1.4, z, tx, tz, { tint, taper: 0.03 }));
       const g = box(pw * 0.97, ph - stub, pd * 0.97, x, stub, z, tx, tz, { tint, taper: 0.1 }), f = { a: [x, (ph + stub) / 2, z], b: [x + nx * rd(7, 10) + tx * sd * 3, 2, z + nz * rd(7, 10) + tz * sd * 3], t0, dur: 1.7, mode: 1, yaw: Math.atan2(-nx, nz), ang: 1.4, arc: 0 };
@@ -314,36 +374,36 @@ export function buildLabyrinth(St, ctx, K) {
       if (big) { St.solid(ctx, x - tx * sd * pw * 0.25, z - tz * sd * pw * 0.25, pw * 0.48, stub); St.solid(ctx, x + tx * sd * pw * 0.2, z + tz * sd * pw * 0.2, pw * 0.48, stub); }
       into(RU.walls, () => St.solid(ctx, x, z, pw * 0.6, ph));
       // (a carved panel on each pylon's outer face, in the part that stands)
-      if (big) { const g2 = new THREE.BoxGeometry(3.6, 3.6, 0.24).translate(0, 1.8, 0).rotateY(Math.atan2(-tz, tx)).translate(x + nx * (pd / 2 + 0.1), 3, z + nz * (pd / 2 + 0.1)), uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5); g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g2.attributes.position.count * 3).fill(0.95), 3)); add('keep', x, z, LMAT.relief, g2); }
+      if (big) { const g2 = new THREE.BoxGeometry(5.4, 5.4, 0.24).translate(0, 2.7, 0).rotateY(Math.atan2(-tz, tx)).translate(x + nx * (pd / 2 + 0.1), 3.4, z + nz * (pd / 2 + 0.1)), uv = g2.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5); g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g2.attributes.position.count * 3).fill(0.95), 3)); add('keep', x, z, LMAT.relief, g2); }
     }
     // the lintel and the horns over it, and the labrys band along its face
-    const lx = d.x + nx * (big ? 1.5 : 0), lz = d.z + nz * (big ? 1.5 : 0), span = open + pw * 2, f = { a: [lx, lin + 2, lz], b: [lx + nx * 6, 1.6, lz + nz * 6], t0: t0 - 0.1, dur: 1.5, mode: 1, yaw: Math.atan2(-nx, nz), ang: 0.5, arc: 1.5 };
+    const lx = d.x + nx * (big ? 2.5 : 0), lz = d.z + nz * (big ? 2.5 : 0), span = open + pw * 2, f = { a: [lx, lin + 2, lz], b: [lx + nx * 6, 1.6, lz + nz * 6], t0: t0 - 0.1, dur: 1.5, mode: 1, yaw: Math.atan2(-nx, nz), ang: 0.5, arc: 1.5 };
     add('whole', lx, lz, W, fallOn(box(span, 3.6, pd + 0.6, lx, lin, lz, tx, tz, { tint: 1.02 }), f));
     add('whole', lx, lz, W, fallOn(box(span + 1, 0.8, pd + 1.2, lx, lin + 3.6, lz, tx, tz, { tint: 1.06 }), f));
     coarse.push(box(span, 4.4, pd, lx, lin, lz, tx, tz, { moss: 0 }));
     { const g = new THREE.BoxGeometry(span * 0.8, 2.2, 0.24).translate(0, 1.1, 0).rotateY(Math.atan2(-tz, tx)).translate(lx + nx * (pd / 2 + 0.35), lin + 0.7, lz + nz * (pd / 2 + 0.35)), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + uv.getX(i) * 0.5 * (span * 0.8 / 4), 0.35 + uv.getY(i) * 0.5); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); add('whole', lx, lz, LMAT.relief, fallOn(g, f)); }
     // the horns of consecration: a stepped base and two horns rising and curling out, in the same stone
-    const S = big ? 1 : 0.7, sh = new THREE.Shape(), hw = 4.6 * S, hh2 = 6.5 * S;
+    const S = big ? 1.4 : 0.7, sh = new THREE.Shape(), hw = 4.6 * S, hh2 = 6.5 * S;
     sh.moveTo(-hw, 0); sh.lineTo(hw, 0); sh.lineTo(hw, 1.4 * S); sh.quadraticCurveTo(hw + 0.4 * S, hh2 * 0.6, hw + 1.6 * S, hh2); sh.quadraticCurveTo(hw - 1.4 * S, hh2 * 0.62, hw - 1.6 * S, 2.2 * S);
     sh.lineTo(-hw + 1.6 * S, 2.2 * S); sh.quadraticCurveTo(-hw + 1.4 * S, hh2 * 0.62, -hw - 1.6 * S, hh2); sh.quadraticCurveTo(-hw - 0.4 * S, hh2 * 0.6, -hw, 1.4 * S); sh.closePath();
     const horns = new THREE.ExtrudeGeometry(sh, { depth: 2.4 * S, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -1.2 * S).rotateY(Math.atan2(-tz, tx)).translate(lx, lin + 4.4, lz);
     const hp = horns.attributes.position, hn = horns.attributes.normal, huv = horns.attributes.uv, hc = new Float32Array(hp.count * 3).fill(1.04); for (let i = 0; i < hp.count; i++) { _v.fromBufferAttribute(hp, i); _n.fromBufferAttribute(hn, i); huv.setXY(i, (Math.abs(_n.y) > 0.7 ? _v.x : _v.x * tx + _v.z * tz) / ST, (Math.abs(_n.y) > 0.7 ? _v.z : _v.y) / ST); }
     horns.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-    add('whole', lx, lz, W, fallOn(horns, { ...f, a: [lx, lin + 7, lz], b: [lx + nx * 9, 2, lz + nz * 9], t0: t0 - 0.25, dur: 1.8, ang: 1.6 }));
+    add('whole', lx, lz, W, fallOn(horns, { ...f, a: [lx, lin + 4.4 + hh2 / 2, lz], b: [lx + nx * 11, 2.5, lz + nz * 11], t0: t0 - 0.25, dur: 1.9, ang: 1.6 })); coarse.push(box(hw * 2, hh2 * 0.6, 2.4 * S, lx, lin + 4.4, lz, tx, tz, { moss: 0 }));
     // (a bull's skull, bleached and huge, on the lintel's face; bronze double axes on their poles before the gate)
     const skull = 'all/polygonvikings/sm-prop-cow-skull-01';
-    if (hasPiece(skull)) for (const [g] of piece(skull, 0, 0, 0, 0, big ? 4.2 : 3)) add('whole', lx, lz, W, fallOn(skullStone(g.rotateX(Math.PI / 2).rotateY(Math.atan2(nx, nz)).translate(lx + nx * (pd / 2 + 0.5), lin + 1.8, lz + nz * (pd / 2 + 0.5))), f));   // (its brow to the sky turned to face out, flat on the lintel)
-    if (big) for (const sd of [-1, 1]) { const x = d.x + nx * 9 + tx * sd * (open / 2 + 3), z = d.z + nz * 9 + tz * sd * (open / 2 + 3); labrysStandard(P, K, x, z, Math.atan2(nx, nz)); St.solid(ctx, x, z, 0.5, 11); }
+    if (hasPiece(skull)) for (const [g] of piece(skull, 0, 0, 0, 0, big ? 5.5 : 3)) add('whole', lx, lz, W, fallOn(skullStone(g.rotateX(Math.PI / 2).rotateY(Math.atan2(nx, nz)).translate(lx + nx * (pd / 2 + 0.5), lin + 1.8, lz + nz * (pd / 2 + 0.5))), f));   // (its brow to the sky turned to face out, flat on the lintel)
+    if (big) for (const sd of [-1, 1]) { const x = d.x + nx * 12 + tx * sd * (open / 2 + 3.5), z = d.z + nz * 12 + tz * sd * (open / 2 + 3.5); labrysStandard(P, K, x, z, Math.atan2(nx, nz)); St.solid(ctx, x, z, 0.5, 11); }
   };
   for (const d of doors) if (d.kind === 'gate') portal(d, true); else if (d.kind === 'arena') portal(d, false);
   // the way up to the gate: a paved apron, braziers either side of it
-  { const d = doors.find((q) => q.kind === 'gate'), nx = Math.cos(d.a), nz = Math.sin(d.a), tx = -nz, tz = nx, len = 16, x = d.x + nx * (len / 2 + 2), z = d.z + nz * (len / 2 + 2);
+  { const d = doors.find((q) => q.kind === 'gate'), nx = Math.cos(d.a), nz = Math.sin(d.a), tx = -nz, tz = nx, len = 22, x = d.x + nx * (len / 2 + 2), z = d.z + nz * (len / 2 + 2);
     const ap = new THREE.BoxGeometry(LAB.gate + 4, 0.12, len).rotateY(Math.atan2(nx, nz)).translate(x, 0.04, z), uv = ap.attributes.uv, pp = ap.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pp.getX(i) / 2.4, pp.getZ(i) / 2.4);
     P.push([ap, K.SMAT.flags]); { const c = St.w(ctx, x, z); clearGrass('labGate', { x: c.x, z: c.z, hw: (LAB.gate + 4) / 2, hd: len / 2, rot: Math.atan2(nx, nz) }); }
-    for (const sd of [-1, 1]) { const bx = d.x + nx * 5 + tx * sd * (LAB.gate / 2 + 1.6), bz = d.z + nz * 5 + tz * sd * (LAB.gate / 2 + 1.6); brazier(St, ctx, P, K, pack, bx, bz, 0.85); } }
+    for (const sd of [-1, 1]) { const bx = d.x + nx * 15 + tx * sd * (LAB.gate / 2 + 1.6), bz = d.z + nz * 15 + tz * sd * (LAB.gate / 2 + 1.6); brazier(St, ctx, P, K, pack, bx, bz, 1); } }
 
-  // ---- the arena: the altar on its stepped dais, its fires, a ring of columns inside the wall (some broken), statues
-  // fallen, the carved frieze round the wall's inner face (in its walls above)
+  // ---- the arena: the altar on its stepped dais, its fires, a ring of great columns inside the wall (some broken),
+  // statues fallen, under the dome (below)
   let top;
   if (pack) { P.push(...pieceAt('plDais', 0, 0, 0)); top = 1.05; for (let i = 0; i < 3; i++) { const k = 2.625 - i * 0.583; St.top(ctx, -k, k, -k, k, 0.35 * (i + 1)); } }
   else { top = K.steps(P, 5, 5, 3, 0.35, 0, K.SMAT.stone); P.push([K.uvBox(2.2, 1.0, 1.4).translate(0, top + 0.5, 0), K.SMAT.marble]); St.stepTops(ctx, 5, 5, 3, 0.35); }
@@ -352,12 +412,55 @@ export function buildLabyrinth(St, ctx, K) {
     St.fire(ctx, sx * 3.4, pack ? 1.45 : top + 1.1, 2); if (pack) St.solid(ctx, sx * 3.4, 2, 0.6, 1.4); }
   St.solid(ctx, 0, 0, 1.3, top + 1);
   St.uses.push({ kind: 'summon', boss: 'minotaur', at: St.w(ctx, 0, 1.4), r: 3.2, center: St.w(ctx, 0, 0), land: St.w(ctx, 0, -7) });   // (land: where he comes down, behind the altar from you)
-  for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + 0.11, x = Math.cos(a) * 22.6, z = Math.sin(a) * 22.6; if (Math.abs(Math.atan2(Math.sin(a - M.door.at), Math.cos(a - M.door.at))) < 0.25) continue;
-    if (pack) { if (i % 4 === 1) { P.push(...piece('plColumnHalf', x, 0, z, a + i, 0.42)); St.solid(ctx, x, z, 0.6, 3); } else { P.push(...piece('plColumn', x, 0, z, a, 1.05)); St.solid(ctx, x, z, 0.55); } }
-    else { K.column(P, x, 0, z, 6.5, 0.55, K.SMAT.marble, i % 4 === 1 ? 0.45 : 0); St.solid(ctx, x, z, 0.6); } }
-  for (const a of [0.9, 2.5, 4.1, 5.6]) brazier(St, ctx, P, K, pack, Math.cos(a) * 13, Math.sin(a) * 13, 0.75);
-  for (const [k, R, a, rot, r] of [['broken1', 18.5, 1.9, 2.2, 0.45], ['broken4', 17.4, 3.4, 3.6, 0.4], ['broken3', 19.2, 4.9, 1.2], ['broken6', 16.8, 0.4, 1.7]]) { const pk = sitePropAt(k, 1.4); if (!pk) break; P.push([pk[0].rotateY(rot).translate(Math.cos(a) * R, 0.08, Math.sin(a) * R), pk[1]]); if (r) St.solid(ctx, Math.cos(a) * R, Math.sin(a) * R, r, 2); }
-  St.crater(RU, [0, -7], 24, 9091);
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + 0.11, x = Math.cos(a) * (LAB.arena - 3.8), z = Math.sin(a) * (LAB.arena - 3.8); if (Math.abs(Math.atan2(Math.sin(a - M.door.at), Math.cos(a - M.door.at))) < 0.25) continue;
+    if (pack) { if (i % 4 === 1) { P.push(...piece('plColumnHalf', x, 0, z, a + i, 0.8)); St.solid(ctx, x, z, 1.1, 5); } else { P.push(...piece('plColumn', x, 0, z, a, 1.9)); St.solid(ctx, x, z, 1.0); } }
+    else { K.column(P, x, 0, z, 12, 1.0, K.SMAT.marble, i % 4 === 1 ? 0.45 : 0); St.solid(ctx, x, z, 1.1); } }
+  for (const a of [0.9, 2.5, 4.1, 5.6]) brazier(St, ctx, P, K, pack, Math.cos(a) * 15.5, Math.sin(a) * 15.5, 1);
+  for (const [k, R, a, rot, r] of [['broken1', 21.5, 1.9, 2.2, 0.6], ['broken4', 20, 3.4, 3.6, 0.5], ['broken3', 22, 4.9, 1.2], ['broken6', 19.5, 0.4, 1.7]]) { const pk = sitePropAt(k, 1.8); if (!pk) break; P.push([pk[0].rotateY(rot).translate(Math.cos(a) * R, 0.08, Math.sin(a) * R), pk[1]]); if (r) St.solid(ctx, Math.cos(a) * R, Math.sin(a) * R, r, 2.5); }
+  St.crater(RU, [0, -7], 28, 9091);
+
+  // ---- the roof: over every cell of the maze its slab, on beams across the corridor, each ring's a step higher than the
+  // one outside it (roofH), between the walls, which stand up through it a little; over a few cells (ROOF.holes) part of
+  // it has fallen in, the sun coming through onto the floor (and a shaft of light drawn in the air: below), the slab lying
+  // broken against the wall. It comes down a moment before the walls, straight down into the corridors
+  const holes = [];
+  for (const c of M.cells) {
+    const j = c.k, y1 = roofH(j), y0 = y1 - ROOF.slab, rm = (c.r0 + c.r1) / 2, am = (c.a0 + c.a1) / 2, tint = 0.5 + hash(c.id, 7) * 0.14;
+    const hole = c !== M.gate.cell && c !== M.door.cell && hash(c.k * 3.7 + 11, c.i * 1.3 + 5) < ROOF.holes, hw = hole ? (2.8 + hash(c.id, 9) * 1.4) / rm : 0;
+    const spans = hole ? [[c.a0, am - hw], [am + hw, c.a1]] : [[c.a0, c.a1]];
+    for (const [a0, a1] of spans) {
+      const ac = (a0 + a1) / 2, px = Math.cos(ac) * rm, pz = Math.sin(ac) * rm, t0 = wave(px, pz) - 0.3 + rd(0, 0.3);
+      const f = { a: [px, (y0 + y1) / 2, pz], b: [px + rd(-1, 1), 0.7, pz + rd(-1, 1)], t0, dur: rd(1.5, 1.9), mode: 1, yaw: ac, ang: rd(-0.45, 0.45), arc: 0 };
+      add('whole', px, pz, W, fallOn(sector(c.r0, c.r1, a0, a1, y0, y1, { tint, moss: 0.35 }), f));
+      // (its beams, across the corridor from wall to wall)
+      const n = Math.max(1, Math.round(((a1 - a0) * rm) / ROOF.every));
+      for (let i = 0; i < n; i++) { const a = a0 + ((i + 0.5) * (a1 - a0)) / n; add('whole', px, pz, W, fallOn(box(LAB.ring - T + 0.6, ROOF.beam, ROOF.beamW, Math.cos(a) * rm, y0 - ROOF.beam, Math.sin(a) * rm, Math.cos(a), Math.sin(a), { tint: tint * 0.85, moss: 0, open: 't' }), f)); }
+      if (hash(c.id, 13) < 0.25) lands.push({ t: t0 + f.dur, x: px, z: pz, k: 1.2 });
+    }
+    coarse.push(sector(c.r0, c.r1, c.a0, c.a1, y0, y1, { tint, moss: 0.35, step: 8, open: 'b' }));
+    if (!hole) continue;
+    // (the slab that fell, lying broken against the outer wall, and a few pieces of it; solid, till it all falls)
+    const sx = Math.cos(am) * (c.r1 - T / 2 - 2.4), sz = Math.sin(am) * (c.r1 - T / 2 - 2.4), tx = -Math.sin(am), tz = Math.cos(am), L = hw * rm * 1.5;
+    sink(box(L, 0.9, 4.2, 0, -0.45, 0, 1, 0, { tint, moss: 0.5 }).rotateX(0.5).rotateY(Math.atan2(-tz, tx)).translate(sx, 1.25, sz), sx, sz, wave(sx, sz) + 1);
+    for (let k = 0; k < 3; k++) { const u = lr(-L / 2, L / 2), off = lr(1.6, 3.6), x = sx + tx * u - Math.cos(am) * off, z = sz + tz * u - Math.sin(am) * off, yaw = lr(0, TAU); sink(box(lr(0.6, 1.4), lr(0.3, 0.6), lr(0.6, 1.2), x, 0, z, Math.cos(yaw), Math.sin(yaw), { tint, moss: 0.3 }), x, z, wave(x, z) + 1); }
+    for (const u of [-L / 3, 0, L / 3]) into(RU.walls, () => St.solid(ctx, sx + tx * u, sz + tz * u, 1.5, 2.6));
+    holes.push({ x: Math.cos(am) * rm, z: Math.sin(am) * rm, top: y1, w: hw * rm * 2, a: am });
+  }
+  // ---- the dome over the arena: a tholos of DOME.courses stepped courses springing from the arena's wall, each a ring of
+  // DOME.pieces great curved blocks set further in than the one below (in a quarter round: steep at the foot, closing over
+  // towards the crown), open to the sky at its crown (the oculus: the arena's light, and where the Minotaur comes down).
+  // It falls in first, the top courses first, inwards onto the arena's floor
+  { const yb = wallH(0) + ROOF.ridge, Rin = LAB.arena - T / 2, N = DOME.courses;
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1), r = DOME.oculus + (Rin - DOME.oculus) * Math.cos((u * Math.PI) / 2), y0 = yb + i * DOME.course, y1 = y0 + DOME.course, th = DOME.thick * (1 - u * 0.3), off = (i % 2) * (Math.PI / DOME.pieces), tint = 0.7 + hash(i, 3) * 0.1;
+      for (let q = 0; q < DOME.pieces; q++) {
+        const a0 = off + (q / DOME.pieces) * TAU, a1 = off + ((q + 1) / DOME.pieces) * TAU, ac = (a0 + a1) / 2, rm = r + th / 2, px = Math.cos(ac) * rm, pz = Math.sin(ac) * rm, k = rd(0.3, 0.7);
+        const f = { a: [px, (y0 + y1) / 2, pz], b: [px * k, 1.2, pz * k], t0: 0.05 + (N - 1 - i) * 0.07 + rd(0, 0.35), dur: rd(1.5, 2.1), mode: 1, yaw: Math.atan2(Math.cos(ac), -Math.sin(ac)), ang: rd(0.8, 1.6) * (q % 2 ? 1 : -1), arc: rd(0, 2.5) };
+        add('whole', px, pz, W, fallOn(sector(r, r + th, a0, a1, y0, y1, { tint, moss: 0.7, under: 0.5 }), f));
+        if (q % 3 === 0) lands.push({ t: f.t0 + f.dur, x: px * k, z: pz * k, k: 1.3 });
+      }
+      coarse.push(sector(r, r + th, 0, TAU, y0, y1, { tint, moss: 0.7, step: 9 }));
+    } }
 
   // ---- the maze's floor: worn flagstones from the outer wall in, even (what is left when it falls); over it while the
   // maze stands, slabs of their own, cracked, tilted and sunk, two or three to a cell, going with the walls
@@ -367,18 +470,41 @@ export function buildLabyrinth(St, ctx, K) {
     FLOOR ||= pixelate(wettable(new THREE.MeshStandardMaterial({ map: K.SMAT.flags.map, roughness: 0.95, color: K.SMAT.flags.color, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { dark: 0.66, gloss: 0.26 }), 'stone'); P.push([fl, FLOOR]); }
   const mid = (c) => [(c.a0 + c.a1) / 2, (c.r0 + c.r1) / 2], at = (c, da = 0, dr2 = 0) => { const [a, r] = mid(c); return [Math.cos(a + da / r) * (r + dr2), Math.sin(a + da / r) * (r + dr2)]; };
   for (const c of M.cells) for (let k = 0, n = 2 + Math.floor(lr(0, 2)); k < n; k++) {
-    const [x, z] = at(c, lr(-4.5, 4.5), lr(-2.8, 2.8)), yaw = lr(0, TAU), t = wave(x, z) + 0.9;
+    const [x, z] = at(c, lr(-5, 5), lr(-3.2, 3.2)), yaw = lr(0, TAU), t = wave(x, z) + 0.9;
     sink(box(lr(1.0, 1.9), 0.16, lr(1.0, 1.9), 0, -0.08, 0, Math.cos(yaw), Math.sin(yaw), { tint: lr(0.95, 1.2), moss: 0, open: 'b' }).rotateX(lr(-0.06, 0.06)).rotateZ(lr(-0.06, 0.06)).translate(x, lr(-0.03, 0.05), z), x, z, t);
-    if (dr() < 0.35) { const [cx, cz] = at(c, lr(-4.5, 4.5), lr(-2.8, 2.8)), cy = lr(0, TAU); sink(box(lr(1.2, 3), 0.03, 0.07, cx, 0.045, cz, Math.cos(cy), Math.sin(cy), { tint: 0.3, moss: 0, open: 'b' }), cx, cz, t); }   // (a crack across the paving)
+    if (dr() < 0.35) { const [cx, cz] = at(c, lr(-5, 5), lr(-3.2, 3.2)), cy = lr(0, TAU); sink(box(lr(1.2, 3), 0.03, 0.07, cx, 0.045, cz, Math.cos(cy), Math.sin(cy), { tint: 0.3, moss: 0, open: 'b' }), cx, cz, t); }   // (a crack across the paving)
   }
-  // ---- dressing the corridors: braziers at the ways' meeting places, bones, broken shields and helmets in the dead ends,
-  // a broken statue and a bull's skull on a plinth in each chamber, mist low down, the sun's light falling in. The
-  // braziers and the chambers' statues go with the walls (PP, propsG: hidden once it has fallen, their colliders with the
-  // walls', their fires out), so the ruin's floor is clear; the bones and the shields lie flat and stay
+  // ---- dressing the corridors: braziers at some of the ways' meeting places, fires on the walls (sconces), bones, broken
+  // shields and helmets in the dead ends, a broken statue and a bull's skull on a plinth in each chamber, mist low down,
+  // the sun's light falling in where the roof has gone. The braziers, the sconces and the chambers' statues go with the
+  // walls (PP, propsG: hidden once it has fallen, their colliders with the walls', their fires out), so the ruin's floor
+  // is clear; the bones and the shields lie flat and stay
   const PP = [], propsG = new THREE.Group(), vanLights = []; ctx.grp.add(propsG);
   const vanFire = () => { const f = St.flames.at(-1); f.removeFromParent(); propsG.add(f); vanLights.push(St.lights.at(-1)); };
+  const dim = (k = 11, d = 15) => Object.assign(St.lights.at(-1), { k, d });   // (the maze's fires lighting less than the sites' great fires: structures.js update)
   const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)));
-  for (let i = 0, n = 0; i < meets.length && n < 16; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.8)); vanFire(); n++; }
+  for (let i = 0, n = 0; i < meets.length && n < 8; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.9)); vanFire(); dim(); n++; }
+  // the fires on the walls: a bronze bowl on a stone bracket at SCONCE.y, on the face of a ring's wall in a cell here and
+  // there (never across a doorway), most of them lit, the rest long cold; a lit one is a little light, enough to make for
+  // (SCONCE.k, .d), its flame seen far down the dark
+  const bowl = 'all/polygonancientempire/sm-prop-brazier-04';
+  for (const c of M.cells) {
+    if (c === M.gate.cell || hash(c.k * 7.3 + 1, c.i * 2.9 + 4) > SCONCE.share) continue;
+    const am = (c.a0 + c.a1) / 2 + (hash(c.id, 21) - 0.5) * 0.3 * (c.a1 - c.a0), outer = hash(c.id, 23) < 0.5, R = outer ? c.r1 : c.r0, sd = outer ? -1 : 1;
+    if (doors.some((d) => Math.abs(d.R - R) < 0.1 && Math.abs(Math.atan2(Math.sin(d.a - am), Math.cos(d.a - am))) * R < d.w / 2 + 3)) continue;
+    const nx = Math.cos(am) * sd, nz = Math.sin(am) * sd, tx = -Math.sin(am), tz = Math.cos(am), face = R + sd * (T / 2 + 0.05), y = SCONCE.y, x0 = Math.cos(am) * face, z0 = Math.sin(am) * face;
+    PP.push([box(0.9, 0.5, 1.0, x0 + nx * 0.45, y - 0.5, z0 + nz * 0.45, tx, tz, { tint: 0.85, moss: 0 }), W], [box(0.5, 0.9, 0.6, x0 + nx * 0.25, y - 1.4, z0 + nz * 0.25, tx, tz, { tint: 0.8, moss: 0, taper: 0.2 }).rotateY(0), W]);
+    const bx = x0 + nx * 0.62, bz = z0 + nz * 0.62, lit = hash(c.id, 29) < SCONCE.lit;
+    if (hasPiece(bowl)) PP.push(...piece(bowl, bx, y, bz, am, 0.95)); else PP.push([new THREE.CylinderGeometry(0.5, 0.28, 0.4, 10).translate(bx, y + 0.2, bz), K.SMAT.bronze]);
+    if (lit) { St.fire(ctx, bx, y + 0.42, bz, 0.7); vanFire(); dim(SCONCE.k, SCONCE.d); }
+    else PP.push([new THREE.CylinderGeometry(0.36, 0.36, 0.06, 10).translate(bx, y + 0.3, bz), K.SMAT.dark]);   // (cold: black char in the bowl)
+  }
+  // (a basket of torches left just inside the gate, for those who come without one: loot.js torches)
+  { const d = doors.find((q) => q.kind === 'gate'), R = LAB_R - T / 2 - 1.3, a = d.a + (d.w / 2 + 2.4) / R, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    St.stash(ctx, 'torches', () => { P.push(...piece('twBasket', x, 0, z, a, 1.2));
+      for (let k = 0; k < 4; k++) { const ta = k * 1.7, lean = 0.18 + k * 0.05, g = new THREE.CylinderGeometry(0.05, 0.06, 1.0, 6).translate(0, 0.5, 0).rotateZ(lean).rotateY(ta), h = new THREE.CylinderGeometry(0.11, 0.08, 0.24, 7).translate(0, 1.0, 0).rotateZ(lean).rotateY(ta);
+        P.push([g.translate(x + Math.cos(ta) * 0.12, 0.2, z + Math.sin(ta) * 0.12), K.SMAT.wood], [h.translate(x + Math.cos(ta) * 0.12, 0.2, z + Math.sin(ta) * 0.12), K.SMAT.dark]); } }, x, z, 0, { sub: 'The Labyrinth' });
+    St.solid(ctx, x, z, 0.5, 1); }
   const BN = ['all/pnb-swamp-marshland/sm-prop-bone-pile-01', 'all/pnb-swamp-marshland/sm-prop-bone-ribcage-01', 'all/pnb-swamp-marshland/sm-prop-bone-pile-02', 'all/pnb-swamp-marshland/sm-prop-bone-skull-01'];
   const SH = ['all/greekwarfare/shield-hoplon-sparta', 'all/greekwarfare/shield-hoplon-athens', 'all/greekwarfare/shield-hoplon-corinth-a'], HELM = 'all/polygonancientempire/sm-chr-attach-helmet-01', SPEAR = 'all/polygonancientempire/sm-wep-spear-01';
   M.deadEnds.forEach((c, i) => {
@@ -398,12 +524,14 @@ export function buildLabyrinth(St, ctx, K) {
     const skull = 'all/polygonvikings/sm-prop-cow-skull-01'; if (hasPiece(skull)) PP.push(...piece(skull, sx, 1.42, sz, -a + Math.PI / 2, 2.2));
   });
   for (const m of K.mergeByMat(PP)) propsG.add(m);
-  // (the mist: soft sprites lying low along the corridors; the shafts: tall slanting cards in a few of them)
+  // (the mist: soft sprites lying low along the corridors; the shafts: a cross of tall cards under each hole in the roof,
+  // slanting as the sun goes, SHAFT_U)
   { const pts = []; M.cells.forEach((c, i) => { if (hash(c.k * 13.1, c.i * 7.7) > 0.3) return; const [x, z] = at(c, (hash(i, 2) - 0.5) * 6, (hash(i, 4) - 0.5) * 3); pts.push(x, 0.35 + hash(i, 5) * 0.4, z); });
     const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), MIST); mist.renderOrder = 2; mist.frustumCulled = false; ctx.grp.add(mist); }
-  const shafts = []; M.cells.forEach((c, i) => { if (hash(c.k * 5.3 + 2, c.i * 3.1) > 0.12 || c.k === 0) return; const [x, z] = at(c), tilt = 0.42, lean = -0.9, w = 3 + hash(i, 1) * 2.5;
-    for (const q of [0, Math.PI / 2]) shafts.push(new THREE.PlaneGeometry(w, H * 1.15).translate(0, H * 0.55, 0).rotateZ(tilt).rotateY(lean + q).translate(x, 0, z)); });
-  const shaftMesh = shafts.length ? new THREE.Mesh(mergeGeometries(shafts), SHAFT) : null; if (shaftMesh) { shaftMesh.renderOrder = 5; shaftMesh.castShadow = shaftMesh.receiveShadow = false; ctx.grp.add(shaftMesh); }
+  const shafts = []; for (const h of holes) for (const q of [0, Math.PI / 2, Math.PI / 4]) {
+    const g = new THREE.PlaneGeometry(q === Math.PI / 4 ? LAB.ring * 0.5 : q ? h.w * 0.8 : LAB.ring * 0.6, h.top).translate(0, h.top / 2, 0).rotateY(-h.a + q).translate(h.x, 0, h.z);
+    g.setAttribute('aTop', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(h.top), 1)); shafts.push(g); }
+  const shaftMesh = shafts.length ? new THREE.Mesh(mergeGeometries(shafts), SHAFT) : null; if (shaftMesh) { shaftMesh.renderOrder = 5; shaftMesh.castShadow = shaftMesh.receiveShadow = false; shaftMesh.frustumCulled = false; ctx.grp.add(shaftMesh); }
 
   // ---- the cover the fall leaves (COVER): whole lengths of wall come down upright, great dressed blocks and fragments of
   // the carved frieze, each thrown down off the top of the length of wall nearest its spot as that length goes, landing
@@ -444,7 +572,7 @@ export function buildLabyrinth(St, ctx, K) {
     const m = new THREE.Mesh(geo, mat); m.castShadow = set !== 'debris'; m.receiveShadow = true; meshes[set].push(m);
   }
   for (const m of meshes.keep) ctx.grp.add(m);
-  const far = coarse.length ? new THREE.Mesh(mergeGeometries(coarse.map((g) => g.toNonIndexed())), W) : null; for (const g of coarse) g.dispose();
+  const far = coarse.length ? new THREE.Mesh(mergeGeometries(coarse.map((g) => (g.index ? g.toNonIndexed() : g))), W) : null; for (const g of coarse) g.dispose();
   if (far) { far.geometry.computeBoundingSphere(); far.castShadow = far.receiveShadow = true; far.raycast = () => {}; }
   meshes.whole.forEach((m, i) => { m.userData.farAs = i === 0 ? far : null; });
   // the ruin's pace: the landings (sound, shaking), the dust (all of it born at once, each puff waiting its moment: emit)
@@ -479,7 +607,7 @@ export function buildLabyrinth(St, ctx, K) {
   RU.wholeMeshes = meshes.whole; for (const m of meshes.whole) ctx.grp.add(m);
   for (const m of meshes.debris) { m.castShadow = false; RU.debrisG.add(m); }
   RU.anim = anim; RU.onBreak = () => anim.sound();
-  St.ticks.push(() => { if (shaftMesh?.visible) SHAFT.opacity = 0.26 * Math.max(0, (LIGHT.day ?? 1) - 0.15) * (1 - WEATHER.k.overcast); });
+  St.ticks.push(() => { if (!shaftMesh?.visible) return; const sy = Math.max(0.3, sunDir.y); SHAFT_U.uShear.value.set(sunDir.x / sy, sunDir.z / sy); SHAFT.opacity = 0.3 * Math.max(0, (LIGHT.day ?? 1) - 0.15) * (1 - WEATHER.k.overcast) * Math.min(1, Math.max(0, sunDir.y * 3)); });
   // ---- what the rest of the game asks of it: where its middle is, whether it is broken, its posts for the guards, the
   // cover its fall leaves, and the ways through it for the creatures (navTarget)
   // (each post: where its guard stands, facing the way into its cell; every third walks a round of its cell and the next
@@ -487,9 +615,40 @@ export function buildLabyrinth(St, ctx, K) {
   const toW = (c) => { const [x, z] = at(c); return St.w(ctx, x, z); };
   const posts = M.posts.map((c, i) => { const w = toW(c), nb = c.nb.filter((e) => e.open).map((e) => M.other(e, c)), look = nb.length ? toW(nb[0]) : w;
     return { x: w.x, y: w.y, z: w.z, cell: c.id, yaw: Math.atan2(look.x - w.x, look.z - w.z), patrol: i % 3 === 1 && nb.length ? [w, ...nb.slice(0, 2).map(toW)].map((q) => ({ x: q.x, z: q.z })) : null }; });
-  St.lab = { c: St.w(ctx, 0, 0), broken: false, maze: M, posts, cover, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map() };
-  St.labyrinthCtx = ctx; St.finish(ctx, { r: LAB_R + 1 });
+  St.lab = { c: St.w(ctx, 0, 0), broken: false, maze: M, posts, cover, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map(), holes };
+  LAB_DARK.lab = St.lab;
+  St.labyrinthCtx = ctx; St.finish(ctx, { r: LAB_R + 1 }); clearGrass('labFloor', { x: s.x, z: s.z, r: LAB_R + 1, whole: true });   // (all of it: at a clearing's usual edge clumps still stood in the arena)
 }
+// ---- Dark under the roof (the user, 18 Dec: "when you go in it should be dark"). How far in under it the camera is (k: 0
+// out in the open, 1 inside, eased over the gate's passage and in time, so nothing jumps), and with it, after the sky and
+// the weather have set the frame's light (main.js): the share of the sky's light a shadow takes (render/core.js
+// setShadowSky, there) raised to nearly all of it, so whatever the roof shades, the whole maze but where the sun comes
+// through, is lit by fire alone, while the sunlit world seen out of the gate stays as it is; the fog and the corridors'
+// mist turned dark; the moon's light, which the far shadow map doesn't stop by night, dimmed. All gone once the Minotaur
+// has brought it down (lab.broken), as the roof falls.
+export const LAB_DARK = { k: 0, lab: null, sky: 0.97 };
+const _dark = new THREE.Color(0x07080b), MIST_COL = MIST.color.clone();
+export function updateLabDark(dt, cam, still = false) {
+  const L = LAB_DARK.lab; let want = 0;
+  if (L && !L.broken) {
+    // (through the gate's passage it comes on over 14 m, from 6 m out; elsewhere at the outer wall itself, so walking
+    // round outside it in its shade is the day's shade and the outermost corridor is as dark as the rest)
+    const dx = cam.x - L.c.x, dz = cam.z - L.c.z, r = Math.hypot(dx, dz), y = cam.y - L.c.y, ga = L.maze.gate.at, a = Math.atan2(dz, dx) - ga;
+    const side = smooth01((Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * r - LAB.gate / 2 - 3) / 6);
+    want = smooth01((LAB_R + 6 - 5.5 * side - r) / (14 - 12 * side)) * smooth01((roofH(0) + 4 - y) / 6);
+  }
+  LAB_DARK.k += (want - LAB_DARK.k) * (still ? 1 : Math.min(1, dt * 1.4)); const k = LAB_DARK.k < 1e-3 ? 0 : LAB_DARK.k;
+  MIST.color.copy(MIST_COL).multiplyScalar(1 - 0.88 * k);
+  if (!k) return 0;
+  scene.fog.color.lerp(_dark, 0.9 * k); sun.intensity *= 1 - 0.85 * k * (LIGHT.night ?? 0);
+  return k;
+}
+// (whether p stands under the Labyrinth's roof, its holes left out: out of the rain and the wind, structures.js underRoof)
+export function underLab(L, p) {
+  if (!L || L.broken) return false; const [x, z] = L.local(p), r = Math.hypot(x, z); if (r > LAB_R - T / 2 || r < DOME.oculus || p.y - L.c.y > H) return false;
+  return !L.holes.some((h) => Math.hypot(h.x - x, h.z - z) < h.w * 0.6);
+}
+const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 // A waypoint for something in the Labyrinth making for a point elsewhere in it: the doorway into the next cell along the
 // maze's ways (and once at it, a step through), or that cell's middle where there's no wall between; null in the same
 // cell (straight at it), and always once a boss has broken it open. The ways to each cell are worked out once and kept.

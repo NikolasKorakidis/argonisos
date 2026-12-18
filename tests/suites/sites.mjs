@@ -16,7 +16,7 @@
 // and again the same day for the Labyrinth moved across the river, its walls uneven and its ruin clear: its tops (the
 // altar's dais) moved with it)
 const FINGERPRINT = {
-  solids: '5c2a4b57', tops: '8ff9593f', uses: '22c41095', colliders: '9226b78e', plants: 'a0d2be97', groups: '8d6fb3dd',
+  solids: '3e40b07d', tops: '8ff9593f', uses: '3f0a00f3', colliders: '05f45d11', plants: 'a0d2be97', groups: '991fe0f3',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh

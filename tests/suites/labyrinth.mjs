@@ -1,12 +1,19 @@
 // The Labyrinth (world/maze.js lays it out, world/labyrinth.js builds it) in its field across the river from where you
-// wake: a real maze, huge, its walls about twice the Minotaur's height (each length its own, none under 18 m) and no way to
-// see into its arena from outside; the creatures find their way through it by its
+// wake: a real maze, huge, under a stone roof that steps up towards its middle, its walls well over twice the Minotaur's
+// height (none under 24 m) and no way to see into its arena from outside; dark inside at noon (black without a torch, lit
+// round you with one, its wall fires burning here and there, a basket of torches at its gate); the creatures find their way through it by its
 // doorways (navTarget); its dead keep their posts, one destroyed is back the next day, and none once it has fallen; the
 // Minotaur's coming brings the whole of it down on the card (no draw or shader more than standing), leaving an even floor,
 // a few stubs at its edge and a dozen and more great pieces as cover; and the fight arena stands it up again. Pictures of the gate,
 // a corridor, a dead end, the arena, the maze from above (the free camera, high on its own and 250 m off, as from a hill:
 // the player's mist lies round the camera, so the maze stands past it in clear air), the collapse half way and the ruin.
 // (Built from the packs where they are; the maze itself, its walls and its fall are its own, so this runs without them.)
+import fs from 'node:fs';
+import { read } from '../lib/image.mjs';
+// a picture's mean brightness (0-255)
+const luma = (file) => { const img = read(fs.readFileSync(file)); let s = 0; for (let i = 0; i < img.data.length; i += 4) s += 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; return +(s / (img.data.length / 4)).toFixed(1); };
+// a torch in hand (on) or none
+const HOLD = (on) => `const i0 = inv.slots.findIndex((q) => q?.id === 'torch'); if (${on} && i0 < 0) inv.add('torch', 1); const i = inv.slots.findIndex((q) => q?.id === 'torch'); if (i >= 0 && !!inv.slots[i].worn !== ${on}) g.equip(i, { quiet: true });`;
 const SETUP = `localStorage.removeItem('argonisos.world.v1'); g.save = () => false; AG.S.peaceful = true; AG.S.timeScale = 0; AG.S.still = true; AG.S.time = 0.33; AG.setWeather('clear'); AG.snapWeather(); g.weatherRain = () => 0;
   for (const c of [...g.creatures.list]) g.creatures.remove(c); g.owl.update = () => {}; g.owl.o.g.visible = false;
   window._over ||= (q) => { if (!window._overUp) { const up = P.update.bind(P); window._overUp = up; P.update = function (dt) { const r = up(dt), o = window._overAt; if (o) { AG.camera.position.set(o[0], o[1], o[2]); AG.camera.lookAt(o[3], o[4], o[5]); } return r; }; } window._overAt = q; };
@@ -24,9 +31,9 @@ export default {
       for (let h = 0; h < q.length; h++) for (const e of q[h].nb) if (e.open) { const o = M.other(e, q[h]); if (!seen.has(o.id)) { seen.add(o.id); q.push(o); } }
       const open = M.edges.filter((e) => e.open).length;
       const Rv = (await import('/src/world/river.js')).RIVER, S0 = (await import('/src/world/sites.js')).START, Lc = g.structures.lab.c, b = Rv.bridge, side = !!b && ((S0.x - b.x) * Math.sin(b.rot) + (S0.z - b.z) * Math.cos(b.rot)) * ((Lc.x - b.x) * Math.sin(b.rot) + (Lc.z - b.z) * Math.cos(b.rot)) < 0;
-      return { side, across: 2 * LAB_R, cells: M.cells.length, reached: seen.size, steps: M.steps, deadEnds: M.deadEnds.length, loops: open - (M.cells.length - 1), halls: M.halls.length, posts: g.structures.lab.posts.length, cell: [LAB.ring, LAB.arc], h: LAB.h };`);
+      return { side, across: 2 * LAB_R, cells: M.cells.length, reached: seen.size, steps: M.steps, deadEnds: M.deadEnds.length, loops: open - (M.cells.length - 1), halls: M.halls.length, posts: g.structures.lab.posts.length, cell: [LAB.ring, LAB.arc], h: LAB.h, holes: g.structures.lab.holes.length };`);
     t.metric('the maze', plan);
-    t.check('huge: well over 150 m across, its corridors ten metres wall to wall, its walls twice the Minotaur\'s 10.5 m', plan.across > 170 && plan.cell[0] >= 8 && plan.h >= 21, JSON.stringify(plan));
+    t.check('huge: 200 m across and more, its corridors ten metres wall to wall, its roof well over twice the Minotaur\'s 10.5 m, broken through in a few places', plan.across > 200 && plan.cell[0] >= 8 && plan.h >= 24 && plan.holes >= 6 && plan.holes <= 40, JSON.stringify(plan));
     t.check('…across the river from where you wake (the footbridge between), and its dead six of them', plan.posts === 6 && plan.side, JSON.stringify(plan));
     t.check('a real maze: every cell reached from the gate, a long way in (40 cells and more), dead ends and a few loops', plan.reached === plan.cells && plan.steps >= 40 && plan.deadEnds >= 12 && plan.loops >= 6 && plan.loops <= 40, JSON.stringify(plan));
 
@@ -40,7 +47,7 @@ export default {
       return { lines: n, seen, walls: W.filter((k) => k.wall).length, low: W.filter((k) => k.wall && k.h < 18).length, highest: Math.max(...W.filter((k) => k.wall).map((k) => k.h)), lowest: Math.min(...W.filter((k) => k.wall).map((k) => k.h)) };`);
     t.metric('lines of sight to the arena', sight);
     t.check('no line of sight into the arena from anywhere round it, the gate\'s way up too', sight.seen === 0, JSON.stringify(sight));
-    t.check('…its walls each its own height, none under 18 m (none to see over), the tallest over 21', sight.walls > 1000 && sight.low === 0 && sight.highest > 21 && sight.lowest < 20, JSON.stringify(sight));
+    t.check('…its walls all up to the roof, none under 24 m (none to see over), the tallest, towards its middle, over 35', sight.walls > 1000 && sight.low === 0 && sight.lowest >= 24 && sight.highest > 35, JSON.stringify(sight));
 
     // the ways through it: a point walked by navTarget from outside the gate to the altar, and from a dead end at the back
     // to the gate, a step at a time, never into a wall
@@ -49,7 +56,7 @@ export default {
         for (; steps < 4000 && p.distanceTo(goal) > 2.5; steps++) { const w = S.navTarget(p, goal) || goal, dx = w.x - p.x, dz = w.z - p.z, l = Math.hypot(dx, dz) || 1; p.x += (dx / l) * 0.5; p.z += (dz / l) * 0.5; len += 0.5;
           if (g.colliders.near(p.x, p.z, 4).some((k) => W.includes(k) && Math.hypot(k.x - p.x, k.z - p.z) < k.r + 0.15)) hits++; }
         return { len: Math.round(len), hits, got: p.distanceTo(goal) <= 2.5 }; };
-      const ga = M.gate.at, outside = [L.c.x + Math.cos(ga) * 112, L.c.z + Math.sin(ga) * 112];
+      const { LAB_R } = await import('/src/world/maze.js'), ga = M.gate.at, outside = [L.c.x + Math.cos(ga) * (LAB_R + 18), L.c.z + Math.sin(ga) * (LAB_R + 18)];
       out.push(walk(outside, [L.c.x, L.c.z + 4]));
       const far = M.deadEnds.reduce((b, c) => (Math.abs(Math.atan2(Math.sin((c.a0 + c.a1) / 2 - ga), Math.cos((c.a0 + c.a1) / 2 - ga))) > Math.abs(Math.atan2(Math.sin((b.a0 + b.a1) / 2 - ga), Math.cos((b.a0 + b.a1) / 2 - ga))) ? c : b), M.deadEnds[0]);
       out.push(walk(mid(far), outside)); return out;`);
@@ -67,11 +74,31 @@ export default {
     t.metric('drawn (draws, millions of triangles)', cost);
     t.budget('within the draw and triangle budgets standing, from its gate and inside it (650 draws, 3.5M triangles)', Object.values(cost).every((c) => c.draws <= 650 && c.tris <= 3.5), JSON.stringify(cost));
 
+    // Dark under its roof (the user, 18 Dec: "when you go in it should be dark. The idea is to navigate in there with a torch
+    // but also have some fires on the walls"): at noon, in a corridor under the roof and away from its fires and the holes
+    // in it, the picture is black without a torch and lit round you with one; by a fire on the wall it is lit without;
+    // outside the gate it is the day's. The fires: a share of the cells, most of them burning, each a light of its own.
+    const lit = {};
+    const look = async (name, go) => { await t.step(`a picture: ${name}`, `${MID} window._over(null); g.setFly(false); AG.S.time = 0.33; ${go} return true;`); await SETTLE(t); lit[name] = luma(await t.shot(name, { hud: false })); };
+    const DEEP = `const S = g.structures, L = S.lab, { underLab } = await import('/src/world/labyrinth.js'), c = L.maze.path.slice(8).find((c) => { const [x, z] = mid(c); return underLab(L, new V(x, L.c.y + 2, z)) && !S.lights.some((l) => Math.hypot(l.x - x, l.z - z) < 24) && !L.holes.some((h) => Math.hypot(L.c.x + h.x - x, L.c.z + h.z - z) < 24); }), [x, z, a] = mid(c); AG.teleport(x, z, a + Math.PI / 2, 0.1); P.camDist = 6;`;
+    await look('corridor-dark', `${HOLD(false)} ${DEEP}`);
+    await look('corridor-torch', `${HOLD(true)} ${DEEP}`);
+    const fires = await t.eval(`const S = g.structures, L = S.lab, sc = S.lights.filter((l) => l.k === 7 && Math.hypot(l.x - L.c.x, l.z - L.c.z) < 110); return { lit: sc.length, torches: S.stores.filter((s) => s.kind === 'torches' && Math.hypot(s.at.x - L.c.x, s.at.z - L.c.z) < 110).length };`);
+    await look('by-a-wall-fire', `${HOLD(false)} const S = g.structures, L = S.lab, { underLab } = await import('/src/world/labyrinth.js');
+      const f = S.lights.filter((l) => l.k === 7).map((l) => { const a = Math.atan2(l.z - L.c.z, l.x - L.c.x), r = Math.hypot(l.x - L.c.x, l.z - L.c.z); return [-1, 1].map((sd) => ({ l, x: L.c.x + Math.cos(a) * (r + sd * 6), z: L.c.z + Math.sin(a) * (r + sd * 6) })).find((q) => !g.colliders.near(q.x, q.z, 2).length && underLab(L, new V(q.x, L.c.y + 2, q.z))); }).find((q) => q && !L.holes.some((h) => Math.hypot(L.c.x + h.x - q.x, L.c.z + h.z - q.z) < 20));
+      AG.teleport(f.x, f.z, Math.atan2(f.x - f.l.x, f.z - f.l.z) + 0.5, 0.05); P.camDist = 5;`);
+    await look('gate-noon', `${HOLD(false)} const L = g.structures.lab, { LAB_R } = await import('/src/world/maze.js'), a = L.maze.gate.at, x = L.c.x + Math.cos(a) * (LAB_R + 30), z = L.c.z + Math.sin(a) * (LAB_R + 30); AG.teleport(x, z, Math.atan2(x - L.c.x, z - L.c.z), 0.15); P.camDist = 8;`);
+    const k = await t.eval(`return (await import('/src/world/labyrinth.js')).LAB_DARK.k;`);
+    t.metric('dark under the roof at noon (mean brightness of the picture, 0-255)', { ...lit, ...fires, outside: +k.toFixed(2) });
+    t.check('dark inside at noon: a corridor black without a torch, lit round you with one, a fire on the wall lit without, the day outside the gate', lit['corridor-dark'] < 8 && lit['corridor-torch'] > lit['corridor-dark'] * 2.5 && lit['by-a-wall-fire'] > lit['corridor-dark'] * 2 && lit['gate-noon'] > 80 && k < 0.01, JSON.stringify(lit));
+    t.check('…fires on its walls here and there (a dozen and more burning) and a basket of torches at its gate', fires.lit >= 12 && fires.lit <= 60 && fires.torches === 1, JSON.stringify(fires));
+
     // its guards: ten of the dead at their posts while you're about the maze; one destroyed stays down that day and is
     // back the next, never rising where you can see it
     await t.step('its dead keep their posts while you\'re about the maze', `window._over(null); g.setFly(false); const L = g.structures.lab; P.stats.god = true; P.spawn(L.c.x, L.c.z + 5); AG.S.peaceful = false; g.trial.labT = 0;
       const n = await until(() => g.creatures.list.filter((c) => c.labPost !== undefined && !c.dead).length >= L.posts.length, 8000); const gs = g.creatures.list.filter((c) => c.labPost !== undefined);
-      window._g0 = gs.map((c) => c.labPost); return (n && gs.every((c) => c.type === ([1, 4].includes(c.labPost) ? 'skeletonArcher' : 'skeleton') && Math.hypot(c.pos.x - L.posts[c.labPost].x, c.pos.z - L.posts[c.labPost].z) < 3)) || JSON.stringify({ n: gs.length, posts: L.posts.length, kinds: gs.map((c) => c.labPost + ':' + c.type) });`);
+      window._g0 = gs.map((c) => c.labPost); const { underLab } = await import('/src/world/labyrinth.js');
+      if (n && !gs.every((c) => underLab(L, new V(c.pos.x, L.c.y + 2, c.pos.z)))) return 'a guard out from under the roof'; return (n && gs.every((c) => c.type === ([1, 4].includes(c.labPost) ? 'skeletonArcher' : 'skeleton') && Math.hypot(c.pos.x - L.posts[c.labPost].x, c.pos.z - L.posts[c.labPost].z) < 3)) || JSON.stringify({ n: gs.length, posts: L.posts.length, kinds: gs.map((c) => c.labPost + ':' + c.type) });`);
     await t.step('…one destroyed stays down that day (the others back as you return), and is back at its post the next', `const L = g.structures.lab, k = g.creatures.list.find((c) => c.labPost !== undefined && !c.dead), i = k.labPost; g.creatures.hurt(k, [[1e6, 'force']], null);
       await until(() => k.gone, 4000); for (const c of [...g.creatures.list]) g.creatures.remove(c); g.trial.labT = 0;
       await until(() => g.creatures.list.filter((c) => c.labPost !== undefined).length >= L.posts.length - 1, 8000); const today = g.creatures.list.filter((c) => c.labPost !== undefined).map((c) => c.labPost);
@@ -88,7 +115,7 @@ export default {
     await t.shot('collapse', { hud: false });
     const fall = await t.eval(`const S = g.structures, R = S.ruins.labyrinth, L = S.lab, { LAB } = await import('/src/world/maze.js'); const done = await until(() => !S.falling?.includes(R), 30000);
       const rub = g.colliders.groups.get('rubble:labyrinth') || [], CV = L.cover, stubs = g.colliders.groups.get('sites').filter((k) => k.wall && Math.hypot(k.x - L.c.x, k.z - L.c.z) < 100);
-      const near = g.colliders.groups.get('sites').filter((k) => Math.hypot(k.x - L.c.x, k.z - L.c.z) < 75 && Math.hypot(k.x - L.c.x, k.z - L.c.z) > 26), gap = Math.min(...CV.map((p) => Math.min(...CV.filter((q) => q !== p).map((q) => Math.hypot(p.x - q.x, p.z - q.z)))));
+      const near = g.colliders.groups.get('sites').filter((k) => Math.hypot(k.x - L.c.x, k.z - L.c.z) < 75 && Math.hypot(k.x - L.c.x, k.z - L.c.z) > LAB.arena), gap = Math.min(...CV.map((p) => Math.min(...CV.filter((q) => q !== p).map((q) => Math.hypot(p.x - q.x, p.z - q.z)))));
       return { done: !!done, standing: R.wholeMeshes.length, debris: R.debrisG.visible, lumps: rub.filter((k) => k.low).length, cover: CV.length, coverH: +Math.min(...CV.map((k) => k.h)).toFixed(1), coverL: +Math.min(...CV.map((k) => k.hl * 2)).toFixed(1), coverMax: +Math.max(...CV.map((k) => k.hl * 2)).toFixed(1), apart: +gap.toFixed(1),
         stubs: stubs.length, stubH: +Math.max(...stubs.map((k) => k.h)).toFixed(1), stubIn: +Math.min(...stubs.map((k) => Math.hypot(k.x - L.c.x, k.z - L.c.z))).toFixed(0), litter: near.length, programs: AG.renderer.info.programs.length - window._prog, mid: window._mid, h: LAB.h };`);
     t.metric('the collapse', fall);
