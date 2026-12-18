@@ -4,6 +4,24 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-35', name: 'Patch 35', title: 'Into the Dark', date: '18 December 2026',
+    intro: 'The Labyrinth rebuilt as a place out of myth, roofed over and black inside, and an island that looks better the further you look.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Far bigger.</b> The Labyrinth is now 214 m across, its walls 26 m high at the edge and higher towards the middle. Its maze is a new one, so the way you knew no longer leads anywhere.',
+        '<b>A way in worth the name.</b> An avenue of worn slabs leads between stone giants of the Minotaur, one of them fallen, down a great stair to a gate with broken bronze doors. Horned towers rise over the walls: look for them across the meadows.',
+        '<b>A roof, and the dark under it.</b> The whole maze is roofed in stone, and inside it is black even at noon. Bring a torch; a basket inside the gate holds two if you forgot. Fires burn on the walls here and there, and in a few places the roof has fallen in and lets the sun down.',
+        '<b>The Minotaur\'s hall.</b> Red columns under a gallery, great horns behind the altar, and a shaft of sunlight through the dome. When he comes, the roof comes down with the walls.',
+        '<b>The skeletons stay</b> at their posts. In the dark.',
+      ] },
+      { t: 'The far view', icon: 'tree', items: [
+        '<b>Woods to the horizon.</b> Far hills that used to look bald and green are now wooded as far as you can see.',
+        '<b>Mountains with a shape.</b> Olympos shows its rock and ridges from across the island, and the mountains throw their shadows over the land when the sun is low.',
+        '<b>Distance you can feel.</b> Far land turns bluer the further away it is (not on Low), and far meadows break into lighter and darker fields.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-34', name: 'Patch 34', title: 'Hearth and Cold', date: '4 December 2026',
     intro: 'A home worth coming back to, a cold that bites, death and the bosses the way Valheim has them, and a long list of holes closed.',
     sections: [
