@@ -32,7 +32,7 @@ import { updateGiantwood, GIANTWOOD } from './world/giantwood.js';
 import { updateLabDark, LAB_DARK } from './world/labyrinth.js';
 import { updateAmbient } from './world/ambient.js';
 import { PEAK } from './world/gen.js';
-import { updateAtmosphere, setWoodsTexture } from './render/atmosphere.js';
+import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosphere.js';
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
@@ -247,6 +247,9 @@ function loop() {
   // from the mist's own start and has it all a little past where the trees end (FAR_R, 600 m: vegetation.js), so what
   // is thinned and dropped out there doesn't show against clear air; further out the higher you are, as the trees go
   if (!GFX.post) { scene.fog.near = Math.min(scene.fog.near, MIST_R0 * (1 + up)); scene.fog.far = Math.min(scene.fog.far, LOW_FOG * (1 + up * 1.4)); }
+  // (with the post-processing, a clear day's distance is the aerial perspective's, render/atmosphere.js: the scene's flat
+  // grey fog pushed back, as much as the day is clear; a fog's and the rain's, much nearer, are left as they are)
+  if (GFX.post) { const k = 1 + AIR.apFog * apShare(sunDir.y) * Math.min(1, Math.max(0, (scene.fog.far - 1200) / 1200)); scene.fog.near *= k; scene.fog.far *= k; }
   if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
   const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
   const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
