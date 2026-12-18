@@ -1,7 +1,7 @@
 # The far view: the plan
 
-> Status: in progress (18 December 2026): phases 1 and 2 built (`world/farlight.js`, `terrSun` in `render/core.js`). Phases are
-> marked as they are built.
+> Status: built (18 December 2026): phases 1 to 4 (`world/farlight.js`, `terrSun` in `render/core.js`, the aerial
+> perspective in `render/atmosphere.js`). What is left is under "Later, or not at all".
 
 The player asked for better graphics, "especially the ones that show far away, like trees and mountains", using the
 latest that three.js and the best three.js projects do. This page is about the far view: the land from 200 m out to
@@ -106,7 +106,7 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
   noise (some 7 m across), the groves' tones from the rock texture's broad one; the canopy 12 m up.
 - Cost: one look in the woods texture per terrain vertex, three texture looks per far terrain pixel; nothing new to draw.
 
-### Phase 3: aerial perspective
+### Phase 3: aerial perspective: built
 
 - In the atmosphere pass: the light lost along the line of sight, for each colour channel (blue lost first), through air
   that thins with height (so the view down from Olympos is clearer than the view along the valley floor), and the
@@ -114,13 +114,21 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
   fog on a clear day (the scene's fog stays for the weather's fogs and for Low, which has no post-processing).
 - Nothing in it depends on where the player stands, only on the line of sight (the light suite's rule).
 - Cost: some 25 arithmetic operations a pixel in a pass we already draw.
+- Built in `atmosphere.js` (`apK`, `apH`, `apBeta`, `apSun`; strengths in `AIR`): 0.25 per kilometre at sea level, the
+  air's density halving every 220 m up (`apH` 320), blue lost about two and a half times as fast as red. The scene's
+  fog is pushed back on a clear day by the same share (`AIR.apFog`, in `main.js`), and both thin with a low sun
+  (`apShare`): at dusk the warm haze already fills the distance, and a blue veil laid over it greyed the gold.
 
-### Phase 4: the far ground's macro variation
+### Phase 4: the far ground's macro variation: built
 
 - A broad variation in the meadows' and the slopes' colour past the grass (darker and lighter fields, greener in the
   hollows, drier on the ridges), from the world's own noise at 30–200 m scales, faded in with distance so nothing changes
   near you.
 - Cost: two texture looks on the far terrain.
+- Built in `farlight.js farGround`, faded in where the far normals are (100–180 m, Ultra 160–280): brightness from the
+  rock and floor textures' broad noise at about 200 m and 100 m, and the hollows and crests from the height texture
+  (the height against the mean of four points 28 m round it; five looks in all, only on the far, bare, unwooded ground).
+  Seen from a height the meadows break into broader fields; from the ground the mist hides most of it.
 
 ### Later, or not at all
 

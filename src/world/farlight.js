@@ -44,7 +44,7 @@ const NORMAL_FRAG = `uniform sampler2D uH; uniform float uHExt; uniform vec2 uTe
 const shadowQuad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: SHADOW_FRAG, depthTest: false, depthWrite: false }));
 const normalQuad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: NORMAL_FRAG, depthTest: false, depthWrite: false }));
 const tmp = TERRAIN_SUN.rt.clone();   // (the bake is written here, reading the map's last state, then copied back: a target can't be read while drawn into)
-export const FAR_N = { tex: new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), ext: { value: 4096 }, on: { value: 0 } };
+export const FAR_N = { tex: new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), ext: { value: 4096 }, on: { value: 0 }, vary: { value: 1 } };
 FAR_N.tex.texture.name = 'farNormals';
 
 const last = new THREE.Vector3(), prev = new THREE.Vector3(); let ready = false, woodsSeen = null;
@@ -94,18 +94,26 @@ export function farGround(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r);
-    Object.assign(sh.uniforms, { uFarN: { value: FAR_N.tex.texture }, uFarNExt: FAR_N.ext, uFarNOn: FAR_N.on, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, uVegC: VEG_U.uVegC, uFarR: VEG_U.uFarR });
+    Object.assign(sh.uniforms, { uFarN: { value: FAR_N.tex.texture }, uFarNExt: FAR_N.ext, uFarNOn: FAR_N.on, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, uVegC: VEG_U.uVegC, uFarR: VEG_U.uFarR, uFarH: U.uH, uFarHExt: U.uHExt, uFarVary: FAR_N.vary });
     sh.vertexShader = 'uniform sampler2D uWoods; uniform float uWoodsExt, uFarR; uniform vec2 uVegC; varying float vCanopy;\n' + sh.vertexShader.replace('#include <project_vertex>', `
       { vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vCanopy = smoothstep(0.25, 0.6, texture2D(uWoods, wp.xz / uWoodsExt + 0.5).r) * smoothstep(uFarR * 0.78, uFarR * 0.98, distance(wp.xz, uVegC));
         transformed.y += vCanopy * ${CANOPY_H}.0; }
       #include <project_vertex>`);
-    sh.fragmentShader = 'uniform sampler2D uFarN; uniform float uFarNExt, uFarNOn; varying float vCanopy;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform sampler2D uFarN, uFarH; uniform float uFarNExt, uFarNOn, uFarHExt, uFarVary; varying float vCanopy;\n' + sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
       if (vCanopy > 0.001) {   // (the far woods' crowns: clumps some 7 m across from the floor texture's moss noise, groves' tones from the rock's broad one)
         float cb = texture2D(uFloorTex, vRockP.xz / 41.0).g * 0.65 + texture2D(uFloorTex, vRockP.xz / 17.0 + 0.3).g * 0.35, cl = texture2D(uRockTex, vRockP.xz / 157.0).a;
         vec3 cc = mix(vec3(0.09, 0.14, 0.045), vec3(0.045, 0.08, 0.04), smoothstep(0.2, 0.7, vBio.x)) * (0.75 + cl * 0.5) * mix(0.45, 1.15, smoothstep(0.35, 0.75, cb));
         diffuseColor.rgb = mix(diffuseColor.rgb, cc, vCanopy); }
+      { float km = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn * uFarVary * (1.0 - vRock) * (1.0 - vCanopy);
+        if (km > 0.0) {   // (the far ground's broad variation, past the grass: fields darker and lighter, greener and darker in the hollows, drier on the crests)
+          vec2 hp = vRockP.xz / uFarHExt + 0.5; float d = 28.0 / uFarHExt, h0 = texture2D(uFarH, hp).r;
+          float hl = (texture2D(uFarH, hp + vec2(d, 0.0)).r + texture2D(uFarH, hp - vec2(d, 0.0)).r + texture2D(uFarH, hp + vec2(0.0, d)).r + texture2D(uFarH, hp - vec2(0.0, d)).r) * 0.25 - h0;
+          float hol = clamp(hl / 1.5, -1.0, 1.0), b = (texture2D(uRockTex, vRockP.xz / 211.0).a - 0.5) * 0.8 + (texture2D(uFloorTex, vRockP.xz / 97.0 + 0.6).g - 0.5) * 0.6;
+          vec3 c = diffuseColor.rgb * (1.0 + b * 0.8);
+          c *= mix(vec3(1.0), vec3(0.72, 0.95, 0.7), max(hol, 0.0)) * mix(vec3(1.0), vec3(1.2, 1.08, 0.76), max(-hol, 0.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, c, km); } }
       #include <roughnessmap_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float k = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn;
