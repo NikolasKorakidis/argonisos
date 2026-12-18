@@ -680,10 +680,10 @@ export class Structures {
       const zf = sd > 0 ? D / 2 + 0.36 : -D / 2 + 0.24, f = (g) => (sd > 0 ? g : g.rotateY(Math.PI)).translate(0, 0, zf), yb = eb + 2.16;
       const tri = new THREE.Shape(); tri.moveTo(-W / 2 + 0.7, 0); tri.lineTo(W / 2 - 0.7, 0); tri.lineTo(0, 2.12); tri.closePath();
       P.push([f(new THREE.ExtrudeGeometry(tri, { depth: 0.04, bevelEnabled: false }).translate(0, yb, 0)), GMAT.tymp]);
-      P.push([f(new THREE.CapsuleGeometry(0.26, 1.0, 4, 8).translate(0, yb + 0.8, 0.2)), SMAT.marble]);                               // Zeus, standing
+      P.push([f(new THREE.CapsuleGeometry(0.26, 1.0, 8, 8).translate(0, yb + 0.8, 0.2)), SMAT.marble]);                               // Zeus, standing
       for (const sx of [-1, 1]) {
-        P.push([f(new THREE.CapsuleGeometry(0.22, 0.55, 4, 8).translate(sx * 1.6, yb + 0.55, 0.18)), SMAT.marble]);                  // the gods kneeling
-        P.push([f(new THREE.CapsuleGeometry(0.2, 0.9, 4, 8).rotateZ(sx * 1.25).translate(sx * 3.4, yb + 0.32, 0.16)), SMAT.marble]);  // and reclining into the corners
+        P.push([f(new THREE.CapsuleGeometry(0.22, 0.55, 8, 8).translate(sx * 1.6, yb + 0.55, 0.18)), SMAT.marble]);                  // the gods kneeling
+        P.push([f(new THREE.CapsuleGeometry(0.2, 0.9, 8, 8).rotateZ(sx * 1.25).translate(sx * 3.4, yb + 0.32, 0.16)), SMAT.marble]);  // and reclining into the corners
       }
       acroterion(P, 0, eb + 4.6, zf - sd * 0.3, 1.3); for (const sx of [-1, 1]) acroterion(P, sx * (W / 2 - 0.2), eb + 2.12, zf - sd * 0.3, 0.75);
     }
@@ -1123,7 +1123,7 @@ export class Structures {
     for (const sx of [-1, 1]) P.push([new THREE.CylinderGeometry(0.07, 0.09, 1.75, 6).translate(hx + sx * 1.3, hy + 0.87, hz), W], [new THREE.ConeGeometry(0.1, 0.3, 5).rotateZ(sx * 0.6).translate(hx + sx * 1.36, hy + 1.8, hz), W]);
     P.push([new THREE.CylinderGeometry(0.045, 0.045, 3.0, 6).rotateZ(Math.PI / 2).translate(hx, hy + 1.68, hz), W]);
     // (a whole goat, spitted: its body along the spit, the head drooping at one end, the legs bound under it)
-    P.push([new THREE.CapsuleGeometry(0.27, 0.8, 4, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.85).translate(hx, hy + 1.6, hz), SMAT.meat], [new THREE.CapsuleGeometry(0.11, 0.22, 3, 8).rotateZ(-0.9).translate(hx + 0.78, hy + 1.45, hz), SMAT.meat]);
+    P.push([new THREE.CapsuleGeometry(0.27, 0.8, 8, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.85).translate(hx, hy + 1.6, hz), SMAT.meat], [new THREE.CapsuleGeometry(0.11, 0.22, 6, 8).rotateZ(-0.9).translate(hx + 0.78, hy + 1.45, hz), SMAT.meat]);
     for (const [lx, a] of [[-0.35, 0.5], [-0.25, 0.8], [0.3, -0.5], [0.4, -0.8]]) P.push([new THREE.CylinderGeometry(0.035, 0.05, 0.55, 5).rotateZ(a).translate(hx + lx, hy + 1.32, hz + (a > 0 ? 0.08 : -0.08)), SMAT.meat]);
     P.push([new THREE.CylinderGeometry(0.3, 0.34, 1.8, 9).rotateZ(Math.PI / 2).rotateY(0.5).translate(hx - 0.6, hy + 0.3, hz + 2.4), W]);   // (a log for a seat)
     this.solid(ctx, hx, hz, 1.25, 1.9, hy); this.solid(ctx, hx - 0.6, hz + 2.4, 0.9, 0.7, hy);

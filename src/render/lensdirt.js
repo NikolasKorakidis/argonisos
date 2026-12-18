@@ -74,8 +74,8 @@ const PARS = `uniform sampler2D tDirt, tScene, tDepth; uniform mat4 projInv, cam
 `;
 
 const _f = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
-// Fit it into the bloom (core.js): its compositing shader gains lensLight(), added on top of the bloom (the bloom's sum is
-// laid over the picture weighed by its own alpha, so ours is divided by it to come out at its own strength)
+// Fit it into the bloom (core.js): its compositing shader gains lensLight(), added on top of the bloom (which is
+// simply added to the picture since three r187, so it comes out at its own strength)
 export function fitLens(bloom, { camera, scene, atmo, gfx }) {
   const M = bloom.compositeMaterial, A = atmo;
   const U = { tDirt: { value: dirtTexture() }, tScene: { value: null }, tDepth: A.tDepth, projInv: A.projInv, camWorld: A.camWorld, camNF: A.camNF, sunUV: A.sunUV, sunDir: A.sunDir,

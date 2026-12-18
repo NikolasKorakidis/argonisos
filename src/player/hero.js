@@ -411,7 +411,7 @@ export class Hero {
   }
   makePlaceholder() {      // a simple figure while the model streams in
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xe9e0cc, roughness: 0.8 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 4, 10), m); body.position.y = 0.95; body.castShadow = true; g.add(body);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 8, 10), m); body.position.y = 0.95; body.castShadow = true; g.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshStandardMaterial({ color: 0xc89a78 })); head.position.y = 1.72; head.castShadow = true; g.add(head);
     return g;
   }

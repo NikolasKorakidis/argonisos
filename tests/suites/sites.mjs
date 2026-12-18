@@ -14,9 +14,10 @@
 // colliders and groups changed, the rest as before; and again on 2 December for the Labyrinth's great maze, its walls,
 // gate, arena, dressing and guards' posts, and its fall: solids, uses, colliders and groups changed, the rest as before;
 // and again the same day for the Labyrinth moved across the river, its walls uneven and its ruin clear: its tops (the
-// altar's dais) moved with it)
+// altar's dais) moved with it; and again on 18 December for three r187, whose cones leave out the triangles of no area
+// at the tip: groups changed, the shapes and the rest as before)
 const FINGERPRINT = {
-  solids: '5c2a4b57', tops: '8ff9593f', uses: '22c41095', colliders: '9226b78e', plants: 'a0d2be97', groups: '8d6fb3dd',
+  solids: '5c2a4b57', tops: '8ff9593f', uses: '22c41095', colliders: '9226b78e', plants: 'a0d2be97', groups: '6cc68d89',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh

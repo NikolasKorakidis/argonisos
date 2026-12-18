@@ -146,7 +146,7 @@ export function hero() {
     return obj;
   }).catch(() => {   // (no pack: a plain figure of the same height)
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xe9e0cc, roughness: 0.8 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 4, 10), m); body.position.y = 0.95; const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), m); head.position.y = 1.72;
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 8, 10), m); body.position.y = 0.95; const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), m); head.position.y = 1.72;
     for (const x of [body, head]) { x.castShadow = true; g.add(x); } return g;
   });
   return heroP.then((h) => { const c = cloneSkinned(h); c.userData.hero = true; return c; });
