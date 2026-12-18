@@ -4,7 +4,7 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
-    id: 'patch-35', name: 'Patch 35', title: 'Into the Dark', date: '18 December 2026',
+    id: 'patch-35', name: 'Patch 35', title: 'Into the Dark', date: '19 December 2026',
     intro: 'The Labyrinth rebuilt as a place out of myth, roofed over and black inside, and an island that looks better the further you look.',
     sections: [
       { t: 'The Labyrinth', icon: 'bull', items: [
@@ -18,6 +18,9 @@ export const PATCHES = [
         '<b>Woods to the horizon.</b> Far hills that used to look bald and green are now wooded as far as you can see.',
         '<b>Mountains with a shape.</b> Olympos shows its rock and ridges from across the island, and the mountains throw their shadows over the land when the sun is low.',
         '<b>Distance you can feel.</b> Far land turns bluer the further away it is (not on Low), and far meadows break into lighter and darker fields.',
+      ] },
+      { t: 'Fixed', icon: 'stone', items: [
+        '<b>The Minotaur fight no longer freezes.</b> When one of his boulders missed you and hit the ground, the picture stuck while the sounds went on, and only pausing brought it back. The boulder now bursts where it lands and the fight goes on.',
       ] },
     ],
   },
