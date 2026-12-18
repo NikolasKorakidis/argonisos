@@ -1,0 +1,95 @@
+// The land's light from afar (docs/plans/far-view.md, phase 1): two maps of the whole island drawn on the card from the
+// world's height texture (the water's, water.js setHeightTexture) and the woods texture (atmosphere.js).
+//   The land's shadow: for each 3.5 m of the island, the height below which the sun (or the moon) can't reach it, the hills
+//   and the woods' crowns between it and the light standing higher than the light's own drop over the distance. The land
+//   casts into no shadow map, so this is the only way a mountain shades what lies behind it: Olympos's shadow across the
+//   island at dusk, a ridge's over its valley, a far wood's over the meadow beside it. Every lit material looks it up once
+//   (core.js terrSun). Drawn again as the light moves on, each time a few tenths of a degree, the newest two kept and
+//   blended by how far the light has gone from the one to the next, so the shadows creep rather than step.
+//   The far ground's facing: the land's normal from the same heights (4 m), which lights the far terrain in place of
+//   its coarse patches' own (16 to 32 m between their corners a kilometre off), so Olympos keeps its ribs and gullies
+//   and the far ridges their folds. Drawn once.
+// Nothing here depends on where the player stands: the maps are fixed in the world.
+import * as THREE from 'three';
+import { FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
+import { renderer, TERRAIN_SUN } from '../render/core.js';
+import { ATMO } from '../render/atmosphere.js';
+import { ULTRA } from '../render/quality.js';
+
+const EXT = TERRAIN_SUN.p[1];   // (the shadow map's width, metres, centred on the island, its coasts included: 3.5 m a texel)
+const CANOPY = 11;              // (how high the woods' crowns stand as casters: a little under the trees' own, so the tops of the crowns stay lit)
+const STEP = 0.3 * Math.PI / 180, SNAP = STEP * 4;   // (drawn again every STEP the light moves; a jump of more than SNAP, a new hour, draws both at once)
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const U = { uH: { value: null }, uHExt: { value: 4096 }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, uPrev: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uTex: { value: new THREE.Vector2(1 / 1024, 1 / 1024) } };
+// the shadow's heights: from each texel towards the light, 64 looks spread wider the further out (the last
+// 2.4 km off), stopping once the light has climbed past anything the island could raise; the older bake's two
+// heights moved into r and g as the new one is written to b and a (the first look 6 m off, and the heights a metre
+// lower, so the ground's own small bumps in the height texture don't shade it)
+const SHADOW_FRAG = `uniform sampler2D uH, uWoods, uPrev; uniform float uHExt, uWoodsExt; uniform vec3 uSun; varying vec2 vUv;
+  void main() {
+    vec2 p = (vUv - 0.5) * ${EXT.toFixed(1)}, d = normalize(uSun.xz + 1e-6); float tanE = uSun.y / max(length(uSun.xz), 1e-4), land = -1e4, wood = -1e4;
+    for (int i = 0; i < 64; i++) { float t = 6.0 + float(i * i) * 0.6, drop = t * tanE; if (drop > 650.0) break;
+      vec2 q = p + d * t; float h = texture2D(uH, q / uHExt + 0.5).r; land = max(land, h - drop); wood = max(wood, h + texture2D(uWoods, q / uWoodsExt + 0.5).r * ${CANOPY.toFixed(1)} - drop); }
+    vec4 o = texture2D(uPrev, vUv); gl_FragColor = vec4(o.b, o.a, land - 1.0, wood - 1.0);
+  }`;
+// the facing: a 3×3 Sobel over the heights (4 m apart), so it is smooth over the texture's own steps; x and z kept
+const NORMAL_FRAG = `uniform sampler2D uH; uniform float uHExt; uniform vec2 uTex; varying vec2 vUv;
+  float h(float x, float y) { return texture2D(uH, vUv + vec2(x, y) * uTex).r; }
+  void main() {
+    float gx = (h(1.0, -1.0) + 2.0 * h(1.0, 0.0) + h(1.0, 1.0)) - (h(-1.0, -1.0) + 2.0 * h(-1.0, 0.0) + h(-1.0, 1.0));
+    float gz = (h(-1.0, 1.0) + 2.0 * h(0.0, 1.0) + h(1.0, 1.0)) - (h(-1.0, -1.0) + 2.0 * h(0.0, -1.0) + h(1.0, -1.0));
+    vec3 n = normalize(vec3(-gx, 8.0 * uHExt * uTex.x, -gz)); gl_FragColor = vec4(n.xz * 0.5 + 0.5, 0.0, 1.0);
+  }`;
+const shadowQuad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: SHADOW_FRAG, depthTest: false, depthWrite: false }));
+const normalQuad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: NORMAL_FRAG, depthTest: false, depthWrite: false }));
+const tmp = TERRAIN_SUN.rt.clone();   // (the bake is written here, reading the map's last state, then copied back: a target can't be read while drawn into)
+export const FAR_N = { tex: new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), ext: { value: 4096 }, on: { value: 0 } };
+FAR_N.tex.texture.name = 'farNormals';
+
+const last = new THREE.Vector3(), prev = new THREE.Vector3(); let ready = false, woodsSeen = null;
+// The height texture has come (main.js): the facing is drawn once, and the shadow from the next update on
+export function setFarHeights(tex, extent) {
+  U.uH.value = tex; U.uHExt.value = extent; FAR_N.ext.value = extent; U.uTex.value.set(1 / tex.image.width, 1 / tex.image.height);
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(FAR_N.tex); normalQuad.render(renderer); renderer.setRenderTarget(rt);
+  FAR_N.on.value = 1; ready = true; last.set(0, -2, 0);
+}
+function bake(dir) {
+  U.uSun.value.copy(dir); U.uPrev.value = TERRAIN_SUN.rt.texture;
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(tmp); shadowQuad.render(renderer);
+  copy(); renderer.setRenderTarget(rt);
+}
+// (tmp copied into the map: one blit)
+function copy() {
+  const gl = renderer.getContext(), from = renderer.properties.get(tmp).__webglFramebuffer; renderer.setRenderTarget(TERRAIN_SUN.rt);
+  const to = renderer.properties.get(TERRAIN_SUN.rt).__webglFramebuffer, s = TERRAIN_SUN.rt.width;
+  renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, from); renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
+  gl.blitFramebuffer(0, 0, s, s, 0, 0, s, s, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+}
+// Each frame (main.js): where the light comes from (sky.js lightDir). Drawn again once it has moved STEP from the last
+// bake; between bakes the two are blended by how far it has moved since (so the shadow lags a bake behind, moving smoothly).
+export function updateFarLight(dir) {
+  if (!ready || !CAPS_OK) return;
+  if (ATMO.tWoods.value !== woodsSeen) { woodsSeen = ATMO.tWoods.value; last.set(0, -2, 0); }   // (the woods texture came: the crowns cast too, drawn afresh)
+  const moved = dir.angleTo(last);
+  if (moved > SNAP) { bake(dir); bake(dir); prev.copy(dir); last.copy(dir); }
+  else if (moved >= STEP) { prev.copy(last); bake(dir); last.copy(dir); }
+  const span = prev.angleTo(last); TERRAIN_SUN.p[0] = span > 1e-6 ? Math.min(1, dir.angleTo(prev) / span) : 1; TERRAIN_SUN.p[2] = 1;
+}
+const CAPS_OK = TERRAIN_SUN.rt.texture.type === THREE.HalfFloatType;   // (8-bit buffers can't hold heights: no land shadow there)
+
+// The far terrain lit by the land's facing rather than its patches' own (main.js, on the terrain's material, after
+// terrain.js rockGround, whose world position vRockP it reads): faded in from where the patches' corners are 4 m apart
+// (about 100 m out; on Ultra, whose patches stay fine further, 160 m), before rockGround's relief tilts the normal.
+const FN0 = ULTRA ? 160 : 100, FN1 = ULTRA ? 280 : 180;
+export function farGround(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    base?.call(mat, sh, r);
+    sh.uniforms.uFarN = { value: FAR_N.tex.texture }; sh.uniforms.uFarNExt = FAR_N.ext; sh.uniforms.uFarNOn = FAR_N.on;
+    sh.fragmentShader = 'uniform sampler2D uFarN; uniform float uFarNExt, uFarNOn;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float k = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn;
+        if (k > 0.0) { vec2 fn = texture2D(uFarN, vRockP.xz / uFarNExt + 0.5).rg * 2.0 - 1.0; vec3 nw = vec3(fn.x, sqrt(max(0.0, 1.0 - dot(fn, fn))), fn.y);
+          normal = normalize(mix(normal, (viewMatrix * vec4(nw, 0.0)).xyz, k)); } }`);
+  };
+}

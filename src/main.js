@@ -15,6 +15,7 @@ import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECON
 import { updateWeather, setWeather, snapWeather, WEATHER } from './world/weather.js';
 import { updateClouds } from './world/clouds.js';
 import { setHeightTexture, updateWater } from './world/water.js';
+import { setFarHeights, updateFarLight, farGround } from './world/farlight.js';
 import { buildRiverWater, updateRiverWater, riverWarm, RIVER_GFX } from './world/river-water.js';
 import { FIRE_SHADOW, warmFireShadow } from './render/lights.js';
 import { buildStormWall, updateStormWall, STORM_WALL } from './world/stormwall.js';
@@ -58,7 +59,8 @@ rockGround(terrainMat);           // the rock surface on steep ground
 cutTerrain(terrainMat);           // floors press the ground down under them
 wettable(terrainMat, { dark: 0.54, gloss: 0.4, puddles: true, shine: 0.3 });   // wet in the rain, puddles on flat open ground
 const terrain = new Terrain(scene, terrainMat, pool);
-terrain.requestHeightTexture(1024, WORLD.SIZE).then(setHeightTexture);
+farGround(terrainMat);            // the far ground lit by the land's own facing (world/farlight.js)
+terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
 await Promise.all([loadFlora(), loadSiteProps(), loadPieces()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
 const veg = new Vegetation(scene, pool);
@@ -252,6 +254,7 @@ function loop() {
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);
   followShadow(focus, lightDir, !LIGHT.moon); setShadowSky(SHADOW.sky * (LIGHT.day + 0.6 * LIGHT.night) * (1 - atmo.overcast * 0.8), LIGHT.moon ? SHADOW.nightFade : 0);   // (the share of sky light a shadow takes: core.js)
+  updateFarLight(lightDir);   // (the land's shadow, drawn again as the light moves on: world/farlight.js)
   LIGHT_U.uSunDir.value.copy(lightDir); LIGHT_U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.32);
   lap('water, shadows'); terrain.update(camera.position); lap('terrain');
   // (the wind's clock wrapped at a thousand turns, as wind.js wraps its own, so the sway keeps its precision on the card after

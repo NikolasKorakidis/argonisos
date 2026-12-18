@@ -123,6 +123,20 @@ const SUN_SHADOW = `
       float s = kf > 0.0 ? mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f), kf) : 1.0;
       return kn > 0.0 ? mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n), kn) : s;
     }
+    // The land's own shadow (world/farlight.js, docs/plans/far-view.md): the height below which the sun can't reach each
+    // place for the hills, and the woods' crowns, between it and the sun; the land never casts into the maps above, so a
+    // mountain shades what lies behind it only through this, at any distance. Two bakes blended as the sun moves on
+    // (uTerrSunP: how far from the older to the newer, the map's width in metres, whether there is one). Past the far
+    // map's reach the woods' crowns count as casters too (its own trees cast in it nearer). vp: the point in view space.
+    uniform sampler2D uTerrSun[1]; uniform float uTerrSunP[4];
+    float terrSun(vec3 vp) {
+      if (uTerrSunP[2] < 0.5) return 1.0;
+      vec3 w = (vec4(vp - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz; vec2 uv = w.xz / uTerrSunP[1] + 0.5;
+      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
+      vec4 s = texture2D(uTerrSun[0], uv); vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float wood = 1.0 - sunEdge(f, 0.08);
+      float h = mix(mix(s.r, s.g, wood), mix(s.b, s.a, wood), uTerrSunP[0]);
+      return smoothstep(h - 1.5, h + 1.5, w.y);
+    }
     // (fade: how far from the camera the shadows fade out, by moonlight; 0 by day)
     float sunShadow(float dist, float fade) { if (fade > 0.0 && dist > fade) return 1.0; float s = sunCascades(); return fade > 0.0 ? mix(s, 1.0, smoothstep(fade * 0.6, fade, dist)) : s; }
   #endif
@@ -149,13 +163,19 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
   if (!THREE.ShaderChunk.lights_fragment_begin.includes(line)) throw new Error('lights_fragment_begin has changed: the sun\'s cascades need patching anew');
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(line, `
     #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
-      sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK;
+      sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK * ( receiveShadow ? terrSun( geometryPosition ) : 1.0 );   // (the land's shade takes the sun only: the sky stays open over it, so it is blue, not black)
     #elif NUM_DIR_LIGHT_SHADOWS > 1
       directLight.color = vec3( 0.0 );
     #else
       ${line}
     #endif`);
 }
+
+// The land's shadow map (above, terrSun; baked by world/farlight.js): r, g the older bake's heights (the hills alone, and
+// with the woods' crowns), b, a the newer's. Every lit material shares it by reference: three's built-in materials copy
+// their uniforms from these sets, and copy an array (unlike a texture) as a new array of the same things.
+export const TERRAIN_SUN = { rt: new THREE.WebGLRenderTarget(1024, 1024, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), p: new Float32Array([1, 3584, 0, 0]) };
+for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) Object.assign(THREE.ShaderLib[k].uniforms, { uTerrSun: { value: [TERRAIN_SUN.rt.texture] }, uTerrSunP: { value: TERRAIN_SUN.p } });
 
 export const GFX = { level: 'high', post: true, scale: Math.min(devicePixelRatio, 2), samples: 4 };
 

@@ -1,6 +1,7 @@
 # The far view: the plan
 
-> Status: planned (18 December 2026). Phases are marked as they are built.
+> Status: in progress (18 December 2026): phase 1 built (`world/farlight.js`, `terrSun` in `render/core.js`). Phases are
+> marked as they are built.
 
 The player asked for better graphics, "especially the ones that show far away, like trees and mountains", using the
 latest that three.js and the best three.js projects do. This page is about the far view: the land from 200 m out to
@@ -76,20 +77,22 @@ they start, the mist's job of hiding where the bands hand over, and the hour's c
 
 ## The phases, in order of what they give for what they cost
 
-### Phase 1: the land's light (terrain shadows and a fine far normal)
+### Phase 1: the land's light (terrain shadows and a fine far normal): built
 
-- **A shadow-height map of the whole island**, made in the worker pool: for each 3 m texel, the height below which
+- **A shadow-height map of the whole island**, drawn on the card from the water's height texture and the woods texture
+  (a pass over a 1024² target; the worker pool was too slow at 7 µs a height): for each 3.5 m texel, the height below which
   the sun can't reach (the highest of the land, and the woods' crowns, between it and the sun, less the sun's drop over
   the distance). Every lit material looks it up once in the sun's shadow (`sunCascades` in `core.js`) and takes the sun
   away below that height, softly. So Olympos shades the land behind it at dusk, ridges shade the valleys, and a crown on
-  a hillside stays lit while the floor under it doesn't. It is made again in the worker as the sun moves (every few
-  tenths of a degree, blended over the seconds between), and once at load. It only takes the sun away: the sky's light
+  a hillside stays lit while the floor under it doesn't. It is drawn again as the sun moves (every 0.3°, the newest two
+  kept and blended by how far the sun has gone from one to the next), and once the height texture comes at load. It only takes the sun away: the sky's light
   stays, so the shade of a mountain is blue, not black.
-- **A world normal map** (4 m texels, made once at load in the worker): the far terrain is lit by it rather than by
+- **A world normal map** (4 m texels, a Sobel over the height texture, drawn once at load): the far terrain is lit by it rather than by
   its coarse patch's normals, faded in from 60 m out, so Olympos keeps its gullies and the ridges their folds a kilometre
   away.
-- Cost: one texture look in every lit pixel, one more on the terrain; the bake about 100–250 ms in a worker every few
-  seconds of a moving sun (none while the hour is held); 2 MB and 4 MB of textures.
+- Cost: one texture look in every lit pixel, one more on the far terrain; the bake one full-screen pass of up to 64
+  steps over 1024² every 0.3° of sun (about every two and a half seconds of play; none while the hour is held); 8 MB
+  and 4 MB of textures.
 
 ### Phase 2: the far woods (canopy on the land past the trees)
 
