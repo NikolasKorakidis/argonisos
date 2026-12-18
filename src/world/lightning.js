@@ -290,7 +290,7 @@ export function updateLightning(dt, still) {
   if (lit < 0.003) return;
   // the land: the sky's light and the sun's (or moon's) cold and bright for a moment, so the wet world glints with it
   hemi.intensity += lit * 1.3; hemi.color.lerp(COLD, Math.min(1, lit)); hemi.groundColor.lerp(_c.setRGB(0.25, 0.28, 0.35), Math.min(1, lit) * 0.5);
-  sun.intensity += lit * 1.6; sun.color.lerp(COLD, Math.min(1, lit)); scene.environmentIntensity += lit * 0.8;
+  sun.intensity += lit * 1.6; sun.color.lerp(COLD, Math.min(1, lit));   // (r160 had no scene.environmentIntensity, so a '+=' on it here did nothing; r187 has, and as nothing set it back each flash left the world brighter for good)
   // the sky and the air flare, most towards the strike; the clouds that way light up
   const U = skyDome.material.uniforms, k = Math.min(1, lit * 0.6); _c.copy(COLD).multiplyScalar(0.55);
   U.top.value.lerp(_c, k * 0.7); U.hor.value.lerp(_c, k); scene.fog.color.lerp(_c, k * 0.6);
