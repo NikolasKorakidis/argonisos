@@ -24,7 +24,6 @@ import { CAPS, filterable } from './caps.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
-const LIT = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); LIT.needsUpdate = true;
 const BARE = new THREE.DataTexture(new Float32Array([0, 0]), 1, 1, THREE.RGFormat, THREE.FloatType); BARE.needsUpdate = true;
 export const ATMO = {
   tDiffuse: { value: null }, tDepth: { value: null },
@@ -64,7 +63,7 @@ export const ATMO = {
   // throws back (woodLit), its colour lit only from the sky round it (woodAmb), and how strong the flecks of sun on the
   // floor are; the woods texture (how wooded and how high the ground is, everywhere: setWoodsTexture)
   // (the haze reads the far shadow map, which reaches past its march wherever you stand; the flecks the near one, sharper)
-  tShadow: { value: LIT }, shadowMat: { value: new THREE.Matrix4() }, tShadowN: { value: LIT }, shadowMatN: { value: new THREE.Matrix4() }, shNSize: { value: new THREE.Vector2(1, 1) }, lightDir: { value: new THREE.Vector3(0, 1, 0) }, lightCol: { value: new THREE.Color() },
+  tShadow: { value: null }, shadowMat: { value: new THREE.Matrix4() }, tShadowN: { value: null }, shadowMatN: { value: new THREE.Matrix4() }, shNSize: { value: new THREE.Vector2(1, 1) }, lightDir: { value: new THREE.Vector3(0, 1, 0) }, lightCol: { value: new THREE.Color() },
   woodK: { value: 0 }, woodLit: { value: 0.1 }, woodAmb: { value: new THREE.Color() }, fleckK: { value: 0 },
   tWoods: { value: BARE }, woodsExt: { value: 4096 },
   uCanopy: WET_U.uCanopy, uShelter: WET_U.uShelter, uShelterBox: WET_U.uShelterBox, uShelterNF: WET_U.uShelterNF,
@@ -134,7 +133,7 @@ const FAR_CAP = (far) => 0.15 * far / (far - 0.9999 * (far - 0.15));
 const depthAt = (cam, z) => cam.far * (z - cam.near) / ((cam.far - cam.near) * z);
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 // what the passes need to know about where a pixel lies and what the light reaches
-const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tShadow, tShadowN, tWoods; uniform mat4 projInv, camWorld, shadowMat, shadowMatN; uniform vec3 camPos, lightDir, lightCol, woodAmb;
+const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tWoods; uniform sampler2DShadow tShadow, tShadowN; uniform mat4 projInv, camWorld, shadowMat, shadowMatN; uniform vec3 camPos, lightDir, lightCol, woodAmb;
   uniform float woodK, woodLit, woodsExt, dCap; uniform vec2 shNSize; varying vec2 vUv;
   vec3 worldAt(vec2 uv, float d) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (camWorld * v).xyz; }
   // how wooded a place is (r) and how high its ground lies (g): fixed in the world
@@ -145,15 +144,13 @@ const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tShadow, tShadowN, tWoo
   // is fixed in the world (its box steps by whole texels as it follows you), so this is too.
   float sunLit(vec3 p, float usual) { vec4 s = shadowMat * vec4(p, 1.0); s.xyz /= s.w;
     float k = smoothstep(0.0, 0.12, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0); if (k <= 0.0) return usual;
-    return mix(usual, step(s.z - 0.0015, dot(texture2D(tShadow, s.xy), vec4(255.0 / 256.0) / vec4(16777216.0, 65536.0, 256.0, 1.0))), k); }
+    return mix(usual, texture(tShadow, vec3(s.xy, s.z - 0.0015)), k); }
   // the same from the near shadow map (sharper, round the player), easing into the far one at its edge; filtered over
   // the four texels round the point, as the materials' own shadow is (core.js sunBil), so the flecks' edges are as soft
   // as the shade they lie in rather than stepped texel by texel
-  float shTap(vec2 uv, float z) { return step(z, dot(texture2D(tShadowN, uv), vec4(255.0 / 256.0) / vec4(16777216.0, 65536.0, 256.0, 1.0))); }
   float nearLit(vec3 p, float usual) { vec4 s = shadowMatN * vec4(p, 1.0); s.xyz /= s.w;
     float k = smoothstep(0.0, 0.1, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0), far = sunLit(p, usual); if (k <= 0.0) return far;
-    vec2 q = s.xy * shNSize - 0.5, f = fract(q), t = 1.0 / shNSize, b = (floor(q) + 0.5) * t; float z = s.z - 0.0008;
-    return mix(far, mix(mix(shTap(b, z), shTap(b + vec2(t.x, 0.0), z), f.x), mix(shTap(b + vec2(0.0, t.y), z), shTap(b + t, z), f.x), f.y), k); }
+    return mix(far, texture(tShadowN, vec3(s.xy, s.z - 0.0008)), k); }   // (three r182 on: a depth map with a comparing sampler, its four-texel look done by the card)
   // how much the crowns' map counts at a place (it covers 112 m round the player: faded out towards its edge)
   float canopyK(vec2 xz) { vec2 uv = (xz - uShelterBox.xy) / uShelterBox.z; return smoothstep(0.0, 0.18, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))); }
 `;
@@ -419,8 +416,8 @@ export class AtmospherePass extends Pass {
     // (the sun or moon, and its shadow maps: the haze marches through the far one where there is one, the flecks look in
     // the near one; each map's matrix is the one it was drawn with)
     const L = this.light, F = this.far?.visible && this.far.shadow.map ? this.far : L;
-    if (L?.shadow?.map) { ATMO.tShadowN.value = L.shadow.map.texture; ATMO.shNSize.value.set(L.shadow.map.width, L.shadow.map.height); ATMO.shadowMatN.value.copy(L.shadow.matrix); ATMO.lightDir.value.subVectors(L.position, L.target.position).normalize(); ATMO.lightCol.value.copy(L.color).multiplyScalar(L.intensity); }
-    if (F?.shadow?.map) { ATMO.tShadow.value = F.shadow.map.texture; ATMO.shadowMat.value.copy(F.shadow.matrix); }
+    if (L?.shadow?.map) { ATMO.tShadowN.value = L.shadow.map.depthTexture; ATMO.shNSize.value.set(L.shadow.map.width, L.shadow.map.height); ATMO.shadowMatN.value.copy(L.shadow.matrix); ATMO.lightDir.value.subVectors(L.position, L.target.position).normalize(); ATMO.lightCol.value.copy(L.color).multiplyScalar(L.intensity); }
+    if (F?.shadow?.map) { ATMO.tShadow.value = F.shadow.map.depthTexture; ATMO.shadowMat.value.copy(F.shadow.matrix); }
     ATMO.tDiffuse.value = readBuffer.texture; ATMO.tDepth.value = readBuffer.depthTexture; ATMO.texel.value.set(1 / readBuffer.width, 1 / readBuffer.height); ATMO.aspect.value = readBuffer.width / readBuffer.height;
     const size = (t, w, h) => { if (t.width === w && t.height === h) return false; t.setSize(w, h); return true; };
     // the woods' haze first, at half resolution, when there is any; then blended with the frames before

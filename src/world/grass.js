@@ -401,7 +401,7 @@ function restampDirty(c) {
   for (const R of dirty.splice(0)) {
     stamp(c, R); const [i0, j0, i1, j1] = R, w = i1 - i0 + 1, h = j1 - j0 + 1, part = new Float32Array(w * h * 4);
     for (let j = 0; j < h; j++) part.set(c.data.subarray(((j0 + j) * c.N + i0) * 4, ((j0 + j) * c.N + i1 + 1) * 4), j * w * 4);
-    const src = new THREE.DataTexture(part, w, h, THREE.RGBAFormat, THREE.FloatType); renderer.copyTextureToTexture(_at.set(i0, j0), src, c.tex);
+    const src = new THREE.DataTexture(part, w, h, THREE.RGBAFormat, THREE.FloatType); renderer.copyTextureToTexture(src, c.tex, null, _at.set(i0, j0));   // (three r165 on: source, target, region, place)
   }
 }
 export function updateGrass(pool, pos) {

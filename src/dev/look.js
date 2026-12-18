@@ -20,7 +20,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 
 export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.84; renderer.outputColorSpace = THREE.SRGBColorSpace;   // (0.84: what sky.js sets in full daylight, over core.js's 0.95)
 document.body.prepend(renderer.domElement);
 

@@ -292,10 +292,10 @@ setMode.done = false; const startMode = S.mode; S.mode = 'clips'; setMode('clips
 choose(byName.get(S.clip) || byName.get('walk') || sub.clips[0]); boneInfo(true); checkList(); notesList();
 
 // ---- the frame
-const clock = new THREE.Clock(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+const clock = new THREE.Timer(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 let frames = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1); frames++;
+  clock.update(); const dt = Math.min(clock.getDelta(), 0.1); frames++;
   if (S.mode === 'walk') {
     camera.getWorldDirection(_d); const aim = _o.copy(camera.position).addScaledVector(_d, 30);
     sub.walk(dt, I, view.yaw, aim, stage); hits.clear(); I.click = false;

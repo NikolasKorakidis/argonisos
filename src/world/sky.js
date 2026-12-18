@@ -4,7 +4,6 @@
 // clouds themselves are in clouds.js.
 import * as THREE from 'three';
 import { Sky } from '../../vendor/three/jsm/objects/Sky.js';
-import { FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
 import { scene, camera, renderer, sun, hemi, CONTEXT } from '../render/core.js';
 import { clamp, lerp } from '../util/math.js';
 import { SKY_COL, SKY_HORIZON } from '../render/atmosphere.js';
@@ -100,8 +99,9 @@ let envRT = null, envRaw = null, envTimer = 0, envE = 9, envOv = 9, envK = 1, en
 // (three's bake makes a new 768 × 1024 target with a depth buffer of its own each time, and the one before was thrown
 // away: 9 MB made and freed on the card every second or two as the sun moves. The first bake becomes the lasting copy
 // below; every later one goes into one of two kept targets in turn, so the last bake can be read while the next is made)
-const bakeOwn = pmrem._allocateTargets.bind(pmrem), bakes = []; let bakeN = 0;
-pmrem._allocateTargets = () => { const n = bakeN++; return n === 0 ? bakeOwn() : (bakes[n & 1] ??= bakeOwn()); };
+// (three r187: the bake is a cube target, each mip level the sky seen rougher; _allocateTarget makes one)
+const bakeOwn = pmrem._allocateTarget.bind(pmrem), bakes = []; let bakeN = 0;
+pmrem._allocateTarget = () => { const n = bakeN++; return n === 0 ? bakeOwn() : (bakes[n & 1] ??= bakeOwn()); };
 // Each bake is copied into one lasting target, texel for texel, so the scene's environment stays the same texture: a new
 // one each time made every lit material in the world look its shader program up again on the next frame, a hitch every
 // few seconds as the sun moved
@@ -111,9 +111,15 @@ pmrem._allocateTargets = () => { const n = bakeN++; return n === 0 ? bakeOwn() :
 // (and takes some of its colour out: three's physical sky is a deep saturated blue, and brown bark, marble and skin lit by
 // it in the shade read lilac (the review of 20 Nov); in the woods, where the light comes down through the leaves, tinted
 // green, tint)
-const envCopy = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { src: { value: null }, k: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-  vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: 'uniform sampler2D src; uniform float k; uniform vec3 tint; void main() { vec4 c = texelFetch(src, ivec2(gl_FragCoord.xy), 0); gl_FragColor = vec4(mix(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), c.rgb, 0.55) * tint * k, c.a); }' }));
+// (three r187: copied face by face and level by level, as three's own bake draws it: a box round a cube camera, each
+// pixel looking up the bake along its own direction)
+const envCopyMat = new THREE.ShaderMaterial({ uniforms: { src: { value: null }, lod: { value: 0 }, k: { value: 1 }, tint: { value: new THREE.Color(1, 1, 1) } }, side: THREE.BackSide, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+  vertexShader: THREE.ShaderChunk.cube_vert,
+  fragmentShader: 'varying vec3 vWorldDirection; uniform samplerCube src; uniform float lod, k; uniform vec3 tint; void main() { vec4 c = textureLod(src, normalize(vWorldDirection), lod); gl_FragColor = vec4(mix(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), c.rgb, 0.55) * tint * k, c.a); }' });
+const envCopyBox = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), envCopyMat), envCopyCam = new THREE.CubeCamera(1, 10, null);
+const envCopy = { material: envCopyMat, render(r, target) { envCopyCam.renderTarget = target;
+  for (let lod = 0; lod < target.texture.mipmaps.length; lod++) { const n = target.width >> lod; envCopyMat.uniforms.lod.value = lod; envCopyCam.activeMipmapLevel = lod; target.viewport.set(0, 0, n, n); envCopyCam.update(r, envCopyBox); }
+  target.viewport.set(0, 0, target.width, target.height); } };
 const WOODS_TINT = new THREE.Color(0.86, 1.0, 0.82);
 // (and three's bake draws a background box with a material it makes and throws away each time, which took its shader
 // program with it: compiled again at every bake, the worst hitch of a walk. A box like it, drawn once the same way and
@@ -129,7 +135,7 @@ function refreshEnvironment() {
 CONTEXT.restored.push(() => { if (envRT) refreshEnvironment(); });   // (a lost context took the sky's light with it)
 function scaleEnvironment() {
   const prev = renderer.getRenderTarget(); envCopy.material.uniforms.src.value = envRaw.texture; envCopy.material.uniforms.k.value = envKDone = envK; envCopy.material.uniforms.tint.value.setRGB(1, 1, 1).lerp(WOODS_TINT, clamp((1 - envK) / 0.4, 0, 1));
-  renderer.setRenderTarget(envRT); envCopy.render(renderer); renderer.setRenderTarget(prev);
+  envCopy.render(renderer, envRT); renderer.setRenderTarget(prev);
 }
 
 // (the clouds are in clouds.js, which reads the lightning's flashes itself; these two stay empty, for lightning.js)

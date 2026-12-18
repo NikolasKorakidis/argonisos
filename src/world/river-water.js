@@ -72,17 +72,14 @@ export const RIVER_U = {
   // (the player's mist, as the atmosphere pass lays it: what the water mirrors far off lies in it too, atmosphere.js)
   mzC: ATMO.mzC, mzR0: ATMO.mzR0, mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.mzSunDir,
 };
-const SHADOW_GLSL = `uniform sampler2D tShadow, tShadowN; uniform mat4 shadowMat, shadowMatN; uniform vec2 shNSize; uniform float uShadowOn;
-  float unpackD(vec4 v) { return dot(v, vec4(255.0 / 256.0) / vec4(16777216.0, 65536.0, 256.0, 1.0)); }
+const SHADOW_GLSL = `uniform sampler2DShadow tShadow, tShadowN; uniform mat4 shadowMat, shadowMatN; uniform vec2 shNSize; uniform float uShadowOn;
   // how much sun reaches a point (1 lit, 0 in shade): the near shadow map, filtered over four texels, eased into the far
   // one towards its edge, and that into lit towards its own (as atmosphere.js nearLit, so the water's shade matches the land's)
   float farLit(vec3 p) { vec4 s = shadowMat * vec4(p, 1.0); s.xyz /= s.w; float k = smoothstep(0.0, 0.12, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0);
-    return k <= 0.0 ? 1.0 : mix(1.0, step(s.z - 0.0015, unpackD(texture2D(tShadow, s.xy))), k); }
-  float tapN(vec2 uv, float z) { return step(z, unpackD(texture2D(tShadowN, uv))); }
+    return k <= 0.0 ? 1.0 : mix(1.0, texture(tShadow, vec3(s.xy, s.z - 0.0015)), k); }
   float sunLit(vec3 p) { if (uShadowOn < 0.5) return 1.0; vec4 s = shadowMatN * vec4(p, 1.0); s.xyz /= s.w;
     float k = smoothstep(0.0, 0.1, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0), far = farLit(p); if (k <= 0.0) return far;
-    vec2 q = s.xy * shNSize - 0.5, f = fract(q), t = 1.0 / shNSize, b = (floor(q) + 0.5) * t; float z = s.z - 0.0008;
-    return mix(far, mix(mix(tapN(b, z), tapN(b + vec2(t.x, 0.0), z), f.x), mix(tapN(b + vec2(0.0, t.y), z), tapN(b + t, z), f.x), f.y), k); }`;
+    return mix(far, texture(tShadowN, vec3(s.xy, s.z - 0.0008)), k); }`;   // (three r182 on: depth maps read through a comparing sampler, the four-texel look done by the card)
 const VERT = `attribute vec2 flow; attribute vec4 aux; varying vec3 vW; varying vec2 vFlow; varying vec4 vAux;
   #include <fog_pars_vertex>
   void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vFlow = flow; vAux = aux; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
@@ -439,8 +436,8 @@ export function updateRiverWater(light, hemi, dt = 0) {
   RIVER_U.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity * (0.35 + 0.65 * Math.min(1, light.day + light.dusk * 0.4)));
   // (the shadow maps as drawn this frame: their matrices are the ones three made for them, before the scene is drawn)
   const N = sun.shadow, F = sunFar.shadow; RIVER_U.uShadowOn.value = N.map ? 1 : 0;
-  if (N.map) { RIVER_U.tShadowN.value = N.map.texture; RIVER_U.shNSize.value.set(N.map.width, N.map.height); }
-  if (F.map && sunFar.visible) { RIVER_U.tShadow.value = F.map.texture; } else RIVER_U.tShadow.value = N.map?.texture || null;
+  if (N.map) { RIVER_U.tShadowN.value = N.map.depthTexture; RIVER_U.shNSize.value.set(N.map.width, N.map.height); }
+  if (F.map && sunFar.visible) { RIVER_U.tShadow.value = F.map.depthTexture; } else RIVER_U.tShadow.value = N.map?.depthTexture || null;
   SPRAY_U.uPx.value = renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360);
 }
 // (the shadow matrices as three made them for this frame's maps, which it draws before the scene: so read when the first

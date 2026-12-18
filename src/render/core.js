@@ -24,7 +24,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;   // (r182 on: PCF is the soft one, PCFSoftShadowMap gone)
 renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 CAPS.floatLinear = renderer.extensions.has('OES_texture_float_linear'); CAPS.floatTarget = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');   // (render/caps.js)
@@ -99,19 +99,22 @@ patchShadows();
 // the point, spread wider where the caster stands high above it (the gap measured at the centre: up to three times as
 // wide eight metres up), so leaves' shade is soft and a foot's or a stone's sharp. Grass (SUN_SHADOW_CHEAP) takes one
 // bilinear look: it is most of the pixels on screen. The far light itself adds nothing.
+// (three r182 on: a shadow map is a depth texture read through a comparing sampler, sampler2DShadow, its bilinear look
+// done by the card: one tap is the four texels r160's sunBil weighed by hand. A comparing sampler can't give the depth
+// itself, so how high the caster stands is told by two more taps, compared a few metres and eight metres above the point:
+// a caster below both reads as near (sharp), above both as high (soft), as r160's smoothstep over the gap did.)
 const SUN_SHADOW = `
   #if NUM_DIR_LIGHT_SHADOWS > 1
-    float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
-    float sunBil(sampler2D m, vec2 size, vec2 uv, float z) { vec2 p = uv * size - 0.5, f = fract(p), t = 1.0 / size, b = (floor(p) + 0.5) * t;
-      return mix(mix(sunTap(m, b, z), sunTap(m, b + vec2(t.x, 0.0), z), f.x), mix(sunTap(m, b + vec2(0.0, t.y), z), sunTap(m, b + t, z), f.x), f.y); }
-    float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c) {
+    float sunBil(sampler2DShadow m, vec2 uv, float z) { return texture(m, vec3(uv, z)); }
+    float sunMap(sampler2DShadow m, DirectionalLightShadow s, vec3 c) {
       c.z += s.shadowBias;
       #ifdef SUN_SHADOW_CHEAP
-        return sunBil(m, s.shadowMapSize, c.xy, c.z);
+        return sunBil(m, c.xy, c.z);
       #else
-        float gap = c.z - unpackRGBAToDepth(texture2D(m, c.xy)); vec2 o = s.shadowRadius * (1.0 + 2.0 * smoothstep(0.0, ${(8 / SHADOW.depth).toFixed(5)}, gap)) / s.shadowMapSize;
-        return (2.0 * sunBil(m, s.shadowMapSize, c.xy, c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.8, 0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.3, 0.8), c.z)
-          + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.8, -0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.3, -0.8), c.z)) / 6.0;
+        float high = 1.0 - 0.5 * (sunBil(m, c.xy, c.z - ${(3 / SHADOW.depth).toFixed(5)}) + sunBil(m, c.xy, c.z - ${(8 / SHADOW.depth).toFixed(5)}));
+        vec2 o = s.shadowRadius * (1.0 + 2.0 * high) / s.shadowMapSize;
+        return (2.0 * sunBil(m, c.xy, c.z) + sunBil(m, c.xy + o * vec2(0.8, 0.3), c.z) + sunBil(m, c.xy + o * vec2(-0.3, 0.8), c.z)
+          + sunBil(m, c.xy + o * vec2(-0.8, -0.3), c.z) + sunBil(m, c.xy + o * vec2(0.3, -0.8), c.z)) / 6.0;
       #endif
     }
     float sunLitK = 1.0;   // (how much sun reached this point: the sky's light is cut by a share of the same)
@@ -143,10 +146,11 @@ THREE.ShaderChunk.lights_fragment_end = `
     }
   #endif
 ` + THREE.ShaderChunk.lights_fragment_end;
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('\tvec2 cubeToUV(', SUN_SHADOW + '\tvec2 cubeToUV(');
+THREE.ShaderChunk.shadowmap_pars_fragment += `\n#ifdef USE_SHADOWMAP\n${SUN_SHADOW}\n#endif\n`;   // (after three's own, whose declarations it uses)
 {
-  const line = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
-  if (!THREE.ShaderChunk.lights_fragment_begin.includes(line)) throw new Error('lights_fragment_begin has changed: the sun\'s cascades need patching anew');
+  // (three's own line for a directional light's shadow, whatever arguments its getShadow takes this release)
+  const line = THREE.ShaderChunk.lights_fragment_begin.match(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap\[ i \][^;]*;/)?.[0];
+  if (!line) throw new Error('lights_fragment_begin has changed: the sun\'s cascades need patching anew');
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(line, `
     #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
       sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK;
@@ -170,10 +174,16 @@ const postRT = composer.renderTarget2; postRT.samples = 0; postRT.depthBuffer = 
 composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 export const atmosphere = new AtmospherePass(); atmosphere.light = sun; atmosphere.far = sunFar; composer.addPass(atmosphere);   // (it marches the woods' haze through the sun's far shadow map)
-export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 0.92); composer.addPass(bloom);
+// (three r187's bloom adds its sum three times over and no longer weighs it by its own alpha, which r160's did, a strength
+// of 0.18 times a summed weight of 3: the r160 glow at 0.18 is 0.18 × 0.18 × 3 / 3 now)
+export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18 * 0.18, 0.5, 0.92); composer.addPass(bloom);
 fitLens(bloom, { camera, scene, atmo: ATMO, gfx: GFX });   // (light on the lens, the sun in the fog and halos round fires, in the bloom's last step: lensdirt.js)
 // (the vignette lives in the atmosphere pass now: one full-screen pass fewer)
-composer.addPass(new OutputPass());
+// (three r187's OutputPass tone maps with CustomToneMapping too; r160's left it out, so the post-processed picture never
+// ran the grade above, and the look of Medium to Ultra was made without it: kept so here, the picture as r160 drew it)
+const output = new OutputPass(), outputDraw = output.render;
+output.render = function (r, ...rest) { const t = r.toneMapping; r.toneMapping = THREE.NoToneMapping; outputDraw.call(this, r, ...rest); r.toneMapping = t; };
+composer.addPass(output);
 // The scene's antialiasing: 4× on Low to High, 8× on Ultra where the card allows (alpha-to-coverage then gives leaf
 // edges nine steps of see-through instead of five). The scene's buffer takes it; disposed, it is made again at the new
 // count when next drawn. While Ultra draws the picture larger than the screen and shrinks it (ADAPT.k over 1), 4×: each

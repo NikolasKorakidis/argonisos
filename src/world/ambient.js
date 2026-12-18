@@ -107,7 +107,7 @@ const LOOK = {
 const SHADE = {
   butterfly: `float hue = fract(aSeed.w * 7.3); vCol = (hue < 0.3 ? vec3(0.95, 0.92, 0.8) : hue < 0.55 ? vec3(0.95, 0.75, 0.15) : hue < 0.8 ? vec3(0.9, 0.42, 0.1) : vec3(0.3, 0.45, 0.95)) * uLight; vA = 1.0;`,
   mote: `vec4 sc = uShadowMat * vec4(p, 1.0); sc.xyz /= sc.w; float inBox = step(0.0, sc.x) * step(sc.x, 1.0) * step(0.0, sc.y) * step(sc.y, 1.0);
-    float lit = inBox * step(sc.z - 0.001, dot(texture2D(uShadow, sc.xy), vec4(255.0 / 256.0) / vec4(16777216.0, 65536.0, 256.0, 1.0)));
+    float lit = inBox * texture(uShadow, vec3(sc.xy, sc.z - 0.001));
     vCol = uSunCol * lit * 0.9 + vec3(0.03); vA = vK * (0.05 + lit * 0.95);`,
   marshMist: `vCol = uCol; vA = 0.22 * vK * smoothstep(3.0, 14.0, d);`,
   gas: `vCol = mix(vec3(0.55, 0.85, 0.5), vec3(0.75, 0.95, 0.7), aSeed.w) * (0.25 + uNight * 0.9); vA = vK;`,
@@ -121,7 +121,7 @@ const drift = {};
       uWind: { value: new THREE.Vector2() }, uLight: { value: 1 }, uNight: { value: 0 }, uCol: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
       uShadow: ATMO.tShadowN, uShadowMat: ATMO.shadowMatN, uHeight: grassU.uHeight, uOrigin: grassU.uOrigin, uSize: grassU.uSize };
     const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: K.add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      vertexShader: `uniform vec3 uCam, uCol, uSunCol; uniform float uTime, uAmount, uScale, uLight, uNight, uSize; uniform vec2 uFogR, uWind, uOrigin; uniform sampler2D uHeight, uShadow; uniform mat4 uShadowMat;
+      vertexShader: `uniform vec3 uCam, uCol, uSunCol; uniform float uTime, uAmount, uScale, uLight, uNight, uSize; uniform vec2 uFogR, uWind, uOrigin; uniform sampler2D uHeight; uniform sampler2DShadow uShadow; uniform mat4 uShadowMat;
         attribute vec4 aSeed; varying float vA, vK; varying vec3 vCol;
         void main() {
           vA = 0.0; vK = 0.0; vCol = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);   // (hidden: behind the near plane)

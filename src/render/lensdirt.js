@@ -84,7 +84,7 @@ export function fitLens(bloom, { camera, scene, atmo, gfx }) {
     lights: { value: Array.from({ length: NL }, () => new THREE.Vector4()) }, lightCol: { value: Array.from({ length: NL }, () => new THREE.Vector3()) } };
   Object.assign(M.uniforms, U);
   M.fragmentShader = M.fragmentShader.replace('void main()', PARS + 'void bloomMain()') + `
-    void main() { bloomMain(); vec4 b = gl_FragColor; gl_FragColor = vec4(b.rgb + lensLight() / max(b.a, 1e-3), b.a); }`;
+    void main() { bloomMain(); vec4 b = gl_FragColor; gl_FragColor = vec4(b.rgb + lensLight(), b.a); }`;   // (three r187: the bloom is added as it is, premultiplied, not weighed by its alpha)
   M.needsUpdate = true;
   let pool = null; const draw = bloom.render;
   bloom.render = function (renderer, writeBuffer, readBuffer, ...rest) {

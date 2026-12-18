@@ -219,9 +219,9 @@ if (cat) refilter(false);
 setTab(S.tab, true);
 
 // ---- the frame
-const clock = new THREE.Clock(), near = new THREE.Vector3();
+const clock = new THREE.Timer(), near = new THREE.Vector3();
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.1); view.update(dt); aimSun(view.target, view.dist); followGrid(view.target);
+  clock.update(); const dt = Math.min(clock.getDelta(), 0.1); view.update(dt); aimSun(view.target, view.dist); followGrid(view.target);
   if (S.tab === 'browse') {
     near.copy(view.target); gallery.update(near);
     if (mouse && !view.drag) { const e = gallery.pick(view.ray(mouse.x, mouse.y)); if (e !== hovered) hover(e); else if (e) hover(e); }

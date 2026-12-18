@@ -54,7 +54,7 @@ export function applyGraphics() {
   GFX.level = PRESETS[SETTINGS.graphics] ? SETTINGS.graphics : 'high'; GFX.post = Q.post; bloom.enabled = Q.bloom; ATMO.rays.value = Q.bloom ? 1 : 0;   // (shafts of sun on High)
   GFX.scale = Math.min(devicePixelRatio, Q.scale) * SETTINGS.res;
   setScale();   // (times the automatic resolution factor)
-  const type = Q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  const type = THREE.PCFShadowMap;   // (three r182 on: one soft PCF, PCFSoftShadowMap gone; the sun filters its own maps anyway, core.js)
   const fresh = (L, n) => { if (renderer.shadowMap.type === type && L.shadow.mapSize.x === n) return; L.shadow.mapSize.set(n, n); L.shadow.map?.dispose(); L.shadow.map = null; };
   fresh(sun, Q.shadow); if (Q.farShadow) fresh(sunFar, Q.farShadow); renderer.shadowMap.type = type; SHADOW.far = !!Q.farShadow; shadowSoftness();
   setFireShadow(!!Q.fireShadow);   // (the nearest fire's shadows: render/lights.js)
