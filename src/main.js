@@ -59,8 +59,8 @@ const pool = new WorkerPool(Math.max(2, Math.min(4, (navigator.hardwareConcurren
 rockGround(terrainMat);           // the rock surface on steep ground
 cutTerrain(terrainMat);           // floors press the ground down under them
 wettable(terrainMat, { dark: 0.54, gloss: 0.4, puddles: true, shine: 0.3 });   // wet in the rain, puddles on flat open ground
-const terrain = new Terrain(scene, terrainMat, pool);
 farGround(terrainMat);            // the far ground lit by the land's own facing (world/farlight.js)
+const terrain = new Terrain(scene, terrainMat, pool);
 terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
 await Promise.all([loadFlora(), loadSiteProps(), loadPieces()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
