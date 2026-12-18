@@ -361,6 +361,9 @@ const dirty = [], MANY = 48;
 onCutsChanged.add((was, now) => { for (const c of [was, now]) if (c) mark({ x: c.x, z: c.z, r: cutReach(c) }); });
 export function clearGrass(key, shape) { const old = clears.get(key); if (old) for (const s of old) mark(s); if (shape) { const list = [].concat(shape); clears.set(key, list); for (const s of list) mark(s); } else clears.delete(key); }
 // the texels a clearing reaches, in the current texture (as stamp works them out), clipped to it; null if none
+// (bare: the tallness packed in with the grass cleared too. Kept, as everywhere else, where a tall patch's edge runs under
+// a wide paved floor the blend from its 2 to the next texel's 0 read as a full 1 between them, and grass grew in lines
+// across the Labyrinth's arena; a clearing so marked has that blend round its rim instead, out among the grass)
 const edgeOf = (s, k) => (s.whole ? k : 0.1);   // (how far past its edge a clearing has no grass at all, then fades back over 0.5 m)
 function span(c, s, x0r = 0, z0r = 0, x1r = Infinity, z1r = Infinity) {
   const { N, x0, z0 } = c, k = TEX_SIZE / N, r = (s.r ?? Math.hypot(s.hw, s.hd)) + edgeOf(s, k) + 0.9;
@@ -385,7 +388,7 @@ function stamp(c, R = [0, 0, c.N - 1, c.N - 1]) {
       if (s.r !== undefined) d = Math.hypot(dx, dz) - s.r;
       else { const u = Math.abs(dx * cs - dz * sn) - s.hw, v = Math.abs(dx * sn + dz * cs) - s.hd; d = Math.max(u, v); }
       const f = Math.min(1, Math.max(0, (d - e) / 0.5)), o = (j * N + i) * 4 + 1;   // none at all inside, fading back in just outside the edge
-      const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
+      const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f; if (s.bare && !f) data[o] = 0;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
     }
   }
   // under and around buildings the blades stand on the reshaped ground (the same rule as the terrain shader)

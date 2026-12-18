@@ -14,9 +14,10 @@
 // colliders and groups changed, the rest as before; and again on 2 December for the Labyrinth's great maze, its walls,
 // gate, arena, dressing and guards' posts, and its fall: solids, uses, colliders and groups changed, the rest as before;
 // and again the same day for the Labyrinth moved across the river, its walls uneven and its ruin clear: its tops (the
-// altar's dais) moved with it)
+// altar's dais) moved with it; and on 18 December for the Labyrinth's towers, its arena's colonnade and horns, the colossi
+// and the great stair down to its gate: all but the plants changed)
 const FINGERPRINT = {
-  solids: '3e40b07d', tops: '8ff9593f', uses: '3f0a00f3', colliders: '05f45d11', plants: 'a0d2be97', groups: '991fe0f3',
+  solids: '75e23e6a', tops: '057c9940', uses: '936820c1', colliders: '10ebca25', plants: 'a0d2be97', groups: '05ce4724',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
@@ -48,6 +49,7 @@ export default {
     // (the caves' rock and furnishings are built by a worker: wait for every one)
     const caves = await t.until("import('/src/world/sites.js').then((S) => S.SITES.caves.every((c, i) => g.colliders.groups.has('cave' + i)))", 30000);
     t.check('every cave is built', caves, 'the caves were not all built within 30 s');
+    await t.eval(`await Promise.race([g.structures.lab?.figures, new Promise((r) => setTimeout(r, 30000))]); await frames(2); return true;`);   // (the Labyrinth's colossi, posed from the pack's model once it has loaded)
     const got = await t.eval(`${HASH}
       const St = g.structures, out = {}, H = { solids: hasher(), tops: hasher(), uses: hasher(), colliders: hasher(), plants: hasher() };
       const G = groupsHash(St); H.groups = G.H;

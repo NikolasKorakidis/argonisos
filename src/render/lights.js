@@ -77,8 +77,9 @@ const stirring = () => FIRE_SHADOW.moving.some((o) => o.visible && _p.setFromMat
 export function setFireShadow(on) { if (caster.castShadow === on) return; caster.castShadow = FIRE_SHADOW.on = on; caster.shadow.map?.dispose(); caster.shadow.map = null; FIRE_SHADOW.at.set(1e9, 0, 0); }
 // Ask for light this frame (call every frame while lit). decay: how fast it falls off (a fire's 2: bright close by, gone
 // some metres out); still: false for a light that moves or flashes for a moment (the torch in your hand, a boss's fire),
-// which never casts the fire's shadows
-export function askLight(pos, intensity, distance = 18, color = 0xffa050, decay = 1.6, still = true) { asks.push({ pos, intensity, distance, color, decay, still, d: pos.distanceToSquared(camera.position) }); }
+// which never casts the fire's shadows; d: how near it counts as (squared), for one that must be had however far off it is
+// (the sun's pool under the Labyrinth's dome: world/labyrinth.js)
+export function askLight(pos, intensity, distance = 18, color = 0xffa050, decay = 1.6, still = true, d = pos.distanceToSquared(camera.position)) { asks.push({ pos, intensity, distance, color, decay, still, d }); }
 const R2 = REACH * REACH, light = (L, a) => { if (!a || a.d > R2) { L.intensity = 0; return; } L.position.copy(a.pos); L.intensity = a.intensity; L.distance = a.distance; L.decay = a.decay; L.color.setHex(a.color); };
 export function updateLights() {
   asks.sort((a, b) => a.d - b.d);
