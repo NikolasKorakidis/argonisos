@@ -23,7 +23,7 @@ export default {
     const update = flags.has('--update'), rows = [];
     fs.mkdirSync(BASE, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
     await t.eval(`for (const e of document.querySelectorAll('body > *')) if (e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; return true;`);
-    for (const name of Object.keys(PLACES)) {
+    for (const name of Object.keys(PLACES).filter((k) => !PLACES[k].noShot)) {
       await visit(t, name);
       const full = await t.page.screenshot(); fs.writeFileSync(path.join(OUT, `${name}.png`), full);
       const now = shrink(read(full), K), base = path.join(BASE, `${name}.png`);

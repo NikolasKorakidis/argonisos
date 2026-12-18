@@ -13,7 +13,7 @@ import { REPORTS, busy } from '../lib/harness.mjs';
 // on a busy machine they are recorded but not judged. Draw calls and triangles too are only warned about then (Run.budget):
 // a machine that slow is still streaming the place in when they are counted.
 const BUDGET = { fps: Number(process.env.PERF_FPS) || 50, p95: 28, render: Number(process.env.PERF_RENDER_MS) || 12, draws: 650, tris: 3.5e6 };
-const WHERE = ['meadow', 'forest', 'giantwood', 'temple', 'labyrinth', 'summit', 'night'];
+const WHERE = ['meadow', 'forest', 'giantwood', 'temple', 'labyrinth', 'summit', 'night', 'labyrinthIn'];   // (labyrinthIn last: it leaves a torch in hand)
 
 export default {
   name: 'Performance',
@@ -39,6 +39,7 @@ export default {
     }
     // and a 40 s walk through the forest with the day running (perf review, 20 Nov: the woods hitched, a sky bake linking a
     // shader, trees streaming in, the far shadow map drawn again): no frame may take over 50 ms
+    await t.eval(`const i = inv.slots.findIndex((q) => q?.worn && q.id === 'torch'); if (i >= 0) g.equip(i, { quiet: true }); return true;`);   // (the Labyrinth's torch put away)
     await visit(t, 'forest');
     await t.eval(`AG.S.timeScale = 1; AG.S.still = false; return true;`); await t.page.keyboard.down('KeyW');
     const w = await t.eval(`const p0 = P.pos.clone(), d = []; let last = performance.now(); const t0 = last; await new Promise((done) => { const f = (now) => { d.push(now - last); last = now; if (now - t0 < 40000) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });

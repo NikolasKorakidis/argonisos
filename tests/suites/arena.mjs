@@ -99,7 +99,7 @@ const RULES = [
     const r = { got, rockGone: !!rock && !rock.parent, move: c.move?.k ?? null, homing: !!c.homing }; const h0 = c.hp, d0 = Math.hypot(c.pos.x - a.x, c.pos.z - a.z);
     r.back = await until(() => !c.homing, 45000); r.d0 = +d0.toFixed(1); r.d = +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1); r.healed = +(c.hp - h0).toFixed(2); r.state = c.state;
     clearInterval(pin); T.storm = st0; A.set('freeze', true);
-    return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < 86 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
+    return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < R - 19 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
   ['…his dead come no more than six at once: a wave due at the cap is let go by, and each rises where a body fits', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, G = Cs.nav.man; if (!c) return 'no boss';
     A.set('freeze', false); for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); const six = []; for (let i = 0; i < 6; i++) six.push(Cs.spawn(c.T.helpers, c.arena.x + 20 + i * 2, c.arena.z, { summoned: true }));
     const s0 = T.skipped || 0, w0 = T.waves, up = () => Cs.list.filter((k) => k.summoned && !k.dead).length; T.help(c); const capped = up();
