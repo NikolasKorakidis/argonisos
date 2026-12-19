@@ -4,6 +4,48 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-36', name: 'Patch 36', title: 'The Dead Lands', date: '19 December 2026',
+    intro: 'The Labyrinth has moved to a dead land far from your first steps, its Minotaur fights and dies like a legend, arrows fall, weapons weigh, and rain no longer makes the game stutter.',
+    sections: [
+      { t: 'The Dead Lands', icon: 'bull', items: [
+        '<b>The Labyrinth is hidden now.</b> It stands in the far east, behind a ring of crags, and can\'t be seen from where you begin. Finding it is a journey again.',
+        '<b>A land where nothing lives.</b> Cracked ash, burnt trees, a grey sky and no birds. An army died here: spears by the hundred, broken chariots, fallen siege towers, pyres still smoking, and warriors turned to stone where they stood.',
+        '<b>The old road.</b> Once you have the three olive marks, the Owl shows you where it starts. Follow it up through the crags and under the ribs of a dead beast, and see what waits on the other side.',
+        '<b>Your old trial goes on.</b> If you saved near the old Labyrinth you wake on open ground. Anything you had built where the Dead Lands now lie is in a grave beside the road. Trees you felled and things you picked up have come back across the island.',
+      ] },
+      { t: 'Inside the Labyrinth', icon: 'fire', items: [
+        '<b>Deep and alone.</b> The further in you go, the darker and quieter it gets: no birds and no music, only the wind howling through the stone.',
+        '<b>Living fire.</b> Torches, campfires and braziers flicker, and their light flickers with them. In the maze, on High and Ultra, the shadows move too.',
+        '<b>No light without a flame.</b> Corners that glowed with nothing to light them are dark now.',
+        '<b>The broken gate is solid.</b> You can no longer fall inside its doors and get stuck, nor anywhere else around the Labyrinth.',
+      ] },
+      { t: 'The Minotaur', icon: 'bull', items: [
+        '<b>He turns to stone.</b> At half his health he kneels and becomes a statue nothing can hurt, and the dead rise in three waves: two, then four, then six. Put them all down and he wakes.',
+        '<b>Fewer skeletons</b> in the rest of the fight: half as many as before.',
+        '<b>An end worth the fight.</b> He dies slowly and loudly, and his body breaks up into drifting embers of gold.',
+        '<b>You can\'t miss your reward.</b> What he leaves stands under a beam of light, like the altars, until you take it. So does the Chimera\'s.',
+        'Lights and glowing things no longer disappear behind the storm and the mist.',
+      ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>A bigger world.</b> Heroes are smaller next to trees, walls and monsters. The woman is a little shorter than the man, and has her own way of walking, running and standing.',
+        '<b>Weapons have weight.</b> What you hold slows you by how heavy it is: you hardly feel a dagger, and the heaviest weapons and shields cost you up to a quarter of your speed. The inventory shows how much for each. Put them away to run free.',
+        '<b>Zeus\'s Blessing</b> lasts 20 minutes, twice as long.',
+      ] },
+      { t: 'The bow', icon: 'bow', items: [
+        '<b>Draw before you shoot.</b> An arrow needs at least a quarter of the full draw; let go sooner and it stays on the string.',
+        '<b>Arrows fall.</b> The further the target and the weaker the draw, the higher you must aim.',
+      ] },
+      { t: 'Smoother', icon: 'stone', items: [
+        '<b>Rain no longer makes the game stutter,</b> above all in a big base.',
+        'The short freeze once a minute, when the game saved itself, is gone.',
+        'Running through the woods is smoother, and the first storm of a trial no longer stops the picture for a moment.',
+      ] },
+      { t: 'The start', icon: 'zeus', items: [
+        '<b>Our two studios,</b> 5 Peaks and Sleeping Giant, now open the game before the intro film. A key or a click skips both logos and goes on to the film; another skips the film.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-35', name: 'Patch 35', title: 'Into the Dark', date: '19 December 2026',
     intro: 'The Labyrinth rebuilt as a place out of myth, roofed over and black inside, and an island that looks better the further you look.',
     sections: [
