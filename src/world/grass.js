@@ -336,12 +336,15 @@ const clumpCarpet = (geo, map, tall) => {
 // ever missing. And where the meadow comes in only partly (at most a share of it within reach), only that share of the
 // clumps is sent: a clump grows where the meadow is more than its place in the (shuffled) list, so the ones past that
 // share would grow nowhere here. The graphics preset draws a share of them all, as of the near blades (settings.js).
-const SPAN_R = [HAND[1] + 40]; let meadowSpan = null, share = 1;
+const SPAN_R = [HAND[1] + 40]; let meadowSpan = null, grows = [1, 1, 1], share = 1;   // (grows: whether any grass grows in the near carpet's reach, anywhere on the ground map, and any little flowers)
 export function clumpShare(q) { share = q; showCarpets(); }
 function showCarpets() {
   const s = meadowSpan; if (!s || !GRASS.mesh) return;
-  GRASS.mesh.material.visible = !grassU.uClumps.value || s[0] < 255;   // (the material: the carpet itself stays, holding its clumps)
-  for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0; }
+  GRASS.mesh.material.visible = !!grows[0] && (!grassU.uClumps.value || s[0] < 255);   // (the material: the carpet itself stays, holding its clumps)
+  for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0 && !!grows[0]; }
+  // (and none of it where nothing grows: the Dead Lands and the maze in them drew 1.3 million triangles of blades that
+  // weren't there. By the material, as the near one's: their own visibility is the settings' and the tests')
+  GRASS.far.material.visible = !!grows[1]; for (const f of GRASS.flowers) f.material.visible = !!grows[2];
 }
 let pending = false, lastX = 1e9, lastZ = 1e9, cur = null, retryAt = 0;
 // the grass's ground texture baked round (x, z) and nothing on its way (after a jump: the title's start waits for it, main.js)
@@ -424,7 +427,7 @@ export function updateGrass(pool, pos) {
     // and how much of Pedias each place is, where the clumps grow instead of the blades (one byte a texel, the same texture refilled)
     const om = grassU.uMeadow.value; if (om?.image.width === m.N) { om.image.data = m.meadow; om.needsUpdate = true; }
     else { om?.dispose(); const mt = new THREE.DataTexture(m.meadow, m.N, m.N, THREE.RedFormat, THREE.UnsignedByteType); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.unpackAlignment = 1; mt.needsUpdate = true; grassU.uMeadow.value = mt; }
-    meadowSpan = m.span; showCarpets();
+    meadowSpan = m.span; grows = m.grows; showCarpets();
     lastX = m.x0 + TEX_SIZE / 2; lastZ = m.z0 + TEX_SIZE / 2; pending = false;
   }, () => { pending = false; retryAt = performance.now() + 2000; });   // (its job failed in the pool, pool.js: asked for again in a moment; before, the grass waited for it for good)
 }

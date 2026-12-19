@@ -135,7 +135,11 @@ function run(msg) {
     const span = (msg.reach || []).flatMap((r) => { let lo = 255, hi = 0; const c = N / 2, q = r / (size / N);
       for (let j = Math.max(0, Math.floor(c - q)); j < Math.min(N, Math.ceil(c + q)); j++) for (let i = Math.max(0, Math.floor(c - q)); i < Math.min(N, Math.ceil(c + q)); i++) if ((i + 0.5 - c) ** 2 + (j + 0.5 - c) ** 2 <= q * q) { const v = meadow[j * N + i]; if (v < lo) lo = v; if (v > hi) hi = v; }
       return [lo, hi]; });
-    self.postMessage({ type: 'grassTex', id: msg.id, data, base, meadow, span, N, x0, z0, size }, [data.buffer, base.buffer, meadow.buffer]);
+    // (and whether any grass grows within that reach, anywhere on the map, and any little flowers: in the Dead Lands, the
+    // Labyrinth among them, on the snow or out at sea there is none, and their carpets needn't be drawn: grass.js)
+    const grows = [0, 0, 0], nr = (msg.reach?.[0] ?? size) / kk2, c0 = N / 2;
+    for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k += 4) { if (data[k + 1] > 0) { grows[1] = 1; if (!grows[0] && Math.hypot(i + 0.5 - c0, j + 0.5 - c0) < nr) grows[0] = 1; } if (data[k + 3] > 0) grows[2] = 1; }
+    self.postMessage({ type: 'grassTex', id: msg.id, data, base, meadow, span, grows, N, x0, z0, size }, [data.buffer, base.buffer, meadow.buffer]);
   }
   else if (msg.type === 'mapImage') {     // the world map: painted like an old chart, hill-shaded
     const { N, extent } = msg, data = new Uint8ClampedArray(N * N * 4), w = { p: 0, y: 0, v: 0, r: 0 }, k = extent / N, H = new Float32Array(N * N);
