@@ -56,7 +56,7 @@ function crossLegs(H, w) {
   const mid = bone('Hips').getWorldPosition(_f).clone();
   for (const [side, k] of [['Left', 1], ['Right', -1]]) {
     const T = bone(side + 'Leg').getWorldPosition(new THREE.Vector3());
-    T.lerp(mid.clone().setY(T.y), CROSS.hand[0]); T.y += CROSS.hand[1];
+    T.lerp(mid.clone().setY(T.y), CROSS.hand[0]); T.y += CROSS.hand[1] * H.k;
     armTo(B, side, T, bodyDir(k, -0.6, -0.4, new THREE.Vector3()), w);
   }
 }
@@ -79,7 +79,7 @@ const TOSS = { from: 0.1, to: 1.75, rate: 1.35, at: (0.88 - 0.1) / 1.35, far: 2.
 const HAMMER = { from: 0.25, to: 1.25, rate: 1.6 };
 // The bed (build/pieces.js: 1.1 × 2.1, the pillow at its -z end): how high the body lies on it (when its top can't be
 // found: bedTop), where the head goes along it, and the sleeping clip's way of lying: curled on the side, the head off to
-// the right and a little ahead of the body's root, this far from it
+// the right and a little ahead of the body's root, this far from it (on a body BODY_REF tall: hero.k)
 const BED = { top: 0.5, pillow: -0.72, head: Math.atan2(-0.64, 0.36), len: 0.73 };
 // The two ways to lie curled on the side: as Mixamo made the clip (the head to the body's right) and its mirror
 // (tools/assets/moves.mjs mirror: the head to the left). Either way he lies facing one side of the bed, and sits up and
@@ -231,7 +231,7 @@ export class Acts {
   }
   // Lying down on the bed: on the side that faces spot (where he'll get up to), the head on the pillow
   lie(bed, spot, blend = 0.9) {
-    const r = bed.rot, ax = new THREE.Vector3(Math.sin(r), 0, Math.cos(r)), head = bed.pos.clone().addScaledVector(ax, BED.pillow), root = head.addScaledVector(ax, BED.len);
+    const r = bed.rot, ax = new THREE.Vector3(Math.sin(r), 0, Math.cos(r)), head = bed.pos.clone().addScaledVector(ax, BED.pillow), root = head.addScaledVector(ax, BED.len * this.H.k);
     // (the head lies toward the pillow: the bed's -z, which is the way rot + π points; of the two ways, the one facing spot)
     const dx = spot.x - root.x, dz = spot.z - root.z, facing = (v) => { const y = r + Math.PI - v.head; return Math.sin(y) * dx + Math.cos(y) * dz; };
     const v = facing(LIE.L) > facing(LIE.R) && this.H.has(LIE.L.getUp) && this.H.has(LIE.L.sleep) ? LIE.L : LIE.R, top = this.bedTop(bed, root);

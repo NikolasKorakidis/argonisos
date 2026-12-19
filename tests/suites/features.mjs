@@ -151,10 +151,11 @@ export default {
     // is to the hero's left)
     const HELD = `const held = () => { const o = P.hero.upright, bx = size(o), w = o.worldToLocal(P.hero.bones.mixamorigLeftHand.getWorldPosition(new V())), d = w.z - bx.max.z, c = o.getWorldPosition(new V()).sub(P.pos);
       return { held: d > 0.02 && d < 0.15 && Math.abs(w.x - (bx.max.x + bx.min.x) / 2) < (bx.max.x - bx.min.x) / 2 && w.y > bx.min.y && w.y < bx.max.y, wrist: [w.x, w.y, d].map((v) => +v.toFixed(2)), side: +(c.x * Math.cos(P.yaw) - c.z * Math.sin(P.yaw)).toFixed(2) }; };`;
-    await t.step('26 the tower shield stands like a door: 1.6 to 1.8 m tall, about 0.8 m wide, upright and square to the front in the guard, from the knees to over the head', `${SH} inv.slots.fill(null); g.inv.onChange?.(); P.spawn(-220, 360);
+    await t.step('26 the tower shield stands like a door: his own height less a hand, under half of it wide, upright and square to the front in the guard, from the knees to over the head', `${SH} inv.slots.fill(null); g.inv.onChange?.(); P.spawn(-220, 360);
       for (const id of ['lightstoneSword', 'crudeTowerShield']) { g.give(id); eq(id); } const o = await until(() => P.hero.upright?.parent && P.hero.guardK > 0.95 && P.hero.upright, 8000); if (!o) return 'no tower shield held: ' + P.hero.armL.children.length;
       await frames(20); ${TW} ${HELD} Object.assign(out, held());
-      return (sz.y >= 1.6 && sz.y <= 1.8 && sz.x >= 0.7 && sz.x <= 0.9 && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 && top > 1.95 && low < 0.6 && out.held && out.side > 0.08) || JSON.stringify(out);`);
+      const K = P.hero.k;   // (the body it was measured on: speeds.js BODY_REF)
+      return (sz.y >= 1.6 * K && sz.y <= 1.8 * K && sz.x >= 0.7 * K && sz.x <= 0.9 * K && out.tilt < 12 && out.face < 20 && out.ahead > 0.3 * K && top > 1.95 * K && low < 0.6 * K && out.held && out.side > 0.08) || JSON.stringify(out);`);
     // (and the arm holds it whatever the body does, Valheim's way: the forearm strapped behind its inside, the fist on its
     // grip, in a sprint and a swing as in the guard, and it never back in the body)
     await t.step('26 the tower shield stays strapped to the forearm and gripped, clear of the body, sprinting and striking', `${SH} const { input } = await import('/src/input.js'); const o = P.hero.upright; ${HELD} const bad = [];

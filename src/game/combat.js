@@ -186,7 +186,7 @@ export class Combat {
   tickFx(tick, k) { const t = (this.clock || 0), at = (tick.fx ||= {}); if (at[k] !== undefined && t - at[k] < TICK.voice) return false; at[k] = t; return true; }
   // where a blow meets the guard: before the chest, drawn towards the hand that holds it up (the shield's, or the weapon's)
   guardAt(fwd) {
-    const P = this.g.player, at = P.pos.clone().setY(P.pos.y + 1.3).addScaledVector(fwd, 0.6), shield = this.g.inv.slots.some((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'), hb = P.hero.bones?.[shield ? 'mixamorigLeftHand' : 'mixamorigRightHand'];
+    const P = this.g.player, at = P.pos.clone().setY(P.up(1.3)).addScaledVector(fwd, 0.6), shield = this.g.inv.slots.some((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield'), hb = P.hero.bones?.[shield ? 'mixamorigLeftHand' : 'mixamorigRightHand'];
     if (hb) { const h = hb.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 0.2); if (h.distanceTo(at) < 1.2) at.lerp(h, 0.6); }
     return at;
   }
@@ -203,7 +203,7 @@ export class Combat {
   blessK() { return this.g.player.stats.has('zeusBlessing') ? 1.1 : 1; }
   // ---- thrown things (THORN): from o.from (the thrower's hand) at where you stand as it leaves the hand, so moving dodges it
   throwAt(c, dmg, o = {}) {
-    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), to = this.g.player.pos.clone().setY(this.g.player.pos.y + 1.1), F = o.rock ? ROCK : THORN, size = o.size || 1;
+    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), to = this.g.player.pos.clone().setY(this.g.player.up(1.1)), F = o.rock ? ROCK : THORN, size = o.size || 1;
     const t = from.distanceTo(to) / (F.v * (o.rock ? Math.sqrt(size) : 1)), v = to.clone().sub(from).divideScalar(t); v.y += 0.5 * F.grav * t;
     let th = null, m;
     if (o.rock) { m = new THREE.Mesh(rockGeo, rockMat); m.scale.setScalar(size); m.castShadow = true; m.userData.nearShadow = true; scene.add(m); }
@@ -341,7 +341,7 @@ export class Combat {
         const a = t.th.trail.geometry.attributes.position; a.array.copyWithin(3, 0, (THORN.trail - 1) * 3); p.toArray(a.array, 0); a.needsUpdate = true;
         if ((t.leafT -= dt) <= 0) { t.leafT = 0.045; burst(p, { color: LEAF[Math.floor(Math.random() * LEAF.length)], n: 1, speed: 0.5, size: 0.07, grav: 2, life: 1, up: 0.2 }); } }
       let hit = false;
-      if (!P.dead && !t.passed) for (let k = 1; k <= 3 && !hit; k++) { const q = prev.clone().lerp(p, k / 3), y = clamp(q.y, P.pos.y + 0.35, P.pos.y + 1.75); hit = Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < (t.rock ? 0.65 + 0.45 * t.size : THORN.r) && Math.abs(q.y - y) < (t.rock ? 0.35 + 0.45 * t.size : 0.3); }
+      if (!P.dead && !t.passed) for (let k = 1; k <= 3 && !hit; k++) { const q = prev.clone().lerp(p, k / 3), y = clamp(q.y, P.up(0.35), P.up(1.75)); hit = Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < (t.rock ? 0.65 + 0.45 * t.size : THORN.r) && Math.abs(q.y - y) < (t.rock ? 0.35 + 0.45 * t.size : 0.3); }
       if (hit) {
         const r = this.hitPlayer(t.c, t.dmg, { from: prev });
         if (r === 'dodged') { t.passed = true; continue; }   // (rolled under it: it flies on past)

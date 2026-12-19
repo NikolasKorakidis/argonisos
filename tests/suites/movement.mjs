@@ -152,10 +152,10 @@ export default {
     await t.step('seated, the camera stays at its distance, centred on the hero and let down to his head, all the way round', `const head = () => P.pos.clone().setY(P.pos.y + P.seat.eye), d0 = P.camDist, out = [];
       for (const turn of [0, 1.6, 1.6, 1.6]) { P.camYaw += turn; await sleep(1200); const c = AG.camera.position, h = head(), f = AG.camera.getWorldDirection(new V()), miss = h.clone().sub(c).cross(f).length();
         out.push({ d: +c.distanceTo(h).toFixed(2), miss: +miss.toFixed(3), pivot: +(P.camT.y - P.pos.y).toFixed(2) }); }
-      return (out.every((o) => o.d > d0 - 0.6 && o.d < d0 + 0.05 && o.miss < 0.08 && Math.abs(o.pivot - P.seat.eye) < 0.05) && P.seat.eye < 1.1) || JSON.stringify({ d0, eye: P.seat.eye, out });`);
+      return (out.every((o) => o.d > d0 - 0.6 && o.d < d0 + 0.05 && o.miss < 0.08 && Math.abs(o.pivot - P.seat.eye * P.hero.k) < 0.05) && P.seat.eye < 1.1) || JSON.stringify({ d0, eye: P.seat.eye, out });`);
     await t.page.keyboard.press('KeyX');
     await t.step('X again stands you up, the camera back over his shoulder at his head', `await until(() => !g.acts.pose && !P.seat && P.seatK < 0.02, 5000); await sleep(400); const d = AG.camera.position.distanceTo(P.pos);
-      return (!g.acts.pose && !P.seat && P.seatK < 0.02 && Math.abs(P.camT.y - P.pos.y - 1.65) < 0.1 && d < 8) || JSON.stringify({ kind: g.acts.pose?.kind, seat: !!P.seat, k: P.seatK, pivot: P.camT.y - P.pos.y, d });`);
+      return (!g.acts.pose && !P.seat && P.seatK < 0.02 && Math.abs(P.camT.y - P.pos.y - 1.65 * P.hero.k) < 0.1 && d < 8) || JSON.stringify({ kind: g.acts.pose?.kind, seat: !!P.seat, k: P.seatK, pivot: P.camT.y - P.pos.y, d });`);
     await t.page.keyboard.press('KeyX'); await t.until("g.acts.pose?.kind === 'sit' && P.seat", 3000); await t.wait(600); await t.page.keyboard.down('KeyW');
     await t.step('seated, W stands you up and walks you off (Valheim\'s way)', `const x0 = P.pos.clone(); await until(() => !g.acts.pose && !P.seat && P.pos.distanceTo(x0) > 0.5, 5000); return (!g.acts.pose && !P.seat && P.pos.distanceTo(x0) > 0.5) || JSON.stringify({ kind: g.acts.pose?.kind, moved: P.pos.distanceTo(x0) });`);
     await t.page.keyboard.up('KeyW'); await t.until('P.speed < 0.1', 3000);

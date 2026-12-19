@@ -17,8 +17,11 @@ import { GAIT } from '../audio/sound.js';
 
 const _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
 const SWIM_DEPTH = 1.35, RADIUS = 0.38;
+// (SWIM_DEPTH, EYE and the shoulder's offset are on a body BODY_REF tall: each body's own by hero.k. EYE: how high the
+// follow camera's pivot stands over his feet, standing, crouched and swimming; swimDeep, tall, up: below)
+const EYE = { stand: 1.65, crouch: 1.35, oldCrouch: 1.45, swim: 1.2 };
 // The water's surface over (x, z): the river's or the lake's where they are (river.js), else the sea's (0). You swim where
-// it stands more than SWIM_DEPTH over the ground, and wade where it stands over your ankles: slower the deeper (WADE: the
+// it stands more than SWIM_DEPTH over the ground (his chest), and wade where it stands over your ankles: slower the deeper (WADE: the
 // share of your speed left at swimming depth), and in the river the current carries you downstream (CURRENT: how much
 // of its speed, swimming and wading)
 const WADE = 0.55, CURRENT = { swim: 0.75, wade: 0.3 };
@@ -34,7 +37,7 @@ const DODGE = { cost: 12, safe: [0.05, 0.55], cool: 0.25, drop: 0.6, rise: 0.05 
 const TURN_MAX = 12;
 // Seated (sitting on the ground: game/acts.js, seat.eye), the camera stays the follow camera, Valheim's way: the mouse
 // orbits it and the wheel sets its distance as standing, but it looks at the hero square on rather than over his shoulder,
-// its pivot let down to his head as he sits (seat.eye, metres over the ground), eased there and back at SEAT_CAM a second.
+// its pivot let down to his head as he sits (seat.eye, metres over the ground on a body BODY_REF tall), eased there and back at SEAT_CAM a second.
 // (Patch 20's free camera for pictures wandered metres off and kept WASD from standing you up: the reviewer, 30 Nov)
 const SEAT_CAM = 4;
 // The boss camera (Patch 21): in a fight with the Chimera (bossCam, from trial.js; the Minotaur's keeps the follow camera
@@ -84,7 +87,12 @@ export class Player {
     // foot ('Left' | 'Right', for the dust it kicks up: game.js)
     this.hero.onFootfall = (side) => { if (this.onGround && !this.swimming) { GAIT.k = this.sneaking ? 0.5 : this.sprinting ? 1.3 : 1; this.onStep?.('step', side); } };   // (louder sprinting, softer sneaking: sound.js)
   }
-  spawn(x, z) { this.seat = null; this.pos.set(x, Math.max(groundAt(x, z), waterAt(x, z) - SWIM_DEPTH), z); this.vel.set(0, 0, 0); this.hv.set(0, 0, 0); this.camInit = false; this.seatK = 0; }
+  // how tall the hero is (m), a height on his body (h: measured on one BODY_REF tall, speeds.js) in the world, and how deep the
+  // water he swims in from
+  get tall() { return this.hero.height; }
+  up(h) { return this.pos.y + h * this.hero.k; }
+  get swimDeep() { return SWIM_DEPTH * this.hero.k; }
+  spawn(x, z) { this.seat = null; this.pos.set(x, Math.max(groundAt(x, z), waterAt(x, z) - this.swimDeep), z); this.vel.set(0, 0, 0); this.hv.set(0, 0, 0); this.camInit = false; this.seatK = 0; }
   get camForward() { return new THREE.Vector3(-Math.sin(this.camYaw) * Math.cos(this.camPitch), Math.sin(this.camPitch), -Math.cos(this.camYaw) * Math.cos(this.camPitch)); }
   // Start a strike (LMB). kind: hero.js strikeKind ('punch', 'tool' or a weapon's skill). Costs stamina; the hit lands
   // partway through the swing (onStrike), where the move's weapon meets what's in front; blows that follow each other
@@ -122,9 +130,9 @@ export class Player {
       this.camYaw -= input.dx * 0.0022 * input.sens; this.camPitch = clamp(this.camPitch - input.dy * 0.0022 * input.sens, -1.25, 1.0);
       this.camDist = clamp(this.camDist + input.wheel * 0.6, 1.8, 11);
     }
-    const ground = groundAt(this.pos.x, this.pos.z), wl = waterAt(this.pos.x, this.pos.z); this.waterLevel = wl;
-    this.swimming = ground < wl - SWIM_DEPTH && this.pos.y <= wl - SWIM_DEPTH + 0.15;
-    this.wading = !this.swimming && wl - this.pos.y > 0.25 ? Math.min(1, (wl - this.pos.y - 0.25) / (SWIM_DEPTH - 0.25)) : 0;   // (0 on dry land, 1 all but out of your depth)
+    const ground = groundAt(this.pos.x, this.pos.z), wl = waterAt(this.pos.x, this.pos.z); this.waterLevel = wl; const deep = this.swimDeep;
+    this.swimming = ground < wl - deep && this.pos.y <= wl - deep + 0.15;
+    this.wading = !this.swimming && wl - this.pos.y > 0.25 ? Math.min(1, (wl - this.pos.y - 0.25) / (deep - 0.25)) : 0;   // (0 on dry land, 1 all but out of your depth)
     if (this.dead) { this.updateDead(dt); this.updateCamera(dt); return; }
     if (this.seat) { this.updateSeat(dt); this.updateCamera(dt); return; }
     // ---- movement intent
@@ -225,7 +233,7 @@ export class Player {
       else this.onToast?.('Too tired to jump');
     }
     const wasAir = !this.onGround && this.vel.y < -6;
-    const g2 = groundAt(this.pos.x, this.pos.z), w2 = waterAt(this.pos.x, this.pos.z) - SWIM_DEPTH, floor = Math.max(g2, w2), fl = Math.max(floor, this.floorAt ? this.floorAt(this.pos) : -1e9);
+    const g2 = groundAt(this.pos.x, this.pos.z), w2 = waterAt(this.pos.x, this.pos.z) - deep, floor = Math.max(g2, w2), fl = Math.max(floor, this.floorAt ? this.floorAt(this.pos) : -1e9);
     if (this.swimming && g2 < w2) { this.pos.y = lerp(this.pos.y, w2, Math.min(1, dt * 6)); this.vel.y = 0; this.onGround = false; }
     else {
       this.vel.y -= GRAV * dt; this.pos.y += this.vel.y * dt;
@@ -234,7 +242,7 @@ export class Player {
       if (this.pos.y <= fl) {
         // (water deep enough to swim in breaks a fall, Valheim's way: a dive off a cliff into the lake or the deep reach does
         // no harm. Coming down fast, the hero passes the swimming depth within a frame, onto the floor the water makes for
-        // him there, SWIM_DEPTH under its surface, which counted as a hard landing)
+        // him there, the swimming depth under its surface, which counted as a hard landing)
         const dive = w2 > g2 && fl === w2;
         if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) S.damage((fall - 13) * 2); H.landed(fall); } }
         this.pos.y = fl; this.vel.y = 0; this.onGround = true; this.jumped = false;
@@ -273,7 +281,7 @@ export class Player {
     this.sway = on && !this.seat ? Math.sin(this.dazeT * 2.6) * 0.07 * k : 0;   // (swaying on his feet)
   }
   // what you'd stand on at (x, z): the ground (pressed down under floors), or a floor, step or stair within reach of y
-  groundHere(x, z, y = this.pos.y) { return Math.max(groundAt(x, z), waterAt(x, z) - SWIM_DEPTH, this.floorAt ? this.floorAt({ x, z, y }) : -1e9); }
+  groundHere(x, z, y = this.pos.y) { return Math.max(groundAt(x, z), waterAt(x, z) - this.swimDeep, this.floorAt ? this.floorAt({ x, z, y }) : -1e9); }
   get aiming() { return !!this.bow && (this.bow.st === 'draw' || this.bow.st === 'aim' || this.bow.st === 'loose'); }
   // Dead: the hero falls (one of the deaths, hero.die, held on the ground; or, before those clips are in, the body tipped
   // over) and lies there until revived
@@ -281,7 +289,7 @@ export class Player {
     this.deadT += dt;
     if (!this.fell) this.root.rotation.z = lerp(this.root.rotation.z, Math.PI / 2, Math.min(1, dt * 4));
     else this.root.rotation.set(0, this.yaw, 0);
-    this.vel.y -= GRAV * dt; this.pos.y = Math.max(this.pos.y + this.vel.y * dt, Math.max(groundAt(this.pos.x, this.pos.z), waterAt(this.pos.x, this.pos.z) - SWIM_DEPTH) + (this.fell ? 0 : 0.3));
+    this.vel.y -= GRAV * dt; this.pos.y = Math.max(this.pos.y + this.vel.y * dt, Math.max(groundAt(this.pos.x, this.pos.z), waterAt(this.pos.x, this.pos.z) - this.swimDeep) + (this.fell ? 0 : 0.3));
     this.hero.step.set(0, 0, 0); this.hero.update(dt, { speed: 0, onGround: true, ...(this.fell ? { ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y } : {}) });
   }
   // Lifted up again where you wake: the hero gets up off the ground (lying on his back at first, the screen still dark),
@@ -311,7 +319,7 @@ export class Player {
     const e = (r) => Math.min(1, dt * r), eye = !this.dead && this.seat?.eye; if (eye) this.seatEye = eye;
     this.seatK = lerp(this.seatK, eye ? 1 : 0, e(SEAT_CAM)); const L = this.seatK < 0.001 ? 0 : this.seatK;
     if (this.focus && !this.dead) { const f = this.focus; this.camYaw += angDiff(Math.atan2(this.pos.x - f.x, this.pos.z - f.z), this.camYaw) * e(2.2); this.camPitch = lerp(this.camPitch, -0.12, e(1.5)); }
-    const raw = this.pos.clone(); raw.y += lerp(this.swimming ? 1.2 : this.sneaking ? (this.hero.crouches ? 1.35 : 1.45) : 1.65, this.seatEye, L);
+    const raw = this.pos.clone(); raw.y += lerp(this.swimming ? EYE.swim : this.sneaking ? (this.hero.crouches ? EYE.crouch : EYE.oldCrouch) : EYE.stand, this.seatEye, L) * this.hero.k;
     // (a jump of the hero (spawn, teleport) takes the camera along at once, not sweeping over from where it was)
     const jump = !this.camInit || this.camT.distanceTo(raw) > 8; if (jump) { this.camT.copy(raw); this.camInit = true; }
     this.camT.x += (raw.x - this.camT.x) * Math.min(1, dt * 16); this.camT.z += (raw.z - this.camT.z) * Math.min(1, dt * 16); this.camT.y += (raw.y - this.camT.y) * Math.min(1, dt * 8);
@@ -319,7 +327,7 @@ export class Player {
     const want0 = this.bossCam ? 1 : 0; this.bossK = lerp(this.bossK, want0, e(want0 > this.bossK ? BOSS_CAM.in : BOSS_CAM.out)); const bk = this.bossK * (1 - this.aimK);
     const k = this.aimK, dist = lerp(lerp(this.camDist, Math.max(this.camDist, BOSS_CAM.dist), bk), 2.3, k), pitch = this.camPitch;
     const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
-    const target = this.camT.clone().addScaledVector(right, (0.45 + 0.35 * k) * (1 - L)); target.y -= 0.15 * k; target.y += BOSS_CAM.lift * bk;
+    const target = this.camT.clone().addScaledVector(right, (0.45 + 0.35 * k) * this.hero.k * (1 - L)); target.y -= 0.15 * this.hero.k * k; target.y += BOSS_CAM.lift * bk;
     // (the shoulder looked over is out of the wall the hero's right side is against: cast to from his head, CAM)
     if (L < 0.999) { const free = this.cast(this.camT, target); if (free !== null) target.sub(this.camT).setLength(free).add(this.camT); }
     const fov = lerp(60 + BOSS_CAM.fov * bk, 50, k); if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -354,7 +362,7 @@ export class Player {
   // drawn only into the sun's shadows meanwhile (the trees' shadow layer, vegetation.js SHADE_LAYER: the shadow cameras
   // see it, the view doesn't), and back once the camera is clear of him (CAM.hide: in and out, metres from his middle)
   hideNear() {
-    const c = camera.position, p = this.pos, h = Math.hypot(c.x - p.x, c.z - p.z), up = c.y - p.y, inside = up > -0.2 && up < 2 && h < (this.heroHidden ? CAM.hide[1] : CAM.hide[0]);
+    const c = camera.position, p = this.pos, h = Math.hypot(c.x - p.x, c.z - p.z), up = c.y - p.y, inside = up > -0.2 && up < this.tall + 0.1 && h < (this.heroHidden ? CAM.hide[1] : CAM.hide[0]);
     if (inside) { const set = (this.hidMeshes ||= new Set()); this.root.traverse((m) => { if ((m.isMesh || m.isSkinnedMesh) && !set.has(m)) { set.add(m); m.userData.camMask = m.layers.mask; m.layers.set(HIDE_LAYER); } }); }
     else if (this.heroHidden) { for (const m of this.hidMeshes) m.layers.mask = m.userData.camMask ?? 1; this.hidMeshes.clear(); }
     this.heroHidden = inside;

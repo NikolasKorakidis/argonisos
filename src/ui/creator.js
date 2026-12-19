@@ -5,6 +5,7 @@
 // creator's starting point. Drag to turn the hero, the wheel (or the face rows) to look closer.
 import * as THREE from 'three';
 import { BODIES, SKINS, HAIRS, HAIR_COLOURS, BEARDS, EYES, CLOTHS, WREATHS, normLook, randomLook } from '../player/hero.js';
+import { HEIGHT, BODY_REF } from '../player/speeds.js';
 import { rememberLook } from './settings.js';
 import { ATMO } from '../render/atmosphere.js';
 import { camera } from '../render/core.js';
@@ -90,11 +91,12 @@ export function characterCreator(g) {
     if (g.paused) { H.update(dt, { speed: 0, onGround: true }); P.root.rotation.y = P.yaw; }   // (from the pause menu: the game stands still, the hero doesn't)
     const sway = Math.sin(idle * 0.45) * 0.5 * Math.min(1, Math.max(0, idle - 2) / 2), a = P.yaw + orbit + sway;
     dir.set(Math.sin(a), 0, Math.cos(a)); right.set(Math.cos(a), 0, -Math.sin(a));
-    if (H.bones.mixamorigHead) H.bones.mixamorigHead.getWorldPosition(head); else head.copy(P.pos).setY(P.pos.y + 1.7);
+    if (H.bones.mixamorigHead) H.bones.mixamorigHead.getWorldPosition(head); else head.copy(P.pos).setY(P.up(1.7));
     // (from a little above, looking down over the grass at the whole figure; level with the face up close)
-    const d = THREE.MathUtils.lerp(3.6, 1.2, view);
-    tgt.copy(P.pos).setY(P.pos.y + 0.95).lerp(head.setY(head.y + 0.06), view).addScaledVector(right, -d * 0.3);
-    camera.position.copy(tgt).addScaledVector(dir, d); camera.position.y += THREE.MathUtils.lerp(0.75, 0.02, view); camera.lookAt(tgt);
+    // (as near as the man's size asks, the woman's the same: side by side in the rows, she stands a little smaller)
+    const m = HEIGHT.man / BODY_REF, d = THREE.MathUtils.lerp(3.6, 1.2, view) * m;
+    tgt.copy(P.pos).setY(P.pos.y + 0.95 * m).lerp(head.setY(head.y + 0.06 * m), view).addScaledVector(right, -d * 0.3);
+    camera.position.copy(tgt).addScaledVector(dir, d); camera.position.y += THREE.MathUtils.lerp(0.75 * m, 0.02, view); camera.lookAt(tgt);
   };
 
   // first: the title's new game (Begin the Trial starts it, Back returns to the title); otherwise the pause menu's

@@ -5,20 +5,22 @@
 // straight from their tracks and blended over it: whole body when standing, upper body only while moving.
 import * as THREE from 'three';
 import { FootIK, soleOf } from './footik.js';
+import { Grace } from './grace.js';
 import { Cape, CAPE_MODEL } from './cape.js';
 import { heroMaterial, restLook, KIND } from './hero-look.js';
 import { loadFBX, loadGLB, loadPack, loadTex } from '../assets.js';
 import { clamp, lerp, smooth, angDiff } from '../util/math.js';
+import { HEIGHT, BODY_REF } from './speeds.js';
 
 const ss = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/, UPV = new THREE.Vector3(0, 1, 0);
 // The bodies to choose from (the character creator, ui/creator.js): Synty's plain man and woman in their underwear, fitted
-// onto the Mixamo rig (tools/assets/fbx-page.mjs refit: same bones, same clips), each this tall; the tint takes the
+// onto the Mixamo rig (tools/assets/fbx-page.mjs refit: same bones, same clips), each this tall (speeds.js HEIGHT); the tint takes the
 // palette's glare off in our light
 // (brows: the man's own are one heavy band that reads as dark glasses: newBrows lays a pair of our own in its place; the
 // woman's are a pair already, but as thick as a man's: thinBrows thins them. hair: the style a body starts with when it's
 // chosen in the creator and the hair worn isn't one of its own)
-export const BODIES = { man: { file: 'hero', height: 1.95, tint: 0xb4aeb4, name: 'Man', brows: 'new', hair: 'curls' }, woman: { file: 'heroWoman', height: 1.86, tint: 0xb4aeb4, name: 'Woman', brows: 'thin', hair: 'f1' } };
+export const BODIES = { man: { file: 'hero', height: HEIGHT.man, tint: 0xb4aeb4, name: 'Man', brows: 'new', hair: 'curls' }, woman: { file: 'heroWoman', height: HEIGHT.woman, tint: 0xb4aeb4, name: 'Woman', brows: 'thin', hair: 'f1' } };
 
 // ---- The hero's look, chosen in the character creator and kept with the saved game. Hair, beards and wreaths are
 // Synty's (Ancient Empire and Generic: pack/heroLooks, each a part of its own, fitted on the head like the helmets);
@@ -398,7 +400,7 @@ export class Hero {
     // attachment points, filled once the rig loads: right hand (tools and weapons), left hand (bow, shield), back
     this.handR = new THREE.Group(); this.handL = new THREE.Group(); this.armL = new THREE.Group(); this.back = new THREE.Group(); this.backBow = new THREE.Group(); this.backShield = new THREE.Group();
     this.placeholder = this.makePlaceholder(); this.wrap.add(this.placeholder);
-    this.look = normLook(look);
+    this.look = normLook(look); this.sized();
     this.ready = this.load();
     // the moves library once the body is in (it would only slow the start), the gestures a while later
     this.ready.then(() => loadMoves('moves')).then(() => setTimeout(() => loadMoves('acts'), 20000));
@@ -409,6 +411,11 @@ export class Hero {
     if (body) this.ready = this.ready.then(() => this.load()); else this.show();
     return this.ready;
   }
+  // The body's height, and against the one everything on it was measured at (k: speeds.js BODY_REF)
+  sized() { this.height = (BODIES[this.look.body] || BODIES.man).height; this.k = this.height / BODY_REF; this.placeholder.scale.setScalar(this.k); }
+  // The scale a held thing hangs at on a bone (the model's own undone), drawn in with the body: the tower shield wholly (it
+  // covers him from the shins to over the head), all else half way, so a sword stays a sword in a smaller fist
+  heldS(o) { return (o?.userData.strap?.upright ? this.k : Math.sqrt(this.k)) / this.s; }
   makePlaceholder() {      // a simple figure while the model streams in
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xe9e0cc, roughness: 0.8 });
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 4, 10), m); body.position.y = 0.95; body.castShadow = true; g.add(body);
@@ -440,7 +447,7 @@ export class Hero {
     this.mat = gl ? mat : null;
     if (gl && dress) this.dress(obj, dress.scene, bones);
     if (gl && looks) this.dress(obj, looks.scene, bones, mat);
-    this.s = (gl ? kind.height : 1.95) / size.y; obj.scale.multiplyScalar(this.s);
+    this.sized(); this.s = this.height / size.y; obj.scale.multiplyScalar(this.s);
     obj.animations = [];
     // (a body swapped in the settings: the old one goes, with what it held, the clips bound to it and its feet)
     const held = [this.handR, this.handL, this.armL, this.back, this.backBow, this.backShield];
@@ -448,11 +455,11 @@ export class Hero {
     this.bones = bones; this.parts = {}; obj.traverse((m) => { if (m.isMesh) this.parts[m.name] = m; }); this.show();
     this.wrap.remove(this.placeholder); this.wrap.add(obj); this.model = obj;
     // the cape (cape.js), fitted to this body while it stands in its rest pose, shown when worn
-    this.cape = gl && cape ? new Cape(cape, obj, bones, this.parts) : null; this.show();
+    this.cape = gl && cape ? new Cape(cape, obj, bones, this.parts, this.k) : null; this.show();
     // (where every painted part lies in the rest pose, for its painted detail: hero-look.js)
     if (gl) { const all = []; obj.traverse((m) => { if (m.isMesh) all.push(m); }); if (this.cape) all.push(this.cape.mesh); restLook(all, this.wrap); }
     this.skin = null;
-    this.mixer = new THREE.AnimationMixer(obj);
+    this.mixer = new THREE.AnimationMixer(obj); this.grace = this.look.body === 'woman' && gl ? new Grace(this) : null;
     // Bones are in centimetres: attachment points sit in bone space, the objects on them undo the model scale
     const B = this.bones;
     B.mixamorigRightHand.add(this.handR); B.mixamorigLeftHand.add(this.handL); B.mixamorigLeftForeArm.add(this.armL);
@@ -471,7 +478,7 @@ export class Hero {
       this.backPts[n] = new Float32Array(pts);
     }
     this.placeBack();
-    for (const g of held) for (const o of g.children) o.scale.setScalar(1 / this.s);
+    for (const g of held) for (const o of g.children) o.scale.setScalar(this.heldS(o));
     this.back.position.set(2, 8, -16); this.backBow.position.set(-2, 2, -17); this.backBow.rotation.set(0, 0, 0.6);
     return this;
   }
@@ -543,19 +550,19 @@ export class Hero {
   // end, head up and forward over the thumb (bone +X thumb side, +Y fingers, +Z palm); its head (the model's +x: an axe's
   // blade, a hammer's face, a dagger's edge; held.js turns each so) faces the way the knuckles do, the way the hand
   // strikes, so a blade cuts edge first instead of lying flat across the swing
-  holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(1 / this.s); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; }
+  holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(this.heldS(obj)); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; }
   // Hang a shield on the upper back (BACK), or take it off (null): flat against the back, its painted face out, standing
   // up, outside the armour and the cape; the cape is kept between it and the back (cape.js shield)
   slingShield(obj) { this.backShield.clear(); this.slung = obj || null; if (obj) this.backShield.add(obj); this.placeBack(); }
   placeBack() {
     const o = this.slung; if (this.cape) this.cape.shield = null; if (!o || !this.chestRest) return;
-    const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.setScalar(1); o.updateMatrixWorld(true);   // (measured in its own frame)
-    const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), hw = (box.max.x - box.min.x) / 2, hh = (box.max.y - box.min.y) / 2, tall = hh > 0.6;
+    const par = o.parent; par?.remove(o); o.position.set(0, 0, 0); o.quaternion.identity(); const hs = this.heldS(o) * this.s; o.scale.setScalar(hs); o.updateMatrixWorld(true);   // (measured in its own frame)
+    const box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()), hw = (box.max.x - box.min.x) / 2, hh = (box.max.y - box.min.y) / 2, tall = hh > 0.6 * this.k;
     const out = (x, y) => (tall ? Math.max(Math.abs(x / hw), Math.abs(y / hh)) : Math.hypot(x / hw, y / hh));   // (how far out a point lies across it: 1 at the edge)
     // (its rim: the inside's farthest in round its edge; the grip in its middle may sink into the back, unseen behind it)
     let rim = -Infinity; o.traverse((m) => { if (!m.isMesh) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const v = _ab[0].fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); if (out(v.x - c.x, v.y - c.y) > 0.75) rim = Math.max(rim, v.z); } });
     par?.add(o); if (!Number.isFinite(rim)) rim = box.max.z;
-    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), y = tall ? chest.y + BACK.top - hh : chest.y - BACK.drop * (this.backSpan || 0.6);
+    const chest = new THREE.Vector3().setFromMatrixPosition(this.chestRest), y = tall ? chest.y + BACK.top * this.k - hh : chest.y - BACK.drop * (this.backSpan || 0.6);
     // what it covers there, as the hero rests: the points of the body and the armour shown, and of the cape worn
     const pts = []; for (const [n, A] of Object.entries(this.backPts || {})) if (this.parts[n]?.visible) pts.push(A);
     if (this.cape?.group.visible) { const C = this.cape, M = _cm.compose(C.group.position, C.group.quaternion, C.group.scale).premultiply(this.chestRest), P = C.mesh.geometry.attributes.position, A = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) _ab[0].fromBufferAttribute(P, i).applyMatrix4(M).toArray(A, i * 3); pts.push(A); }
@@ -565,18 +572,18 @@ export class Hero {
     if (ys.length) { a = -Infinity; for (let k = -BACK.lean; k <= BACK.lean + 1e-6; k += 0.01) { let at = Infinity; for (let i = 0; i < ys.length; i++) at = Math.min(at, zs[i] - k * ys[i]); if (at > a + 1e-4) { a = at; b = k; } } }
     a -= BACK.gap; const lean = Math.atan(b), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, tall ? 0 : BACK.tilt));
     const mid = new THREE.Vector3(0, y, a - (rim - c.z) / Math.cos(lean)), at = mid.clone().sub(c.clone().applyQuaternion(q));   // (its middle, and so where its own origin goes)
-    const want = new THREE.Matrix4().compose(at, q, new THREE.Vector3(1, 1, 1));
+    const want = new THREE.Matrix4().compose(at, q, new THREE.Vector3(hs, hs, hs));
     new THREE.Matrix4().copy(this.chestRest).invert().multiply(want).decompose(o.position, o.quaternion, o.scale);
     if (this.cape) this.cape.shield = { o, h: hh, mid: y - at.y };   // (how far its middle lies above its origin, in the hero's frame, and half its height)
   }
   // Sling something across the back (scaled out of bone space like the hand items)
-  sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(1 / this.s); } }
+  sling(obj, slot = this.back) { slot.clear(); if (obj) { slot.add(obj); obj.scale.setScalar(this.heldS(obj)); } }
   // Hold something in the left hand (the bow), or strap it on the forearm (a shield: userData.strap, its face along -z)
   // (a strap of its own, userData.strap { along, out, upright }: upright, a tall shield carried square to the front
   // whatever the forearm does, carry)
   holdLeft(obj) {
     this.handL.clear(); this.armL.clear(); this.gripL = !!obj; this.upright = null; if (!obj) return;
-    obj.scale.setScalar(1 / this.s);
+    obj.scale.setScalar(this.heldS(obj));
     if (!obj.userData.strap) { this.handL.add(obj); obj.position.fromArray(GRIP.at); obj.rotation.set(0, 0, Math.PI / 2); return; }   // (the bow, by its grip, in the fist)
     const S = obj.userData.strap === true ? STRAP : obj.userData.strap;
     obj.rotation.set(0, 0, Math.PI); const back = new THREE.Box3().setFromObject(obj).max.z;   // (turned upright as the arm hangs; how deep its back is, in bone units)
@@ -587,12 +594,12 @@ export class Hero {
   carry(o) {
     this.armL.updateWorldMatrix(true, false); const c = o.userData.carry, inv = _cm.copy(this.root.matrixWorld).invert(), k = this.blockK;
     const arm = _ab[0].set(0, c.along, 0).applyMatrix4(this.armL.matrixWorld).applyMatrix4(inv), sh = this.bones.mixamorigLeftArm.getWorldPosition(_ab[1]).applyMatrix4(inv);
-    const p = _ab[2].fromArray(CARRY.at).lerp(arm, CARRY.follow), turn = CARRY.turn * (1 - k);
-    p.x *= 1 - CARRY.across * k; p.y = lerp(p.y, CARRY.blockY, k); p.z = Math.max(p.z, CARRY.front, sh.z + CARRY.clear);   // (its inside's middle at the grip)
-    const face = _ik[6].set(Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(this.root.quaternion), grip = _ik[5].copy(p).addScaledVector(_ab[0].set(Math.sin(turn), 0, Math.cos(turn)), -CARRY.arm).applyMatrix4(this.root.matrixWorld);
+    const h = this.k, p = _ab[2].fromArray(CARRY.at).multiplyScalar(h).lerp(arm, CARRY.follow), turn = CARRY.turn * (1 - k);
+    p.x *= 1 - CARRY.across * k; p.y = lerp(p.y, CARRY.blockY * h, k); p.z = Math.max(p.z, CARRY.front * h, sh.z + CARRY.clear * h);   // (its inside's middle at the grip)
+    const face = _ik[6].set(Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(this.root.quaternion), grip = _ik[5].copy(p).addScaledVector(_ab[0].set(Math.sin(turn), 0, Math.cos(turn)), -CARRY.arm * h).applyMatrix4(this.root.matrixWorld);
     const plane = grip.dot(face);   // (the forearm's plane, behind its inside)
     p.addScaledVector(_ab[0], c.inner);   // (its origin, the depth of its back ahead of its inside)
-    const world = _cm2.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI + turn), _ab[1].set(1, 1, 1)).premultiply(this.root.matrixWorld);
+    const world = _cm2.compose(p, _ab[3].setFromAxisAngle(UPV, Math.PI + turn), _ab[1].setScalar(this.heldS(o) * this.s)).premultiply(this.root.matrixWorld);
     this.reachLeft(grip, face, plane, _ab[0].fromArray(CARRY.pole).normalize().applyQuaternion(this.root.quaternion));
     this.armL.updateWorldMatrix(true, false); world.premultiply(_cm.copy(this.armL.matrixWorld).invert()).decompose(o.position, o.quaternion, o.scale);
   }
@@ -892,6 +899,12 @@ export class Hero {
         turnWorld(up, _sq.setFromAxisAngle(ax, a)); if (foot) turnWorld(foot, _sq.setFromAxisAngle(ax, -a));
       }
     }
+    // the woman's own way of moving over the clips (grace.js), giving way to a blow, the bow, the guard, whatever else the body does
+    if (this.grace) {
+      let act = 0; for (const h of this.actions) if (h.C.ready && h.name !== 'look' && h.name !== 'breathe') act = Math.max(act, h.w);
+      const bow = st.bow && st.bow.st !== 'ready' && st.bow.st !== 'equip' && st.bow.st !== 'disarm', on = st.swing > 0 || bow || this.kickT > 0 || st.swimming ? 0 : (1 - act) * (1 - this.blockK), eq = st.equip || (st.bow && st.bow.t >= 0) ? 0 : on;
+      this.grace.update(dt, W.w, this.ph, on, [this.upright ? 0 : this.gripL ? eq * 0.5 : eq, this.gripR ? eq * 0.6 : eq], Math.min(1, jumpT * 8));
+    }
     // a closed fist round a held handle, the bow or the shield's grip (the clips leave the hands open)
     for (const [side, on] of [['Right', this.gripR], ['Left', this.gripL]]) if (on) for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (let k = 1; k <= 3; k++) { const b = B[`mixamorig${side}Hand${f}${k}`]; if (b) b.rotation.x += GRIP.curl; }
     // in the water (SWIM): the swimming body turned about its hips to lie near level (by what the pose has, eased, so the
@@ -907,7 +920,7 @@ export class Hero {
       if (sw > 0.01) turnWorld(B.mixamorigNeck, _sq.setFromAxisAngle(side, -SWIM.neck * sw));
       this.root.updateMatrixWorld(true);   // (before the lift is added)
       const w = st.water ?? 0, sh = (B.mixamorigLeftArm.getWorldPosition(_ab[0]).y + B.mixamorigRightArm.getWorldPosition(_ab[1]).y) / 2, hd = B.mixamorigHead.getWorldPosition(_ab[2]).y;
-      this.lift = lerp(this.lift, clamp(Math.max(w + SWIM.shoulder - sh, w + SWIM.head - hd), -1.6, 1.6) * this.swimK, e(6));
+      this.lift = lerp(this.lift, clamp(Math.max(w + SWIM.shoulder - sh, w + SWIM.head * this.k - hd), -1.6, 1.6) * this.swimK, e(6));
     } else { this.lift = lerp(this.lift, 0, e(6)); this.swimFix = 0; }
     this.wrap.position.y += this.lift;
     // feet on the real ground: the hips drop for the lower foot, the legs bend, planted feet follow the slope
@@ -1059,7 +1072,7 @@ export class Hero {
   releaseKick(k) {
     const Bn = this.bones, A = Bn.mixamorigRightArm, R = Bn.mixamorigRightHand, L = Bn.mixamorigLeftHand; if (!A || !R || !L || k <= 0.001) return;
     const s = A.getWorldPosition(_rk[0]), h = R.getWorldPosition(_rk[1]), back = _rk[2].copy(h).sub(L.getWorldPosition(_rk[3])).normalize();
-    const cur = _rk[3].copy(h).sub(s), want = _rk[4].copy(cur).addScaledVector(back, RELEASE * k).normalize(); cur.normalize();
+    const cur = _rk[3].copy(h).sub(s), want = _rk[4].copy(cur).addScaledVector(back, RELEASE * this.k * k).normalize(); cur.normalize();
     const d = _rq[0].setFromUnitVectors(cur, want), pq = A.parent.getWorldQuaternion(_rq[1]).invert(), wq = A.getWorldQuaternion(_rq[2]);
     A.quaternion.copy(pq.multiply(d.multiply(wq)));
   }

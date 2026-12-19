@@ -4,6 +4,7 @@
 // radians, so it can be turned into game content later.
 import * as THREE from 'three';
 import { loadModel, copyModel, hero } from './look.js';
+import { HEIGHT } from '../player/speeds.js';
 
 const KEY = 'argonisos.dev.scene', DEG = Math.PI / 180;
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* no storage: the scene lives for the visit */ } } };
@@ -17,7 +18,7 @@ export class Sandbox {
     this.templates = new Map(); this.onSelect = () => {}; this.onChange = () => {}; this.mouse = null;
     this.hoverBox = helper(0xffffff); this.selBox = helper(0xffc861); this.root.add(this.hoverBox, this.selBox);
     hero().then((h) => { h.rotation.y = 0; this.root.add(h); });
-    this.heroLabel = labels.add('hero · 1.95 m', new THREE.Vector3(0, 2.15, 0), { cls: 'head', prio: 1 });
+    this.heroLabel = labels.add(`hero · ${HEIGHT.man} m`, new THREE.Vector3(0, HEIGHT.man + 0.2, 0), { cls: 'head', prio: 1 });
     const saved = store.get(); if (saved?.items) this.sync(saved.items.map((it) => ({ ...it, uid: this.uid++ })));
   }
   get active() { return this.root.visible; }

@@ -601,7 +601,7 @@ export class Build {
   bodyIn(def, pos, rot) {
     const A = rects(def.solids, pos, rot, 0.15, 'solid'); if (!A.length) return null;
     const hit = (q, r, h) => A.some((b) => b.y1 > q.y && b.y0 < q.y + h && rectOut(b, q.x, q.z) < r);
-    const P = this.g.player; if (!P.dead && hit(P.pos, HERO_R, 1.8)) return 'You are standing in the way';
+    const P = this.g.player; if (!P.dead && hit(P.pos, HERO_R, P.tall)) return 'You are standing in the way';
     for (const c of this.g.creatures?.list || []) if (!c.dead && !c.gone && Math.abs(c.pos.x - pos.x) < 16 && Math.abs(c.pos.z - pos.z) < 16 && hit(c.pos, c.T.r, c.T.h)) return `A ${c.T.name.toLowerCase()} is in the way`;
     return null;
   }

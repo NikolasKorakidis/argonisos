@@ -139,7 +139,7 @@ export class Home {
       const low = r.top - k * (r.top - f.pos.y + 0.3);   // (filled from its top down, a level layer: the floor reached at k 1)
       // (you are in it where your head is in the layer, in the room's cells)
       const C = SMOKE.cell, i = Math.round((P.pos.x - f.pos.x) / C), kz = Math.round((P.pos.z - f.pos.z) / C), cell = r.cells.find((c) => Math.abs(c[0] - (f.pos.x + i * C)) < 0.01 && Math.abs(c[1] - (f.pos.z + kz * C)) < 0.01);
-      if (cell && P.pos.y + 1.7 > low && P.pos.y < cell[2]) inSmoke = true;
+      if (cell && P.up(1.75) > low && P.pos.y < cell[2]) inSmoke = true;
       // (the smoke seen: puffs under the ceiling, as many as it is thick, for a fire near enough to see)
       if (f.pos.distanceTo(P.pos) < 40) for (let n = SMOKE.puffs * k * dt; n > 0; n--) {
         if (n < 1 && Math.random() > n) break; const c = r.cells[Math.floor(Math.random() * r.cells.length)]; if (c[2] - 0.35 < low) continue;   // (not yet down to that ceiling)

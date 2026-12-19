@@ -28,14 +28,14 @@ export default {
       let e = 1e9; for (let i = 0; i < R.n; i++) e = Math.min(e, Math.hypot(R.X[i] - St.x, R.Z[i] - St.z) - Math.max(R.WL[i], R.WR[i]));
       const h = AG.heightAt(St.x, St.z), wet = RM.waterAt(St.x, St.z) > h - 0.25, rock = G.isRock(St.x, St.z), grade = G.slopeGrade(St.x, St.z), meadow = G.biomeWeights(St.x, St.z).p, wood = Fl.pediasWood(St.x, St.z).wood, heard = RM.riverSounds(St).some((q) => q.kind === 'stream');
       return (St.x === S.x && St.z === S.z && e > 15 && e < 40 && !wet && !rock && grade < 0.1 && meadow > 0.8 && wood < 0.2 && heard) || JSON.stringify({ e, h, wet, rock, grade, meadow, wood, heard });`);
-    // swimming across the deep reach: in its middle, deeper than SWIM_DEPTH, the hero swims at the river's own level
+    // swimming across the deep reach: in its middle, deeper than he swims from (P.swimDeep), the hero swims at the river's own level
     await t.step("in the deep reach the hero swims, at the river's level (not the sea's)", `${into('Math.round((D.i0 + D.i1) / 2)')} const wl = RM.waterAt(P.pos.x, P.pos.z);
-      return (P.swimming && Math.abs(P.pos.y - (wl - 1.35)) < 0.2 && wl > 3) || JSON.stringify({ swim: P.swimming, y: P.pos.y, wl, ground: AG.heightAt(P.pos.x, P.pos.z) });`);
+      return (P.swimming && Math.abs(P.pos.y - (wl - P.swimDeep)) < 0.2 && wl > 3) || JSON.stringify({ swim: P.swimming, y: P.pos.y, wl, ground: AG.heightAt(P.pos.x, P.pos.z) });`);
     await t.step('…and swims right across it, to the far bank', `${into('Math.round((D.i0 + D.i1) / 2)', -0.85)} const m = Math.round((D.i0 + D.i1) / 2), tx = R.X[m] - R.TZ[m] * R.WR[m] * 1.4, tz = R.Z[m] + R.TX[m] * R.WR[m] * 1.4;
       P.stats.stamina = P.stats.maxStamina; let swum = false; key('keydown', 'KeyW');
       for (let k = 0; k < 180 && Math.hypot(P.pos.x - tx, P.pos.z - tz) > 2.5; k++) { P.camYaw = Math.atan2(-(tx - P.pos.x), -(tz - P.pos.z)); swum ||= P.swimming; await new Promise((r) => setTimeout(r, 100)); }
       key('keyup', 'KeyW'); return (swum && !P.swimming && Math.hypot(P.pos.x - tx, P.pos.z - tz) < 4) || JSON.stringify({ swum, swim: P.swimming, left: +Math.hypot(P.pos.x - tx, P.pos.z - tz).toFixed(1) });`);
-    await t.step('in the lake the hero swims', `${RV} let b = L.i0; for (let i = L.i0; i <= L.i1; i++) if (R.D[i] > R.D[b]) b = i; ${into('b').replace(RV, '')} return (P.swimming && Math.abs(P.pos.y - (L.y - 1.35)) < 0.2) || JSON.stringify({ swim: P.swimming, y: P.pos.y, lake: L.y });`);
+    await t.step('in the lake the hero swims', `${RV} let b = L.i0; for (let i = L.i0; i <= L.i1; i++) if (R.D[i] > R.D[b]) b = i; ${into('b').replace(RV, '')} return (P.swimming && Math.abs(P.pos.y - (L.y - P.swimDeep)) < 0.2) || JSON.stringify({ swim: P.swimming, y: P.pos.y, lake: L.y });`);
     await t.step('…and there the water is still: no current carries a swimmer off', `const x0 = P.pos.x, z0 = P.pos.z; await new Promise((r) => setTimeout(r, 4000)); const d = Math.hypot(P.pos.x - x0, P.pos.z - z0); return (P.swimming && d < 0.8) || JSON.stringify({ moved: +d.toFixed(2) });`);
     // the current: a swimmer floating still in the meadow river is carried downstream
     await t.step('in the river the current carries a swimmer downstream', `${RV} let b = -1; for (let i = 300; i < D.i0 - 10; i++) if (R.D[i] > 1.7 && R.FALL[i] < 0 && (b < 0 || R.SP[i] > R.SP[b])) b = i; if (b < 0) return 'no swimming depth in the meadow river';

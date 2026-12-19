@@ -27,6 +27,20 @@ export function soleOf(foot, toe) {
   return { up: UP.clone().applyQuaternion(q), along: along.normalize().applyQuaternion(q) };
 }
 
+// Two-bone IK: the knee opened or closed until hip to ankle is the distance to t (the law of cosines), then the whole leg
+// swung so the ankle lands on it. L: { up, knee, foot } (bones, their matrices current), t: where the ankle goes (world).
+// False for a leg too straight to tell which way it bends (nothing done)
+export function legTo(L, t) {
+  L.up.getWorldPosition(_h); L.knee.getWorldPosition(_k); L.foot.getWorldPosition(_a);
+  const a = _h.distanceTo(_k), b = _k.distanceTo(_a), d = clamp(_h.distanceTo(t), Math.abs(a - b) + 1e-3, a + b - 1e-3);
+  _u.subVectors(_a, _k); _v.subVectors(_h, _k);
+  const cur = _u.angleTo(_v), want = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+  _n.crossVectors(_u, _v); if (_n.lengthSq() < 1e-10) return false; _n.normalize();
+  rotateWorld(L.knee, _q.setFromAxisAngle(_n, cur - want));
+  L.foot.getWorldPosition(_a); _u.subVectors(_a, _h).normalize(); _v.subVectors(t, _h).normalize();
+  rotateWorld(L.up, _q.setFromUnitVectors(_u, _v)); return true;
+}
+
 export class FootIK {
   // bones: the rig's bones by name (a foot's userData.sole, from soleOf, lets it be levelled across); ground(x, z, y) → the height of whatever you'd stand on there, reaching up to ~0.5 m
   // above y; legs('Left' | 'Right') → the names of that leg's thigh, shin and foot bones (Mixamo's unless told); k: how
@@ -70,17 +84,8 @@ export class FootIK {
       const off = Math.hypot(L.ox, L.oz) * this.w;
       if (Math.abs(need) < 0.004 && off < 0.004 && !L.sole) continue;
       if (Math.abs(need) >= 0.004 || off >= 0.004) {
-        L.up.getWorldPosition(_h); L.knee.getWorldPosition(_k); L.foot.getWorldPosition(_a);
-        _t.copy(_a); _t.y += need; _t.x += L.ox * this.w; _t.z += L.oz * this.w;
-        const a = _h.distanceTo(_k), b = _k.distanceTo(_a), d = clamp(_h.distanceTo(_t), Math.abs(a - b) + 1e-3, a + b - 1e-3);
-        // knee: open or close it until hip-to-ankle is the distance we need (law of cosines)
-        _u.subVectors(_a, _k); _v.subVectors(_h, _k);
-        const cur = _u.angleTo(_v), want = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
-        _n.crossVectors(_u, _v); if (_n.lengthSq() < 1e-10) continue; _n.normalize();
-        rotateWorld(L.knee, _q.setFromAxisAngle(_n, cur - want));
-        // hip: swing the whole leg so the ankle lands on the target
-        L.foot.getWorldPosition(_a); _u.subVectors(_a, _h).normalize(); _v.subVectors(_t, _h).normalize();
-        rotateWorld(L.up, _q.setFromUnitVectors(_u, _v));
+        L.foot.getWorldPosition(_t); _t.y += need; _t.x += L.ox * this.w; _t.z += L.oz * this.w;
+        if (!legTo(L, _t)) continue;
       }
       // a foot near the ground lies along the slope (a lifted one keeps the clip's angle)
       L.foot.getWorldPosition(_a); const lift = _a.y - (rootY + L.d), plant = 1 - clamp((lift - 0.12 * this.k) / (0.2 * this.k), 0, 1);

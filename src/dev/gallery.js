@@ -4,6 +4,7 @@
 // view first, a few at a time; a new page drops (and frees) the old one.
 import * as THREE from 'three';
 import { loadModel, disposeModel, hero } from './look.js';
+import { HEIGHT } from '../player/speeds.js';
 
 const ROW = 36, LOADING = 6;   // (a row's length before it wraps, in metres; files loading at once)
 const boxMat = new THREE.MeshBasicMaterial({ color: 0xf4e6c4, transparent: true, opacity: 0.07, depthWrite: false }), edgeMat = new THREE.LineBasicMaterial({ color: 0xf4e6c4, transparent: true, opacity: 0.35 });
@@ -23,7 +24,7 @@ export class Gallery {
       if (row) z -= depth + Math.max(2.4, depth * 0.12);
       const r = row = { z, first, kind: it.kind, sub: it.sub, box: new THREE.Box3() }; this.rows.push(r); x = 1.3; depth = 0;
       hero().then((h) => { if (gen !== this.gen) return; h.position.set(0.1, 0, r.z - 0.35); h.rotation.y = 0.35; this.root.add(h); this.heroes.push(h); });
-      row.box.expandByPoint(new THREE.Vector3(-0.4, 0, row.z)).expandByPoint(new THREE.Vector3(0.6, 1.95, row.z - 0.7));
+      row.box.expandByPoint(new THREE.Vector3(-0.4, 0, row.z)).expandByPoint(new THREE.Vector3(0.6, HEIGHT.man, row.z - 0.7));
       if (first) row.label = this.labels.add(`${it.kind}  ›  ${it.sub}`, new THREE.Vector3(0.1, 2.25, row.z - 0.35), { cls: 'head', prio: 1 });
     };
     for (const it of items) {
