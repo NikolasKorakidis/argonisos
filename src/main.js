@@ -4,7 +4,7 @@ import { renderer, scene, camera, render, followShadow, setShadowSky, SHADOW, gr
 import { MIST_R0 } from './world/reach.js';
 import { Terrain, rockGround } from './world/terrain.js';
 import { WorkerPool, PRIORITY } from './world/pool.js';
-import { Vegetation } from './world/vegetation.js';
+import { Vegetation, SHADE_LAYER } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
 import { windUniform } from './world/trees.js';
@@ -157,6 +157,9 @@ game.setFly = (on) => {
 // (and one stand-in for each of the shaders, of all the warm-up makes: the rest, and every picture on them, aren't sent to the
 // card for it. The first oak or fir of a kind to come into view in the woods stalled a frame by 50-100 ms for this)
 const oneOfEach = (w) => { const seen = new Set(); w.traverse((o) => { if (!o.material || Array.isArray(o.material)) return; const p = renderer.properties.get(o.material).currentProgram; if (p && !seen.has(p)) { seen.add(p); o.layers.enable(0); o.frustumCulled = false; } else o.layers.disable(0); }); };
+// (and a plain mesh casting the sun's shadow from each side, seen by the shadow cameras alone: where all that stood round
+// you at the start was batched or skinned, the first jar or plank you met made that shader mid-walk)
+const plainCasters = () => [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ side })); m.position.copy(player.pos); m.layers.set(SHADE_LAYER); m.castShadow = true; m.frustumCulled = false; m.userData.ownGeometry = true; return m; });
 const hiddenEffects = () => { const list = scene.children.filter((o) => !o.visible && !o.frustumCulled && o.material); for (const o of list) { o.visible = true; if (o.geometry.instanceCount === 0) { o.geometry.instanceCount = 1; o.userData.none = true; } } return list; };
 // the title screen until the land around you and the hero are in (?play skips it, for tests)
 // Once the land round you is in, every shader the scene needs is compiled before the loading bar fills, so nothing
@@ -176,7 +179,7 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
-  try { renderer.compile(scene, camera); oneOfEach(w); shy = hiddenEffects(); renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ }
+  try { renderer.compile(scene, camera); oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ }
   for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
   fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)

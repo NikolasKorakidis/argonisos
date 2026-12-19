@@ -216,6 +216,12 @@ Ultra at 640×360, the machine quiet, the code before and after one after the ot
   mid band had each tree's place worked out there and then, three looks at the land's height for each. The workers send the
   land's slope with the layout now, far blocks are taken in a few milliseconds a frame (`takeBlocks`, `vegetation.js`), and
   the two bands are never rebuilt in the same frame.
+- **A run through the woods on Ultra** (75 s, the save in it): the slowest frame 226 ms before, 62 ms after; frames over
+  60 ms, 9 before and 3 after.
+- **The minute's save** stopped the game for 100-155 ms, every minute, on the old code and in any weather: the map's
+  explored ground was a canvas on the graphics card, and making its picture waited for every frame under way. It is kept in
+  memory now (`willReadFrequently`, `map.js`): nothing measurable.
+- **Still seen now and then:** the browser's own long garbage collections, 13 ms at most over a 75 s walk on Ultra.
 - **No leak:** 22 minutes of simulated walking, storms and lightning; from the third round on the page's memory (99-100 MB),
   the card's, the programs, textures, geometries, listeners and objects all stay where they are.
 
