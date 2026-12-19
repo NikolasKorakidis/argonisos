@@ -19,6 +19,9 @@ const _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
 const SWIM_DEPTH = 1.35, RADIUS = 0.38;
 // (SWIM_DEPTH, EYE and the shoulder's offset are on a body BODY_REF tall: each body's own by hero.k. EYE: how high the
 // follow camera's pivot stands over his feet, standing, crouched and swimming; swimDeep, tall, up: below)
+// PITCH: how far down and up you can look: up to 77°, near enough straight up, Valheim's way. (At 57° the gap in a roof
+// right over your head couldn't be aimed at from inside, once the heroes' eyes came lower.)
+export const PITCH = [-1.25, 1.35];
 const EYE = { stand: 1.65, crouch: 1.35, oldCrouch: 1.45, swim: 1.2 };
 // The water's surface over (x, z): the river's or the lake's where they are (river.js), else the sea's (0). You swim where
 // it stands more than SWIM_DEPTH over the ground (his chest), and wade where it stands over your ankles: slower the deeper (WADE: the
@@ -127,7 +130,7 @@ export class Player {
     const S = this.stats; this.daze(dt);
     // ---- camera input
     if (input.locked && !input.uiOpen) {
-      this.camYaw -= input.dx * 0.0022 * input.sens; this.camPitch = clamp(this.camPitch - input.dy * 0.0022 * input.sens, -1.25, 1.0);
+      this.camYaw -= input.dx * 0.0022 * input.sens; this.camPitch = clamp(this.camPitch - input.dy * 0.0022 * input.sens, PITCH[0], PITCH[1]);
       this.camDist = clamp(this.camDist + input.wheel * 0.6, 1.8, 11);
     }
     const ground = groundAt(this.pos.x, this.pos.z), wl = waterAt(this.pos.x, this.pos.z); this.waterLevel = wl; const deep = this.swimDeep;

@@ -30,6 +30,7 @@ export const PATCHES = [
         '<b>A bigger world.</b> Heroes are smaller next to trees, walls and monsters. The woman is a little shorter than the man, and has her own way of walking, running and standing.',
         '<b>Weapons have weight.</b> What you hold slows you by how heavy it is: you hardly feel a dagger, and the heaviest weapons and shields cost you up to a quarter of your speed. The inventory shows how much for each. Put them away to run free.',
         '<b>Zeus\'s Blessing</b> lasts 20 minutes, twice as long.',
+        '<b>Look up.</b> You can now look almost straight up, so a gap in the roof over your head is easy to close from inside.',
       ] },
       { t: 'The bow', icon: 'bow', items: [
         '<b>Draw before you shoot.</b> An arrow needs at least a quarter of the full draw; let go sooner and it stays on the string.',

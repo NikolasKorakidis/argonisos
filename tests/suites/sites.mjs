@@ -19,7 +19,7 @@
 // eastern hills, its whole plan turned with its gate, and the Dead Lands round it (world/deadlands.js): their solids, their
 // stone to read and their groups added, the Labyrinth's own moved: again all but the plants)
 const FINGERPRINT = {
-  solids: '03e2ad56', tops: '743220f6', uses: 'f43d963c', colliders: '9fccb260', plants: 'a0d2be97', groups: 'a17154f1',
+  solids: 'fceb2d66', tops: '86c4653d', uses: 'f43d963c', colliders: 'bb7ebcdd', plants: 'a0d2be97', groups: 'd6e093db',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
