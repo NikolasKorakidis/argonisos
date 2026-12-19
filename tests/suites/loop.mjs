@@ -71,7 +71,8 @@ export default {
     await t.step('25 defeat the Chimera', `if (!g.trial.boss) return 'no boss came'; ${kill('g.trial.boss')} ${guide(25)}`);
     await t.step('26 offer its head: the trial is complete', `if (!inv.count('chimeraHead')) g.give('chimeraHead'); ${at('offering', " && u.boss === 'chimera'")} g.guide.update(1); return (g.guide.cur === g.guide.steps.length && AG.S.tier >= 2) || 'step ' + g.guide.cur + ' tier ' + AG.S.tier;`);
     // save, then reload the page as a player would: the new game loads the save at start-up
-    const snap = `return { inv: JSON.stringify(inv.toJSON()), trial: JSON.stringify(g.trial.st), build: g.build.toJSON().length, bed: JSON.stringify(AG.S.bed), stumps: g.harvest.stumps.length, day: AG.S.day };`;
+    // (the Chimera is still going to light as it is saved: what it leaves is in the save, and lies on the ground after: game/bossend.js)
+    const snap = `return { inv: JSON.stringify(inv.toJSON()), trial: JSON.stringify({ ...g.trial.st, spoils: undefined }), left: JSON.stringify([...(g.trial.st.spoils?.items || []), ...g.pickups.drops.filter((d) => d.extra?.lit).map((d) => [d.item, d.n])].sort()), build: g.build.toJSON().length, bed: JSON.stringify(AG.S.bed), stumps: g.harvest.stumps.length, day: AG.S.day };`;
     const before = await t.eval(`inv.slots[30] = { id: 'crudeAxe', n: 1, dur: 17 }; const { save } = await import('/src/game/save.js'); if (!save(g)) return null; ${snap}`);
     await t.page.reload(); await t.page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });
     const after = await t.eval(`const r = { loaded: g.loaded, ...(() => { ${snap} })() }; g.save = () => false; localStorage.removeItem('argonisos.world.v1'); return r;`);
