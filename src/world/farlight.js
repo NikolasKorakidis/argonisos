@@ -106,7 +106,7 @@ export function farGround(mat) {
         float cb = texture2D(uFloorTex, vRockP.xz / 41.0).g * 0.65 + texture2D(uFloorTex, vRockP.xz / 17.0 + 0.3).g * 0.35, cl = texture2D(uRockTex, vRockP.xz / 157.0).a;
         vec3 cc = mix(vec3(0.09, 0.14, 0.045), vec3(0.045, 0.08, 0.04), smoothstep(0.2, 0.7, vBio.x)) * (0.75 + cl * 0.5) * mix(0.45, 1.15, smoothstep(0.35, 0.75, cb));
         diffuseColor.rgb = mix(diffuseColor.rgb, cc, vCanopy); }
-      { float km = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn * uFarVary * (1.0 - vRock) * (1.0 - vCanopy);
+      { float km = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn * uFarVary * (1.0 - vRock) * (1.0 - vCanopy) * (1.0 - vBio.z);
         if (km > 0.0) {   // (the far ground's broad variation, past the grass: fields darker and lighter, greener and darker in the hollows, drier on the crests)
           vec2 hp = vRockP.xz / uFarHExt + 0.5; float d = 28.0 / uFarHExt, h0 = texture2D(uFarH, hp).r;
           float hl = (texture2D(uFarH, hp + vec2(d, 0.0)).r + texture2D(uFarH, hp - vec2(d, 0.0)).r + texture2D(uFarH, hp + vec2(0.0, d)).r + texture2D(uFarH, hp - vec2(0.0, d)).r) * 0.25 - h0;

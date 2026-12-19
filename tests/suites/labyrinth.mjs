@@ -1,5 +1,5 @@
-// The Labyrinth (world/maze.js lays it out, world/labyrinth.js builds it) in its field across the river from where you
-// wake: a real maze, huge, under a stone roof that steps up towards its middle, its walls well over twice the Minotaur's
+// The Labyrinth (world/maze.js lays it out, world/labyrinth.js builds it) in the Dead Lands, beyond the far
+// eastern hills (world/dead-form.js; tests/suites/deadlands.mjs): a real maze, huge, under a stone roof that steps up towards its middle, its walls well over twice the Minotaur's
 // height (none under 24 m) and no way to see into its arena from outside; dark inside at noon (black without a torch, lit
 // round you with one, its wall fires burning here and there, a basket of torches at its gate); the creatures find their way through it by its
 // doorways (navTarget); its dead keep their posts, one destroyed is back the next day, and none once it has fallen; the
@@ -30,11 +30,11 @@ export default {
     const plan = await t.eval(`const { LAB, LAB_R } = await import('/src/world/maze.js'), M = g.structures.lab.maze, seen = new Set([M.gate.cell.id]), q = [M.gate.cell];
       for (let h = 0; h < q.length; h++) for (const e of q[h].nb) if (e.open) { const o = M.other(e, q[h]); if (!seen.has(o.id)) { seen.add(o.id); q.push(o); } }
       const open = M.edges.filter((e) => e.open).length;
-      const Rv = (await import('/src/world/river.js')).RIVER, S0 = (await import('/src/world/sites.js')).START, Lc = g.structures.lab.c, b = Rv.bridge, side = !!b && ((S0.x - b.x) * Math.sin(b.rot) + (S0.z - b.z) * Math.cos(b.rot)) * ((Lc.x - b.x) * Math.sin(b.rot) + (Lc.z - b.z) * Math.cos(b.rot)) < 0;
+      const { DEAD, roadAt, deadWorld } = await import('/src/world/dead-form.js'), Lc = g.structures.lab.c, gt = M.gate.at, rd = roadAt(...deadWorld(0, 165)), side = Math.hypot(Lc.x - DEAD.x, Lc.z - DEAD.z) < 1 && Math.abs(Math.atan2(Math.sin(gt - DEAD.gate), Math.cos(gt - DEAD.gate))) < 0.2 && !!rd && rd.d < 4;
       return { side, across: 2 * LAB_R, cells: M.cells.length, reached: seen.size, steps: M.steps, deadEnds: M.deadEnds.length, loops: open - (M.cells.length - 1), halls: M.halls.length, posts: g.structures.lab.posts.length, cell: [LAB.ring, LAB.arc], h: LAB.h, holes: g.structures.lab.holes.length };`);
     t.metric('the maze', plan);
     t.check('huge: 200 m across and more, its corridors ten metres wall to wall, its roof well over twice the Minotaur\'s 10.5 m, broken through in a few places', plan.across > 200 && plan.cell[0] >= 8 && plan.h >= 24 && plan.holes >= 6 && plan.holes <= 40, JSON.stringify(plan));
-    t.check('…across the river from where you wake (the footbridge between), and its dead six of them', plan.posts === 6 && plan.side, JSON.stringify(plan));
+    t.check('…in the Dead Lands, its gate looking down its avenue to the old road, and its dead six of them', plan.posts === 6 && plan.side, JSON.stringify(plan));
     t.check('a real maze: every cell reached from the gate, a long way in (40 cells and more), dead ends and a few loops', plan.reached === plan.cells && plan.steps >= 40 && plan.deadEnds >= 12 && plan.loops >= 6 && plan.loops <= 40, JSON.stringify(plan));
 
     // no line of sight to the arena from outside: every straight line from round the maze (and from the gate's way up)
@@ -86,7 +86,7 @@ export default {
     // outside the gate it is the day's. The fires: a share of the cells, most of them burning, each a light of its own.
     const lit = {};
     const look = async (name, go) => { await t.step(`a picture: ${name}`, `${MID} window._over(null); g.setFly(false); AG.S.time = 0.33; ${go} return true;`); await SETTLE(t); lit[name] = luma(await t.shot(name, { hud: false })); };
-    const DEEP = `const S = g.structures, L = S.lab, { underLab } = await import('/src/world/labyrinth.js'), c = L.maze.path.slice(8).find((c) => { const [x, z] = mid(c); return underLab(L, new V(x, L.c.y + 2, z)) && !S.lights.some((l) => Math.hypot(l.x - x, l.z - z) < 24) && !L.holes.some((h) => Math.hypot(L.c.x + h.x - x, L.c.z + h.z - z) < 24); }), [x, z, a] = mid(c); AG.teleport(x, z, a + Math.PI / 2, 0.1); P.camDist = 6;`;
+    const DEEP = `const S = g.structures, L = S.lab, { underLab } = await import('/src/world/labyrinth.js'), far = (c) => { const [x, z] = mid(c); return Math.min(...L.holes.map((h) => Math.hypot(L.c.x + h.x - x, L.c.z + h.z - z))); }, c = L.maze.path.slice(8).filter((c) => { const [x, z] = mid(c); return underLab(L, new V(x, L.c.y + 2, z)) && !S.lights.some((l) => Math.hypot(l.x - x, l.z - z) < 24); }).sort((p, q) => far(q) - far(p))[0], [x, z, a] = mid(c);   /* (the furthest of them from any hole in the roof: the sun through one shows a long way down a corridor) */ AG.teleport(x, z, a + Math.PI / 2, 0.1); P.camDist = 6;`;
     await look('corridor-dark', `${HOLD(false)} ${DEEP}`);
     await look('corridor-torch', `${HOLD(true)} ${DEEP}`);
     const fires = await t.eval(`const S = g.structures, L = S.lab, sc = S.lights.filter((l) => l.sconce && Math.hypot(l.x - L.c.x, l.z - L.c.z) < 110); return { lit: sc.length, torches: S.stores.filter((s) => s.kind === 'torches' && Math.hypot(s.at.x - L.c.x, s.at.z - L.c.z) < 110).length };`);

@@ -54,7 +54,6 @@ import { addShake, rumble, burst } from '../render/fx.js';
 import { LIGHT, sunDir, lightDir } from './sky.js';
 import { WEATHER } from './weather.js';
 import { clearGrass } from './grass.js';
-import { RIVER } from './river.js';
 import { poseOf } from '../creatures/models.js';
 
 const H = LAB.h, T = LAB.wall, TAU = Math.PI * 2;
@@ -286,8 +285,8 @@ let FLOOR = null;
 export function buildLabyrinth(St, ctx, K) {
   const s = ctx.s, P = ctx.P, pack = hasPiece('plWall'), dr = seeded(4517), lr = (a, b) => a + dr() * (b - a), ruinR = seeded(4519), rd = (a, b) => a + ruinR() * (b - a);
   if (!pack) for (let n = oldDice(); n > 0; n--) K.rr(0, 1);   // (the old maze's draws from the shared dice, without the pack: the places after it keep theirs)
-  // (its gate looks towards the footbridge, the way you come to it from where you wake; else the island's middle)
-  const B0 = RIVER.bridge, gateA = B0 ? Math.atan2(B0.z - s.z, B0.x - s.x) : Math.atan2(-s.z, -s.x), M = layMaze(gateA), { walls, doors } = mazeWalls(M), RU = St.ruinOf('labyrinth', ctx);
+  // (its gate looks at the gap in the crags where the road comes over: dead-form.js)
+  const gateA = s.gate, M = layMaze(gateA), { walls, doors } = mazeWalls(M), RU = St.ruinOf('labyrinth', ctx);
   const into = (list, fn) => { const keep = St.solids; St.solids = list; fn(); St.solids = keep; };
   const lump = (x, z, r, h = 1, low = true) => { const p = St.w(ctx, x, z); RU.rubble.push({ x: p.x, z: p.z, r, y: p.y, h, low }); };
   // what is built, by set (keep: stays; whole: falls; debris: comes when it falls), chunk of the plan and material

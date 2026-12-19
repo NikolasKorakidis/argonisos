@@ -7,6 +7,8 @@ import { WorkerPool, PRIORITY } from './world/pool.js';
 import { Vegetation } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
+import { loadDeadProps, warmDead } from './world/deadlands.js';
+import { deadAt, deadAir, openAir } from './world/dead-form.js';
 import { windUniform } from './world/trees.js';
 import { updateGrass, GRASS, grassAround } from './world/grass.js';
 import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen.js';
@@ -63,7 +65,7 @@ farGround(terrainMat);            // the far ground lit by the land's own facing
 const terrain = new Terrain(scene, terrainMat, pool);
 terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
-await Promise.all([loadFlora(), loadSiteProps(), loadPieces()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
+await Promise.all([loadFlora(), loadSiteProps(), loadPieces(), loadDeadProps()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
 const veg = new Vegetation(scene, pool);
 veg.prebuild();
 buildStormWall(scene);
@@ -131,6 +133,8 @@ const REGION_SUB = ['The plains of the hero', 'The dark forest', 'The drowned ma
 let regionNow = -1;
 function updateRegion() {
   const w = biomeWeights(player.pos.x, player.pos.z), b = biomeAt(player.pos.x, player.pos.z), k = [w.p, w.y, w.v][b];
+  // (the country round the Labyrinth: by its own name, never by what stands in it)
+  const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('The Dead Lands', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
   if (b !== regionNow && k > 0.75) { regionNow = b; hud.region(BIOME_NAMES[b], REGION_SUB[b]); }
 }
 // ---- Conditions the world puts on you: rain soaks you unless you're under a roof (cold and freezing follow in game.js
@@ -166,6 +170,7 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   // (and the fire's shadow drawn once with them all, for its own shaders: render/lights.js)
   warmBossFx(w);   // (and the bosses' aura and the dust their bodies go to: render/bossfx.js)
   w.add(...warmPixel());   // (and the kinds of material in texels that come later: render/pixel.js)
+  w.add(...warmDead());   // (and what stands in the Dead Lands: world/deadlands.js)
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   try { renderer.compile(scene, camera); renderer.compile(over, camera); if (fire) renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ } fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
@@ -239,7 +244,7 @@ function loop() {
   atmo = updateWeather(dt, focus, LIGHT, { still: S.still });
   updateStormWall(t, dt, { light: LIGHT, focus, still: S.still, atmo, sun, sunDir: lightDir, fogCol: scene.fog.color, inside: game.structures?.inCave?.(camera.position) });   // (near it the wind turns into the wall: before the wind lines)
   updateLightning(dt, S.still);   // (the world lit by the storms' lightning: after the sky has set its light)
-  lap('sky, weather'); updateWindLines(dt, { light: Math.max(0.12, LIGHT.day) * (1 - 0.9 * LAB_DARK.k), rain: WEATHER.k.rain, still: S.still });   // the wind drawn in the air (wind.js; dark under the Labyrinth's roof)
+  lap('sky, weather'); updateWindLines(dt, { light: Math.max(0.12, LIGHT.day) * (1 - 0.9 * LAB_DARK.k) * (1 - 0.6 * deadAir(camera.position.x, camera.position.z)), rain: WEATHER.k.rain, still: S.still });   // the wind drawn in the air (wind.js; dark under the Labyrinth's roof)
   // high up the air clears: from the hills, and from the top of Olympos, you see out across the island
   const up = Math.min(1.6, Math.max(0, (camera.position.y - 60) / 160)), clear = Math.min(1, Math.max(0, (camera.position.y - 90) / 140));
   scene.fog.near = (scene.fog.near + (300 - scene.fog.near) * clear) * (1 + up); scene.fog.far = (scene.fog.far + (2400 - scene.fog.far) * clear) * (1 + up * 1.4);   // (above the forest's own haze)
@@ -272,18 +277,18 @@ function loop() {
   // what stands over the ground round you (roofs, the sites, tree crowns): below it stays dry, no rain falls and no wind
   // lines blow; re-drawn every half second while it rains (a roof you've just built shelters at once), else every two
   updateShelter(renderer, scene, focus, () => ({ solid: [...(game.build?.placed || []).map((p) => p.obj), ...(game.structures?.groups || [])], canopy: [...veg.batches.values()].flatMap((b) => b.meshes) }), dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
-  const bw = biomeWeights(focus.x, focus.z);
+  const bw = openAir(biomeWeights(focus.x, focus.z), focus.x, focus.z);   // (the Dead Lands' air is open country's: dead-form.js)
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)
-  const open = 1 - LAB_DARK.k;   // (none of it under the Labyrinth's roof)
+  const open = (1 - LAB_DARK.k) * (1 - deadAir(camera.position.x, camera.position.z));   // (none of it under the Labyrinth's roof, nor in the Dead Lands, where ash falls instead)
   updateAmbient(fx, camera.position, { pollen: SUMMIT.on ? SUMMIT.motes : LIGHT.day * bw.p * wet * (1 - atmo.overcast * 0.7) * open, firefly: (LIGHT.dusk * 0.6 + LIGHT.night) * (bw.p + bw.y * 0.7) * wet * open,
     leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k) * open, snow: snowK, inside: LAB_DARK.k }, t);
   // the player's mist: its ceiling a little over the tallest thing standing near you (trees, giants, buildings), eased so
   // it doesn't jump, and never lower than a few metres over the ground you stand on
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
   mistTop += (mistAim - mistTop) * (S.still || SUMMIT.on ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests and the title's summit: settled at once)
-  updateAtmosphere(camera, { dt, player: focus, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
-    mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + biomeWeights(focus.x, focus.z).y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
+  updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
+    mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
   lap('ambient, air'); render(); lap('render'); adaptResolution(dt, terrain.pending > 12 || !game.started);
   endFrame(); perfEnd(renderer.info.render, perfMore);

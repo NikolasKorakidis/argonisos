@@ -24,6 +24,7 @@ import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
+import { DeadLands } from './deadlands.js';
 import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
@@ -156,7 +157,7 @@ const BAY = 2.5, STOREY = 3, PITCH = 0.75;
 // far behind it the ridge of rock stands, and how far in front of it the character creator puts the hero (metres)
 const RUIN = { r: 10, w: 9, d: 5, back: 8.5, view: 4.5 };
 const LEDGE = { rise: 1.2, out: 1.6, size: 0.55, turn: 0, side: 3.2, size2: 0.5, turn2: 1.9 };
-const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 1400, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
+const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 760, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
   .map(([k, r]) => [k, ULTRA ? Math.round(r * (r < 700 ? 1.8 : 1.25)) : r]));
 // The pack's temple is converted at half the demo scene's size (tools/assets/manifest.json plTemple) and stood here TK
 // times as big; its plan (templeHall) is written at the converted size and grown by this. At 2.25 it is near the real
@@ -340,7 +341,7 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.upload(); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
+    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
     for (const g of this.groups) { const d = g.position.distanceTo(cam); g.visible = d < g.userData.viewR * (1 + Math.max(0, cam.y - 60) / 200);
       if (!g.userData.texAhead && d < (g.userData.far === null ? g.userData.viewR * 1.25 + 60 : FAR_SITE + 200)) this.texAhead(g);
       const F = g.userData.far; if (F === null || !g.visible) continue;   // (null: too small a site for one)
@@ -478,6 +479,7 @@ export class Structures {
     for (const sp of S.spots) buildSpot(this, sp);
     for (const m of S.mtn) this.mtnSpot(m);
     if (RIVER.bridge) this.bridge(RIVER.bridge);
+    this.dead = new DeadLands(this, this.g.scene);   // (what stands in the country round the Labyrinth: deadlands.js, dice of its own)
     const col = this.solids.map((c) => ({ ...c, ref: { site: true } })); this.g.colliders.addGroup('sites', col);
     for (const [k, R] of Object.entries(this.ruins || {})) this.g.colliders.addGroup('ruin:' + k, R.walls.map((c) => ({ ...c, ref: { site: true } })));   // (the walls that will fall, on their own)
   }

@@ -24,6 +24,8 @@ import { camera } from '../render/core.js';
 import { stormWallDepth } from '../world/stormwall.js';
 import { waterAt } from '../world/river.js';
 import { glance } from '../game/stone.js';
+import { deadAt, DEAD } from '../world/dead-form.js';
+import { LAB_R } from '../world/maze.js';
 import { icon } from '../ui/icons.js';
 import { rr, angDiff, clamp } from '../util/math.js';
 
@@ -97,8 +99,10 @@ const GIANT = { turn: [0.7, 0.9], acc: [2.2, 6], poise: 0.12 };
 const TABLE = {
   pedias: { day: [['rabbit', 32], ['deer', 30], ['fox', 18], ['hog', 16], ['dryadling', 4]], night: [['hog', 30], ['fox', 20], ['deer', 15], ['dryadling', 25], ['rabbit', 10]] },
   yleos: { day: [['deer', 18], ['fox', 12], ['hog', 16], ['dryadling', 26], ['dryad', 22], ['giant', 4]], night: [['dryadling', 26], ['dryad', 30], ['hog', 14], ['giant', 12], ['deer', 6]] },
+  // (the Dead Lands round the Labyrinth: no beast goes there, and by night a few of the fallen get up again)
+  dead: { day: [], night: [['skeleton', 1]] },
 };
-const CAP = { pedias: 9, yleos: 11 };
+const CAP = { pedias: 9, yleos: 11, dead: 4 };
 // A mother with her young: how often a spawn of that kind is one, and how many young she has
 const FAMILY = { hog: { p: 0.25, young: [1, 3] }, deer: { p: 0.3, young: [1, 1] } };
 // The young (a body made small, by family or by chance): their own name, a smaller body to hit and be hit by, a little
@@ -129,7 +133,7 @@ export class Creatures {
     c.max = c.hp; this.list.push(c); return c;
   }
   // ---- the spawner
-  biomeKey(x, z) { const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
+  biomeKey(x, z) { if (deadAt(x, z) > 0.25) return Math.hypot(x - DEAD.x, z - DEAD.z) < LAB_R + 12 ? null : 'dead'; const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
   trySpawn() {
     const P = this.g.player.pos, key = this.biomeKey(P.x, P.z); if (!key) return;
     const near = this.list.filter((c) => !c.dead && !c.boss && c.pos.distanceTo(P) < 90).length; if (near >= CAP[key]) return;
@@ -142,11 +146,11 @@ export class Creatures {
       // out of sight: behind the camera, or far enough
       const toC = new THREE.Vector3(x - camera.position.x, 0, z - camera.position.z).normalize(), f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
       if (toC.dot(f) > 0.55 && d < 60) continue;
-      const tbl = TABLE[bk][night ? 'night' : 'day'], tot = tbl.reduce((s, [, w]) => s + w, 0); let pick = Math.random() * tot, type = tbl[0][0];
+      const tbl = TABLE[bk][night ? 'night' : 'day']; if (!tbl.length || (bk === 'dead' && this.g.trial?.fighting)) continue; const tot = tbl.reduce((s, [, w]) => s + w, 0); let pick = Math.random() * tot, type = tbl[0][0];
       for (const [t, w] of tbl) { pick -= w; if (pick <= 0) { type = t; break; } }
       const [m0, m1] = TYPES[type].mob, n = ri(m0, m1), F = FAMILY[type], lone = F ? false : undefined;   // (hogs and deer are young only with their mothers)
       if (F && Math.random() < F.p) { this.spawnFamily(type, x, z, night, Math.max(1, CAP[key] - near - 1)); return; }
-      for (let i = 0; i < n; i++) { const xx = x + rr(-4, 4), zz = z + rr(-4, 4); if (heightAt(xx, zz) > 1 && waterAt(xx, zz) < heightAt(xx, zz) - 0.3) this.spawn(type, xx, zz, { level: night && Math.random() < 0.3 ? ri(1, 2) : undefined, young: lone }); }
+      for (let i = 0; i < n; i++) { const xx = x + rr(-4, 4), zz = z + rr(-4, 4); if (bk !== 'dead' && deadAt(xx, zz) > 0.25) continue; if (heightAt(xx, zz) > 1 && waterAt(xx, zz) < heightAt(xx, zz) - 0.3) this.spawn(type, xx, zz, { level: night && Math.random() < 0.3 ? ri(1, 2) : undefined, young: lone }); }
       return;
     }
   }

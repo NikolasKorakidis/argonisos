@@ -833,7 +833,7 @@ export function updateAmbience(dt, w = {}) {
   // Fog hushes the birds; high on Olympos there are none, nor crickets. In the rain no bird sings (dry: Patch 25, they
   // went on at a sixth under a downpour): they fall silent as it starts, gone by a drizzle's first minutes, and sing
   // again as it stops; nor do the owls call.
-  const calm = (1 - rain * 0.85) * open, low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
+  const calm = (1 - rain * 0.85) * open * (1 - (PLACE.dead || 0)), low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
   const crick = Math.min(1, night * 1.2 + (PLACE.morning ? 0 : dusk * 0.6)) * Math.max(0, 1 - rain / 0.3) * (1 - deep * 0.55) * low, light = sstep(0.1, 0.6, 1 - night);
   const birds = calm * dry * light * 0.42 * (1 - marsh * 0.6) * (1 + 0.4 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);
   const recBirds = bed('bedBirds', birds, dt, { tc: 2 }); bed('loopBirds', recBirds ? dawn * calm * dry * 0.32 * (1 - 0.6 * fog) * low : birds, dt, { tc: recBirds ? 3 : 0.8 });   // (the dawn chorus, or the old chorus all day without the team's)

@@ -53,7 +53,7 @@ export class Terrain {
     if (nd.state !== 'pending') return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('rock', new THREE.BufferAttribute(m.rock, 1)); g.setAttribute('bio', new THREE.BufferAttribute(m.bio, 2)); g.setIndex(INDEX);
+    g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('rock', new THREE.BufferAttribute(m.rock, 1)); g.setAttribute('bio', new THREE.BufferAttribute(m.bio, 3)); g.setIndex(INDEX);
     g.boundingBox = new THREE.Box3(new THREE.Vector3(nd.x0, m.minH - 4, nd.z0), new THREE.Vector3(nd.x0 + nd.size, m.maxH, nd.z0 + nd.size));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
@@ -200,10 +200,10 @@ export function rockGround(mat) {
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r);
     Object.assign(sh.uniforms, PIXEL_U); sh.uniforms.uRockTex = { value: ROCK_TEX }; sh.uniforms.uStoneTex = { value: STONE_TEX }; sh.uniforms.uFloorTex = { value: FLOOR_TEX }; sh.uniforms.uWoods = ATMO.tWoods; sh.uniforms.uWoodsExt = ATMO.woodsExt; sh.uniforms.uNight = ATMO.night;
-    sh.vertexShader = 'attribute float rock; attribute vec2 bio; varying float vRock; varying vec2 vBio; varying vec3 vRockP, vRockN;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+    sh.vertexShader = 'attribute float rock; attribute vec3 bio; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + sh.vertexShader.replace('#include <project_vertex>', `
       vRock = rock; vBio = bio; vRockP = (modelMatrix * vec4(transformed, 1.0)).xyz; vRockN = normalize(mat3(modelMatrix) * objectNormal);
       #include <project_vertex>`);
-    sh.fragmentShader = 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec2 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
+    sh.fragmentShader = 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
       // (sampled everywhere, not only on rock: the relief's screen derivatives need every pixel of the quad)
       vec3 rbw = pow(abs(vRockN), vec3(4.0)); rbw /= rbw.x + rbw.y + rbw.z;
       vec3 rp = vRockP / 7.0;   // (a tile 7 m across: slabs of about 1.7 m)
@@ -227,7 +227,13 @@ export function rockGround(mat) {
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
       rcol *= stoneTexels(vRockP, normalize(cross(dFdx(vRockP), dFdy(vRockP))));   // (each texel its own tone, as the boulders' are: rock.js)
       diffuseColor.rgb = mix(diffuseColor.rgb, rcol, vRock);
-      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief;`)
+      // the Dead Lands' floor (dead-form.js): clay dried out and split into plates, the cracks of the rock's own texture at
+      // two sizes, under drifts of smooth ash that bury them here and there (the rock's broad noise)
+      float da = vBio.z * (1.0 - vRock), dfd = 1.0 - smoothstep(60.0, 190.0, length(vViewPosition)), ddr = da > 0.001 ? smoothstep(0.62, 0.42, texture2D(uRockTex, vRockP.xz / 47.0 + 0.21).a + (texture2D(uRockTex, vRockP.xz / 13.0).a - 0.5) * 0.35) : 0.0;
+      vec4 dk1 = pixelTex(uRockTex, vRockP.xz / 7.0 + 0.11, uTexel * 7.0), dk2 = pixelTex(uRockTex, vRockP.zx / 3.7 + 0.57, uTexel * 3.7);
+      diffuseColor.rgb *= mix(1.0, (0.46 + smoothstep(0.06, 0.5, dk1.r) * 0.66) * (0.7 + dk2.r * 0.5), da * dfd * ddr);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.08, 1.05) + 0.015, da * (1.0 - ddr));
+      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;`)
       // (the ground's painterly strokes, main.js groundDetail at a third of a metre's scale, in texels too)
       .replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= pixelTex(map, vMapUv, uTexel * 3.0);\n#endif')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

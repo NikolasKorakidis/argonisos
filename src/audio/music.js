@@ -33,6 +33,7 @@ import { LIGHT } from '../world/sky.js';
 import { WEATHER } from '../world/weather.js';
 import { LAB_R } from '../world/maze.js';
 import { labDepth } from '../world/labyrinth.js';
+import { deadAir } from '../world/dead-form.js';
 
 const DIR = new URL('../../assets/sounds/pack/music/', import.meta.url);
 // (QUIET: the places' rest after their track; SETTLE: how long in a place before its track; ARRIVE: in a land before its
@@ -91,7 +92,7 @@ function sense(g, D) {
   const P = g.player.pos, s = g.structures, lab = g.SITES?.labyrinth, e = LIGHT.elev ?? 0;
   if (Math.abs(e - D.elev) > 1e-4) { PLACE.morning = e > D.elev; D.elev = e; }
   PLACE.cave = s?.inCave?.(P) ? 1 : 0; PLACE.hall = lab && !s?.lab?.broken && Math.hypot(P.x - lab.x, P.z - lab.z) < LAB_R ? 1 : 0; PLACE.lab = labDepth(s?.lab, P); PLACE.house = g.player.stats?.has?.('underRoof') && g.amb?.walled ? 1 : 0;
-  PLACE.alt = P.y; PLACE.fog = WEATHER.k.fog * (1 - WEATHER.k.rain * 0.5); PLACE.snow = PEAK.on && P.y > PEAK.snow - 15 && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r; PLACE.marsh = biomeWeights(P.x, P.z).v; PLACE.x = P.x; PLACE.z = P.z;
+  PLACE.alt = P.y; PLACE.fog = WEATHER.k.fog * (1 - WEATHER.k.rain * 0.5); PLACE.snow = PEAK.on && P.y > PEAK.snow - 15 && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r; PLACE.marsh = biomeWeights(P.x, P.z).v; PLACE.x = P.x; PLACE.z = P.z; PLACE.dead = deadAir(P.x, P.z);
   const cook = []; for (const q of g.build?.placed || []) if (q.def?.cook && q.state?.cook?.some((c) => c.t < c.need * 1.6) && q.pos.distanceTo(P) < 20 && g.build.placed.some((f) => f.def?.fire && f.state?.lit && f.pos.distanceTo(q.pos) < 1.6)) cook.push({ id: q.uid, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z, k: Math.min(1, 0.5 + 0.25 * q.state.cook.length) });
   PLACE.cook = cook;
 }

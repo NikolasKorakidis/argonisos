@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { scene } from '../render/core.js';
 import { biomeWeights, BIOME } from './gen.js';
+import { openAir } from './dead-form.js';
 import { clamp, lerp } from '../util/math.js';
 import { updateWetness } from './wetness.js';
 import { updateRain } from './rain.js';
@@ -79,7 +80,7 @@ document.body.appendChild(flashEl);
 
 const _w = { p: 1, y: 0, v: 0, r: 0 }, _tint = new THREE.Color(), _tint2 = new THREE.Color(), _wind = new THREE.Vector2();
 export function updateWeather(dt, pos, light, { still = false } = {}) {
-  const w = biomeWeights(pos.x, pos.z, _w), here = w.v > 0.5 ? BIOME.VALTOS : w.p >= w.y ? BIOME.PEDIAS : BIOME.YLEOS;
+  const w = openAir(biomeWeights(pos.x, pos.z, _w), pos.x, pos.z), here = w.v > 0.5 ? BIOME.VALTOS : w.p >= w.y ? BIOME.PEDIAS : BIOME.YLEOS;
   WEATHER.timer -= dt;
   if (WEATHER.forced) { WEATHER.type = WEATHER.forced; }
   else if (here !== WEATHER.biome || WEATHER.timer <= 0) roll(here, light);

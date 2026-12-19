@@ -12,8 +12,8 @@ export const CAPS = { floatLinear: true, floatTarget: true };
 // A data texture of two float channels a texel the card can filter: as it is, or turned to half floats where 32-bit ones
 // can't be filtered (heights to a few centimetres near the sea, a quarter of a metre on the peak: enough for the water's
 // shore and the woods' haze, the two that use it)
-export function filterable(data, N) {
-  if (CAPS.floatLinear) return new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.FloatType);
+export function filterable(data, N, format = THREE.RGFormat) {
+  if (CAPS.floatLinear) return new THREE.DataTexture(data, N, N, format, THREE.FloatType);
   const h = new Uint16Array(data.length); for (let i = 0; i < data.length; i++) h[i] = THREE.DataUtils.toHalfFloat(data[i]);
-  return new THREE.DataTexture(h, N, N, THREE.RGFormat, THREE.HalfFloatType);
+  return new THREE.DataTexture(h, N, N, format, THREE.HalfFloatType);
 }
