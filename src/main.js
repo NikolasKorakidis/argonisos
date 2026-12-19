@@ -44,6 +44,7 @@ import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
 import { updateWindLines } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
+import { COST, timeCard, stopCard, costBefore, costAfter } from './ui/cost.js';
 import { SETTINGS, setPerfOverlay } from './ui/settings.js';
 import { fadeAhead } from './render/occlusion.js';
 import { updateMusic, MUSIC } from './audio/music.js';
@@ -261,7 +262,11 @@ function loop() {
   if (!busy && !game.buildMenu?.open && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
   if (!busy) for (let k = 0; k < COLS; k++) if (act('Digit' + hotKey(k))) useSlot(k);   // (0 is the tenth; act: not through a menu, input.js)
   if (hit('F3')) setPerfOverlay(!SETTINGS.perf);
-  if (hit('F4') && PERF.on) copyPerf(renderer).then((ok) => hud.toast(ok ? 'Performance report copied: paste it to us' : 'Could not copy: the report is in the browser\'s console (F12)'));
+  if (hit('F4') && PERF.on) {   // (with Shift, first what each part of the picture costs this card: ui/cost.js)
+    if ((input.keys.ShiftLeft || input.keys.ShiftRight) && !busy && !COST.on) { hud.toast('Timing your graphics card: stand still for about 25 seconds. Parts of the world will disappear and come back'); timeCard((r) => hud.toast(r ? 'Done: press F4 to copy the report, and paste it to us' : 'Timing stopped')); }
+    else if (!COST.on) copyPerf(renderer).then((ok) => hud.toast(ok ? 'Performance report copied: paste it to us' : 'Could not copy: the report is in the browser\'s console (F12)'));
+  }
+  if (COST.on && (busy || !PERF.on)) stopCard();
   if (S.debug !== PERF.on) { S.debug = GPU.on = PERF.on; $('dbg').classList.toggle('hidden', !S.debug); }   // (the overlay and the old debug line together)
   if (hit('F9') && !busy) game.setFly(!S.fly);
   if (S.debug && hit('KeyT')) S.timeScale = S.timeScale === 1 ? 60 : 1;
@@ -320,7 +325,7 @@ function loop() {
   updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
-  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) render(); lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
+  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
   adaptResolution(dt, terrain.pending > 12 || !game.started);
   endFrame(); perfEnd(renderer.info.render, perfMore);
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }

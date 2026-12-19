@@ -15,6 +15,9 @@ export const PATCHES = [
       ] },
       { t: 'Inside the Labyrinth', icon: 'fire', items: [
         '<b>Deep and alone.</b> The further in you go, the darker and quieter it gets: no birds and no music, only the wind howling through the stone.',
+        '<b>Fires show the way.</b> The fires burning on the walls now stand only along the right path to the Minotaur. Walk from one to the next and you reach him; where none burns, you have taken a wrong turn.',
+        '<b>A gate that looks like one.</b> Braziers burn just inside the entrance at the top of the stair, so the way in no longer looks like a wall.',
+        '<b>Steady torchlight.</b> When you run with a torch, its light and shadows glide with you instead of jumping at every step, and you no longer throw a shadow from the torch in your own hand.',
         '<b>Living fire.</b> Torches, campfires and braziers flicker, and their light flickers with them. In the maze, on High and Ultra, the shadows move too.',
         '<b>No light without a flame.</b> Corners that glowed with nothing to light them are dark now.',
         '<b>The broken gate is solid.</b> You can no longer fall inside its doors and get stuck, nor anywhere else around the Labyrinth.',
@@ -37,12 +40,16 @@ export const PATCHES = [
         '<b>Arrows fall.</b> The further the target and the weaker the draw, the higher you must aim.',
       ] },
       { t: 'Smoother', icon: 'stone', items: [
+        '<b>Better on Windows.</b> The new light and shadow were much heavier on Windows PCs than they should have been. They are lighter now.',
         '<b>Rain no longer makes the game stutter,</b> above all in a big base.',
         'The short freeze once a minute, when the game saved itself, is gone.',
         'Running through the woods is smoother, and the first storm of a trial no longer stops the picture for a moment.',
+        '<b>Is it slow on your PC?</b> Press F3, then Shift+F4, and stand still for about 25 seconds while the game times each part of the picture. Then press F4 and paste the report to us.',
       ] },
       { t: 'The start', icon: 'zeus', items: [
         '<b>Our two studios,</b> 5 Peaks and Sleeping Giant, now open the game before the intro film. A key or a click skips both logos and goes on to the film; another skips the film.',
+        '<b>Subtitles.</b> The intro film now has them, each word appearing as it is spoken. You can turn them off in the pause menu.',
+        '<b>The film plays smoothly.</b> The game no longer draws the world behind it or stops it to prepare.',
       ] },
     ],
   },

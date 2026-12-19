@@ -12,6 +12,7 @@
 // resolution changed (each change makes every buffer of the frame again), how often the card dropped the picture, and
 // the fire's shadow and the river's copy, the two costliest things that come and go with where you stand. F4 copies a
 // full report to the clipboard (and prints it in the console), for the player to paste to us.
+import { COST } from './cost.js';
 export const PERF = { on: false, hitches: 0, over33: 0, since: 0, last: null, log: [] };
 const N = 240, H = 60, MAX_MS = 50;
 let el = null, txt = null, cv = null, ctx = null, t0 = 0, tLap = 0, prevBegin = 0, jsMs = 0, prevJs = 0, textT = 0, lastText = '';
@@ -119,7 +120,7 @@ export function perfEnd(info, more) {
     + `fire shadow ${fireRate.toFixed(0)}/s (${g.fire.casters} casters) · river copy ${g.water.grabbed ? 'on' : 'off'} · res changes ${g.changes} · GPU lost ${g.lost}\n`
     + `rain ${Math.round(g.rain * 100)}% · wet ${Math.round(g.wet * 100)}% · shelter maps drawn ${g.shelter} times · ${g.built} pieces built\n`
     + `hitches ${PERF.hitches} (${(PERF.hitches / Math.max(mins, 1 / 60)).toFixed(1)}/min) · over 33 ms ${PERF.over33}\n`
-    + (L ? `last: ${L.ms.toFixed(0)} ms, ${((n - L.at) / 1000).toFixed(0)} s ago: ${L.cause}` : 'last: none') + '\nF4: copy a report for us';
+    + (L ? `last: ${L.ms.toFixed(0)} ms, ${((n - L.at) / 1000).toFixed(0)} s ago: ${L.cause}` : 'last: none') + '\nF4: copy a report for us · Shift+F4: time each part first';
   PERF.more = g;
 }
 // The report F4 copies: the overlay's text, every part of the game's code (its usual and its worst time), the last
@@ -131,7 +132,7 @@ export function perfReport(renderer) {
   return [`Argonisos performance report, ${new Date().toISOString()}`, lastText, '',
     `graphics card: ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}`,
     `browser: ${navigator.userAgent}`, `screen ${innerWidth}×${innerHeight} at ${devicePixelRatio}× · drawn ${renderer.domElement.width}×${renderer.domElement.height}`,
-    `the game's code, per frame (usual, worst):`, ...parts,
+    ...(COST.table ? [COST.table] : []), `the game's code, per frame (usual, worst):`, ...parts,
     `last hitches:`, ...PERF.log.slice(-12).map((h) => `  ${((now - h.at) / 1000).toFixed(0)} s ago: ${h.ms.toFixed(0)} ms, ${h.cause}`),
     `on the card (≈ ${MB(VRAM.tex + VRAM.rb + VRAM.buf)} MB, ${VRAM.live.size} objects):`, ...vramTop(10).map((s) => '  ' + s),
     `graphics context lost ${g.lost ?? 0} times, back ${g.back ?? 0}: ${JSON.stringify(g.ctxLog || [])}`].join('\n');

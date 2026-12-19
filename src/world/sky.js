@@ -92,7 +92,7 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
       #include <colorspace_fragment>
     }`,
 }));
-scene.add(skyDome);
+skyDome.name = 'sky'; scene.add(skyDome);
 const sky = new Sky(); sky.material.uniforms.turbidity.value = 1.8; sky.material.uniforms.rayleigh.value = 3.0;
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = new Sky(); envSky.material = sky.material; envSky.scale.setScalar(1000); envScene.add(envSky);

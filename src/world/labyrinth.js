@@ -78,7 +78,7 @@ const CHUNK = 4, CW = (2 * (LAB_R + 8)) / CHUNK;
 const COVER = { kinds: ['block', 'wall', 'block', 'frieze', 'block', 'wall', 'block', 'block', 'wall', 'frieze', 'block', 'wall', 'block', 'block'], apart: 21, r: [37, 88] };
 // the fires on the walls (sconces): the share of cells with one, how high, and the share of them lit; and what one lit
 // gives (the light pool, render/lights.js: enough to find the way by, not to see without a torch)
-const SCONCE = { share: 0.2, y: 4.4, lit: 0.6, k: 10, d: 15 };
+const SCONCE = { cold: 0.14, apart: 4, y: 4.4, k: 10, d: 15 };   // (cold: the share of the cells off the way with a dead bowl; apart: the most cells of the way between two fires)
 // the towers round its outer wall: how many, how wide along it and deep, how tall (the two by the gate, then one tall and
 // one lower by turns), how far out their middles stand, and which of them have lost their tops
 const TOWERS = { n: 12, w: 12, d: 10, h: [51, 42, 35], out: 2.5, broken: [3, 8] };
@@ -610,19 +610,27 @@ export function buildLabyrinth(St, ctx, K) {
   const PP = [], propsG = new THREE.Group(), vanLights = []; ctx.grp.add(propsG);
   const vanFire = () => { const f = St.flames.at(-1); f.removeFromParent(); propsG.add(f); vanLights.push(St.lights.at(-1)); };
   const dim = (k = 11, d = 15) => Object.assign(St.lights.at(-1), { k, d });   // (the maze's fires lighting less than the sites' great fires: structures.js update)
-  const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)));
+  const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)) && M.path.includes(c));   // (on the right way only, as every fire in the maze: below)
   for (let i = 0, n = 0; i < meets.length && n < 8; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.9)); vanFire(); dim(); n++; }
   // the fires on the walls: a bronze bowl on a stone bracket at SCONCE.y, on the face of a ring's wall in a cell here and
-  // there (never across a doorway), most of them lit, the rest long cold; a lit one is a little light, enough to make for
+  // there (never across a doorway); a lit one is a little light, enough to make for
   // (SCONCE.k, .d), its flame seen far down the dark
   const bowl = 'all/polygonancientempire/sm-prop-brazier-04';
+  //   The fires show the way (the user, 19 Dec: "I cannot get into the center"): they burn along the way from the gate to
+  // the arena and nowhere else, in the first cell past each parting of the ways and never more than a few cells apart, so
+  // where the bowls are cold or there are none you have taken a wrong turning. And two braziers stand just
+  // inside the gate, so its opening is seen to be one from outside: it was a black hole with a dark wall behind it.
+  const blocked = (R, am, more) => doors.some((d) => Math.abs(d.R - R) < 0.1 && Math.abs(Math.atan2(Math.sin(d.a - am), Math.cos(d.a - am))) * R < d.w / 2 + more);
+  // (a place along a cell's walls, clear of its doorways: near its middle for choice, else wherever there is one)
+  const spot = (c) => { const first = hash(c.id, 23) < 0.5; for (const q of [(hash(c.id, 21) - 0.5) * 0.3, 0, 0.28, -0.28, 0.38, -0.38]) for (const o of [first, !first]) { const a = (c.a0 + c.a1) / 2 + q * (c.a1 - c.a0); if (!blocked(o ? c.r1 : c.r0, a, 1.2)) return [a, o]; } return null; };
+  const litWay = new Map(), onWay = new Set(M.path); { let last = 0, due = false; M.path.forEach((c, i) => { if (!i) return; due ||= (M.path[i - 1].nb.filter((e) => e.open).length >= 3 && i - last > 1) || i - last >= SCONCE.apart; const at = due && spot(c); if (at) { litWay.set(c, at); last = i; due = false; } }); }
+  for (const sg of [-1, 1]) { const [x, z] = way(sg * 3.9, -T / 2 - 2.2); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 1.2)); vanFire(); dim(20, 26); }
   for (const c of M.cells) {
-    if (c === M.gate.cell || hash(c.k * 7.3 + 1, c.i * 2.9 + 4) > SCONCE.share) continue;
-    const am = (c.a0 + c.a1) / 2 + (hash(c.id, 21) - 0.5) * 0.3 * (c.a1 - c.a0), outer = hash(c.id, 23) < 0.5, R = outer ? c.r1 : c.r0, sd = outer ? -1 : 1;
-    if (doors.some((d) => Math.abs(d.R - R) < 0.1 && Math.abs(Math.atan2(Math.sin(d.a - am), Math.cos(d.a - am))) * R < d.w / 2 + 3)) continue;
+    const lit = litWay.has(c), at = lit ? litWay.get(c) : !onWay.has(c) && hash(c.k * 7.3 + 1, c.i * 2.9 + 4) < SCONCE.cold ? spot(c) : null; if (!at) continue;
+    const [am, outer] = at, R = outer ? c.r1 : c.r0, sd = outer ? -1 : 1;
     const nx = Math.cos(am) * sd, nz = Math.sin(am) * sd, tx = -Math.sin(am), tz = Math.cos(am), face = R + sd * (T / 2 + 0.05), y = SCONCE.y, x0 = Math.cos(am) * face, z0 = Math.sin(am) * face;
     PP.push([box(0.9, 0.5, 1.0, x0 + nx * 0.45, y - 0.5, z0 + nz * 0.45, tx, tz, { tint: 0.85, moss: 0 }), W], [box(0.5, 0.9, 0.6, x0 + nx * 0.25, y - 1.4, z0 + nz * 0.25, tx, tz, { tint: 0.8, moss: 0, taper: 0.2 }), W]);
-    const bx = x0 + nx * 0.62, bz = z0 + nz * 0.62, lit = hash(c.id, 29) < SCONCE.lit;
+    const bx = x0 + nx * 0.62, bz = z0 + nz * 0.62;
     if (hasPiece(bowl)) PP.push(...piece(bowl, bx, y, bz, am, 0.95)); else PP.push([new THREE.CylinderGeometry(0.5, 0.28, 0.4, 10).translate(bx, y + 0.2, bz), K.SMAT.bronze]);
     if (lit) { St.fire(ctx, bx, y + 0.42, bz, 0.7); vanFire(); Object.assign(St.lights.at(-1), { k: SCONCE.k, d: SCONCE.d, sconce: true }); }
     else PP.push([new THREE.CylinderGeometry(0.36, 0.36, 0.06, 10).translate(bx, y + 0.3, bz), K.SMAT.dark]);   // (cold: black char in the bowl)

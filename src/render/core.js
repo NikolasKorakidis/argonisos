@@ -266,7 +266,7 @@ addEventListener('resize', () => {
 // Render one frame, timing it on the GPU where the browser allows (EXT_disjoint_timer_query_webgl2): GPU.ms, smoothed.
 // renderer.info counts the whole frame (all passes), reset here each frame.
 const gl = renderer.getContext(), queries = []; let timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-export const GPU = { ms: 0, ok: !!timer, on: false };   // (on: timed only while the performance overlay shows it, main.js)
+export const GPU = { ms: 0, ok: !!timer, on: false, log: null };   // (log: each frame's own time, kept while ui/cost.js asks; on: timed only while the performance overlay shows it, main.js)
 renderer.info.autoReset = false;
 // (the first frame, under the loading screen, is drawn once more before it with the sun's shafts and the shade (AO) both
 // called for, so their passes' shaders are made then: made the first time the light called for them, mid-play, each
@@ -280,7 +280,7 @@ export function render() {
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
   while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
     const done = queries.shift(), ns = gl.getQueryParameter(done, gl.QUERY_RESULT); gl.deleteQuery(done);
-    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) GPU.ms += (ns / 1e6 - GPU.ms) * 0.1;
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) { GPU.ms += (ns / 1e6 - GPU.ms) * 0.1; GPU.log?.push(ns / 1e6); }
   }
 }
 // Resolution that follows the frame time: when frames run long the picture is drawn a little smaller (down to 70%), and

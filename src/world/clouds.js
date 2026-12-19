@@ -192,7 +192,7 @@ class Kind {
   constructor(geo, n, mat, place) {
     this.n = n; this.mat = mat; this.a = { aPos: new Float32Array(n * 3), aSize: new Float32Array(n * 3), aMisc: new Float32Array(n * 4) };
     for (let i = 0; i < n; i++) place(i, this.a);
-    this.mesh = new THREE.Mesh(this.shape(geo), mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = mat.transparent ? -1 : 0; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(this.shape(geo), mat); this.mesh.name = 'sky'; this.mesh.frustumCulled = false; this.mesh.renderOrder = mat.transparent ? -1 : 0; scene.add(this.mesh);
   }
   shape(geo) {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k of ['position', 'normal', 'fade']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
@@ -305,7 +305,7 @@ const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`,
 }));
-deck.frustumCulled = false; deck.renderOrder = -2; deck.visible = false; scene.add(deck);
+deck.name = 'sky'; deck.frustumCulled = false; deck.renderOrder = -2; deck.visible = false; scene.add(deck);
 const deckOff = new THREE.Vector2(), cuOff = new THREE.Vector2(), scudOff = new THREE.Vector2();
 
 // ---- Olympos: laid out once the mountain stands (sites.js), from the land's own shape. Collars of cloud lie round its

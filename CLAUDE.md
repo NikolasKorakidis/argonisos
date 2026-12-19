@@ -211,6 +211,13 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   by every copy with the same shader (not their uuid), and put anything that first appears later into `warmUp`
   (`main.js`). Send only the instances drawn (`addUpdateRange`), not the whole buffer. Never draw `scene` with a camera
   that sees none of its lights (the light state changes and every material re-checks its program). F3 shows hitches.
+- **Windows draws through Direct3D 11**, whose compiler unrolls a loop or flattens a branch that reads a texture with
+  `texture2D` (it needs the neighbouring pixels): what a Mac skips is then run for every pixel there, and the shader takes
+  seconds to build. Read textures inside a loop or an `if` with `textureLod(t, uv, 0.0)`, and walk many rays in one loop
+  (`indoor.js`). While the intro film is up nothing is drawn (`FILM_UP`, `film.js`) and the shaders are built asynchronously
+  (`warming`, `main.js`). Shift+F4 with the overlay open times each part of the picture on the player's own card, for the
+  report (`src/ui/cost.js`).
+- **In the maze fires burn only along the right way** to the arena (`litWay` in `labyrinth.js`); a bowl off it is cold.
 - **Heavy, pure work goes to the worker pool** (`world/pool.js`): terrain patches, flora cells and blocks, the grass
   texture, the map, and each cell's pickups (`pickup-layout.js`, laid out off the main thread: a cell's pickups appear a
   moment after you reach it). Jobs wait in one queue and run most urgent first (`PRIORITY`: the grass under your feet,

@@ -95,13 +95,13 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
 // the sea, showed through it in ragged bands that flickered with every sliver the view moved (the player, 1 Dec)
 const SEA_GEO = new THREE.PlaneGeometry(14000, 14000, 64, 64).rotateX(-Math.PI / 2);
 export const sea = new THREE.Mesh(SEA_GEO, makeWaterMat({ level: 0, shallow: 0x4ad3c8, deep: 0x0a3b66, foam: 1, depthScale: 7 }));
-sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
+sea.name = 'sea'; sea.renderOrder = 1; sea.frustumCulled = false; scene.add(sea);
 // and under it, out where the ground's patches stop (the land's square, and the open sea's patches that aren't drawn), a
 // floor for it a little under the deepest the patches show: from high up (the top of Olympos, the title) the air was
 // laid over the sea by its depth, the sky's where nothing was under the water and the land's where its square was, so
 // that square showed through the sea as a darker step out to the horizon
 export const seabed = new THREE.Mesh(SEA_GEO, new THREE.MeshBasicMaterial({ color: 0x0b2c48 }));
-seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
+seabed.name = 'seabed'; seabed.frustumCulled = false; seabed.position.y = -6.5; scene.add(seabed);
 export function setHeightTexture({ data, N, extent }) {
   const t = filterable(data, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   WATER_U.uH.value = t; WATER_U.uHExt.value = extent; return t;

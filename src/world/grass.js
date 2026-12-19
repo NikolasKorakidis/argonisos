@@ -152,7 +152,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
     wettable(mat, WET);   // (wetness.js)
     const at = new Float32Array(COUNT * 2); for (let i = 0; i < COUNT * 2; i++) at[i] = rr(0, T);
     const grass = new Carpet(carpetGeo(bladeGeo(far ? 1 : 2), at), mat); grass.userData.max = COUNT;
-    grass.frustumCulled = false; grass.receiveShadow = true; scene.add(grass); return grass;
+    grass.name = 'grass'; grass.frustumCulled = false; grass.receiveShadow = true; scene.add(grass); return grass;
   };
   GRASS.mesh = carpet(false); GRASS.far = carpet(true);
   const T = NEAR_TILE;
@@ -204,7 +204,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
     };
     const im = new THREE.InstancedMesh(geo, fm, count), mm = new THREE.Matrix4(), cc = new THREE.Color();
     for (let i = 0; i < count; i++) { im.setMatrixAt(i, mm.makeTranslation(rr(0, T), 0, rr(0, T))); im.setColorAt(i, cc.setHex(colors[Math.floor(rand() * colors.length)])); }
-    im.frustumCulled = false; im.receiveShadow = true; im.userData.max = count; GRASS.flowers.push(im); scene.add(im); return im;
+    im.name = 'grass'; im.frustumCulled = false; im.receiveShadow = true; im.userData.max = count; GRASS.flowers.push(im); scene.add(im); return im;
   };
   const merge = (parts) => {           // tiny manual merge of non-indexed geometries with vertex colours (and where a petal's corners lie on it: aPet)
     const pos = [], nor = [], col = [], pet = [];
