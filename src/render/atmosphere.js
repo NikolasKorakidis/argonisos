@@ -70,7 +70,7 @@ export const ATMO = {
   tWoods: { value: BARE }, woodsExt: { value: 4096 },
   // the Dead Lands' air (world/dead-form.js): how much of it there is round the eye, for the sky over it (deadSky; what is
   // seen goes by how dead the land is where it stands, the woods texture's blue)
-  deadSky: { value: 0 },
+  deadSky: { value: 0 }, deadOut: { value: 1 },   // (deadOut: 0 under the Labyrinth's roof, whose dark is its own)
   uCanopy: WET_U.uCanopy, uShelter: WET_U.uShelter, uShelterBox: WET_U.uShelterBox, uShelterNF: WET_U.uShelterNF,
   // the haze as marched at half resolution (its light, and how much of the scene shows through), the size of one of its
   // texels, and the camera's near and far (to tell, as it's spread back over the screen, which of it lies at what depth);
@@ -278,7 +278,7 @@ export class AtmospherePass extends Pass {
     const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader }));
     this.material = new THREE.ShaderMaterial({
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
-      fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, lowAmt, lowDen, lowH, lowSky;
+      fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
@@ -394,7 +394,7 @@ export class AtmospherePass extends Pass {
           if (d < 0.99999) { mh = length(P.xz - mzC); mp = mix(P.y, mpEdge, smoothstep(mzR1 * 0.9, mzR1 * 1.1, mh)); }
           // (in the Dead Lands it is ash hanging low over the ground, thickest in the hollows and round the feet of things,
           // and the mist itself thinner, so the place stands open before you: by where the thing seen stands, not where you do)
-          float dead = d < 0.99999 ? texture2D(tWoods, P.xz / woodsExt + 0.5).b : 0.0;
+          float dead = d < 0.99999 ? texture2D(tWoods, P.xz / woodsExt + 0.5).b * deadOut : 0.0;
           vec3 ashCol = dot(mzCol, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.9, 0.8, 0.71);
           if (dead > 0.002) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
             float la = abs(dl) < 0.05 ? exp(-l0 / 8.0) : 8.0 * (exp(-l0 / 8.0) - exp(-l1 / 8.0)) / dl;
@@ -555,7 +555,7 @@ export function updateAtmosphere(camera, o) {
   ATMO.woodLit.value = AIR.lit * o.day + AIR.litNight * o.night;
   ATMO.woodAmb.value.copy(o.fogCol).lerp(o.sunCol, 0.3 * o.day + 0.6 * o.night).multiplyScalar(AIR.amb * o.day + AIR.ambNight * o.night * (1 - o.overcast * 0.85));
   ATMO.woodAmb.value.multiply(_t.setRGB(1, 1, 1).lerp(LEAFY, o.day));   // (by day the light under the leaves is green: the meadow's blue air over brown trunks made them lilac)
-  ATMO.deadSky.value = deadAir(camera.position.x, camera.position.z);
+  ATMO.deadOut.value = 1 - (o.inside || 0); ATMO.deadSky.value = deadAir(camera.position.x, camera.position.z) * ATMO.deadOut.value;
   ATMO.fleckK.value = o.day * (1 - o.overcast * 0.85);
   // the shade in corners: a little stronger by night (Valheim's grows towards night), when there's no sun to soften it;
   // the far woods' floor kept in shade by day, less under cloud

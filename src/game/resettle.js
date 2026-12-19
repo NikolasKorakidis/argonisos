@@ -9,7 +9,6 @@ import { heightAt } from '../world/gen.js';
 import { OLD_LAB } from '../world/sites.js';
 import { DEAD, ROAD, landWas } from '../world/dead-form.js';
 import { LAB, LAB_R } from '../world/maze.js';
-import { PIECE } from '../build/pieces.js';
 import { smooth, lerp } from '../util/math.js';
 
 const R0 = LAB.pad[0], R1 = LAB.pad[1];
@@ -17,8 +16,8 @@ const atOld = (x, z) => Math.hypot(x - OLD_LAB.x, z - OLD_LAB.z) < R1, atNew = (
 const inLab = (x, z) => Math.hypot(x - DEAD.x, z - DEAD.z) < LAB_R + 12;
 // the ground's height then (levelled: from a save in which the Labyrinth stood in its old field)
 const was = (x, z, levelled) => { const h = landWas(x, z, heightAt); return levelled && atOld(x, z) ? lerp(OLD_LAB.y, h, smooth(R0, R1, Math.hypot(x - OLD_LAB.x, z - OLD_LAB.z))) : h; };
-// Returns what the player should be told of, or null: { built: how many pieces came down }
-export function resettle(d) {
+// piece: a building piece's definition by its id (build.js). Returns what the player should be told of, or null: { built: how many pieces came down }
+export function resettle(d, piece) {
   const levelled = (d.world || 1) >= 10, foot = ROAD.pts[5], changed = (x, z) => (atOld(x, z) || atNew(x, z)) && (Math.abs(heightAt(x, z) - was(x, z, levelled)) > 0.3 || inLab(x, z));
   const p = d.player; if (p && changed(p.x, p.z)) { if (atNew(p.x, p.z)) { p.x = foot[0]; p.z = foot[1]; } delete p.y; }
   for (const q of [...(d.graves || []), ...(d.pickups?.drops || [])]) if (q && changed(q.x, q.z)) { if (inLab(q.x, q.z)) { q.x = foot[0] + 2; q.z = foot[1]; } q.y = heightAt(q.x, q.z); }
@@ -28,9 +27,9 @@ export function resettle(d) {
   // buildings: each piece on changed ground, and all that stood together with it
   const all = Array.isArray(d.build) ? d.build : []; let front = all.filter((o) => changed(o.x, o.z)); if (!front.length) return null;
   const gone = new Set(front); while (front.length) { const next = all.filter((o) => !gone.has(o) && front.some((q) => Math.abs(q.x - o.x) < 5 && Math.abs(q.z - o.z) < 5)); for (const o of next) gone.add(o); front = next; }
-  const slots = new Map(), keep = []; for (const o of gone) { for (const [id, n] of Object.entries(PIECE[o.id]?.mats || {})) slots.set(id, (slots.get(id) || 0) + n); for (const s of o.state?.slots || []) if (s) { const { worn, at, ...t } = s; void worn; void at; keep.push(t); } }
+  const slots = new Map(), keep = []; for (const o of gone) { for (const [id, n] of Object.entries(piece(o.id)?.mats || {})) slots.set(id, (slots.get(id) || 0) + n); for (const s of o.state?.slots || []) if (s) { const { worn, at, ...t } = s; void worn; void at; keep.push(t); } }
   const o = [...gone][0], at = atNew(o.x, o.z) ? { x: foot[0] + 3, z: foot[1] + 2 } : { x: o.x, z: o.z };
   d.build = all.filter((q) => !gone.has(q)); (d.graves ||= []).push({ ...at, y: heightAt(at.x, at.z), slots: [...keep, ...[...slots].map(([id, n]) => ({ id, n }))] });
-  const bed = d.S?.bed; if (bed && [...gone].some((q) => PIECE[q.id]?.bed && Math.hypot(q.x - (bed.bx ?? bed.x), q.z - (bed.bz ?? bed.z)) < 2.5)) d.S.bed = null;
+  const bed = d.S?.bed; if (bed && [...gone].some((q) => piece(q.id)?.bed && Math.hypot(q.x - (bed.bx ?? bed.x), q.z - (bed.bz ?? bed.z)) < 2.5)) d.S.bed = null;
   return { built: gone.size };
 }

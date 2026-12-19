@@ -123,7 +123,7 @@ const wearable = (s) => { const d = ITEMS[s.id]; if (d.type === 'ammo') return s
 function loadSave(g, d) {
   const P = g.player, S = g.S, failed = [];
   const part = (name, fn) => { try { fn(); } catch (e) { console.warn(`the save's ${name} could not be read`, e); failed.push(name); } };
-  let came = null; if ((d.world || 1) < 12) part('the places that moved', () => { came = resettle(d); });   // (before anything is loaded: what stood where the ground has changed)
+  let came = null; if ((d.world || 1) < 12) part('the places that moved', () => { came = resettle(d, (id) => g.build.piece(id)); });   // (before anything is loaded: what stood where the ground has changed)
   if (came) setTimeout(() => g.hud.toast('The ground has shifted under something you had built, and it is gone. All it was made of and held lies under a <b>stone with a light over it</b>'), 9000);
   part('the day and the hour', () => { Object.assign(S, { time: d.S.time, day: d.S.day, tier: d.S.tier, bed: d.S.bed }); });
   part('the trial', () => {
