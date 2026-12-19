@@ -149,7 +149,7 @@ export default {
       // stand up close together, the feet straight ahead of them)
       return (lk.x - rk.x > 0.6 && lk.y < 0.35 && rk.y < 0.35 && lk.x - l.x > 0.25 && r.x - rk.x > 0.25 && l.z > 0 && r.z > 0) || 'legs not crossed: feet ' + [l.x, l.z, r.x, r.z].map((v) => v.toFixed(2)) + ' knees ' + [lk.x, lk.y, rk.x, rk.y].map((v) => v.toFixed(2));`);
     // (Patch 20's free camera drifted metres off as it eased in: the shoulder's offset was added to its point every frame)
-    await t.step('seated, the camera stays at its distance, centred on the hero and let down to his head, all the way round', `const head = () => P.pos.clone().setY(P.pos.y + P.seat.eye), d0 = P.camDist, out = [];
+    await t.step('seated, the camera stays at its distance, centred on the hero and let down to his head, all the way round', `const head = () => P.pos.clone().setY(P.pos.y + P.seat.eye * P.hero.k), d0 = P.camDist, out = [];
       for (const turn of [0, 1.6, 1.6, 1.6]) { P.camYaw += turn; await sleep(1200); const c = AG.camera.position, h = head(), f = AG.camera.getWorldDirection(new V()), miss = h.clone().sub(c).cross(f).length();
         out.push({ d: +c.distanceTo(h).toFixed(2), miss: +miss.toFixed(3), pivot: +(P.camT.y - P.pos.y).toFixed(2) }); }
       return (out.every((o) => o.d > d0 - 0.6 && o.d < d0 + 0.05 && o.miss < 0.08 && Math.abs(o.pivot - P.seat.eye * P.hero.k) < 0.05) && P.seat.eye < 1.1) || JSON.stringify({ d0, eye: P.seat.eye, out });`);
