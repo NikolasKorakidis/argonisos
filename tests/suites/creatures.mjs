@@ -167,18 +167,18 @@ export default {
       return (ok && EMIT.born - b0 > 100 && shake.n > n0 && (A.calls || []).some((q) => q.k === 'boltHit')) || JSON.stringify({ ok, born: EMIT.born - b0, punches: shake.n - n0 });`);
     await t.shot('fx-bolt', { hud: false }); await t.eval('g.paused = false; await new Promise((r) => setTimeout(r, 1800)); g.paused = true; await frames(2); return true;'); await t.shot('fx-bolt-after', { hud: false });
     await t.eval('g.paused = false; g.setFly(false); return true;');
-    // his end (the reviewer, 24 Nov): the killing blow shakes the view; once he has lain a moment Zeus's bolt strikes him,
-    // a great boom and thunder, the view shaken hard, and his body breaks into embers and ash that blow away; what he
-    // leaves drops where he lay
+    // his end (bossend.js; the reviewer, 24 Nov, and the player, 19 Dec): the killing blow shakes the view; he falls, and
+    // the air breaks; Zeus's bolts strike him with a great boom and thunder, the view shaken hard; he turns to gold, and
+    // his body goes up in light and embers (tests/suites/minotaur.mjs has its order and its times)
     await t.step('the Minotaur falls: a jolt; then Zeus\'s bolt, a boom and thunder, a hard shake, and his body blows away in embers', `const c = g.trial.boss; if (!c) return 'no boss'; AG.AUDIO.calls = []; const { shake } = await import('/src/render/fx.js'), { LIGHTNING } = await import('/src/world/lightning.js'), { BOSSFX } = await import('/src/render/bossfx.js');
       const n0 = shake.n, s0 = LIGHTNING.strikes, d0 = BOSSFX.dissolves; let most = 0; const iv = setInterval(() => { most = Math.max(most, shake.k); }, 30);
       ${FLY(36)}   // (the free camera off to his side, looking down over the walls at where he'll lie)
-      g.creatures.hurt(c, [[99999, 'force']], P); const jolt = shake.n - n0; const went = await until(() => BOSSFX.dissolves > d0, 9000); await frames(20); window._end = { c, jolt, n0, s0, d0, iv, most: () => most }; return !!went || 'no dissolve';`);
+      g.creatures.hurt(c, [[99999, 'force']], P, { sure: true }); const jolt = shake.n - n0; const went = await until(() => BOSSFX.dissolves > d0, 40000); await frames(20); window._end = { c, jolt, n0, s0, d0, iv, most: () => most }; return !!went || 'no dissolve';`);
     await t.shot('minotaur-death', { hud: false });
-    // (the dissolve goes on some eight seconds, glowing through six and fading out to nine: the user, 25 Nov)
+    // (the dissolve: the body gone in three and a half seconds, its light up by six, the embers on the ground out by fourteen)
     // (each picture taken at its moment in the game's time, the game held still for it: a picture takes a while to grab)
     for (const k of [2, 4, 6, 8]) { await t.eval(`const { BOSSFX } = await import('/src/render/bossfx.js'); await until(() => BOSSFX.t >= ${k}, 15000); g.paused = true; await frames(2); return true;`); await t.shot(`minotaur-death-${k}s`, { hud: false }); await t.eval('g.paused = false; return true;'); }
-    await t.step('…the body still blowing away eight seconds on (the owl still waiting), its ashes gone by about eleven', `const { dissolving } = await import('/src/render/bossfx.js'); const on = dissolving(), owl = g.owl.state !== 'escort'; const gone = await until(() => !dissolving(), 6000); return (on && owl && gone) || JSON.stringify({ on, owl, gone });`);
+    await t.step('…the body still blowing away eight seconds on (the owl still waiting), its last embers out by about fourteen', `const { dissolving } = await import('/src/render/bossfx.js'); const on = dissolving(), owl = g.owl.state !== 'escort'; const gone = await until(() => !dissolving(), 20000); return (on && owl && gone) || JSON.stringify({ on, owl, gone });`);
     await t.step('…(the bolt struck, the sounds played, the shake was hard, the body went into thousands of bits and is gone)', `const E = window._end, { shake } = await import('/src/render/fx.js'), { LIGHTNING } = await import('/src/world/lightning.js'), { BOSSFX } = await import('/src/render/bossfx.js');
       await until(() => E.c.gone, 3000); clearInterval(E.iv); g.setFly(false); const calls = (AG.AUDIO.calls || []).map((q) => q.k);
       const r = { jolt: E.jolt, punches: shake.n - E.n0, most: +E.most().toFixed(2), strikes: LIGHTNING.strikes - E.s0, bits: BOSSFX.bits, gone: E.c.gone, kill: calls.includes('kill'), end: calls.includes('bossEnd') };
@@ -202,7 +202,7 @@ export default {
       return (EMIT.born - b0 > 100 && (AG.AUDIO.calls || []).some((q) => q.k === 'goatSpell')) || JSON.stringify({ born: EMIT.born - b0 });`);
     await t.shot('fx-goat-spell', { hud: false }); await t.eval('g.paused = false; g.setFly(false); return true;');
     await t.step('the Chimera falls, and Zeus\'s bolt turns it to embers and ash on the wind', `const c = g.trial.boss; if (!c) return 'no chimera'; AG.AUDIO.calls = []; ${FLY(48)} const { BOSSFX } = await import('/src/render/bossfx.js'); const d0 = BOSSFX.dissolves;
-      g.creatures.hurt(c, [[99999, 'force']], P); const went = await until(() => BOSSFX.dissolves > d0, 9000); await frames(20); return (went && (AG.AUDIO.calls || []).some((q) => q.k === 'bossEnd')) || 'no dissolve';`);
+      g.creatures.hurt(c, [[99999, 'force']], P); const went = await until(() => BOSSFX.dissolves > d0, 30000); await frames(20); return (went && (AG.AUDIO.calls || []).some((q) => q.k === 'bossEnd')) || 'no dissolve';`);
     await t.shot('chimera-death', { hud: false });
     for (const k of [2, 4, 6, 8]) { await t.eval(`const { BOSSFX } = await import('/src/render/bossfx.js'); await until(() => BOSSFX.t >= ${k}, 15000); g.paused = true; await frames(2); return true;`); await t.shot(`chimera-death-${k}s`, { hud: false }); await t.eval('g.paused = false; return true;'); }
     await t.step('…(its body gone, its head dropped, the trial on to its next step)', `const { dissolving } = await import('/src/render/bossfx.js'); await until(() => !dissolving(), 16000); clearInterval(window._pin); g.setFly(false);

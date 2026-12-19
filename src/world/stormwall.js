@@ -90,6 +90,13 @@ function fieldAt(x, z) {
   const lerp2 = (c) => (at(0, 0, c) * (1 - fu) + at(1, 0, c) * fu) * (1 - fv) + (at(0, 1, c) * (1 - fu) + at(1, 1, c) * fu) * fv;
   return [lerp2(0), lerp2(1)];
 }
+// how much of the wall stands between two points (0 none, 1 hidden): a few looks along the line between them at how deep
+// each lies past the cloud's edge (for what is drawn over the air and the storm: render/over.js, beacon.js)
+export function behindWall(a, b) {
+  if (!FIELD || !STORM_WALL.mesh) return 0; const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.min(12, Math.ceil(L / 40)); let most = -1e9;
+  for (let i = 1; i <= n; i++) { const k = (i - 0.5) / n; most = Math.max(most, fieldAt(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)[0]); }
+  return sm(-10, 40, most);
+}
 // the cloud's reach out over the land at a height (the shader's `reach`, for placing the bolts)
 const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const reach = (h) => Math.max(125 * sm(46, 64, h) * (1 - sm(70, 290, h)), -4 + 46 * sm(0, 260, h), 320 * sm(470, 760, h));

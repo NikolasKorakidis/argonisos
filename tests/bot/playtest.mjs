@@ -176,7 +176,7 @@ const ACTIVITIES = {
       if (rnd() < 0.15) { await hold('KeyA', true); await page.keyboard.press('Space'); await wait(300); await hold('KeyA', false); }
     }
     await release();
-    await ev(`if (g.trial.boss) g.creatures.hurt(g.trial.boss, [[99999, 'force']], P); return true;`); await wait(3000);
+    await ev(`if (g.trial.boss) g.creatures.hurt(g.trial.boss, [[99999, 'force']], P, { sure: true }); return true;`); await wait(3000);
     const left = await ev('for (const c of [...g.creatures.list]) g.creatures.remove(c); AG.S.peaceful = false; return !!g.trial.boss;');
     if (left) { const shot = await shoot('boss-stays'); incidents.push({ kind: 'boss', detail: `the ${which} is still the boss after it fell`, t: secs(), shot }); }
   },

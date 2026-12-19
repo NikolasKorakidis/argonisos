@@ -131,6 +131,13 @@ function refine(p, cam) {
   }
   return p;
 }
+// the last of a bolt's way down, held nearer the straight line from its top to its foot: left to itself one in five ran
+// ten metres or more sideways a few metres over the ground, and beside you that looks like a bolt thrown along the floor
+function plumb(p, top, ground) {
+  const H = top[1] - ground[1]; if (H < 1) return p;
+  for (let i = 0; i < p.length; i += 3) { const h = p[i + 1] - ground[1], k = Math.min(1, 0.3 + 0.7 * Math.max(0, h) / 45), u = Math.max(0, Math.min(1, h / H)); for (const a of [0, 2]) { const on = ground[a] + (top[a] - ground[a]) * u; p[i + a] = on + (p[i + a] - on) * k; } }
+  return p;
+}
 // a direction turned off d by between a0 and a1 radians, any way round it, then leant down (lean: how far at least)
 function fork(d, a0, a1, lean) {
   const q = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], k = q[0] * d[0] + q[1] * d[1] + q[2] * d[2];
@@ -163,7 +170,7 @@ function layout(K, top, ground, dist, lead, crawl) {
     return lines.at(-1);
   };
   if (!crawl) {
-    const H = top[1] - ground[1]; main = refine(jag(top, ground, levelsFor(Math.hypot(H, top[0] - ground[0], top[2] - ground[2]) * 1.2, seg), 0.42), cam); S = lenOf(main); spm = lead / S;
+    const H = top[1] - ground[1]; main = refine(plumb(jag(top, ground, levelsFor(Math.hypot(H, top[0] - ground[0], top[2] - ground[2]) * 1.2, seg), 0.42), top, ground), cam); S = lenOf(main); spm = lead / S;
     const m = addLine(main, 0, 0.8, 1, 0, 1, 0);
     // (the last stretch is closed from below: a streamer rising off the ground meets the leader as it comes)
     for (let i = 0, s = 0, n = main.length / 3; i < n; i++) { if (i) s += Math.hypot(main[i * 3] - main[i * 3 - 3], main[i * 3 + 1] - main[i * 3 - 2], main[i * 3 + 2] - main[i * 3 - 1]); if (s > S * 0.93) m.t[i] = lead * (0.8 + 0.2 * (S - s) / (S * 0.07)); }

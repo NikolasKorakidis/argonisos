@@ -2,7 +2,8 @@
 // fall (rock shards from the team's particle pack, tools/assets), dust that floats (soft puffs), and sparks, unlit and
 // bright enough for the bloom to catch; little cubes until the pack's shapes load.
 import * as THREE from 'three';
-import { scene } from './core.js';
+import { scene, over } from './core.js';
+import { airy } from './over.js';
 import { loadPack, bake } from '../assets.js';
 import { pixelate } from './pixel.js';
 import { spawn } from './emit.js';
@@ -157,10 +158,10 @@ function updateLit(dt) { for (let i = lit.length - 1; i >= 0; i--) { const L = l
 // ---- A boss's arrival (trial.js): a pillar of light rising where it will come down, then the blast as it lands, a white
 // flash and a shockwave racing out along the ground, the dust it raises following it out. One of each, made at load and kept
 // in the scene unseen (so their shaders are compiled with the rest: main.js warmUp), moved and faded here.
-const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false });   // (one pass: added light needs no back-then-front order)
+const glowMat = (c) => airy(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false }));   // (one pass: added light needs no back-then-front order)
 const flashM = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat(new THREE.Color(2, 1.8, 1.5))), waveM = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 72).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.8, 1.45, 1)));
 const pillarM = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.8, 1, 28, 1, true).translate(0, 0.5, 0), glowMat(new THREE.Color(2.4, 2, 1.4)));
-for (const m of [flashM, waveM, pillarM]) { m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); }
+for (const m of [flashM, waveM, pillarM]) { m.visible = false; m.frustumCulled = false; m.renderOrder = 6; over.add(m); }   // (over the air: render/over.js)
 const ARRIVE = { pillar: null, blast: null };
 // the pillar over at (a Vector3 on the ground): it gathers for rise seconds, then shoots up as high as high, stands, and
 // fades as the blast comes (blast() ends it)
@@ -192,8 +193,8 @@ const crackTex = (() => { const N = 256, c = document.createElement('canvas'); c
   const arm = (px, py, a, len, w) => { for (let i = 0; i < 7 && len > 4; i++) { const nx = px + Math.cos(a) * len / 7 * 1.6, ny = py + Math.sin(a) * len / 7 * 1.6; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (Math.random() - 0.5) * 0.7; w *= 0.85; if (Math.random() < 0.25) arm(px, py, a + (Math.random() < 0.5 ? -0.8 : 0.8), len * 0.4, w * 0.7); } };
   for (let i = 0; i < 9; i++) arm(N / 2, N / 2, (i / 9) * Math.PI * 2 + Math.random() * 0.4, N * (0.32 + Math.random() * 0.14), 5); return new THREE.CanvasTexture(c); })();
 const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, ...o });
-const pool = (n, geo, mat) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, mat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; });
-const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)));
+const pool = (n, geo, mat, air = false) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, air ? airy(mat.clone()) : mat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; (air ? over : scene).add(m); return m; });   // (the marks lie on the ground, and take its air; what stands over it is drawn over the air)
+const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)), true);
 const GLOWS = pool(8, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, blending: THREE.AdditiveBlending, toneMapped: false }));
 const SHADOWS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, color: 0x000000 }));
 const CRACKS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ alphaMap: crackTex, color: 0x140f0a }));

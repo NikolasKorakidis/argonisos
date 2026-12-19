@@ -440,12 +440,42 @@ const SFX = {
   kill: ({ at, type, boss } = {}) => { if (boss) { SFX.bossDeath({ at }); return; } const V = VOICE[type] || {}; if (V.mat === 'bone') return; note('kill');
     const big = V.big ? 1.6 : V.small ? 0.5 : 1; if (play('landGrass', { vol: 0.45 * Math.min(1.2, big), at, near: 5, far: 60, rate: [0.62 / Math.sqrt(big), 0.72 / Math.sqrt(big)], wet: 0.1, delay: 0.25, gap: 0 })) { if (big > 1) sub(0.6, { f0: 60, f1: 30, k: 0.5, at, near: 10, far: 90, delay: 0.25 }); return; }
     const s = place(at, 5, 60); noise(0.3, { type: 'lowpass', freq: 300, vol: 0.3 * s.k * big, brown: true, delay: 0.25, pan: s.pan }); },
-  // a boss dying: its long roar slowed and dying away, then the great body coming down, the ground shaking under it, the
-  // music hushed for it
+  // a boss dying: its long roar slowed and dying away, the music hushed for it (its body coming down: bossFall, when it does)
   bossDeath: ({ at } = {}) => { note('bossDeath'); duck(1, 0, { hold: 3, warn: true });
     if (!play('bossRoarLong', { vol: 0.8, at, near: 30, far: 260, wet: 0.5, rate: [0.66, 0.72], fade: true, dur: 6 })) SFX.roar({ at, boss: true });
-    sub(3, { f0: 50, f1: 24, k: 0.7, at, near: 30, far: 260, attack: 0.4 });
-    setTimeout(() => { if (!ctx) return; SFX.collapse({ at, k: 1.4 }); sub(2.4, { f0: 62, f1: 22, k: 1, at, near: 30, far: 300, attack: 0.005, rumble: 1 }); rattle(14, 2.2, { at, near: 30, far: 220, delay: 0.3 }); }, 2400); },
+    sub(3, { f0: 50, f1: 24, k: 0.7, at, near: 30, far: 260, attack: 0.4 }); },
+  // the great body coming down (k: a knee's weight is less than the whole of him): the ground shaking under it, stones rattling
+  bossFall: ({ at, k = 1 } = {}) => { note('bossFall'); SFX.collapse({ at, k: 1.4 * k }); sub(2.4 * k, { f0: 62, f1: 22, k, at, near: 30, far: 300, attack: 0.005, rumble: 1 }); if (k > 0.6) rattle(14, 2.2, { at, near: 30, far: 220, delay: 0.3 }); },
+  // the sonic boom a breath after it: a crack like the sky splitting, everything else ducked under it, then the deepest boom of
+  // all rolling out and away, the air it pushed rushing past, stones pattering down long after
+  sonicBoom: ({ at } = {}) => { note('sonicBoom'); duck(1, 0, { hold: 5, warn: true }); const s = place(at, 40, 420), pan = s.pan * 0.4;
+    noise(0.12, { type: 'highpass', freq: 1800, q: 0.5, vol: 0.5 * s.k, attack: 0.001, wet: 0.7, pan }); play('slamHit', { vol: 1, at, near: 40, far: 420, rate: [0.36, 0.4], wet: 0.7, gap: 0 }); play('thunderClap', { vol: 0.8, at, near: 40, far: 420, rate: [0.46, 0.5], wet: 0.6, delay: 0.04 });
+    sub(6, { f0: 84, f1: 15, k: 1.35, at, near: 40, far: 420, attack: 0.003, rumble: 1.2 }); sub(3.5, { f0: 40, f1: 22, k: 0.8, at, near: 40, far: 420, attack: 0.5, delay: 0.5, rumble: 0.8 });
+    noise(2.6, { freq: 420, q: 0.6, vol: 0.34 * s.k, attack: 0.25, slide: -340, wet: 0.5, delay: 0.1, pan, brown: true }); rattle(26, 3.8, { at, near: 40, far: 300, delay: 0.7 }); },
+  // after it, for secs, the world heard as through cotton while it is drained of its colour: less than a stun's muffling, so
+  // that the bolts still carry (trial.js)
+  hush: ({ secs = 3 } = {}) => { if (!stunF) return; note('hush'); const t = now(), f = stunF.frequency; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(620, t + 0.35); f.setValueAtTime(620, t + secs * 0.75); f.exponentialRampToValueAtTime(22000, t + secs + 0.8);
+    tone(2637, secs + 0.8, { type: 'sine', vol: 0.014, attack: 0.5, wet: 0.4, release: secs + 0.8 }); },
+  // his body turned to gold and held: a low, open chord that swells with the light and hangs, voices over strings (synthesised: a
+  // fifth and an octave under a third, each a little out with itself so it shimmers), for dur seconds
+  goldRise: ({ at, dur = 3 } = {}) => { note('goldRise'); const s = place(at, 40, 320), v = Math.max(0.25, s.k) * 0.05;
+    for (const [f, k] of [[73.4, 1.5], [110, 1.3], [146.8, 1], [220, 0.8], [293.7, 0.55], [370, 0.42], [440, 0.3], [587.3, 0.2]]) for (const d of [-1, 1]) tone(f * (1 + d * 0.0022), dur + 2, { type: 'triangle', vol: v * k * 0.5, attack: dur * 0.7, wet: 0.8, pan: s.pan * 0.4 + d * 0.25, release: dur + 2 }); },
+  // and then going to light: the chord let go upward in a long breath of air, with little bells in it, over dur seconds
+  lightGo: ({ at, dur = 5 } = {}) => { note('lightGo'); const s = place(at, 40, 320), v = Math.max(0.2, s.k), pan = s.pan * 0.4;
+    noise(dur, { freq: 900, q: 0.4, vol: 0.14 * v, attack: dur * 0.35, slide: 2600, wet: 0.8, pan }); noise(dur * 0.8, { type: 'highpass', freq: 5200, q: 0.4, vol: 0.035 * v, attack: dur * 0.4, wet: 0.8, pan });
+    const scale = [587.3, 740, 880, 1174.7, 1480, 1760, 2349.3]; for (let i = 0; i < 26; i++) tone(scale[Math.floor(Math.random() * scale.length)] * (Math.random() < 0.3 ? 2 : 1), rnd(0.9, 2.2), { type: 'sine', vol: rnd(0.006, 0.02) * v, attack: 0.01, delay: 0.2 + Math.random() * dur * 0.85, wet: 0.9, pan: pan + rnd(-0.5, 0.5) });
+    sub(dur, { f0: 46, f1: 62, k: 0.35, at, near: 40, far: 320, attack: dur * 0.5, rumble: 0.5 }); },
+  // ---- turned to stone (game/stone.js): power drawn in and stone creeping up him over dur seconds, a low sound rising under the
+  // ground and the stone's own grinding; then set, with a crack that runs through him
+  stoneRise: ({ at, dur = 3 } = {}) => { note('stoneRise'); const s = place(at, 25, 260), pan = s.pan * 0.5; duck(0.8, 0, { hold: dur, warn: true });
+    tone(34, dur, { type: 'sine', vol: 0.36 * s.k, attack: dur * 0.85, slide: 32, wet: 0.3, pan }); tone(51, dur, { type: 'triangle', vol: 0.12 * s.k, attack: dur * 0.9, slide: 51, wet: 0.5, pan }); noise(dur, { type: 'lowpass', freq: 130, q: 0.8, vol: 0.5 * s.k, attack: dur * 0.85, slide: 260, brown: true, wet: 0.4, pan });
+    noise(dur * 0.9, { freq: 600, q: 0.7, vol: 0.09 * s.k, attack: dur * 0.8, slide: 1400, wet: 0.5, pan }); rattle(30, dur * 0.95, { k: 1.1, at, near: 25, far: 220, delay: 0.2 }); for (let i = 0; i < 4; i++) play('boulder', { vol: 0.2 + i * 0.06, at, near: 20, far: 200, rate: [0.34, 0.42], wet: 0.4, delay: dur * (0.3 + i * 0.17), dur: 1, fade: true, gap: 0 }); },
+  stoneSet: ({ at } = {}) => { note('stoneSet'); play('slamHit', { vol: 0.75, at, near: 25, far: 240, rate: [0.5, 0.56], wet: 0.6, gap: 0 }); play('stoneHit', { vol: 0.9, at, near: 25, far: 240, rate: [0.42, 0.48], wet: 0.6 }); sub(1.8, { f0: 58, f1: 26, k: 0.8, at, near: 25, far: 240, attack: 0.004 }); rattle(10, 1.2, { at, near: 25, far: 200 }); },
+  // a blow that rings off him while he is stone: a hard clack and a thin ring of the blade, nothing giving
+  stoneClang: ({ at } = {}) => { const s = place(at, 8, 90); note('stoneClang', s.k); play('stoneHit', { vol: 0.75, at, near: 8, far: 90, rate: [1.05, 1.2], wet: 0.3 }); for (const f of [1870, 2790, 4310]) tone(f * rnd(0.98, 1.02), 0.5, { type: 'sine', vol: 0.03 * s.k, attack: 0.001, wet: 0.4, pan: s.pan }); },
+  // about to break out: the stone cracking, faster and faster over dur seconds; then bursting off him
+  stoneCrack: ({ at, dur = 1.6 } = {}) => { note('stoneCrack'); for (let i = 0; i < 9; i++) play('stoneHit', { vol: 0.3 + i * 0.05, at, near: 20, far: 220, rate: [0.5 + i * 0.03, 0.62 + i * 0.04], wet: 0.5, delay: dur * (1 - (1 - i / 9) ** 1.8), gap: 0 }); tone(40, dur, { type: 'sine', vol: 0.3 * place(at, 25, 260).k, attack: dur * 0.9, slide: 50, wet: 0.3 }); },
+  stoneBurst: ({ at } = {}) => { note('stoneBurst'); play('slamHit', { vol: 0.9, at, near: 25, far: 260, rate: [0.55, 0.62], wet: 0.5, gap: 0 }); SFX.collapse({ at, k: 1.2 }); sub(2.4, { f0: 70, f1: 22, k: 1, at, near: 25, far: 280, attack: 0.004, rumble: 1 }); rattle(26, 2.4, { k: 1.3, at, near: 25, far: 240, delay: 0.15 }); },
   // a boss's end (trial.js presence): Zeus's bolt into its body, the loudest crack of all over the deepest boom, the
   // thunder rolling on round the island (the bolt's own, lightning.js, comes with it), stones pattering down, and the
   // ash rushing away on the wind; the music hushed under it

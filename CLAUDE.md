@@ -172,8 +172,19 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   Minotaur comes (`STANDS` in structures.js keeps a few lengths), ringed by boulders for cover. `tests/suites/creatures.mjs`
   chases it round the ruin and the boulders.
   Running from a fight doesn't end it (`FLEE`: past 105 m it walks back to its arena and heals 5%/s until you return);
-  only falling or leaving the game does. Its aura and its end (Zeus's bolt, the body blown away as ash) are `render/bossfx.js`,
+  only falling or leaving the game does. Its aura is `render/bossfx.js`,
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
+- **The Minotaur turns to stone at half his health** (`game/stone.js`: `c.floor` keeps any blow from taking him lower first,
+  `c.stone` while it lasts, his dead in `WAVES`), and **a boss's end is staged** (`game/bossend.js`, `TIMES`: the fall, the boom,
+  the bolts, the gold, the light). A test or a tool that means to kill him outright passes `{ sure: true }` to
+  `creatures.hurt`. His poses there are made on his bones (`creatures/posture.js`); the stone, the cracks, the gold and the
+  tearing away are one patch on his materials (`render/bossskin.js`). What a boss leaves is decided at the kill and saved
+  (`trial.st.spoils`), then lies lit (`extra.lit`, `render/beacon.js`) until it is taken. `tests/suites/minotaur.mjs`.
+- **What glows and writes no depth goes in `over`, not `scene`** (`render/over.js`): the storm wall and the mist are laid over
+  the scene by its depth, so an additive or see-through thing drawn with the scene is covered by whatever lies behind it.
+  `over` is drawn after them, tested against the scene's depth. Its shaders thin themselves in the mist (`airy(mat)` for a
+  three material, `air(p)` from `AIR_GLSL` in your own); `lift(mesh)` draws a mesh there that stays in its own group (a
+  flame). Marks on the ground and dark smoke that should sit in the mist stay in `scene`.
 - **Building pieces need support.** One not held up from the ground collapses on the next recompute; tests that need a
   roof build walls under it.
 - **And a workbench**, Valheim's way (`needs` and `BENCH_R` in `pieces.js`, `inReach` in `build.js`): every piece but the

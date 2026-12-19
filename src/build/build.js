@@ -21,6 +21,7 @@ import { ITEMS } from '../game/items.js';
 import { icon } from '../ui/icons.js';
 import { Inventory, COLS } from '../game/inventory.js';
 import { askLight } from '../render/lights.js';
+import { lift } from '../render/over.js';
 import { wetLike } from '../world/wetness.js';
 import { pixelate, pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
@@ -1046,7 +1047,7 @@ export class Build {
     const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
     const f1 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.32 : 0.09, big ? 0.9 : 0.28, 8, 1, true).translate(0, big ? 0.45 : 0.14, 0), this.flameMat);
     const f2 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.18 : 0.05, big ? 0.6 : 0.18, 8, 1, true).translate(0, big ? 0.3 : 0.09, 0), this.flameMat2);
-    g.add(f1, f2); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
+    g.add(lift(f1), lift(f2)); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
   }
   interactable(pos, fwd) {
     let best = null, bd = 2.6;
