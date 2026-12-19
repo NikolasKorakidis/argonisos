@@ -8,7 +8,7 @@ import { Vegetation } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
 import { loadDeadProps, warmDead } from './world/deadlands.js';
-import { deadAt, deadAir } from './world/dead-form.js';
+import { deadAt, deadAir, openAir } from './world/dead-form.js';
 import { windUniform } from './world/trees.js';
 import { updateGrass, GRASS, grassAround } from './world/grass.js';
 import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen.js';
@@ -277,7 +277,7 @@ function loop() {
   // what stands over the ground round you (roofs, the sites, tree crowns): below it stays dry, no rain falls and no wind
   // lines blow; re-drawn every half second while it rains (a roof you've just built shelters at once), else every two
   updateShelter(renderer, scene, focus, () => ({ solid: [...(game.build?.placed || []).map((p) => p.obj), ...(game.structures?.groups || [])], canopy: [...veg.batches.values()].flatMap((b) => b.meshes) }), dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
-  const bw = biomeWeights(focus.x, focus.z);
+  const bw = openAir(biomeWeights(focus.x, focus.z), focus.x, focus.z);   // (the Dead Lands' air is open country's: dead-form.js)
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)
   const open = (1 - LAB_DARK.k) * (1 - deadAir(camera.position.x, camera.position.z));   // (none of it under the Labyrinth's roof, nor in the Dead Lands, where ash falls instead)
@@ -288,7 +288,7 @@ function loop() {
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
   mistTop += (mistAim - mistTop) * (S.still || SUMMIT.on ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests and the title's summit: settled at once)
   updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
-    mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + biomeWeights(focus.x, focus.z).y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
+    mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
   lap('ambient, air'); render(); lap('render'); adaptResolution(dt, terrain.pending > 12 || !game.started);
   endFrame(); perfEnd(renderer.info.render, perfMore);

@@ -124,6 +124,9 @@ export function deadAt(x, z) {
 
 // (and how much of its air hangs round a place, for the sky seen from there: a broad even ease, no edge to it)
 export const deadAir = (x, z) => (DEAD.on ? smooth(410, 240, Math.hypot(x - DEAD.x, z - DEAD.z)) : 0);
+// (the air of the place itself, for the weather, the light and the mist: open country's, not the forest's it was cut from,
+// whose green-teal fog stood in the bowl and in the Labyrinth's corridors: w, a place's biome weights, changed in place)
+export const openAir = (w, x, z) => { const k = deadAir(x, z); if (k > 0) { w.p += (w.y + w.v) * k; w.y *= 1 - k; w.v *= 1 - k; } return w; };
 
 // ---- The ground's colour: ash and bone-pale clay, cracked; scorched black in places, dried blood-brown in others; the
 // road paler, trodden to dust. The crags are burnt dark.

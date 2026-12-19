@@ -36,7 +36,7 @@ const LOOKS = {
   hung: { tris: 1800, of: ['all/polygongeneric/sm-gen-chr-skeleton-01'] },
   skullPole: { of: ['all/polygonvikings/sm-prop-skull-pole-01'] },
   bull: { of: ['all/polygonvikings/sm-prop-cow-skull-01'] },
-  beast: { of: ['all/pnb-tropical-jungle/sm-prop-whale-skeleton-01'] },
+  beast: { of: ['all/pnb-tropical-jungle/sm-prop-whale-skeleton-01'], hide: true },
   rib: { of: ['all/pnb-tropical-jungle/sm-prop-whale-skeleton-rib-01'] },
   vertebra: { of: ['all/pnb-tropical-jungle/sm-prop-whale-skeleton-vertebra-01'] },
   wagon: { of: ['all/pnb-meadow-forest/sm-prop-wagon-broken-01'] },
@@ -69,6 +69,7 @@ async function model(file, L) {
       let r = c0.r, gg = c0.g, b = c0.b;
       if (px && U) { const fr = (q) => q - Math.floor(q), x = Math.min(px.n - 1, Math.floor(fr(U.getX(i)) * px.n)), y = Math.min(px.n - 1, Math.floor(fr(U.getY(i)) * px.n)), o = (y * px.n + x) * 4; r = lin(px.d[o] / 255); gg = lin(px.d[o + 1] / 255); b = lin(px.d[o + 2] / 255); }
       if (K) { r *= K.getX(i); gg *= K.getY(i); b *= K.getZ(i); }
+      if (L.hide && b > r) { const k = (r + gg + b) / 3; r = k * 0.36; gg = k * 0.29; b = k * 0.23; }   // (what skin is left on it, sea-blue in the pack, dried to black leather)
       col.push(r, gg, b);
     }
   }
@@ -134,7 +135,7 @@ class Builder {
   // o.solid: a collider that wide (o.high tall); o.burn: 0..1 scorched towards its foot
   put(kind, x, z, o = {}) {
     const L = MODELS[kind]; if (!L) return null; const M = L[o.i !== undefined ? o.i % L.length : Math.floor(this.d() * L.length)], s = o.s ?? 1, foot = o.foot ?? 0.2;
-    let y = o.y; if (y === undefined) { y = heightAt(x, z); for (let k = 0; k < 4; k++) y = Math.min(y, heightAt(x + Math.cos(k * 1.57) * foot, z + Math.sin(k * 1.57) * foot)); } y -= o.sink ?? 0.03;
+    let y = o.y; if (y === undefined) { y = heightAt(x, z); for (let k = 0; k < 4; k++) y = Math.min(y, heightAt(x + Math.cos(k * 1.57) * foot, z + Math.sin(k * 1.57) * foot)); y = Math.max(y, heightAt(x, z) - 6); } y -= o.sink ?? 0.03;   // (on the edge of a cliff it juts out of it, rather than being lost at its foot)
     const q = this.q.setFromAxisAngle(UP, o.yaw ?? this.d() * TAU);
     if (o.lay) q.multiply(this.q2.setFromAxisAngle(this.v.set(1, 0, 0), o.lay)); if (o.roll) q.multiply(this.q2.setFromAxisAngle(this.v.set(0, 0, 1), o.roll));
     if (o.lean) { const t = o.to ?? this.d() * TAU; q.premultiply(this.q2.setFromAxisAngle(this.v.set(Math.sin(t), 0, -Math.cos(t)), -o.lean)); }
@@ -340,7 +341,7 @@ function dress(b, St) {
   for (const [u, v, s, l] of [[-8.6, 158, 1, 0.05], [8.8, 166, 1.04, 0.1], [-9.4, 174, 1, 0.5], [9.8, 178, 1.05, 0.08], [-7.6, 143, 1.02, 0.12], [8, 148, 1, 0.03], [-13.5, 166, 1.1, 0.07], [14, 157, 1, 1.35], [-17, 180, 1.05, 0.1], [13, 190, 1, 0.16], [-22, 152, 1, 1.4], [20, 172, 1.08, 0.04], [-5.5, 186, 1, 0.06], [-11, 200, 1.02, 0.2]]) {
     const [x, z] = P(u, v); if (!clear(x, z)) continue; const down = l > 1; b.put('stoneMan', x, z, { yaw: GATE_YAW + b.r(-0.35, 0.35) + (b.d() < 0.18 ? Math.PI : 0), s, lean: l, to: DEAD.gate + Math.PI + b.r(-0.5, 0.5), flat: down, look: 'stone', sink: down ? 0.2 : b.r(0.1, 0.35), dim: b.r(0.95, 1.25), solid: 0.5, high: down ? 0.8 : 2.2 }); }
   for (const [u, v] of [[-24, 172], [26, 186], [-40, 140]]) { const [x, z] = P(u, v); b.put('torso', x, z, { look: 'stone', s: 1.3, lean: 0.3, sink: 0.2, solid: 0.6, high: 1.2 }); }
-  for (const [u, v] of [[36, 158], [-30, 148], [-52, 190], [58, 188], [100, 190]]) { const [x, z] = P(u, v); const col = b.d() < 0.5; b.put(col ? 'column' : 'pile', x, z, { lay: col ? Math.PI / 2 : 0, slope: true, flat: true, look: 'stone', s: 1.15, sink: 0.25, solid: 1, high: 1 }); }
+  for (const [u, v] of [[36, 158], [-30, 148], [-52, 190], [58, 188], [100, 190]]) { const [x, z] = P(u, v); const col = b.d() < 0.5; b.put(col ? 'column' : 'pile', x, z, { lay: col ? Math.PI / 2 : 0, slope: true, flat: true, up: 0.7, look: 'stone', s: 1.15, sink: 0.25, solid: 1, high: 1 }); }
   // ---- standards over the field, most by the road and where the lines were
   for (const [u, v] of [[-20, 216], [52, 238], [56, 220], [-30, 252], [30, 198], [-64, 186], [44, 168], [78, 146], [-90, 152], [-34, 176], [18, 178], [120, 150], [-118, 106]]) { const [x, z] = P(u, v); if (clear(x, z, 0.3)) standard(b, x, z, { yaw: GATE_YAW + Math.PI + b.r(-0.7, 0.7) }); }
   // ---- the crags' teeth: great splinters of burnt rock along the crest's inner side and over the gap

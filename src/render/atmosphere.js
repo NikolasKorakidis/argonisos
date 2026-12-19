@@ -395,6 +395,7 @@ export class AtmospherePass extends Pass {
           // (in the Dead Lands it is ash hanging low over the ground, thickest in the hollows and round the feet of things,
           // and the mist itself thinner, so the place stands open before you: by where the thing seen stands, not where you do)
           float dead = d < 0.99999 ? texture2D(tWoods, P.xz / woodsExt + 0.5).b * deadOut : 0.0;
+          dead *= mix(1.0 - smoothstep(300.0, 750.0, dist), 1.0, deadSky);   // (from far outside, its crest is one more hill in the distance's blue, not a pink one)
           vec3 ashCol = dot(mzCol, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.9, 0.8, 0.71);
           if (dead > 0.002) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
             float la = abs(dl) < 0.05 ? exp(-l0 / 8.0) : 8.0 * (exp(-l0 / 8.0) - exp(-l1 / 8.0)) / dl;
@@ -425,8 +426,10 @@ export class AtmospherePass extends Pass {
           // (and by night what the fire lights keeps its warmth: the night is the moon's cool light, any warm colour in it
           // is a fire's, a torch's or an ember's)
           float l0 = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)), glow = max(smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b))), night * smoothstep(0.004, 0.04, col.r - col.b));
-          col.rgb *= gTint * mix(vec3(1.0), vec3(1.13, 0.965, 0.95), max(dead, dz) * (1.0 - night)); float l = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
+          col.rgb *= gTint * mix(vec3(1.0), vec3(0.90, 0.84, 0.79), max(dead, dz) * (1.0 - night)); float l = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
           col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * (1.0 - 0.26 * dead * (1.0 - glow)) * mix(colour, 1.0, max(glow, mix(d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0, 1.0, seaFar) * colourSky))), 0.0);
+          // (the ash's land has no cool colours: what the sky's light turns green or teal there goes to a warm grey; reds and fire stay)
+          if (dead > 0.002) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(1.05, 1.0, 0.92), 0.9 * dead * (1.0 - glow) * (1.0 - 0.5 * night) * smoothstep(0.0, 0.12, (max(col.g, col.b) - col.r) / max(lk, 1e-3))); }
           // (and with the colour gone, more contrast in its place, the more the less colour: the shade and the midtones
           // deeper, the brightly sunlit about as it was, so the muted world reads by its light and shade as Valheim's does,
           // not pale and washed out like an old photograph; by day: the night is as dark as the moon makes it)

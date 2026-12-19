@@ -146,7 +146,8 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   back; don't drop it, or the river and the spots move. It must not be seen from the meadows: raise nothing on it higher
   than the crest's cover (`tests/suites/deadlands.mjs` looks from every place), and keep `VIEW_R.labyrinth` under the
   start's distance. What lives asks `deadAt` (flora's `blight`, pickups, grass, creatures' `biomeKey`); the air and the
-  sounds ask `deadAir`, a smooth ease by distance. The maze turns with its gate (`GATE0` in `maze.js`).
+  sounds ask `deadAir`, a smooth ease by distance (and the weather and the light `openAir`: the biome there is still the
+  forest, whose green fog would otherwise stand in the bowl and in the maze's corridors). The maze turns with its gate (`GATE0` in `maze.js`).
 - Saves remember felled trees and pickups by their place in the layout: bump `WORLD_LAYOUT` in `save.js` whenever flora
   or pickup layout changes.
 - **The ground isn't just `heightAt`.** Buildings reshape the terrain (`groundcut.js`): under a floor it's always cut down
