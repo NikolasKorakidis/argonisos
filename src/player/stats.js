@@ -31,7 +31,7 @@ export const CONDITIONS = {
   burning: { name: 'Burning', icon: 'fire', time: 3, desc: 'Losing health to flames.' },
   stunned: { name: 'Stunned', icon: 'stunned', time: 4, desc: 'Cannot act.' },
   zeusBuff: { name: "Zeus's Favour", icon: 'zeus', time: 90, desc: 'Zeus lifts you up after death: +75% movement speed, 75% less stamina used.' },
-  zeusBlessing: { name: "Zeus's Blessing", icon: 'blessing', time: 600, desc: '+30 health, +10% movement speed, +10% melee and bow damage, +10% block.' },
+  zeusBlessing: { name: "Zeus's Blessing", icon: 'blessing', time: 1200, desc: '+30 health, +10% movement speed, +10% melee and bow damage, +10% block.' },
   noSkillDrain: { name: 'No Skill Drain', icon: 'zeus', time: 600, desc: 'Falling again now costs none of what you have learned.' },
   corpseRun: { name: 'Corpse Run', icon: 'swift', time: 50, desc: '+150 carry weight, +10% movement speed, stamina comes back twice as fast.' },
 };

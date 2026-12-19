@@ -372,16 +372,18 @@ export default {
 
     // ---- The bow drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way): LMB held draws it, let go looses.
     // Only a full draw (the crude bow's 1.5 s at Bowman 1, a third less at 100) gives the bow's whole damage and the arrow's
-    // full speed; a short draw less of both, a bare tap least. RMB with the bow blocks, as in Valheim (its own block value,
+    // full speed; a short draw less of both, and let go before a quarter of it nothing is loosed, the arrow kept (Patch 36). RMB with the bow blocks, as in Valheim (its own block value,
     // a parry just as the blow comes); pressed while drawing it lets the draw down, the arrow kept, and blocks, and the held
     // LMB doesn't draw again until pressed again; a weapon swap lets it down too; holding it costs stamina, and with none
     // left it's let down; with no arrows nothing is drawn. No bar: the crosshair's ring closes in as the string comes back,
     // tightest and brightest at a full draw
+    const GEARS = `const o = {}, put = (...ids) => { for (const s of inv.slots) if (s?.worn) delete s.worn; for (const id of ids) { if (!inv.count(id)) inv.add(id, 1); g.equip(inv.slots.findIndex((s) => s?.id === id), { quiet: true }); } inv.onChange(); return +P.speedMod.toFixed(3); };
+      o.none = put(); for (const id of ['crudeDagger', 'cretanBow', 'crudeAxe', 'crudeSpear', 'crudeClub', 'crudeTowerShield']) o[id] = put(id); o.both = put('crudeClub', 'crudeShield'); g.holster(); o.away = +P.speedMod.toFixed(3); put('crudeBow');`;
     const BOWT = `${AIMT} const { ITEMS } = await import('/src/game/items.js'); const arrow = () => g.combat.arrows.at(-1), n = () => inv.count('crudeArrow'), cross = document.getElementById('cross'), ring = () => parseFloat(cross.style.getPropertyValue('--d'));
       const full = (ITEMS.crudeBow.dmg[0][0] + ITEMS.crudeArrow.dmg[0][0]) * P.stats.damageK('bow') * g.combat.blessK();
       const foe = () => ({ pos: new V(P.pos.x + Math.sin(P.yaw) * 1.5, P.pos.y, P.pos.z + Math.cos(P.yaw) * 1.5), yaw: P.yaw + Math.PI, dmgK: 1, hitT: 0, atkCd: 0, body: {}, T: {} });
       const loose = async (f) => { input.lmb = true; await until(() => P.bow?.st === 'aim' || (P.bow?.st === 'draw' && P.bow.f >= f), 4000); const drawn = P.bow.f, before = n(); input.lmb = false; await frames(2); const a = arrow();
-        return { drawn: +drawn.toFixed(2), shot: n() === before - 1, dmg: +(a.dmg[0][1] === 'pierce' ? a.dmg[0][0] * a.k : NaN).toFixed(1), v: +a.v.length().toFixed(1), flat: +a.flat.toFixed(2) }; };`;
+        return { drawn: +drawn.toFixed(2), shot: n() === before - 1, dmg: +(a.dmg[0][1] === 'pierce' ? a.dmg[0][0] * a.k : NaN).toFixed(1), v: +a.v.length().toFixed(1) }; };`;
     await t.eval(`${BOWT} AG.S.peaceful = true; P.stats.god = true; kit('crudeBow'); g.give('crudeArrow', 30); await home(); await frames(40); return true;`); await t.shot('bow-reticle-rest');
     const draw = await t.eval(`${BOWT} const o = { full: +full.toFixed(1), noBar: !document.getElementById('draw'), rest: !cross.classList.contains('drawing') };
       const sk = P.stats.skills.bow, lv = sk.level; sk.level = 1; o.F = +g.combat.drawTime(ITEMS.crudeBow).toFixed(2); sk.level = 100; o.F100 = +g.combat.drawTime(ITEMS.crudeBow).toFixed(2); sk.level = 1; o.Fcretan = +g.combat.drawTime(ITEMS.cretanBow).toFixed(2); sk.level = lv;
@@ -393,11 +395,25 @@ export default {
     await t.eval(`const { input } = await import('/src/input.js'); await frames(30); input.lmb = true; await until(() => P.bow?.st === 'draw' && P.bow.f >= 0.45, 3000); return true;`); await t.shot('bow-draw-half');
     await t.eval(`await until(() => P.bow?.st === 'aim', 3000); await frames(10); return true;`); await t.shot('bow-draw-full');
     await t.eval(`const { input } = await import('/src/input.js'); input.lmb = false; await frames(30); return true;`);
-    const shots = await t.eval(`${BOWT} const o = { full: +full.toFixed(1) }; o.max = await loose(1); await frames(30); o.half = await loose(0.4); await frames(30); o.tap = await loose(0); await frames(30); return o;`);
-    t.metric('arrows loosed (draw, damage, m/s, s flying flat): full, part, a tap', shots);
-    t.check('a full draw looses an arrow with the bow\'s whole damage, at full speed', shots.max.shot && shots.max.drawn === 1 && Math.abs(shots.max.dmg - shots.full) < 0.2 && shots.max.v > 66, JSON.stringify(shots));
-    t.check('…a part draw (40%) less damage (under 60% of it), slower and dropping sooner', shots.half.shot && shots.half.dmg < shots.full * 0.6 && shots.half.dmg > shots.full * 0.4 && shots.half.v < shots.max.v * 0.75 && shots.half.flat < shots.max.flat, JSON.stringify(shots));
-    t.check('…and let go at once, a weak arrow (under a third of it)', shots.tap.shot && shots.tap.dmg < shots.full * 0.33 && shots.tap.v < shots.half.v, JSON.stringify(shots));
+    const shots = await t.eval(`${BOWT} const o = { full: +full.toFixed(1) }; o.max = await loose(1); await frames(30); o.half = await loose(0.4); await frames(30); o.least = await loose(0.27); await frames(30);
+      { const n0 = n(), m0 = g.combat.arrows.length; input.lmb = true; await frames(3); input.lmb = false; await frames(3); const st = P.bow.st; await frames(30); input.lmb = true; await until(() => (P.bow?.f ?? 0) >= 0.15, 3000); const slack = cross.classList.contains('slack'), f = P.bow.f; input.lmb = false; await frames(3); o.tap = { kept: n() === n0 && g.combat.arrows.length <= m0, st, slack, f: +f.toFixed(2) }; await frames(30); }
+      return o;`);
+    t.metric('arrows loosed (draw, damage, m/s): full, part, the least; and a tap', shots);
+    t.check('a full draw looses an arrow with the bow\'s whole damage, at full speed', shots.max.shot && shots.max.drawn === 1 && Math.abs(shots.max.dmg - shots.full) < 0.2 && shots.max.v > 60, JSON.stringify(shots));
+    t.check('…a part draw (40%) less damage (under 60% of it), slower, so dropping sooner', shots.half.shot && shots.half.dmg < shots.full * 0.6 && shots.half.dmg > shots.full * 0.4 && shots.half.v < shots.max.v * 0.75, JSON.stringify(shots));
+    t.check('…at a quarter of the draw, the least that looses, a weak arrow (under half of it)', shots.least.shot && shots.least.dmg < shots.full * 0.5 && shots.least.v < shots.half.v, JSON.stringify(shots));
+    t.check('…and clicked, or let go before that, nothing flies: the arms come down, the arrow kept, the ring faint all the while', shots.tap.kept && shots.tap.st === 'lower' && shots.tap.slack && shots.tap.f < 0.25, JSON.stringify(shots.tap));
+    // an arrow falls all the way, as anything thrown does (Patch 36; a full draw flew level for its first 42 m): loosed
+    // level from high over the ground, how far it has fallen by 20, 50 and 100 m, at this machine's frame rate
+    const fall = await t.eval(`const { ARROW } = await import('/src/game/combat.js'), G = AG.THREE, m = new G.Group(), at = P.pos.clone().setY(P.pos.y + 60); m.position.copy(at); AG.scene.add(m); const a = { id: 'crudeArrow', m, v: new V(ARROW.V[1], 0, 0), life: 0, dmg: [[1, 'pierce']], k: 1, backstab: 1, knock: 0, stuck: false }; g.combat.arrows.push(a);
+      const o = {}; let px = 0, py = 0; await until(() => { const x = m.position.x - at.x, y = at.y - m.position.y; for (const d of [20, 50, 100]) if (px < d && x >= d) o[d] = +(py + (y - py) * (d - px) / (x - px)).toFixed(1); px = x; py = y; return o[100] !== undefined || a.stuck; }, 6000); g.combat.arrows.splice(g.combat.arrows.indexOf(a), 1); AG.scene.remove(m); return o;`);
+    t.metric('an arrow\'s fall at a full draw, loosed level (m, by 20, 50 and 100 m)', fall);
+    t.check('an arrow falls as it flies, more the further: about half a metre by 20 m, 3 by 50, 14 by 100', fall[20] > 0.3 && fall[20] < 0.9 && fall[50] > 2.8 && fall[50] < 4 && fall[100] > 12.5 && fall[100] < 15.5, JSON.stringify(fall));
+    // what's in your hands slows you by its weight (items.js heldSpeed): light things little, heavy ones more, armour apart,
+    // never more than a quarter; put away, nothing
+    const heft = await t.eval(`${GEARS} return o;`);
+    t.metric('how much what you hold slows you', heft);
+    t.check('a dagger hardly slows you, an axe some, a club and a shield a good deal, never past a quarter, and nothing once put away', heft.none === 0 && heft.crudeAxe < -0.04 && heft.crudeAxe > -0.1 && heft.crudeClub < heft.crudeAxe && heft.both < heft.crudeClub && heft.both >= -0.25 && heft.crudeDagger < 0 && heft.crudeDagger > -0.02 && heft.away === 0, JSON.stringify(heft));
     await t.step('RMB with the bow blocks: raised just as the blow comes it parries (all of a light blow, the beast staggered), held it soaks the bow\'s block value', `${BOWT} await frames(30); const c1 = foe(), c2 = foe();
       input.rmb = true; input.clicks.push(2); await frames(2); const up = P.blocking; const r1 = g.combat.hitPlayer(c1, [6, 6, 'pierce']); await sleep(400); const r2 = g.combat.hitPlayer(c2, [10, 10, 'pierce']); input.rmb = false; await frames(10);
       const want = 10 - ITEMS.crudeBow.block * P.stats.damageK('blocking') * g.combat.blessK();
@@ -436,7 +452,7 @@ export default {
       o.want = +(14 - 10 * P.stats.damageK('blocking') * g.combat.blessK()).toFixed(2); return o;`);
     t.metric('the pelta (block, parry bonus, speed with the sword; a 14 blow parried, blocked, taken)', pelta);
     t.check('the pelta holds 10 of a blow, and a parry 1.5 times that: a 14 blow parried whole (the beast staggered), blocked down to 4, taken whole with the guard down', pelta.block === 10 && pelta.parry === 1.5 && pelta.up && pelta.r1 === 'blocked' && pelta.stagger && typeof pelta.r2 === 'number' && Math.abs(pelta.r2 - pelta.want) < 0.6 && pelta.held && pelta.r3 > 13, JSON.stringify(pelta));
-    t.check('…and with the sword makes you 5% quicker (the pelta\'s +10%, the sword\'s -5%), on guard', pelta.speed === 0.05 && pelta.guard, JSON.stringify(pelta));
+    t.check('…and quickens you by its 10% less its weight, so a sword with it hardly slows you (-1%), on guard', pelta.speed === -0.01 && pelta.guard, JSON.stringify(pelta));
     await t.shot('sword-pelta-guard');
     await t.step('lightstone arrows chosen in the pack are the ones nocked and loosed, for the bow\'s 18 and their 27 at a full draw; spent, the bow goes on to the crude arrows', `${GEAR} kit('crudeBow'); inv.take('crudeArrow', n()); g.give('crudeArrow', 5); g.give('lightstoneArrow', 2); await home();
       const li = inv.slots.findIndex((s) => s?.id === 'lightstoneArrow'); g.equip(li); const chosen = inv.slots[li]?.worn === 'ammo';

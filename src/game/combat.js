@@ -6,7 +6,7 @@
 // what gets through (Valheim's curve: small hits shrug off, big ones still hurt). A blow taken shows on the side of the
 // screen it came from (hud.hurtFrom). A dryad's thorn is a glowing bramble bolt you can see coming (THORN).
 import * as THREE from 'three';
-import { ITEMS } from './items.js';
+import { ITEMS, DRAW_MIN } from './items.js';
 import { heightAt } from '../world/gen.js';
 import { camera, scene } from '../render/core.js';
 import { input } from '../input.js';
@@ -19,16 +19,22 @@ import { pixelate } from '../render/pixel.js';
 import { clamp, rr, angDiff } from '../util/math.js';
 
 export const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 };
-const ARROW_V = [24, 70], ARROW_FLAT = [0.05, 0.6];
+// An arrow's flight: loosed at V m/s (the least from a bare tap's draw, the most from a full one), then falling all the way
+// as anything thrown does (G m/s²) and slowed by the air a little (DRAG, the share of its speed lost a second), the same at
+// any frame rate. (The user, 19 Dec: "100 meters away… it's just going straight": until then a full draw flew without
+// falling at all for its first 42 m.) At a full draw, aimed level, it falls 0.5 m by 20 m, 1.2 by 30, 3.3 by 50, 7.6 by 75
+// and 14 by 100 (at half a draw twice and a half that): past some 25 m you aim above what you want to hit, and learn by how much. life: s before it's given up (over the sea).
+export const ARROW = { V: [18, 62], G: 9.8, DRAG: 0.06, life: 12 };
 // The bow is drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way). Holding LMB draws it, letting go looses
-// the arrow, with all of the bow's damage only at a full draw: less the less it was drawn (minK of it from a bare tap),
-// and slower and sooner dropping (ARROW_V, ARROW_FLAT). A full draw takes the bow's own seconds (items.js draw: the crude
+// the arrow, with all of the bow's damage only at a full draw: less the less it was drawn (minK of it at none),
+// and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
+// arrow stays in the quiver (the user, 19 Dec: a click threw an arrow before the bow was even up). A full draw takes the bow's own seconds (items.js draw: the crude
 // bow 1.5, the Cretan 1.25), up to a third (skill) less with the Bowman skill at 100. Drawn and held, the bow costs stamina
 // (stam a second, less with the skill) and stamina doesn't come back meanwhile; run out and the draw is let down, the
 // arrow kept, as raising the guard with RMB lets it down (Valheim's bow blocks). The first raise of the arms (raise s at most, or that share of a quicker draw) brings
 // the bow up and nocks; the rest pulls the string (the clip's pull, PULL on, stretched over it). After the loose the
 // arms follow through a moment (loose s) before they lower, or draw again at once if LMB is pressed again
-const BOW = { minK: 0.25, skill: 1 / 3, stam: 4, raise: 0.5, share: 0.4, loose: 0.22 }, PULL = 0.62;
+const BOW = { minK: 0.25, skill: 1 / 3, stam: 4, raise: 0.3, share: 0.2, loose: 0.22 }, PULL = 0.62;   // (raise and share: always up and nocked before DRAW_MIN)
 // How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): a firm kick the way
 // it went, by the weapon's heft and the damage done, more for a killing blow, never more than HIT_MAX (a pickaxe on rock
 // stays the hardest of the everyday blows). Every blow that lands holds the whole world a few frames (render/fx.js
@@ -249,7 +255,7 @@ export class Combat {
       if (rmb || b.bow !== bow) { this.letDown(); this.spent = true; }
       else if (!free) this.letDown();
       else if (!input.lmb) {   // loosed: as strong as it was drawn
-        const f = b.f, from = this.bowFrom(b); this.shoot(f); this.setBow('loose', { ...from, f, bow });
+        const f = b.f, from = this.bowFrom(b); if (f < DRAW_MIN) this.letDown(); else { this.shoot(f); this.setBow('loose', { ...from, f, bow }); }
       } else if (!S.use(BOW.stam * dt, 'bow')) { this.letDown('Too tired to hold the draw'); this.spent = true; }
       else { b.f = Math.min(1, b.f + dt / b.F); b.ph = this.drawPhase(b.f, b.F); if (b.st === 'draw' && b.f >= 1) { this.setBow('aim', { f: 1, ph: 1, F: b.F, bow, ammo: b.ammo }); } }
     } else if (want) {
@@ -278,7 +284,7 @@ export class Combat {
     const g = this.g, P = g.player, id = g.ammo(); if (!id || !g.inv.take(id, 1)) return;
     const bow = g.bow(), dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const H = P.hero, start = H.bones.mixamorigLeftHand ? H.bones.mixamorigLeftHand.getWorldPosition(new THREE.Vector3()) : P.pos.clone().setY(P.pos.y + 1.5);
-    const target = this.aimPoint(new THREE.Vector3()), v = target.sub(start).normalize().multiplyScalar(ARROW_V[0] + (ARROW_V[1] - ARROW_V[0]) * power);
+    const target = this.aimPoint(new THREE.Vector3()), v = target.sub(start).normalize().multiplyScalar(ARROW.V[0] + (ARROW.V[1] - ARROW.V[0]) * power);
     // accuracy: an untrained archer's arrows wander a little
     const spread = 0.02 * (1 - (P.stats.skills.bow.level - 1) * 0.003) * (1.2 - power); v.x += rr(-1, 1) * spread * v.length(); v.y += rr(-1, 1) * spread * v.length();
     const m = arrowOf(id) ? arrowOf(id).clone() : fallbackArrow(); m.position.copy(start); scene.add(m);
@@ -289,7 +295,7 @@ export class Combat {
     // adds to bows (bowDmg); it takes the bow's own sneak-attack multiplier)
     let helm = 0; for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id]?.bowDmg) helm += ITEMS[s.id].bowDmg;
     const k = P.stats.damageK('bow') * this.blessK() * (1 + helm);
-    this.arrows.push({ id, m, v, life: 0, flat: ARROW_FLAT[0] + (ARROW_FLAT[1] - ARROW_FLAT[0]) * power, dmg, k, backstab: bow.backstab || 3, knock: Math.max(bow.knock ?? 0.1, ITEMS[id].knock ?? 0), stuck: false });
+    this.arrows.push({ id, m, v, life: 0, dmg, k, backstab: bow.backstab || 3, knock: Math.max(bow.knock ?? 0.1, ITEMS[id].knock ?? 0), stuck: false });
     g.sound?.('bow'); P.stats.train('bow', 2);
   }
   update(dt) {
@@ -312,12 +318,11 @@ export class Combat {
     const r = g.held(); P.guard = !!r && r.type === 'weapon' && r.hands === 1 && g.inv.slots.some((s) => s?.worn === 'left' && ITEMS[s.id].type === 'shield');
     this.blockT = held ? (this.guardHeld ? this.blockT + dt : 0) : 0; this.guardHeld = held;
     this.updateBow(dt);
-    // arrows: fly flat for a moment, then drop; stick where they land
+    // arrows: fall from the moment they're loosed (ARROW); stick where they land
     for (let i = this.arrows.length - 1; i >= 0; i--) {
       const a = this.arrows[i]; a.life += dt;
       if (a.stuck) { if (a.life > 25) { scene.remove(a.m); this.arrows.splice(i, 1); } continue; }
-      if (a.life > a.flat) a.v.y -= 9.8 * dt;
-      const prev = a.m.position.clone(); a.m.position.addScaledVector(a.v, dt); a.m.lookAt(a.m.position.clone().add(a.v));
+      const prev = a.m.position.clone(); a.m.position.addScaledVector(a.v, dt); a.m.position.y -= 0.5 * ARROW.G * dt * dt; a.v.multiplyScalar(Math.exp(-ARROW.DRAG * dt)); a.v.y -= ARROW.G * dt; a.m.lookAt(a.m.position.clone().add(a.v));
       const p = a.m.position;
       // (what stands in its way first, along the whole of this frame's flight, not only where it ends: a wall, a trunk, a
       // post it passed through in the frame; the flight cut short there, and only what's before that can be hit)
@@ -330,7 +335,8 @@ export class Combat {
         _m.copy(c.pos).setY(c.pos.y + c.T.h * 0.55); if (_seg.closestPointToPoint(_m, true, _q).distanceTo(_m) < c.T.r + c.T.h * 0.25) { hitC = c; break; } }
       if (hitC) { g.creatures.hurt(hitC, a.dmg, prev, { ranged: true, k: a.k, backstab: a.backstab, knock: a.knock }); P.stats.train('bow', 12.5); scene.remove(a.m); this.arrows.splice(i, 1); g.sound?.('arrowHit', { at: p.clone() }); continue; }
       const gh = heightAt(p.x, p.z);
-      if (p.y < gh || wall || a.life > 6) { a.stuck = true; a.life = 0; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
+      if (a.life > ARROW.life) { scene.remove(a.m); this.arrows.splice(i, 1); continue; }
+      if (p.y < gh || wall) { a.stuck = true; a.life = 0; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
     }
     // the glows in dryads' hands: out once not asked for
     for (const [c, h] of this.glows) { if (h.userData.asked) { h.userData.asked = false; continue; } scene.remove(h); this.glows.delete(c); this.glowSpare.push(h); }

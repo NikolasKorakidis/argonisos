@@ -1,6 +1,6 @@
 // Gameplay glue: equipping from the hotbar, strikes and what they hit, E to interact, picking up and dropping, durability.
 import * as THREE from 'three';
-import { ITEMS, SET_BONUS } from './items.js';
+import { ITEMS, SET_BONUS, HEFT, heldSpeed, isHeld } from './items.js';
 import { Pickups, KINDS } from '../world/pickups.js';
 import { Harvest } from './harvest.js';
 import { Crafting } from './crafting.js';
@@ -131,7 +131,7 @@ export function installGame(g) {
     if (bid !== g._bid) { g._bid = bid; player.hero.slingShield(null); if (bid) heldModel(bid).then((m) => { if (g._bid === bid) player.hero.slingShield(m); }); }
     const id = (slot) => { const i = worn(slot); return i >= 0 ? inv.slots[i].id : null; };
     player.hero.wear({ head: id('head'), body: id('body'), legs: id('legs'), cape: id('cape') });
-    let sp = 0; for (const s of inv.slots) if (s?.worn && ITEMS[s.id].speed) sp += ITEMS[s.id].speed; player.speedMod = sp;
+    let sp = 0, hands = 0; for (const s of inv.slots) if (s?.worn) { const d = ITEMS[s.id]; if (isHeld(d)) hands += heldSpeed(d); else sp += d.speed || 0; } player.speedMod = sp + Math.max(-HEFT.most, hands);   // (what's in the hands by its weight: items.js)
     let rg = 0; for (const s of inv.slots) if (wornWhole(s) && ITEMS[s.id].regen) rg += ITEMS[s.id].regen; player.stats.gearRegen = rg;   // (stats.js healthRegenK)
     player.overweight = inv.overweight;
     hud.dirtyInv = true;

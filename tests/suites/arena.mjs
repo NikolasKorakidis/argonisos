@@ -76,7 +76,7 @@ const CAUGHT = (boss) => `const A = g.arena, T = g.trial, c = T.boss, Cs = g.cre
 
 // in the page: an arrow of yours loosed from o along v (m/s), as the bow's own are (combat.js shoot), and waited for until
 // it has stuck or struck
-const ARROW = `const loose = async (o, v) => { const m = new AG.THREE.Group(); m.position.copy(o); g.scene.add(m); const a = { id: 'crudeArrow', m, v: v.clone(), life: 0, flat: 0.6, dmg: [[40, 'pierce']], k: 1, backstab: 1, knock: 0, stuck: false };
+const ARROW = `const loose = async (o, v) => { const m = new AG.THREE.Group(); m.position.copy(o); g.scene.add(m); const a = { id: 'crudeArrow', m, v: v.clone(), life: 0, dmg: [[40, 'pierce']], k: 1, backstab: 1, knock: 0, stuck: false };
   g.combat.arrows.push(a); await until(() => a.stuck || !g.combat.arrows.includes(a), 3000); return { stuck: a.stuck, at: a.m.position.clone(), hit: !g.combat.arrows.includes(a) }; };`;
 // The fight's rules (the audit, 4 Dec), against the Minotaur: Zeus's bolt can't be blocked; a rock in his hand goes when
 // his move is broken off (carried past his leash, he walks home by his path, healing nothing, and comes on again); his

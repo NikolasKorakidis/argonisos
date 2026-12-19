@@ -1,6 +1,6 @@
 // HUD and the inventory screen. The HUD redraws its bars every frame and everything else when it changes.
 import { icon, glyph } from './icons.js';
-import { ITEMS } from '../game/items.js';
+import { ITEMS, DRAW_MIN, heldSpeed, isHeld } from '../game/items.js';
 import { usedIn } from '../game/crafting.js';
 import { COLS, ROWS, MAX_WEIGHT, hotKey } from '../game/inventory.js';
 import { CONDITIONS, SKILLS, xpForLevel, Stats, REGEN } from '../player/stats.js';
@@ -93,7 +93,8 @@ export class HUD {
   // damage); no bar. k: 0..1, or null to let it fade where it was
   reticle(k) {
     const e = $('cross'), on = k !== null && k !== undefined; if (on !== this.last.retOn) { this.last.retOn = on; e.classList.toggle('drawing', on); } if (!on) return;
-    const f = Math.min(1, Math.max(0, k)), full = f >= 1; if (full !== this.last.retFull) { this.last.retFull = full; e.classList.toggle('full', full); }
+    const f = Math.min(1, Math.max(0, k)), full = f >= 1, slack = f < DRAW_MIN; if (slack !== this.last.retSlack) { this.last.retSlack = slack; e.classList.toggle('slack', slack); }   // (faint until the bow is drawn far enough to loose at all: combat.js)
+    if (full !== this.last.retFull) { this.last.retFull = full; e.classList.toggle('full', full); }
     e.style.setProperty('--d', (RETICLE[0] + (RETICLE[1] - RETICLE[0]) * (1 - (1 - f) ** 2)).toFixed(1) + 'px');   // (closing in quickly at first, settling into the full draw)
   }
   // A number that pops off a creature when you hit it
@@ -233,7 +234,7 @@ export class HUD {
     if (d.dmg) bits.push('Damage ' + d.dmg.map(([n, k]) => `${n} ${k}`).join(' + '));
     if (d.draw) bits.push(`Full draw ${d.draw} s`);   // (a bow's: quicker with the Bowman skill, combat.js drawTime)
     if (d.block) bits.push(`Block ${d.block}`); if (d.armor) bits.push(`Armour ${d.armor}`);
-    if (d.speed) bits.push(`${d.speed > 0 ? '+' : ''}${Math.round(d.speed * 100)}% speed`); if (d.resist) bits.push(`Resists ${d.resist.join(', ')}`); if (d.regen) bits.push(`+${Math.round(d.regen * 100)}% health regeneration`);
+    const sp = Math.round((isHeld(d) ? heldSpeed(d) : d.speed || 0) * 100); if (sp) bits.push(`${sp > 0 ? '+' : ''}${sp}% speed${isHeld(d) ? ' in the hand' : ''}`); if (d.resist) bits.push(`Resists ${d.resist.join(', ')}`); if (d.regen) bits.push(`+${Math.round(d.regen * 100)}% health regeneration`);
     if (d.dur) bits.push(`Durability ${Math.ceil(s.dur)} / ${d.dur}`);
     bits.push(`Weight ${(d.weight * s.n).toFixed(1)}`);
     const use = usedIn(s.id);   // (what it goes into: crafting.js)
