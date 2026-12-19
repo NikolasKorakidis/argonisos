@@ -3,7 +3,7 @@
 // for the slow parts; the real code paths run for everything else (picking up, crafting, building, felling, praying,
 // copying olives, summoning, offering), and the guide itself decides whether each step is done.
 const at = (kind, extra = '') => `const u = g.structures.uses.find((u) => u.kind === '${kind}'${extra}); if (!u) return 'no ${kind} site'; P.spawn(u.at.x, u.at.z + 0.6); P.pos.y = u.at.y; const t = g.trial.interactable(P.pos); if (!t) return 'nothing to use at ${kind}'; t.use();`;
-const kill = (who) => `g.creatures.hurt(${who}, [[99999, 'force']], P);`;
+const kill = (who) => `g.creatures.hurt(${who}, [[99999, 'force']], P, { sure: true });`;
 const pick = (kind) => `const v = g.pickups.visible.filter((v) => v.kind === '${kind}').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!v) return 'no ${kind} nearby'; P.spawn(v.x, v.z - 0.9); P.yaw = 0; g.interact();`;
 const guide = (n) => `g.guide.update(1); return g.guide.cur >= ${n} || 'guide at step ' + (g.guide.cur + 1) + ': ' + g.guide.steps[g.guide.cur]?.t;`;
 

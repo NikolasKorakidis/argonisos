@@ -23,6 +23,7 @@ import { stepFx, clawFx } from '../render/bossblows.js';
 import { camera } from '../render/core.js';
 import { stormWallDepth } from '../world/stormwall.js';
 import { waterAt } from '../world/river.js';
+import { glance } from '../game/stone.js';
 import { icon } from '../ui/icons.js';
 import { rr, angDiff, clamp } from '../util/math.js';
 
@@ -184,7 +185,7 @@ export class Creatures {
   }
   // ---- damage dealt to a creature. Returns the damage done
   hurt(c, dmgList, from, opts = {}) {
-    if (c.dead) return 0;
+    if (c.dead) return 0; if (c.stone && !opts.sure) { glance(this.g, c, opts.by ? null : from); return 0; }   // (stone: nothing hurts him, game/stone.js; sure: the dev tools' own, which nothing stops)
     let total = 0;
     for (const [n0, kind] of dmgList) { let n = n0; if (!opts.by && c.T.weak?.includes(kind)) n *= 1.5; if (!opts.by && c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }   // (a boss's blow, by: whole, as to you unarmoured)
     total *= opts.k ?? 1;
@@ -206,6 +207,7 @@ export class Creatures {
       }
     // (the others with a guard of their own, a dryad's, take one blow in four on it; not a boss: its guard is its moves)
     } else if (c.T.block && !c.boss && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    if (c.floor && !opts.sure) total = Math.min(total, Math.max(0, c.hp - c.floor));   // (never past the health at which he turns to stone, however great the blow: trial.js begin)
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
@@ -268,7 +270,8 @@ export class Creatures {
       if (c.dead && c.crumble) {   // a skeleton falls apart where it stands: its bones clatter down and it's gone (crumble)
         c.deadT += dt; if (!c.fell && c.deadT > 0.1) { c.fell = true; this.crumble(c); } if (c.deadT > 1.3) { if (c.summoned) this.remove(c); else this.vanish(c); } continue; }
       // (a boss lies until Zeus's bolt has turned it to ash, trial.js presence: glow, ashen; or a while, should nothing come)
-      if (c.dead) { c.deadT += dt; c.body.animate('dead', 0, dt); c.flash = Math.max(0, c.flash - dt * 3); c.body.flash(c.flash, c.glow || 0); if (c.boss ? c.ashen || c.deadT > 15 : c.deadT > (T.heavy ? 3 : 2)) this.vanish(c); continue; }
+      // (staged: the Minotaur's fall is the end's own, his clips and his bones moved by it: game/bossend.js)
+      if (c.dead) { c.deadT += dt; c.body.animate('dead', 0, dt); if (c.staged) c.body.feet(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, false); c.flash = Math.max(0, c.flash - dt * 3); c.body.flash(c.flash, c.glow || 0); if (c.boss ? c.ashen || c.deadT > 40 : c.deadT > (T.heavy ? 3 : 2)) this.vanish(c); continue; }
       // (the fight arena's peaceful AI, src/dev/arena.js: all that lives stands where it is, flinching at a blow, until it's
       // let go; a boss coming down out of the sky still lands)
       if (this.hold && !(c.boss && (c.fall !== undefined || c.intro > 0))) { c.hitT -= dt; c.staggerT = (c.staggerT || 0) - dt; c.speed = 0; c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow); c.body.animate(c.staggerT > 0 ? 'stagger' : c.hitT > 0 ? 'hit' : 'idle', 0, dt); continue; }
@@ -300,7 +303,7 @@ export class Creatures {
       // a dryadling's first sight of your torch in a fight: it backs off a moment (torchShy), then comes on regardless
       if (T.torchShy && lit && !c.torchSeen && (c.state === 'chase' || c.state === 'alert') && d < (T.sight || 8)) { c.torchSeen = true; c.state = 'flee'; c.t = T.torchShy; c.retreat = true; }
       let want = 0, face = c.yaw, special = null;
-      if (c.boss && !P.dead) special = g.trial?.bossThink(c, dt, d);
+      if (c.boss && (!P.dead || c.stone)) special = g.trial?.bossThink(c, dt, d);   // (stone stands as it is, whoever has fallen)
       else if (c.boss && c.ctl) { g.trial?.cancelMove(c); c.ctl = null; }   // (you fell: what it was doing stops, a charge run out, a leap come down, and it stands)
       const M = alive(c.mother) ? c.mother : null, brood = c.brood?.some(alive);
       if ((c.summoned || T.smart) && c.state === 'chase' && !(c.rise > 0) && c.speed > 0.6 && (c.rattleT = (c.rattleT ?? rr(1, 3)) - dt) <= 0) { c.rattleT = rr(1.8, 4); g.sound?.('boneRattle', { at: c.pos }); }   // (its bones clacking as it comes)
@@ -403,7 +406,7 @@ export class Creatures {
       c.body.guard = c.guarding && c.state === 'chase' && !(c.staggerT > 0) ? 1 : 0;   // (its shield up: models.js raise)
       c.body.animate(special && special !== 'run' ? special : c.staggerT > 0 ? 'stagger' : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
       c.body.feet?.(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, ctl?.air === undefined && c.hitT <= 0);
-      if (c.boss && ctl?.air === undefined) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
+      if (c.boss && ctl?.air === undefined && !c.stone) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
     }
     this.flyArrows(dt); this.updatePlates();
   }

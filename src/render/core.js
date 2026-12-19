@@ -35,6 +35,9 @@ if (ULTRA) { const top = renderer.capabilities.getMaxAnisotropy(); Object.define
 
 export const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x9cc8e8, 380, 3200);
+// what glows or drifts without writing depth (embers, beams, flames, smoke), drawn after the air and the storm rather than
+// under them, against the scene's own depth: render/over.js
+export const over = new THREE.Scene(); over.fog = scene.fog;
 // The near plane: 0.15 m in play, where the camera can be pulled in against a wall or a trunk; 1 m on the title's summit
 // (main.js), where nothing comes nearer than the hero, metres off, and the view runs out to the horizon. The depth buffer's
 // steps far off grow with the square of the distance over the near plane's: at 3 km 3.6 m at 0.15 and half a metre at 1,
@@ -258,7 +261,7 @@ export function render() {
   if (!postWarm && GFX.post) { postWarm = true; const k = [ATMO.shaftK.value, ATMO.ao.value]; ATMO.shaftK.value = 0.01; ATMO.ao.value = 1; composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); [ATMO.shaftK.value, ATMO.ao.value] = k; }
   renderer.info.reset();
   let q = null; if (timer && GPU.on && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
-  if (GFX.post) { composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); } else renderer.render(scene, camera);
+  if (GFX.post) { composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); } else { renderer.render(scene, camera); renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }   // (on Low, with no passes: what glows straight over the scene, render/over.js)
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
   while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
     const done = queries.shift(), ns = gl.getQueryParameter(done, gl.QUERY_RESULT); gl.deleteQuery(done);

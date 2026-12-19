@@ -103,7 +103,7 @@ export default {
       // (the fight's mix: fought for 10 s, the hero unkillable, his blows and the boss's, its storm and its music)
       const b = g.trial.boss; P.stats.god = true; await wait(3000); let k = 0; const iv = setInterval(() => { k++; P.stats.heal(999); if (b && !b.dead && b.pos.distanceTo(P.pos) < 9) { P.yaw = Math.atan2(b.pos.x - P.pos.x, b.pos.z - P.pos.z); g.combat.strike(It.crudeAxe); } }, 700);
       window._bossMix = await (async () => { ${meter(10)} })(); clearInterval(iv); P.stats.god = false;
-      A.calls = []; g.creatures.hurt(g.trial.boss, [[1e6, 'force']], null); const died = got('bossDeath').length; await wait(5000); const after = cur();
+      A.calls = []; g.creatures.hurt(g.trial.boss, [[1e6, 'force']], null, { sure: true }); const died = got('bossDeath').length; await wait(5000); const after = cur();
       for (const c of [...g.creatures.list]) g.creatures.remove(c); AG.setWeather('clear');
       return (call === 1 && early === 'bossMinotaur' && roar === 1 && during === 'bossMinotaur' && after !== 'bossMinotaur' && died === 1) || JSON.stringify({ call, early, roar, during, after, died });`);
     const boss = await t.eval('return window._bossMix;');

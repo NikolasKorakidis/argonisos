@@ -6,7 +6,9 @@
 // card (addUpdateRange). Blended premultiplied like the aura: smoke and dust cover (cover 1), embers and sparks add light
 // (cover 0), and anything between.
 import * as THREE from 'three';
-import { scene, renderer } from './core.js';
+import { scene, over, renderer } from './core.js';
+import { AIR_GLSL, AIR_U } from './over.js';
+import { ATMO } from './atmosphere.js';
 import { WIND } from '../world/wind.js';
 
 const N = 24000;
@@ -16,13 +18,14 @@ const geo = new THREE.BufferGeometry(), attr = {};
 for (const [k, name, w] of [['p', 'position', 3], ['v', 'aV', 3], ['a', 'aA', 4], ['c', 'aC', 4], ['b', 'aB', 4], ['d', 'aD', 4]]) {
   A[k + 'w'] = w; const at = new THREE.BufferAttribute(A[k], w).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, at); attr[k] = at; }
 A.a.fill(-1e9);   // (every slot long dead to begin with)
-const U = { uNow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uScale: { value: 400 }, uFogR: { value: new THREE.Vector2(300, 2400) } };
+const U = { uNow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uScale: { value: 400 }, uFogR: { value: new THREE.Vector2(300, 2400) }, drain: ATMO.drain, ...AIR_U };
 const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
-  vertexShader: `uniform float uNow, uScale; uniform vec3 uWind; uniform vec2 uFogR;
-    attribute vec3 aV; attribute vec4 aA, aC, aB, aD; varying vec4 vC; varying float vSoft, vCover;
+  vertexShader: `${AIR_GLSL}
+    uniform float uNow, uScale, drain; uniform vec3 uWind; uniform vec2 uFogR;
+    attribute vec3 aV; attribute vec4 aA, aC, aB, aD; varying vec4 vC; varying float vSoft, vCover, vS;
     // aA: born, life, size, gravity · aC: colour, cover · aB: drag, growth, cooling, eddies · aD: soft, wind, flicker, fade-in
     void main() {
-      vC = vec4(0.0); vSoft = 0.0; vCover = 0.0; gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+      vC = vec4(0.0); vSoft = 0.0; vCover = 0.0; vS = 0.0; gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
       float age = uNow - aA.x; if (age < 0.0 || age > aA.y) return;
       float u = age / aA.y, s = fract(sin(dot(position.xz + position.y, vec2(12.9898, 78.233))) * 43758.5453), k = aB.x;
       vec3 p = position + (k > 0.001 ? aV * (1.0 - exp(-k * age)) / k : aV * age) + vec3(0.0, -0.5 * aA.w * age * age, 0.0) + uWind * aD.y * age;
@@ -34,15 +37,22 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
       // (gone before it reaches the lens, as the aura is: a glowing fleck a metre or two away blooms into a disc; a puff
       // asked to be seen near (its soft given below zero: the dust at the hero's feet) only as it all but touches it)
       float lens = aD.x < 0.0 ? smoothstep(0.4, 1.2, d) : smoothstep(2.0, 6.0, d);
-      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * lens); vSoft = abs(aD.x); vCover = aC.a;
+      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * lens * air(p)); vSoft = abs(aD.x); vCover = aC.a; vS = s + (aC.a > 0.9 && vSoft < 0.01 ? age * (s - 0.5) * 0.5 : 0.0);   // (a chip of stone tumbles as it flies)
+      // (dust isn't one flat colour: each puff a little lighter or darker than the next; and it goes grey with the world while that
+      // is drained, having missed the pass that does it, where what glows keeps its colour)
+      vC.rgb *= 1.0 + (s - 0.5) * 0.36 * vCover; vC.rgb = mix(vC.rgb, vec3(dot(vC.rgb, vec3(0.2126, 0.7152, 0.0722))), drain * 0.9 * vCover);
       gl_PointSize = clamp(aA.z * (1.0 + aB.y * u) * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); gl_Position = projectionMatrix * mv;
     }`,
-  fragmentShader: `varying vec4 vC; varying float vSoft, vCover;
-    void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-      float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft) * vC.a; if (a < 0.003) discard;
-      gl_FragColor = vec4(vC.rgb * a, a * vCover); }`,
+  fragmentShader: `varying vec4 vC; varying float vSoft, vCover, vS;
+    void main() { vec2 q = (gl_PointCoord - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;
+      // (a puff of smoke or dust: lumpy, each its own way, and lit from above, so a cloud of them has a shape to it)
+      // (and a chip of stone is angular, one side of it in the light)
+      vec3 c = vC.rgb; if (vCover > 0.9 && vSoft < 0.01) { float t = vS * 31.0; vec2 e = q * mat2(cos(t), sin(t), -sin(t), cos(t)) * (1.0 + 0.25 * vec2(sin(vS * 7.0), cos(vS * 5.0))); r = max(abs(e.x) * 0.95 + abs(e.y) * 0.5, abs(e.y) * 1.05 + e.x * 0.2); if (r > 0.92) discard; r = 0.0; c *= e.x * 0.8 + e.y > 0.1 ? 0.72 : 1.12; }
+      if (puff > 0.01) { float t = vS * 31.0; vec2 e = q * mat2(cos(t), sin(t), -sin(t), cos(t)); float n = sin(e.x * 4.1 + t) * sin(e.y * 3.7 - t) + 0.5 * sin(e.x * 8.3 - t * 2.0) * sin(e.y * 7.9 + t); r = clamp(r + n * 0.16 * puff, 0.0, 1.0); c *= 1.0 + puff * (-0.3 * q.y + 0.16 * n); }
+      float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft) * vC.a * (1.0 - 0.85 * puff * smoothstep(0.05, 0.75, q.y)); if (a < 0.003) discard;   // (thinning away at its foot, where the ground would cut it off in a straight line)
+      gl_FragColor = vec4(c * a, a * vCover); }`,
 });
-const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; scene.add(pts);
+const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; over.add(pts);   // (drawn over the air and the storm: render/over.js)
 let head = 0, lo = Infinity, hi = -1, wrapped = false;
 const _c = new THREE.Color();
 // One particle: p where (a Vector3), v its velocity, life seconds, size metres across, grav (m/s², below zero: rising),
@@ -69,8 +79,6 @@ export function updateEmit(dt) {
   for (const k of ['p', 'v', 'a', 'c', 'b', 'd']) { const at = attr[k], w = A[k + 'w']; at.clearUpdateRanges(); if (wrapped) at.addUpdateRange(0, N * w); else at.addUpdateRange(lo * w, (hi - lo + 1) * w); at.needsUpdate = true; }
   lo = Infinity; hi = -1; wrapped = false;
 }
-// a stand-in for the loading screen to compile (main.js warmUp, through bossfx.js)
-export const emitWarm = () => { const p = new THREE.Points(geo, mat); p.frustumCulled = false; return p; };
 // little helpers for the effects: a random direction round the up axis (spread: how far it leans out), a random number
 export const rr = (a, b) => a + Math.random() * (b - a);
 export function dir(up = 1, out = 1) { const a = Math.random() * 6.2832; return new THREE.Vector3(Math.cos(a) * out * Math.random(), up * (0.3 + 0.7 * Math.random()), Math.sin(a) * out * Math.random()); }

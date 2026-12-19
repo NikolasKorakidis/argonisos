@@ -40,7 +40,7 @@ const FAR_THIN = ULTRA ? [110, 140, 0.5] : null;
 // Wet, the blades darken to about two thirds (reviewer 20 Nov: in heavy rain the meadow stayed sunny lime), glossy but not
 // mirror-like: they face mostly up in the shader, and any more gloss mirrored the sky white
 const WET = { dark: 0.65, gloss: 0.7, shine: 0 };
-export const grassU = { ...LIGHT_U, ...WIND_U, uWind: windUniform, uCenter: { value: new THREE.Vector2() }, uTile: { value: NEAR_TILE }, uHeight: { value: null },
+export const grassU = { ...LIGHT_U, ...WIND_U, uWind: windUniform, uCenter: { value: new THREE.Vector2() }, uShock: { value: new THREE.Vector4() }, uTile: { value: NEAR_TILE }, uHeight: { value: null },
   uMeadow: { value: null }, uClumps: { value: 0 },   // (how much of Pedias each place is, and whether its clumps are in: the blades give way to them there)
   uOrigin: { value: new THREE.Vector2(-1e6, -1e6) }, uSize: { value: TEX_SIZE },
   uBaseA: { value: new THREE.Color(0x1d3a24) }, uBaseB: { value: new THREE.Color(0x3a4a1e) },
@@ -85,7 +85,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 }); mat.defines = { SUN_SHADOW_CHEAP: '' };   // (one bilinear look into the sun's shadow: the blades are most of the pixels on screen)
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, PIXEL_U);
-      sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uGustT, uClumps; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
+      sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uGustT, uClumps; uniform vec4 uShock; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `
           vec3 ip = vec3(aOff.x, 0.0, aOff.y);
           vec2 wp = ip.xz + uTile * floor((uCenter - ip.xz) / uTile + 0.5);
@@ -127,6 +127,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         float lean = gh * gh * min(sc, 1.6) * uWindStr * (0.3 + gust * 0.25 + wave * 0.45) * 0.42; p.xz += uWindDir * lean; p.y -= lean * 0.35;
           vec2 away = wp - uCenter; float pd = length(away), push = (1.0 - smoothstep(0.12, 0.75, pd)) * gh * sc;   // blades part around your legs (in a ring half as wide as it was: reviewer, 16 Nov)
           p.xz += away / max(pd, 0.001) * push * 0.55; p.y *= 1.0 - push * 0.35;
+          if (uShock.w > 0.0) { vec2 sh = wp - uShock.xy; float sd = length(sh), sk = uShock.w * exp(-pow((sd - uShock.z) / 3.5, 2.0)) * gh * sc; p.xz += sh / max(sd, 0.001) * sk * 0.8; p.y *= 1.0 - 0.5 * sk; }   // (laid flat for a moment as a shockwave goes over: render/bossfx.js boom)
           vec3 transformed = p + vec3(wp.x, hm.r - 0.03, wp.y);
           vGH = gh; vVar = hm.b - fk * 2.0; vShade = wood;
           vVar = clamp(vVar + (fract(sin(dot(floor(wp / 2.7), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.3, 0.0, 1.0);   // colour in clumps

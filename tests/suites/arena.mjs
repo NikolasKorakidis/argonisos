@@ -12,10 +12,10 @@ const SWORD = `const swordDown = async (c) => { let n = 0; while (!c.dead && n <
 // in the page: the boss called (the arena's own button), waited for until it has landed and its arena has broken
 const SUMMON = (boss, site) => `const A = g.arena, T = g.trial; if (!A.fight('${boss}')) return 'not called'; const came = await until(() => T.boss && !T.arrival && T.boss.type === '${boss}', 20000); if (!came) return 'it never came: ' + JSON.stringify({ calling: T.calling, arrival: !!T.arrival });
   const R = g.structures.ruins['${site}']; return (R.broken && T.st.broken?.['${site}'] && g.colliders.groups.has('rubble:${site}') && !g.colliders.groups.has('ruin:${site}') && AG.WEATHER.forced === 'thunder') || JSON.stringify({ broken: R.broken, st: T.st.broken, weather: AG.WEATHER.forced });`;
-// ...struck down (as the player's blows: they count in the readouts), its death and Zeus's bolt then seen through (wait)
-const KILL = (boss, wait) => `const c = g.trial.boss; if (!c) return 'no boss'; let n = 0; while (!c.dead && n < 60) { g.creatures.hurt(c, [[500, 'pierce']], P.pos, {}); n++; await frames(2); }
+// ...struck down (as the player's blows: they count in the readouts; sure: straight through the Minotaur's turning to stone, which has a suite of its own, minotaur.mjs), its death and Zeus's bolt then seen through (wait)
+const KILL = (boss, wait) => `const c = g.trial.boss; if (!c) return 'no boss'; let n = 0; while (!c.dead && n < 60) { g.creatures.hurt(c, [[500, 'pierce']], P.pos, { sure: true }); n++; await frames(2); }
   if (!c.dead || !g.trial.st.down['${boss}']) return 'not down: ' + c.hp; if (g.arena.R.kill?.name !== c.T.name) return 'no kill read: ' + JSON.stringify(g.arena.R.kill);
-  ${wait ? 'const gone = await until(() => !g.trial.dying, 25000); if (!gone) return \'Zeus never took the body\';' : ''} return true;`;
+  ${wait ? 'const gone = await until(() => !g.trial.dying, 60000); if (!gone) return \'Zeus never took the body\';' : ''} return true;`;
 // ...and the fight reset: nothing of it left, the arena standing as built, its walls' colliders back, ready to be called again
 const RESET = (boss, site) => `g.arena.reset(); await frames(5); const T = g.trial, R = g.structures.ruins['${site}'], u = g.structures.uses.find((v) => v.kind === 'summon' && v.boss === '${boss}');
   const left = g.creatures.list.filter((c) => c.boss || c.summoned).length, ok = !T.boss && !T.dying && !T.calling && !T.st.down['${boss}'] && !T.st.paid?.['${boss}'] && !R.broken && !T.st.broken?.['${site}'] && R.wholeMeshes.length > 0 && R.wholeMeshes.every((m) => m.parent) && !R.debrisG.visible && !R.fallenG.visible
@@ -80,7 +80,7 @@ const ARROW = `const loose = async (o, v) => { const m = new AG.THREE.Group(); m
   g.combat.arrows.push(a); await until(() => a.stuck || !g.combat.arrows.includes(a), 3000); return { stuck: a.stuck, at: a.m.position.clone(), hit: !g.combat.arrows.includes(a) }; };`;
 // The fight's rules (the audit, 4 Dec), against the Minotaur: Zeus's bolt can't be blocked; a rock in his hand goes when
 // his move is broken off (carried past his leash, he walks home by his path, healing nothing, and comes on again); his
-// dead come no more than HELP.cap at once, a wave due at the cap let go by, each risen where a body fits
+// dead come no more than three at once (TYPES help), a wave due at the cap let go by, each risen where a body fits
 const RULES = [
   ['Zeus\'s bolt goes through a raised guard (nothing but getting out of its way holds lightning)', `const T = g.trial, c = T.boss, A = g.arena, { input } = await import('/src/input.js'); if (!c) return 'no boss';
     A.set('freeze', true); const st0 = T.storm; T.storm = () => {}; T.calm(); const x = c.pos.x + 30, z = c.pos.z; P.spawn(x, z); const pin = setInterval(() => { P.pos.x = x; P.pos.z = z; P.hv.set(0, 0, 0); }, 50);
@@ -100,13 +100,13 @@ const RULES = [
     r.back = await until(() => !c.homing, 45000); r.d0 = +d0.toFixed(1); r.d = +Math.hypot(c.pos.x - a.x, c.pos.z - a.z).toFixed(1); r.healed = +(c.hp - h0).toFixed(2); r.state = c.state;
     clearInterval(pin); T.storm = st0; A.set('freeze', true);
     return (r.got && r.rockGone && !r.move && r.homing && r.back && r.d < R - 19 && r.healed <= 0 && r.state === 'chase') || JSON.stringify(r);`],
-  ['…his dead come no more than six at once: a wave due at the cap is let go by, and each rises where a body fits', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, G = Cs.nav.man; if (!c) return 'no boss';
-    A.set('freeze', false); for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); const six = []; for (let i = 0; i < 6; i++) six.push(Cs.spawn(c.T.helpers, c.arena.x + 20 + i * 2, c.arena.z, { summoned: true }));
+  ['…his dead come no more than three at once: a wave due at the cap is let go by, and each rises where a body fits', `const T = g.trial, c = T.boss, A = g.arena, Cs = g.creatures, G = Cs.nav.man; if (!c) return 'no boss';
+    A.set('freeze', false); for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); const six = []; for (let i = 0; i < 3; i++) six.push(Cs.spawn(c.T.helpers, c.arena.x + 20 + i * 2, c.arena.z, { summoned: true }));
     const s0 = T.skipped || 0, w0 = T.waves, up = () => Cs.list.filter((k) => k.summoned && !k.dead).length; T.help(c); const capped = up();
     for (const k of six.slice(1)) Cs.remove(k); T.help(c); const fresh = Cs.list.filter((k) => k.summoned && !k.dead && !six.includes(k));
     const onFree = fresh.every((k) => { const q = G.cell(k.pos.x, k.pos.z); return q >= 0 && G.block[q] < 2; }), r = { capped, skipped: (T.skipped || 0) - s0, waves: T.waves - w0, fresh: fresh.length, ok: G.ok, onFree };
     for (const k of [...Cs.list]) if (k.summoned) Cs.remove(k); A.set('freeze', true);
-    return (r.capped === 6 && r.skipped === 1 && r.waves === 1 && r.fresh === 2 && r.ok && r.onFree) || JSON.stringify(r);`],
+    return (r.capped === 3 && r.skipped === 1 && r.waves === 1 && r.fresh === 1 && r.ok && r.onFree) || JSON.stringify(r);`],
 ];
 // ...and against the Chimera: an arrow into its tail strikes it (its long body is hit along its whole length: gap)
 const TAIL = `${ARROW} const c = g.trial.boss, A = g.arena; if (!c) return 'no boss'; A.set('freeze', true); await frames(3);

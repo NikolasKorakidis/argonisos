@@ -128,6 +128,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .pick em { font-style:normal; color:var(--gold); font-weight:700; }
 @keyframes pick { 0%{opacity:0;transform:translateX(-10px)} 8%{opacity:1;transform:none} 75%{opacity:1} 100%{opacity:0} }
 #region { position:absolute; left:50%; top:22%; transform:translateX(-50%); text-align:center; opacity:0; }
+body:has(#bossBar:not(.hidden)) #toasts { top:142px; } @media (max-width:1680px) { body:has(#bossBar:not(.hidden)) #toasts { top:220px; } } body:has(#bossBar:not(.hidden)) #region { top:max(22%,250px); } body:has(#bossBar:not(.hidden)) #region .rname { font-size:clamp(24px,3.2vw,40px); }   /* (clear of a boss's bar: the waves of the Minotaur's dead are told of mid-fight) */
 #region.show { animation:region 5s ease forwards; }
 #region .rname { font-family:Stoix,Cinzel,serif; font-size:clamp(30px,4.4vw,52px); letter-spacing:.16em; color:#fff6e2; text-shadow:0 2px 18px rgba(0,0,0,.7); white-space:nowrap; }
 #region .rname::before, #region .rname::after { content:""; display:inline-block; width:60px; height:1px; background:var(--gold); vertical-align:middle; margin:0 16px; opacity:.7; }
@@ -238,6 +239,9 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 #bossBar .bn { font:700 18px Stoix,Cinzel,serif; letter-spacing:.2em; text-transform:uppercase; color:var(--cream); text-shadow:0 2px 8px #000; margin-bottom:6px; }
 #bossBar .bb { height:12px; border-radius:2px; background:rgba(20,10,6,.8); box-shadow:0 0 0 1px #000, 0 0 0 3px rgba(212,132,74,.35); overflow:hidden; }
 #bossBar .bb i { display:block; height:100%; background:linear-gradient(180deg,#e05a48,#7a1a10); transition:width .2s; }
+#bossBar .bn small { display:block; margin-top:2px; font:500 13px 'Alegreya Sans',sans-serif; letter-spacing:.06em; text-transform:none; color:rgba(244,230,196,.8); }
+/* (the Minotaur turned to stone: the bar the grey of it, held where it is: game/stone.js) */
+#bossBar.stone .bb, .packui #bossBar.stone .bb { filter:grayscale(1) brightness(1.15); } #bossBar.stone .bn { color:#cfc8ba; }
 #power { position:absolute; left:16px; bottom:118px; display:flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border-radius:22px; background:rgba(31,22,16,.7); box-shadow:0 0 0 1px rgba(0,0,0,.5); font-size:13px; color:var(--cream); }
 #power .ic { font-size:30px; padding:3px; border-radius:50%; background:radial-gradient(circle at 45% 40%, #ffe7a4, var(--gold) 70%, #a87a26); }
 #power b { display:block; font:700 12px Stoix,Cinzel,serif; letter-spacing:.05em; }

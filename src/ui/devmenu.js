@@ -114,8 +114,8 @@ export function teleportTo(g, x, z) { const P = g.player; if (g.S.fly) g.setFly(
 export function spawnAhead(g, kind, d = 6, o = {}, side = 0) {
   const P = g.player, f = { x: Math.sin(P.yaw), z: Math.cos(P.yaw) }, c = g.creatures.spawn(kind, P.pos.x + f.x * d + f.z * side, P.pos.z + f.z * d - f.x * side, o); c.yaw = P.yaw + Math.PI; return c;
 }
-// everything alive within r of you struck down at once; how many
-export function strikeDown(g, r = 80) { let n = 0; for (const c of [...g.creatures.list]) if (!c.dead && c.pos.distanceTo(g.player.pos) < r) { g.creatures.hurt(c, [[1e6, 'force']], null); n++; } return n; }
+// everything alive within r of you struck down at once, the Minotaur past his turning to stone too (sure); how many
+export function strikeDown(g, r = 80) { let n = 0; for (const c of [...g.creatures.list]) if (!c.dead && c.pos.distanceTo(g.player.pos) < r) { g.creatures.hurt(c, [[1e6, 'force']], null, { sure: true }); n++; } return n; }
 // A boss called as at its altar: you taken there, the tribute given you and laid, its lair marked as found; the summons
 // a moment later, once the land round the altar is in. The altar (structures.js uses), or null if there's none
 export function callBoss(g, boss) {

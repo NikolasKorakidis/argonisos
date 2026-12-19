@@ -4,7 +4,7 @@
 // so walking never runs out of them; set on the ground from the grass's height map, and few under thick crowns (the canopy
 // map in wetness.js), where the dark woods keep only a stray one or two. No lights: they glow through the bloom alone.
 import * as THREE from 'three';
-import { scene, renderer } from '../render/core.js';
+import { scene, over, renderer } from '../render/core.js';
 import { WET_U, SHELTER } from './wetness.js';
 import { grassU } from './grass.js';
 import { seeded } from '../util/math.js';
@@ -52,7 +52,7 @@ const mat = new THREE.ShaderMaterial({
       float a = (core + halo) * vA; if (a < 0.004) discard;
       gl_FragColor = vec4(vec3(0.82, 1.0, 0.32) * (core * 4.0 + halo) * vA, 1.0); }`,
 });
-const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; scene.add(pts);
+const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; over.add(pts);   // (over the air: render/over.js)
 
 // amount 0..1 (night, the meadows, clear weather), cam: the camera's position, t: the clock (fixed for screenshots)
 export function updateFireflies(amount, cam, t) {

@@ -256,9 +256,9 @@ export default {
       for (const k of [...g.creatures.list]) g.creatures.remove(k); Tr.boss = null; Tr.storm = storm; Tr.calm(); g.paused = false; return out;`);
     t.metric('the Minotaur\'s waves of dead', waves);
     const W = (k) => waves[k]?.waves;
-    t.check('Minotaur, health above 1500 (a third of his 4500): no wave before 30 s, one at 30 s (two skeletons, not beside you), the next 30 s later', W('by30') === 0 && W('at30') === 1 && waves.at30.skeletons === 2 && waves.at30.near > 6 && W('by60') === 1 && W('at60') === 2, JSON.stringify(waves));
+    t.check('Minotaur, health above 1500 (a third of his 4500): no wave before 30 s, one at 30 s (a skeleton, where there were two before 19 Dec; not beside you), the next 30 s later', W('by30') === 0 && W('at30') === 1 && waves.at30.skeletons === 1 && waves.at30.near > 6 && W('by60') === 1 && W('at60') === 2, JSON.stringify(waves));
     t.check('Minotaur brought to 1500 health at 10 s: a wave at once, the next 30 s after it', W('by10') === 0 && W('at300') === 1 && W('by300and30') === 1 && W('at300and30') === 2, JSON.stringify(waves));
-    t.check('Minotaur at 1500 health just as 30 s come up: one wave, not two, and the next 30 s after it', W('before') === 0 && W('both') === 1 && waves.both.skeletons === 2 && W('bothAnd30') === 1 && W('bothAnd30b') === 2, JSON.stringify(waves));
+    t.check('Minotaur at 1500 health just as 30 s come up: one wave, not two, and the next 30 s after it', W('before') === 0 && W('both') === 1 && waves.both.skeletons === 1 && W('bothAnd30') === 1 && W('bothAnd30b') === 2, JSON.stringify(waves));
 
     // ---- the Minotaur against a small hero (Patch 22). His moves made by hand, the hero standing still unless a step
     // says otherwise (damage still counted through hitPlayer, window._rec, but none taken: P.stats.damage is off)

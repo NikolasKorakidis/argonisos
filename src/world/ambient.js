@@ -7,7 +7,7 @@
 // sun gets through, so they show in its shafts; at the marsh, low banks of mist drifting over the ground and pale
 // wisps of swamp gas rising and fading. Each comes in as much as you stand in its biome, eased, so nothing pops.
 import * as THREE from 'three';
-import { scene, renderer } from '../render/core.js';
+import { scene, over, renderer } from '../render/core.js';
 import { groundAt } from './groundcut.js';
 import { updateFireflies } from './fireflies.js';
 import { WEATHER } from './weather.js';
@@ -33,7 +33,7 @@ for (const [name, K] of Object.entries(KINDS)) {
     fragmentShader: 'uniform vec3 uCol; uniform float uOp; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5), a = smoothstep(0.5, 0.12, d) * vA * uOp; if (a < 0.01) discard; gl_FragColor = vec4(uCol, a); }',
     transparent: true, depthWrite: false, blending: K.add ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
-  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; scene.add(pts);
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; over.add(pts);   // (over the air: the storm far behind a drifting leaf or flake covered it: render/over.js)
   systems[name] = { K, pts, pos, a, vel: new Float32Array(K.n * 3), ph: Float32Array.from({ length: K.n }, () => rnd() * 6.28), gy: new Float32Array(K.n), init: false };
 }
 const respawn = (S, i, c, top) => {
@@ -138,7 +138,7 @@ const drift = {};
         }`,
       fragmentShader: `varying float vA, vK; varying vec3 vCol; void main() { ${LOOK[name]} }`,
     });
-    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; scene.add(pts);
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; (name === 'butterfly' ? over : scene).add(pts);   // (the marsh's mist and gas lie in the air itself)
     drift[name] = { pts, U, k: 0 };
   }
 }

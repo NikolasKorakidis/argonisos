@@ -96,6 +96,10 @@ export const ATMO = {
   // the sea's reflections (Ultra only, SEA_SSR): the camera's view and projection, the water's ripple normals and their
   // clock (core.js and water.js set them), and how strong (less in rain, whose rings break the mirror up)
   viewProj: { value: new THREE.Matrix4() }, tWaterN: { value: null }, wT: { value: 0 }, seaK: { value: 1 },
+  // a boss's end (bossfx.js): the world's colour drained away while Zeus's bolts strike it, but for what burns (drain); and
+  // the shockwave's shell of squeezed air, which bends what is seen through its rim: its middle and radius (boom), how
+  // thick its rim is and how strongly it bends (boomK: 0, and nothing of it is worked out), and its middle on the screen
+  drain: { value: 0 }, boom: { value: new THREE.Vector4(0, 0, 0, 1) }, boomK: { value: new THREE.Vector2(0, 3) }, boomUV: { value: new THREE.Vector2(0.5, 0.5) },
   night: { value: 0 },   // (how much it is night: the ground's bare earth darkens by it, terrain.js)
   // aerial perspective (docs/plans/far-view.md, phase 3): how thick the air is per metre at sea level (apK), the height
   // over which it thins to a third (apH), how much more of each colour it takes away (apBeta: blue most, so distance
@@ -306,8 +310,18 @@ export class AtmospherePass extends Pass {
             float zt = linD(texture2D(tDepth, (ih * stormScale + 0.5) * texel).x), w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) / (1.0 + abs(zt - z0) / (0.03 * z0 + 0.3)) + 1e-5;
             acc += texture2D(tStorm, (ih + 0.5) / stormRes) * w; tot += w; }
           return acc / tot; }
+        // the shockwave's rim (boom): where the line of sight grazes its shell it runs longest through the squeezed air, and
+        // what lies beyond is seen pushed outward there; everything after reads the frame from where that leaves it (sUv)
+        uniform float drain; uniform vec4 boom; uniform vec2 boomK, boomUV; vec2 sUv; float rimK = 0.0;
+        vec2 bent(vec2 uv) { if (boomK.x <= 0.0) return uv;
+          vec3 to = worldAt(uv, 0.5) - camPos, rd0 = normalize(to), oc = boom.xyz - camPos; float tb = dot(oc, rd0), b2 = dot(oc, oc) - tb * tb, R = boom.w; if (tb < 0.0) return uv;
+          float g = exp(-pow((sqrt(max(b2, 0.0)) - R) / boomK.y, 2.0)), here = length(worldAt(uv, min(texture2D(tDepth, uv).x, dCap)) - camPos), near = tb - sqrt(max(R * R - b2, 0.0));
+          g *= smoothstep(0.0, 3.0, here - near) * smoothstep(1.0, 8.0, near); rimK = g * boomK.x; vec2 o = (uv - boomUV) * vec2(aspect, 1.0);
+          return clamp(uv - normalize(o + 1e-5) / vec2(aspect, 1.0) * g * boomK.x * 0.045, 0.001, 0.999); }
+        vec2 rawUv() { return vUv; }
+        #define vUv sUv
         void main() {
-          vec4 col = texture2D(tDiffuse, vUv); float d = texture2D(tDepth, vUv).x;
+          sUv = bent(rawUv()); vec4 col = texture2D(tDiffuse, vUv); float d = texture2D(tDepth, vUv).x;
           // the blur: the focus (growing from the crosshair toward the edges of the screen; never on the sky, whose clouds
           // and storm went soft as if drawn small) and, far off, a little more with distance; eight taps round a ring that
           // widens with both
@@ -417,6 +431,8 @@ export class AtmospherePass extends Pass {
           // not pale and washed out like an old photograph; by day: the night is as dark as the moon makes it)
           if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK) * (1.0 - seaFar)) * (1.0 - glow) + glow;
           col.rgb += gShadow * (1.0 - smoothstep(0.0, 0.35, l)) * 0.06;
+          if (drain > 0.001) { float gl = max(smoothstep(0.8, 1.6, max(col.r, col.g)) * smoothstep(0.1, 0.5, col.r - col.b), 0.0); col.rgb = mix(col.rgb, vec3(dot(col.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.86, 0.93, 1.06), drain * (1.0 - gl)); }   // (what burns gold keeps its colour)
+          col.rgb *= 1.0 + rimK * 0.35;
           vec2 vu = (vUv - 0.5) * vigOffset; col.rgb = mix(col.rgb, vec3(1.0 - vigDark), dot(vu, vu));   // the vignette
           gl_FragColor = col;
         }`,

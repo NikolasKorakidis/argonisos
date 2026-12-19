@@ -37,7 +37,8 @@ export const SCRIPT = `
 <ul>
 <li><b>Clues:</b> five ancient olive trees in Pedias carry glowing marks. Copy them (${K('E')}); each copied tree marks the next on your map and compass. <b>Three</b> reveal the <b>Labyrinth</b>.</li>
 <li><b>Tribute</b> on its altar: <b>5 deer hides + 10 olives</b>.</li>
-<li><b>The fight:</b> 500 health. Axe swings, a charge, a roar that can stun. Skeletons rise every 30 seconds. Weak to piercing (bow, spear), resists slashing and blunt. Run too far and the fight ends, tribute lost.</li>
+<li><b>The fight:</b> 4,500 health. Axe swings, a charge, a roar that can stun. A skeleton rises every 30 seconds. At half his health he kneels and turns to stone, and nothing hurts him until his dead are beaten: two, then four, then six. Weak to piercing (bow, spear), resists slashing and blunt. Leave the arena and he heals until you come back.</li>
+<li><b>His end:</b> he falls, Zeus's lightning turns him to gold, and he goes to light. What he leaves lies where he fell, under a light.</li>
 <li><b>Reward:</b> his head, 12 Minotaur hides, 20–30 sharp bones.</li>
 <li><b>Offering</b> at the Ancient Temple: <b>Minotaur's Roar</b> (${K('F')}: stuns everything around you; 5 minute cooldown) and <b>tier 1</b>: lightstone axe, spear and dagger, Cretan armour.</li>
 </ul>

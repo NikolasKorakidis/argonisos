@@ -12,6 +12,8 @@ import { CLIPS, GRIP, loadMoves } from '../player/hero.js';
 import { heldModel } from '../player/held.js';
 import { clamp, hash21 } from '../util/math.js';
 import { pixelate } from '../render/pixel.js';
+import { bossSkin, newSkin } from '../render/bossskin.js';
+import { applyPosture, newPosture } from './posture.js';
 import { renderer, scene, camera, sceneTarget } from '../render/core.js';
 
 const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o });
@@ -286,13 +288,13 @@ class RigBody {
 // tired: the breathing he stands in while spent (trial.js), its clip and how fast it plays
 const GUARD = [['Base_HumanLUpperarm1', 'side', -0.9], ['Base_HumanLForearm1', 'side', 0.4], ['Base_HumanLUpperarm1', 'up', -0.5]];   // (the arm forward, the forearm back up so the shield's face stays to the front, then the whole arm in across the chest)
 const KIT = {
-  minotaur: { file: 'pack/minotaur', legs: (s) => [`${s}UpLeg`, `${s}Leg`, `${s}Foot`], feet: ['LeftFoot', 'RightFoot'], h: 3.2, walk: 1.32, run: 4.4, fix: { RamStart: ['Hips', 0.2], RamWall: ['Hips', 1, true] },
+  minotaur: { file: 'pack/minotaur', boss: true, legs: (s) => [`${s}UpLeg`, `${s}Leg`, `${s}Foot`], feet: ['LeftFoot', 'RightFoot'], h: 3.2, walk: 1.32, run: 4.4, fix: { RamStart: ['Hips', 0.2], RamWall: ['Hips', 1, true] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'RamRun', dead: 'Death', tired: 'Idle',
       attack: [['Attack2', 1.53], ['Attack3', 0.53]], slam: [['Attack1', 1.17]], sweep: [['Attack2', 1.53]], roar: [['Taunt', 0.93]], paw: [['RamStart', 1.3]], hit: [['GotHit', 0.2]], dazed: [['RamWall', 0.17]] } },
   skeleton: { file: 'pack/skeleton', guard: GUARD, legs: (s) => [`Base_Human${s[0]}Thigh1`, `Base_Human${s[0]}Calf`, `Base_Human${s[0]}Foot`], h: 1.9, walk: 1.02, run: 1.02, fix: { Walk: ['base_sk', 0, false, 'all'] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', attack: [['Attack1', 0.8], ['Attack2', 0.8], ['Attack3', 0.67]], roar: [['Taunt', 0.87]], rise: [['Taunt', 0.87]], hit: [['GotHit', 0.2]], stagger: [['GotHit', 0.2]] } },
   // the Chimera: a great spined beast six metres long; its fire, claws and sting are the boss's moves (trial.js)
-  chimera: { file: 'pack/chimera', len: 6, tall: 0.39, feet: ['Leg_L_F5', 'Leg_R_F5', 'Leg_L_B5', 'Leg_R_B5'], walk: 2.4, run: 2.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', tired: 'Idle',
+  chimera: { file: 'pack/chimera', boss: true, len: 6, tall: 0.39, feet: ['Leg_L_F5', 'Leg_R_F5', 'Leg_L_B5', 'Leg_R_B5'], walk: 2.4, run: 2.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', tired: 'Idle',
     attack: [['Attack1', 1.1]], roar: [['Roar', 1.3]], crouch: [['Block', 0.4]], leap: [['Attack1', 1.02]], hit: [['GotHit', 0.2]] } },
 };
 // The shield raised (a skeleton keeping its distance between blows, creatures.js guarding), over whatever its clip does:
@@ -327,7 +329,9 @@ class KitBody {
     this.kind = kind; this.K = KIT[kind]; this.s = scale; this.pace = pace; this.obj = new THREE.Group(); this.mixer = null; this.acts = {}; this.mats = []; this.cur = null; this.once = null; this.onceT = 0;
     kitTemplate(kind).then((T) => {
       if (this.gone) return; const m = cloneSkinned(T.root); m.scale.multiplyScalar(scale);
-      this.bones = {}; m.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.material = pixelate(o.material.clone(), 'hide'); o.material.userData.shared = false; this.mats.push(o.material); } });
+      // (a boss's hide takes the stone, the cracks of light and the gold of its fight and its end: render/bossskin.js)
+      if (this.K.boss) { this.skin = newSkin(); let big = 0; m.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); big = Math.max(big, ...o.geometry.boundingBox.getSize(new THREE.Vector3()).toArray()); } }); this.skin.uBind.value = 6 / (big || 1); if (kind === 'minotaur') this.posture = newPosture(); }
+      this.bones = {}; m.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.material = pixelate(o.material.clone(), 'hide'); if (this.skin) bossSkin(o.material, this.skin); o.material.userData.shared = false; this.mats.push(o.material); } });
       this.obj.add(m); this.mixer = new THREE.AnimationMixer(m);
       for (const [k, c] of Object.entries(T.clips)) this.acts[k] = this.mixer.clipAction(c);
       for (const k of [this.K.clips.dead, ...Object.values(this.K.clips).filter(Array.isArray).flatMap((l) => l.map((x) => x[0]))]) { this.acts[k].setLoop(THREE.LoopOnce); this.acts[k].clampWhenFinished = true; }
@@ -339,7 +343,8 @@ class KitBody {
     a.reset().setEffectiveWeight(1).fadeIn(fade).play(); this.acts[this.cur]?.fadeOut(fade); this.cur = name; return a;
   }
   animate(st, speed, dt) {
-    if (!this.mixer) return; const C = this.K.clips;
+    if (!this.mixer || this.still) return; const C = this.K.clips;   // (still: held as it is, stone or lying dead: trial.js)
+    if (this.acted) { this.mixer.update(dt); return; }   // (acted: what it plays is the end's to say, act)
     if (st === 'dead') { if (this.cur !== C.dead) { this.play(C.dead, 0.15).timeScale = 1; this.once = null; } this.mixer.update(dt); return; }
     // a one-shot move (a blow, the roar, a stagger) starts as the creature takes it up and plays through, unless another
     // cuts in (the game passes through chase between blows, so each blow starts its own)
@@ -378,7 +383,10 @@ class KitBody {
     return s;
   }
   // (a giant's feet are held where they come down: FootIK lock)
-  feet(dt, ground, rootY, active) { if (this.mixer) { plantFeet(this, dt, ground, rootY, active, this.K.legs, this.s, this.s > 2); if (this.heave) this.breathe(dt); this.raise(dt); } }
+  feet(dt, ground, rootY, active) { if (this.mixer && !this.still) { plantFeet(this, dt, ground, rootY, active && !this.acted && !(this.posture?.k > 0), this.K.legs, this.s, this.s > 2); if (this.heave) this.breathe(dt); this.raise(dt); if (this.posture) applyPosture(this, this.posture); } }
+  // a clip played by the fight's own staging rather than by its state (a boss's end and its turning to stone, trial.js),
+  // from at seconds in, at rate, blended in over fade; null gives it back to its states
+  act(name, { at = 0, rate = 1, fade = 0.25 } = {}) { if (!this.mixer) return; if (!name) { this.acted = false; return; } this.acted = true; this.once = null; this.cued = null; this.move = null; this.cur = null; for (const [n, q] of Object.entries(this.acts)) if (n !== name && q.isRunning()) q.fadeOut(fade); const a = this.play(name, fade); a.reset().fadeIn(fade); a.time = at; a.timeScale = rate; return a; }
   // the shield raised (GUARD), after the feet have put every bone back to the clip: guard (0 or 1) set by creatures.js
   raise(dt) {
     const G = this.K.guard; if (!G || !this.bones) return; this.guardK = (this.guardK || 0) + ((this.guard || 0) - (this.guardK || 0)) * Math.min(1, dt * GUARD_EASE); const k = this.guardK; if (k < 0.01) return;
@@ -401,7 +409,7 @@ class KitBody {
   cue(st) { return cueMove(this, BLOWS[this.kind]?.[st], st, this.pace); }
   point(name) { return at(this.bones?.[name]); }
   // (glow: a warm light over it, a boss spent and open to blows: trial.js)
-  flash(k, glow = 0) { for (const m of this.mats) m.emissive?.setRGB(k * 0.6 + glow * 0.42, glow * 0.26, glow * 0.05); }
+  flash(k, glow = 0) { if (this.skin) this.skin.uSkinT.value = performance.now() / 1000 % 1000; for (const m of this.mats) m.emissive?.setRGB(k * 0.6 + glow * 0.42, glow * 0.26, glow * 0.05); }
   dispose() { this.gone = true; this.mixer?.stopAllAction(); free(this.obj); }
 }
 
