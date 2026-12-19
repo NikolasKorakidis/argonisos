@@ -19,7 +19,7 @@ import { SHAKE, FLASH } from '../render/fx.js';
 import { showPerf } from './perf.js';
 
 const KEY = SETTINGS_KEY;
-export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: true, colour: 1, pixel: 'mild' };
+export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: true, subtitles: true, colour: 1, pixel: 'mild' };
 // (a colour of exactly a half kept from before 24 Nov, when that was the default, is the old default and not a choice:
 // every setting is stored whenever any one changes. colourSet marks a colour the player chose with the slider)
 try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (saved.colour === 0.5 && !saved.colourSet) delete saved.colour; Object.assign(SETTINGS, saved); } catch { /* defaults */ }
@@ -91,6 +91,7 @@ export const PIXELS = [['off', 'Off'], ['mild', 'Mild'], ['strong', 'Strong']];
 const applyPixel = () => { PIXEL_U.uTexel.value = PIXEL[SETTINGS.pixel] ?? PIXEL.mild; };
 export function setPixel(v) { SETTINGS.pixel = v; store(); applyPixel(); }
 // The focus blur at the edges of the view (the review of 20 Nov: on High it read as a low-resolution picture): on or off
+export function setSubtitles(on) { SETTINGS.subtitles = on; store(); }
 export function setFocusBlur(on) { SETTINGS.focusBlur = on; store(); applyGraphics(); }
 // Reduce flashing (for the photosensitive): lightning softer and slower, and nothing blinds (lightning.js)
 export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = FLASH.soft = on; }

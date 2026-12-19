@@ -180,7 +180,7 @@ export const atlasComplete = () => ATLAS.maps.every((t) => !t.isTexture || (t.im
 // draws at the hand-over from the light meshes, 0 to 1; folded away at 0) and impShrink(xz) (its size at the far edge of
 // the drawn world), frag: impCut() (the dissolve, pixel by pixel, from vImpKeep) }
 export function impostorMaterial(bandCode, depthHint = IMP_DEPTH) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide });   // (two-sided: it always faces you, and costs nothing more)
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }); m.defines.LAB_NONE = '';   // (two-sided: it always faces you, and costs nothing more)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, IMP_U, LIGHT_U, bandCode.uniforms);
     patchWet(sh, { dark: 0.86, gloss: 1, shine: 0 });   // (as the leaves: only a little darker, no gloss)

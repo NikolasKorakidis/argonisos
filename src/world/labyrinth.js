@@ -800,8 +800,9 @@ export function buildLabyrinth(St, ctx, K) {
 // blank screen. All of it gone once the Minotaur has brought the roof down (lab.broken).
 const FAINT = 0.012, POOL_BACK = 0.9;
 export const LAB_DARK = { k: 0, lab: null };
+const LAB_SEEN = LAB_R + 260;   // (further off than this nobody can tell how its inside is lit, and no material asks)
 export function updateLabDark(dt, cam, still = false) {
-  const L = LAB_DARK.lab, U = INDOOR.p; let want = 0; U[0] = L && !L.broken && INDOOR.on ? 1 : 0;
+  const L = LAB_DARK.lab, U = INDOOR.p; let want = 0; U[0] = L && !L.broken && INDOOR.on ? 1 : 0; U[15] = U[0] && Math.hypot(cam.x - L.c.x, cam.z - L.c.z) < LAB_SEEN ? 1 : 0;
   if (U[0]) {
     // (through the gate's passage it comes on over 14 m, from 6 m out; elsewhere at the outer wall itself)
     const dx = cam.x - L.c.x, dz = cam.z - L.c.z, r = Math.hypot(dx, dz), y = cam.y - L.c.y, ga = L.maze.gate.at, a = Math.atan2(dz, dx) - ga;

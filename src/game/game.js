@@ -29,7 +29,7 @@ import { groundAt } from '../world/groundcut.js';
 import { heldModel, isLeftHanded } from '../player/held.js';
 import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
-import { askLight, updateLights } from '../render/lights.js';
+import { askLight, updateLights, FIRE_SHADOW } from '../render/lights.js';
 import { FIRE_T, HAND_SEED, burnLight } from '../render/flame.js';
 import { camera } from '../render/core.js';
 import { input, hit, act } from '../input.js';
@@ -222,7 +222,8 @@ export function installGame(g) {
   };
 
   // ---- per frame
-  const _bw = { p: 0, y: 0, v: 0, r: 0 }, _look = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), torchAt = new THREE.Vector3();
+  const _bw = { p: 0, y: 0, v: 0, r: 0 }, _look = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), torchAt = new THREE.Vector3(), torchRel = { on: false, p: new THREE.Vector3(), yaw: 0, y: 0 };   // (torchRel: where the torch's light is carried, in the hero's own frame)
+  FIRE_SHADOW.self = player.root;
   // walls round you: of eight ways out at head height, six or more meet a wall within 6 m (what you built, or a site's)
   const walled = (P) => { let n = 0; _a.set(P.x, P.y + 1.5, P.z); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; _b.set(P.x + Math.cos(a) * 6, P.y + 1.5, P.z + Math.sin(a) * 6); if (g.build.rayBlock(_a, _b) !== null || g.structures.rayBlock?.(_a, _b) != null) n++; } return n >= 6; };
   // reaching the top of Olympos
@@ -264,7 +265,13 @@ export function installGame(g) {
     g.altUsed = null; g.acts.update(dt);
     if (g.S.still) FIRE_T.t = 100; else FIRE_T.t += dt;   // (the fires' clock: render/flame.js)
     if (g.torchLight?.parent) {   // (before a menu or the owl's cards can end the frame: the torch went out while you looked in your pack)
-      const b = burnLight(g.torchLight.getWorldPosition(torchAt), HAND_SEED, 0.06); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js)
+      // (its light doesn't bounce with the hand: it is carried where the hand is on average, seen from the hero, eased over
+      // a second or so on the move, and its wandering held in as he runs. It shook at every step, and every shadow in the
+      // Labyrinth with it: the user, 19 Dec)
+      const going = Math.min(1, Math.hypot(player.hv.x, player.hv.z) / 4), yaw = player.yaw, c = Math.cos(yaw), s = Math.sin(yaw), q = g.torchLight.getWorldPosition(torchAt).sub(player.pos), fresh = !torchRel.on;
+      const rel = _a.set(q.x * c - q.z * s, q.y, q.x * s + q.z * c), ease = fresh ? 1 : 1 - Math.exp(-dt / (0.15 + 1.1 * going)); torchRel.on = true; torchRel.p.lerp(rel, ease); torchRel.yaw += Math.atan2(Math.sin(yaw - torchRel.yaw), Math.cos(yaw - torchRel.yaw)) * (fresh ? 1 : 1 - Math.exp(-dt / 0.22)); torchRel.y = fresh || Math.abs(player.pos.y - torchRel.y) > 1.5 ? player.pos.y : torchRel.y + (player.pos.y - torchRel.y) * (1 - Math.exp(-dt / 0.12));
+      { const c2 = Math.cos(torchRel.yaw), s2 = Math.sin(torchRel.yaw), r = torchRel.p; torchAt.set(player.pos.x + r.x * c2 + r.z * s2, torchRel.y + r.y, player.pos.z - r.x * s2 + r.z * c2); }
+      const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); } else torchRel.on = false;   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js)
     g.owl.update(dt); g.guide.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open) { hud.prompt(null); return; }

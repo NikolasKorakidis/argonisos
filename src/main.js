@@ -38,7 +38,7 @@ import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosp
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
-import { introFilm, backToTitle } from './ui/film.js';
+import { introFilm, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
@@ -175,7 +175,8 @@ const hiddenEffects = () => { const list = scene.children.filter((o) => !o.visib
 let warmed = 0;   // 0: not yet, 2: done
 // (with a stand-in of every tree, rock and plant, in each band's material, so a species met later doesn't compile then)
 // (and the faded copies of the sites' materials, for when a wall or a column comes between the camera and the hero)
-const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(fadeAhead), seen = new Set(); scene.add(w); riverWarm(w);
+// (ahead: only asked for, not waited for, so the browser makes them on its other threads meanwhile; nothing drawn)
+const warmUp = (ahead = false) => { if (warmed) return; if (!ahead) warmed = 2; const w = veg.warmMeshes(fadeAhead), seen = new Set(); scene.add(w); riverWarm(w);
   for (const grp of game.structures?.groups || []) for (const m of grp.children) if (m.isMesh) for (const mt of [].concat(m.material)) if (!seen.has(mt)) { seen.add(mt); w.add(m.isInstancedMesh ? new THREE.InstancedMesh(m.geometry, fadeAhead(mt, true), 1) : new THREE.Mesh(m.geometry, fadeAhead(mt, true))); }
   const rt = renderer.getRenderTarget(); renderer.setRenderTarget(sceneTarget());   // (compiled for the buffer the scene is drawn into: render/core.js)
   // (and each program's link finished and looked at now: the browser links them only when first asked, which three does
@@ -187,13 +188,25 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
-  try { renderer.compile(scene, camera); renderer.compile(over, camera); oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ }
+  try { renderer.compile(scene, camera); renderer.compile(over, camera); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
   for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } if (o.userData.culled) { o.frustumCulled = true; delete o.userData.culled; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
   fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)
 // (and the meadow's grass clumps in, so their shaders are compiled with the rest: grass.js)
 const loaded = () => Math.min(GRASS.settled ? 1 : 0.97, (terrain.drawn > 40 && terrain.pending === 0 ? 0.6 : terrain.drawn / 70) + (player.hero.model ? 0.25 : 0) + (veg.near.size > 6 ? 0.15 : 0));
-const readiness = () => { const k = loaded(); if (k >= 1) warmUp(); return warmed === 2 ? 1 : Math.min(k, 0.97); };
+// Behind the title and the film the warm-up goes in two steps, so neither stands still for it: first every shader is asked
+// for at once (ahead) and looked in on each frame until the last is made; then the one long moment, a frame that draws
+// with each of them, once no film is playing or in the black before it (ui/film.js FILM_UP). Until then nothing is drawn:
+// drawing would wait for the shaders it needs, one after another. (With ?play and in the arena, all at once as before.)
+const EASY = !QUERY.has('play') && !S.arena, AHEAD = { asked: false, n: 0, made: false };
+function warming() {
+  if (warmed || loaded() < 1) return; if (!EASY || game.started) { warmUp(); return; }
+  if (!AHEAD.asked) { AHEAD.asked = true; warmUp(true); return; }
+  const all = renderer.info.programs; for (const t0 = performance.now(); !AHEAD.made && performance.now() - t0 < 3;) { if (AHEAD.n >= all.length) AHEAD.made = true; else if (all[AHEAD.n].isReady()) AHEAD.n++; else return; }
+  if (AHEAD.made && (!FILM_UP.on || FILM_UP.dark)) warmUp();
+}
+FILM_UP.ready = () => AHEAD.made && !warmed;
+const readiness = () => { const k = loaded(); if (k >= 1) warming(); return warmed === 2 ? 1 : Math.min(k, 0.97); };
 // After the title the hero is set down where the game was (ui/summit.js end) behind the loading screen, which waits on
 // this (0..1, asked each frame from the moment of the jump): the land round him is in once no job near him is waiting
 // or running in the pool, the ground's patches are all drawn, his near cells' trees are laid out and the grass's ground
@@ -238,7 +251,7 @@ const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, fram
 function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
-  if (!warmed && loaded() >= 1) warmUp();   // (also when the title screen is skipped)
+  warming();   // (also when the title screen is skipped)
   const raw = Math.min(clock.getDelta(), 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
   if (!game.paused) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
   // keys
@@ -307,7 +320,8 @@ function loop() {
   updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
-  lap('ambient, air'); render(); lap('render'); adaptResolution(dt, terrain.pending > 12 || !game.started);
+  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) render(); lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
+  adaptResolution(dt, terrain.pending > 12 || !game.started);
   endFrame(); perfEnd(renderer.info.render, perfMore);
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   if (S.debug) {

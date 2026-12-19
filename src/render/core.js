@@ -117,7 +117,7 @@ for (const [name, Mat] of [['customDepthMaterial', () => new THREE.MeshDepthMate
 // bilinear look: it is most of the pixels on screen. The far light itself adds nothing.
 const SUN_SHADOW = `
   #if NUM_DIR_LIGHT_SHADOWS > 1
-    float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
+    float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(textureLod(m, uv, 0.0))); }   // (the map's own level named, here and below: so Direct3D may go round what isn't needed, render/indoor.js)
     float sunBil(sampler2D m, vec2 size, vec2 uv, float z) { vec2 p = uv * size - 0.5, f = fract(p), t = 1.0 / size, b = (floor(p) + 0.5) * t;
       return mix(mix(sunTap(m, b, z), sunTap(m, b + vec2(t.x, 0.0), z), f.x), mix(sunTap(m, b + vec2(0.0, t.y), z), sunTap(m, b + t, z), f.x), f.y); }
     float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c) {
@@ -125,7 +125,7 @@ const SUN_SHADOW = `
       #ifdef SUN_SHADOW_CHEAP
         return sunBil(m, s.shadowMapSize, c.xy, c.z);
       #else
-        float gap = c.z - unpackRGBAToDepth(texture2D(m, c.xy)); vec2 o = s.shadowRadius * (1.0 + 2.0 * smoothstep(0.0, ${(8 / SHADOW.depth).toFixed(5)}, gap)) / s.shadowMapSize;
+        float gap = c.z - unpackRGBAToDepth(textureLod(m, c.xy, 0.0)); vec2 o = s.shadowRadius * (1.0 + 2.0 * smoothstep(0.0, ${(8 / SHADOW.depth).toFixed(5)}, gap)) / s.shadowMapSize;
         return (2.0 * sunBil(m, s.shadowMapSize, c.xy, c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.8, 0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.3, 0.8), c.z)
           + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.8, -0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.3, -0.8), c.z)) / 6.0;
       #endif
@@ -134,10 +134,10 @@ const SUN_SHADOW = `
     float sunEdge(vec3 c, float w) { return smoothstep(0.0, w, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))) * step(c.z, 1.0); }
     float sunCascades() {
       vec3 n = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; float kn = sunEdge(n, 0.1);
-      if (kn > 0.999) return sunMap(directionalShadowMap[0], directionalLightShadows[0], n);
-      vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float kf = sunEdge(f, 0.08);
-      float s = kf > 0.0 ? mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f), kf) : 1.0;
-      return kn > 0.0 ? mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n), kn) : s;
+      vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float kf = kn > 0.999 ? 0.0 : sunEdge(f, 0.08);
+      float s = 1.0; if (kf > 0.0) s = mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f), kf);
+      if (kn > 0.0) s = mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n), kn > 0.999 ? 1.0 : kn);
+      return s;
     }
     // The land's own shadow (world/farlight.js, docs/plans/far-view.md): the height below which the sun can't reach each
     // place for the hills, and the woods' crowns, between it and the sun; the land never casts into the maps above, so a
@@ -149,7 +149,7 @@ const SUN_SHADOW = `
       if (uTerrSunP[2] < 0.5) return 1.0;
       vec3 w = (vec4(vp - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz; vec2 uv = w.xz / uTerrSunP[1] + 0.5;
       if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
-      vec4 s = texture2D(uTerrSun[0], uv); vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float wood = 1.0 - sunEdge(f, 0.08);
+      vec4 s = textureLod(uTerrSun[0], uv, 0.0); vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float wood = 1.0 - sunEdge(f, 0.08);
       float h = mix(mix(s.r, s.g, wood), mix(s.b, s.a, wood), uTerrSunP[0]);
       return smoothstep(h - 1.5, h + 1.5, w.y);
     }

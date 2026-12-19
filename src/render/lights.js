@@ -39,7 +39,7 @@ const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.
 caster.castShadow = BOOT_GFX === 'high' || ULTRA; caster.shadow.mapSize.set(SHADOW_N, SHADOW_N); caster.shadow.bias = -0.004; caster.shadow.normalBias = 0.03;
 caster.shadow.camera.near = 0.25; caster.shadow.camera.layers.set(FIRE_LAYER); caster.shadow.autoUpdate = false;
 // (updates: how many times its map has been drawn, for the performance overlay and the tests)
-export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, built: null, key: null, drawn: 0 };   // (built: what you have built round the fire, as a few meshes in place of its batches: build/batch.js casters)
+export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, built: null, key: null, drawn: 0, self: null };   // (built: what you have built round the fire, as a few meshes in place of its batches: build/batch.js casters; self: the hero, who casts no shadow by the torch in his own hand: so near the flame, his swinging arms and legs threw shadows as big as the walls, leaping at every step)
 // the casters' list as the shadow pass walks it: a stand-in root whose children are the meshes found (never added to it,
 // so they keep their own parents), each checked before every update that it is still in the scene and shown
 const CASTERS = new THREE.Object3D(); CASTERS.layers.enableAll(); caster.shadow.casters = CASTERS;
@@ -61,7 +61,8 @@ function findCasters() {
 // (the list for this update: what is still in the scene and shown, and not inside another found one, whose walk reaches it)
 function listCasters() {
   const list = CASTERS.children; list.length = 0;
-  for (const o of found) { let p = o.parent, ok = o.visible; for (; p && ok; p = p.parent) { if (!p.visible || found.has(p)) ok = false; if (p === scene) break; } if (ok && p === scene) list.push(o); }
+  const mine = slots[0].a?.still === 'hand' ? FIRE_SHADOW.self : null;
+  for (const o of found) { let p = o.parent, ok = o.visible; for (; p && ok; p = p.parent) { if (!p.visible || found.has(p) || p === mine) ok = false; if (p === scene) break; } if (ok && p === scene) list.push(o); }
   for (const m of FIRE_SHADOW.built?.(caster.position, caster.distance) || []) { m.layers.enable(FIRE_LAYER); list.push(m); }
   FIRE_SHADOW.casters = list.length;
 }
@@ -126,7 +127,9 @@ export function updateLights(dt = 0.016, hold = false) {
       const stir = hand || (near && stirring()) || (off < SWAY && !hold), was = FIRE_SHADOW.stir; FIRE_SHADOW.stir = stir;   // (and once more as it stops, so nothing's shadow is left behind)
       // (every fourth frame instead when a crowd moves by it: a boss fight round a brazier, the giant and his dead, drew six
       // faces of a dozen skinned bodies every other frame, some 4 ms each time, 4 Dec)
-      const every = FIRE_SHADOW.moving.length > 4 ? 4 : 2, due = stir && ++FIRE_SHADOW.frame >= every && now - FIRE_SHADOW.drawn > 1000 / DRAWS;
+      // (and the torch in your hand every frame, or every other in a crowd: it moves as you do, and drawn at half the rate
+      // its shadows went along the walls in steps)
+      const crowd = FIRE_SHADOW.moving.length > 4, every = hand ? (crowd ? 2 : 1) : crowd ? 4 : 2, due = stir && ++FIRE_SHADOW.frame >= every && (hand || now - FIRE_SHADOW.drawn > 1000 / DRAWS);
       caster.shadow.needsUpdate = moved || due || (was && !stir); FIRE_SHADOW.key = S0.key; if (moved) FIRE_SHADOW.at.copy(S0.p);
       if (moved || (near && now - FIRE_SHADOW.found > CASTS * 1000)) { FIRE_SHADOW.found = now; findCasters(); }   // (what has come near it since)
     }

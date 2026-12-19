@@ -24,7 +24,7 @@ tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
 // p: 0 whether it stands · 1-3 its middle, and its floor's height · 4, 5 how far the sun's light goes sideways for each
 // metre it falls · 6, 7 the way the gate looks · 8 the faint light there is everywhere (a share of the sky's) · 9-11 the
 // light the sun's pool under the dome throws back up, 12, 13 where the pool lies · 14 how far in under the roof the camera
-// is (labyrinth.js updateLabDark)
+// is (labyrinth.js updateLabDark) · 15 whether the camera is near enough to it for any of this to be asked
 export const INDOOR = { tex, p: new Float32Array(16), dist: null, on: false };
 const f1 = (x) => x.toFixed(3);
 
@@ -44,7 +44,7 @@ export const LAB_IN = `
 `;
 const LAB_MARCH = `
   uniform sampler2D uLab[1];
-  vec4 labAt(vec2 q) { return texture2D(uLab[0], q / ${f1(HALF * 2)} + 0.5); }
+  vec4 labAt(vec2 q) { return textureLod(uLab[0], q / ${f1(HALF * 2)} + 0.5, 0.0); }   // (its level named: asked for plainly, Direct3D wants to know how the place changes from pixel to pixel, so it can't skip any of this, and walked every ray of it for every pixel in the world)
   // how much of a light as wide as s (metres) at b a point at a sees past the walls: a walk along the line between them by
   // the plan's distances, each step as far as the nearest wall, the narrowest gap weighed against how wide the light's
   // cone is there. (ya, yb: their heights, for the statues, which are not as tall as the walls; ya over 100: none)
@@ -58,16 +58,21 @@ const LAB_MARCH = `
     }
     return smoothstep(-1.0, 1.0, v);
   }
-  // how much of the sun (or the moon) reaches p: through a hole in the roof, the dome's eye, or low in at the gate
-  float labSun(vec3 p) {
-    vec2 u = vec2(uLabP[4], uLabP[5]); float s = 0.0, r = length(p.xz);
-    { vec2 q = p.xz + u * (${f1(CROWN_Y - DOME.course * 0.5)} - p.y); float o = 1.0 - smoothstep(${f1(DOME.oculus + 1.6)}, ${f1(DOME.oculus + 3)}, length(q)); if (o > 0.0) s = r < ${f1(LAB.arena - 1)} ? o : o * labClear(p.xz, p.xz * ${f1((LAB.arena - 4) / LAB.arena)}, 0.1, 999.0, 0.0); }
+  // The sun (or the moon) reaches p through a hole in the roof, the dome's eye, or low in at the gate: each way a ray to
+  // walk, { where to, its share } (a share of 0: not that way), and what is known without walking in s
+  void labSunWays(vec3 p, out vec3 w0, out vec3 w1, out vec3 w2, out float s) {
+    vec2 u = vec2(uLabP[4], uLabP[5]); float r = length(p.xz); s = 0.0; w0 = w1 = w2 = vec3(0.0);
+    { vec2 q = p.xz + u * (${f1(CROWN_Y - DOME.course * 0.5)} - p.y); float o = 1.0 - smoothstep(${f1(DOME.oculus + 1.6)}, ${f1(DOME.oculus + 3)}, length(q)); if (r < ${f1(LAB.arena - 1)}) s = o; else w0 = vec3(p.xz * ${f1((LAB.arena - 4) / LAB.arena)}, o); }
     if (r > ${f1(LAB.arena - 1)}) {
-      vec2 q = p.xz + u * (${f1(roofH(3))} - p.y); for (int i = 0; i < 2; i++) q = p.xz + u * (labRoof(length(q)) - p.y);
-      float b = labAt(q).b; if (b > 0.01 && length(q) < ${f1(LAB_R)}) s = max(s, b * labClear(p.xz, q, 0.1, 999.0, 0.0));
+      vec2 q = p.xz + u * (${f1(roofH(3))} - p.y); q = p.xz + u * (labRoof(length(q)) - p.y); q = p.xz + u * (labRoof(length(q)) - p.y);
+      float b = labAt(q).b; if (b > 0.01 && length(q) < ${f1(LAB_R)}) w1 = vec3(q, b);
       vec2 g = vec2(uLabP[6], uLabP[7]); float l = length(u), c = dot(u, g) / max(l, 1e-4);
-      if (c > 0.05) { float t = (${f1(LAB_R)} - dot(p.xz, g)) / c; vec2 e = p.xz + u / l * t; if (t < 0.0) s = 1.0; else if (p.y + t / l < ${f1(GATE_H + 1)} && abs(e.x * g.y - e.y * g.x) < ${f1(LAB.gate / 2 + 0.6)}) s = max(s, labClear(p.xz, e, 0.1, 999.0, 0.0)); }
+      if (c > 0.05) { float t = (${f1(LAB_R)} - dot(p.xz, g)) / c; vec2 e = p.xz + u / l * t; if (t < 0.0) s = 1.0; else if (p.y + t / l < ${f1(GATE_H + 1)} && abs(e.x * g.y - e.y * g.x) < ${f1(LAB.gate / 2 + 0.6)}) w2 = vec3(e, 1.0); }
     }
+  }
+  float labSun(vec3 p) {
+    vec3 w[3]; float s; labSunWays(p, w[0], w[1], w[2], s);
+    for (int i = 0; i < 3; i++) if (w[i].z > s) s = max(s, w[i].z * labClear(p.xz, w[i].xy, 0.1, 999.0, 0.0));
     return s;
   }
 `;
@@ -76,13 +81,11 @@ const LAB_GLSL = `
     #define LAB_LIT
     ${LAB_IN} ${LAB_MARCH}
     vec3 labPlaceV(vec3 v) { return labPlace((vec4(v - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz); }
-    // how much of a fire at l reaches p (both in the Labyrinth's plan): drawn, whether it draws a real shadow of the statues
-    float labLight(vec3 p, float in1, vec3 l, bool drawn) {
-      float in2 = labInside(l), r = max(length(p.xz), length(l.xz));
-      if (in1 + in2 < 0.01) return 1.0;
-      if ((in1 < 0.01 && p.y > 20.0) || (in2 < 0.01 && l.y > ${f1(GATE_H)})) return 0.0;
-      return labClear(p.xz, l.xz, 0.16, drawn ? 999.0 : p.y, l.y);
-    }
+    // Every ray a point needs, walked in one loop: to each light of the pool, the sun's three ways in and the pool of sun
+    // under the dome. (Each was a walk written out on its own, ten of them in every lit material on Ultra: the Mac went
+    // round them, but on Windows they made each shader slow to build, 41 seconds of them behind the intro film, and
+    // each pixel slow to draw: the user's RTX 5080 at 32 frames a second, 19 Dec.)
+    #define LAB_RAYS ( NUM_POINT_LIGHTS + 4 )
   #endif
 `;
 // the chunks every lit material is made of, patched (render/core.js calls it once its own are in place)
@@ -91,22 +94,40 @@ export function patchIndoor() {
   C.lights_pars_begin = LAB_GLSL + C.lights_pars_begin;
   C.lights_fragment_begin = `
   #ifdef LAB_LIT
-    vec3 labP = vec3(0.0); float labIn = 0.0; bool labOn = uLabP[0] > 0.5; if (labOn) { labP = labPlaceV(-vViewPosition); labIn = labInside(labP); if (length(labP.xz) > ${f1(LAB_R + 22)}) labOn = false; }
+    vec3 labP = vec3(0.0); float labIn = 0.0, labK[LAB_RAYS]; bool labOn = uLabP[15] > 0.5;
+    if (labOn) { labP = labPlaceV(-vViewPosition); labIn = labInside(labP); if (length(labP.xz) > ${f1(LAB_R + 22)}) labOn = false; }
+    if (labOn) {
+      vec3 to[LAB_RAYS], how[LAB_RAYS];   // (to: where, and its share; how: how wide the light is, and the heights of both ends, labClear)
+      for (int i = 0; i < LAB_RAYS; i++) { labK[i] = 0.0; to[i] = vec3(0.0); how[i] = vec3(0.1, 999.0, 0.0); }
+      #if NUM_POINT_LIGHTS > 0
+        for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+          vec3 d = pointLights[i].position + vViewPosition; if (pointLights[i].distance > 0.0 && dot(d, d) > pointLights[i].distance * pointLights[i].distance) continue;
+          if (labIn > 0.5 && dot(normal, d) <= 0.0) continue;
+          vec3 l = labPlaceV(pointLights[i].position); float in2 = labInside(l);
+          if (labIn + in2 < 0.01) { labK[i] = 1.0; continue; }
+          if ((labIn < 0.01 && labP.y > 20.0) || (in2 < 0.01 && l.y > ${f1(GATE_H)})) continue;
+          bool drawn = false;   // (whether it draws a real shadow of the statues)
+          #if defined( USE_SHADOWMAP )
+            drawn = i < NUM_POINT_LIGHT_SHADOWS;
+          #endif
+          to[i] = vec3(l.xz, 1.0); how[i] = vec3(0.16, drawn ? 999.0 : labP.y, l.y);
+        }
+      #endif
+      if (labIn > 0.0) {
+        labSunWays(labP, to[NUM_POINT_LIGHTS], to[NUM_POINT_LIGHTS + 1], to[NUM_POINT_LIGHTS + 2], labK[NUM_POINT_LIGHTS]);
+        float r = length(labP.xz); if (uLabP[9] > 0.001 && r < ${f1(LAB.arena + 16)}) { if (r < ${f1(LAB.arena - 2)}) labK[NUM_POINT_LIGHTS + 3] = 1.0; else { to[NUM_POINT_LIGHTS + 3] = vec3(vec2(uLabP[12], uLabP[13]) * 0.5, 1.0); how[NUM_POINT_LIGHTS + 3].x = 6.0; } }
+      }
+      for (int i = 0; i < LAB_RAYS; i++) if (to[i].z > labK[i]) labK[i] = to[i].z * labClear(labP.xz, to[i].xy, how[i].x, how[i].y, how[i].z);
+    }
   #endif
   ` + C.lights_fragment_begin;
   put('lights_fragment_begin', 'getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
     #ifdef LAB_LIT
-      if (labOn && directLight.visible) { if (dot(geometryNormal, directLight.direction) <= 0.0 && labIn > 0.5) directLight.color = vec3(0.0); else directLight.color *= labLight(labP, labIn, labPlaceV(pointLight.position),
-        #if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_POINT_LIGHT_SHADOWS )
-          true
-        #else
-          false
-        #endif
-      ); }
+      if (labOn) directLight.color *= labK[ i ];
     #endif`);
   put('lights_fragment_begin', '#elif NUM_DIR_LIGHT_SHADOWS > 1', `
       #ifdef LAB_LIT
-        if (labIn > 0.0) { float labS = mix(1.0, labSun(labP), labIn); sunLitK *= labS; directLight.color *= labS; }
+        if (labIn > 0.0) { float labS = mix(1.0, max(labK[NUM_POINT_LIGHTS], max(labK[NUM_POINT_LIGHTS + 1], labK[NUM_POINT_LIGHTS + 2])), labIn); sunLitK *= labS; directLight.color *= labS; }
       #endif
     #elif NUM_DIR_LIGHT_SHADOWS > 1`);
   // (the sky's light: as open as the place is, and the sun's pool under the dome throwing some of it back up)
@@ -115,7 +136,7 @@ export function patchIndoor() {
         if (labIn > 0.0) { skyK = mix(skyK, uLabP[8] + (1.0 - uLabP[8]) * labAt(labP.xz).g, labIn); irradiance *= mix(vec3(1.0), vec3(1.0, 0.94, 1.0), labIn);   // (a little of the meadow's green out of it: it is stone all round)
           #if defined( RE_IndirectDiffuse )
             float labR = length(labP.xz); if (uLabP[9] > 0.001 && labR < ${f1(LAB.arena + 16)}) { vec3 L = vec3(uLabP[12], 0.2, uLabP[13]) - labP; float d2 = dot(L, L); L *= inversesqrt(d2);
-              float ndl = 0.35 + 0.65 * dot(geometryNormal, (viewMatrix * vec4(L, 0.0)).xyz), seen = labR < ${f1(LAB.arena - 2)} ? 1.0 : labClear(labP.xz, vec2(uLabP[12], uLabP[13]) * 0.5, 6.0, 999.0, 0.0);
+              float ndl = 0.35 + 0.65 * dot(geometryNormal, (viewMatrix * vec4(L, 0.0)).xyz), seen = labK[NUM_POINT_LIGHTS + 3];
               irradiance += vec3(uLabP[9], uLabP[10], uLabP[11]) * max(ndl, 0.0) * max(-L.y, 0.12) * ${f1(Math.PI * DOME.oculus ** 2)} / (3.1416 * d2 + ${f1(Math.PI * DOME.oculus ** 2)}) * seen / max(skyK, 1e-3); }
           #endif
         }

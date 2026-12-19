@@ -326,6 +326,10 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading)
 /* the intro film before the title (film.js): over everything, fading out into the title when it ends or is skipped */
 #film { position:fixed; inset:0; z-index:200; background:#000; cursor:none; transition:opacity .6s ease-out; } #film.out { opacity:0; pointer-events:none; }
 #film video { width:100%; height:100%; object-fit:contain; }
+/* (the subtitles: in the black band under the film's picture, 12.7% of its height, however the window is shaped) */
+#film { --fh:min(100vh, 56.25vw); } #film .sub { position:absolute; left:4vw; right:4vw; bottom:calc((100vh - var(--fh)) / 2 + var(--fh) * .012); height:calc(var(--fh) * .105); display:flex; align-items:center; justify-content:center; flex-wrap:wrap; column-gap:.3em; opacity:0; transition:opacity .35s ease-out; pointer-events:none;
+  font:500 calc(var(--fh) * .036)/1.15 Cinzel,serif; letter-spacing:.04em; text-align:center; text-shadow:0 1px 10px #000,0 0 2px #000; } #film .sub.on { opacity:1; } #film.out .sub { display:none; }
+#film .sub span { color:#f3e6cd; opacity:.16; filter:blur(1.5px); transition:opacity .45s ease-out, filter .45s ease-out; } #film .sub span.said { opacity:1; filter:none; } #film .sub span.name { color:#e8bd62; }
 #film p { position:absolute; left:0; right:0; top:50%; margin:0; text-align:center; font:600 17px Stoix,Cinzel,serif; letter-spacing:.3em; text-transform:uppercase; color:rgba(232,201,138,.75); animation:filmAsk 2.4s ease-in-out infinite; } #film p.hidden { display:none; }
 @keyframes filmAsk { 50% { opacity:.35; } }
 /* the loading screen between the title and play (title.js loadingScreen): fades in over the summit, out into the game */

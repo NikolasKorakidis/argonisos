@@ -210,6 +210,7 @@ function cut(mat, band) {
   const id = mat.uuid + band; if (cutMats.has(id)) return cutMats.get(id);
   const key = 'vegCut' + band + '|' + mat.customProgramCacheKey();
   const m = mat.clone(), base = mat.onBeforeCompile;
+  m.defines = { ...m.defines, LAB_NONE: '' };   // (no plant stands under the Labyrinth's roof: its light is left out of their shaders, render/indoor.js)
   m.onBeforeCompile = (sh, r) => {
     base?.call(m, sh, r);
     Object.assign(sh.uniforms, VEG_U);
