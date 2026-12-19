@@ -96,7 +96,7 @@ scene.add(skyDome);
 const sky = new Sky(); sky.material.uniforms.turbidity.value = 1.8; sky.material.uniforms.rayleigh.value = 3.0;
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = new Sky(); envSky.material = sky.material; envSky.scale.setScalar(1000); envScene.add(envSky);
-let envRT = null, envRaw = null, envTimer = 0, envE = 9, envOv = 9, envK = 1, envKDone = -1;
+let envRT = null, envRaw = null, envTimer = 0, envE = 9, envK = 1, envKDone = -1;
 // (three's bake makes a new 768 × 1024 target with a depth buffer of its own each time, and the one before was thrown
 // away: 9 MB made and freed on the card every second or two as the sun moves. The first bake becomes the lasting copy
 // below; every later one goes into one of two kept targets in turn, so the last bake can be read while the next is made)
@@ -205,8 +205,10 @@ export function updateSky(t, dt, time, overcast = 0, dark = 0) {
   // the sky's light for reflections and ambient, re-baked in small steps whenever the sun has moved (at most four times a
   // second), rather than a jump every two seconds that showed at dawn and dusk and when time runs fast
   // (and dimmed in the forest's shade: copied again at a new strength without a new bake)
+  // (not as clouds come over: what is baked is the open sky's, the clouds only dim it in the shaders, and every change of
+  // weather baked the same sky some thirty times over, forty-odd passes each time, as the rain came in and as it left)
   envK = 1 - dark * 0.55;
-  envTimer -= dt; if (envTimer <= 0 && (Math.abs(e - envE) > 0.004 || Math.abs(overcast - envOv) > 0.03 || envTimer < -6)) { envTimer = 0.25; envE = e; envOv = overcast; refreshEnvironment(); }
+  envTimer -= dt; if (envTimer <= 0 && (Math.abs(e - envE) > 0.004 || (envTimer < -6 && e !== envE))) { envTimer = 0.25; envE = e; refreshEnvironment(); }
   else if (envRaw && Math.abs(envK - envKDone) > 0.01) scaleEnvironment();
   return { day, dusk, night };
 }

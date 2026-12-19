@@ -94,6 +94,16 @@ const patchShadows = () => { const drawShadows = renderer.shadowMap.render; rend
   cam.layers.mask = mask; SHADOW.onPass?.(null);
 }; };
 patchShadows();
+// Three draws every caster with one depth material, whose program it looks up again, some tens of microseconds and a
+// string of a kilobyte, each time an instanced caster follows a plain or a skinned one. In a base every door stands between
+// two batches: 45 look-ups a frame. So each kind of mesh has a depth material of its own, and it is looked up once. (A
+// see-through leaf's goes on having its own, three's, with its picture.)
+for (const [name, Mat] of [['customDepthMaterial', () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })], ['customDistanceMaterial', () => new THREE.MeshDistanceMaterial()]]) {
+  const inst = Mat(), skin = Mat(), morph = Mat(), own = (m) => Array.isArray(m) || m.alphaTest > 0 || !!m.displacementMap;
+  const set = function (v) { Object.defineProperty(this, name, { value: v, writable: true, configurable: true, enumerable: true }); };
+  Object.defineProperty(THREE.InstancedMesh.prototype, name, { configurable: true, set, get() { return own(this.material) ? undefined : inst; } });
+  Object.defineProperty(THREE.SkinnedMesh.prototype, name, { configurable: true, set, get() { return own(this.material) ? undefined : this.geometry.morphAttributes.position ? morph : skin; } });
+}
 // The sun's shadow in every lit material: the near map where it reaches (eased into the far one over its outer tenth),
 // the far one beyond (eased out to full light at its own edge). Each look is five bilinear looks (twenty texels) round
 // the point, spread wider where the caster stands high above it (the gap measured at the centre: up to three times as

@@ -39,7 +39,7 @@ import { titleScreen, pauseMenu } from './ui/title.js';
 import { introFilm, backToTitle } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
-import { wettable, updateShelter, WET } from './world/wetness.js';
+import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
 import { updateWindLines } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
 import { SETTINGS, setPerfOverlay } from './ui/settings.js';
@@ -151,6 +151,10 @@ game.setFly = (on) => {
   if (on) { fly.pos.copy(camera.position); fly.yaw = player.camYaw; fly.pitch = player.camPitch; hud.toast('Flying: <span class="kbd">WASD</span> move · <span class="kbd">Space</span> / <span class="kbd">Q</span> up / down · <span class="kbd">Shift</span> ×4 · <span class="kbd">F9</span> land'); }
   else { player.spawn(camera.position.x, camera.position.z); player.camYaw = fly.yaw; player.yaw = fly.yaw + Math.PI; snapWeather(); }
 };
+// What the weather and the fights bring out only now and then, hidden until it comes (the rain, the wind's lines, the storm's
+// dust, a blow's flash and scorch): drawn once behind the loading screen, as a graphics card finishes a shader, and takes a
+// mesh's buffers and pictures, only at the first draw, so the first rain and the first thunderstorm stalled a frame
+const hiddenEffects = () => { const list = scene.children.filter((o) => !o.visible && !o.frustumCulled && o.material && !o.isInstancedMesh); for (const o of list) o.visible = true; return list; };
 // the title screen until the land around you and the hero are in (?play skips it, for tests)
 // Once the land round you is in, every shader the scene needs is compiled before the loading bar fills, so nothing
 // stalls the first time it comes into view. (renderer.compile, not compileAsync: in three r160 the async one throws if a
@@ -168,7 +172,7 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   w.add(...warmPixel());   // (and the kinds of material in texels that come later: render/pixel.js)
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
-  try { renderer.compile(scene, camera); if (fire) renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ } fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
+  try { renderer.compile(scene, camera); if (!fire) w.visible = false; const shy = hiddenEffects(); renderer.render(scene, camera); for (const o of shy) o.visible = false; w.visible = true; for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ } fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)
 // (and the meadow's grass clumps in, so their shaders are compiled with the rest: grass.js)
 const loaded = () => Math.min(GRASS.settled ? 1 : 0.97, (terrain.drawn > 40 && terrain.pending === 0 ? 0.6 : terrain.drawn / 70) + (player.hero.model ? 0.25 : 0) + (veg.near.size > 6 ? 0.15 : 0));
@@ -208,7 +212,8 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 
 // ---- Loop
 // (what the performance overlay shows besides its own measures: asked only when it writes its text, ui/perf.js)
-const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log });
+const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log,
+  rain: WEATHER.k.rain, wet: WET.value, shelter: SHELTER_MAPS.redraws, built: game.build?.placed.length ?? 0 });
 const LOW_FOG = 720;
 const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
@@ -270,8 +275,8 @@ function loop() {
   lap('hud'); veg.cull(camera, focus); lap('tree packing');   // the near trees worth drawing this frame
   game.structures?.cull(camera.position, dt); lap('sites');
   // what stands over the ground round you (roofs, the sites, tree crowns): below it stays dry, no rain falls and no wind
-  // lines blow; re-drawn every half second while it rains (a roof you've just built shelters at once), else every two
-  updateShelter(renderer, scene, focus, () => ({ solid: [...(game.build?.placed || []).map((p) => p.obj), ...(game.structures?.groups || [])], canopy: [...veg.batches.values()].flatMap((b) => b.meshes) }), dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
+  // lines blow; drawn again when it changes or you have walked on (wetness.js)
+  updateShelter(renderer, focus, game, dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
   const bw = biomeWeights(focus.x, focus.z);
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)

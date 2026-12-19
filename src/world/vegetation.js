@@ -51,6 +51,8 @@ function send(attr, n) { if (n <= 0) return; attr.clearUpdateRanges(); attr.addU
 // worked out again first (it is thrown away each frame as the batch is packed). The same hits come back, for a fraction of
 // the time: the fader's two rays from the camera to the hero every 80 ms took up to 1.7 ms (4.5 on Ultra) in the woods,
 // testing every leaf of every tree within a ray's length of the camera, on either side of it.
+// (a thing lower than this, metres, shelters nothing: the ground and the hero under it are within a step of its top)
+const COVER_LOW = 1.2;
 const _rim = new THREE.Matrix4(), _rmesh = new THREE.Mesh(), _rhits = [];
 function batchRaycast(raycaster, out) {
   const n = this.count, geo = this.geometry, a = this.instanceMatrix.array, b = this.userData.batch, slot = this.userData.far ? b.slot2 : b.slot, cen = b.cen; if (!n) return;
@@ -279,7 +281,8 @@ export class Vegetation {
     this.near = new Map(); this.far = new Map(); this.timer = 0; this.removed = new CellIds();   // removed: "cx,cz,i" of felled trees
     this.bare = new CellIds();                             // "cx,cz,i" of the tomato bushes picked bare: drawn as their variant 1 (setBare)
     this.covered = new CellIds();                          // "cx,cz,i" of the ground cover under something built: hidden while it stands (cover)
-    this.batches = new Map(); this.nearDirty = false;   // the near band, batched (see rebuildNear)
+    this.batches = new Map(); this.nearDirty = false; this.nearV = 0;   // the near band, batched (see rebuildNear; nearV counts the rebuilds)
+    this.covers = new Map();                             // and its trees' crowns for the shelter map (crowns)
     this.shaken = new Set();                             // near cells with a tree shaking (shake)
     this.mids = new Map(); this.midDirty = false; this.midT = 0;   // and the mid band, batched the same way (rebuildMid; midT: when last rebuilt)
     this.onCell = null;            // callback(cellKey, items, cx, cz, added) so gameplay can index harvestable things
@@ -464,7 +467,7 @@ export class Vegetation {
   // list is rebuilt when cells come and go or a tree falls; each frame the trees in view, and every tree within the
   // shadow box round you (so shadows still fall from behind the camera), are packed to the front and only those drawn.
   rebuildNear() {
-    this.nearDirty = false; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
+    this.nearDirty = false; this.nearV++; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
     const groups = new Map(), rm = this.removed.cells, cov = this.covered.cells, bare = this.bare.cells;
     for (const cell of this.near.values()) {
       const it = cell.items; if (!it) continue;
@@ -505,6 +508,30 @@ export class Vegetation {
         b.cen[k * 4] = it[o + 2] + b.sphere.center.x * sc; b.cen[k * 4 + 1] = it[o + 3] + b.sphere.center.y * sc; b.cen[k * 4 + 2] = it[o + 4] + b.sphere.center.z * sc; b.cen[k * 4 + 3] = b.sphere.radius * sc;
         b.keep[k] = sinks(sp) ? keepTo(sp, it[o + 2], it[o + 4]) : Infinity; }
     }
+  }
+  // What the trees keep the rain off, for the shelter map (wetness.js): every near tree standing in the square half metres
+  // either way from (x, z), whichever way you look (the map is drawn once and kept as you turn), by the crown of the
+  // light stand-in that casts its shade; not what is too low to shelter anything. The meshes go into out; returned, a sum that
+  // tells one set of trees from another, so the map is drawn again only when the trees in it have changed.
+  crowns(x, z, half, out) {
+    let sum = 0;
+    for (const [key, b] of this.batches) {
+      let c = this.covers.get(key), n = 0; const up = b.sphere.center.y + b.sphere.radius;
+      for (let k = 0; k < b.n; k++) {
+        const r = b.cen[k * 4 + 3]; if (Math.abs(b.cen[k * 4] - x) > half + r || Math.abs(b.cen[k * 4 + 2] - z) > half + r || up * r / b.sphere.radius < COVER_LOW) continue;
+        if (!c || n === c.cap) c = this.crownsGrow(key, b, c, n);
+        const m = b.mats, o = k * 16; for (let e = 0; e < 16; e++) c.m[n * 16 + e] = m[o + e];
+        n++; sum = (sum + Math.imul(Math.round(m[o + 12] * 10) ^ key, 73856093) + Math.imul(Math.round(m[o + 14] * 10), 19349663)) | 0;
+      }
+      if (!c) continue; for (const q of c.meshes) { q.count = n; if (n) out.push(q); } if (n) send(c.meshes[0].instanceMatrix, n);
+    }
+    return sum;
+  }
+  crownsGrow(key, b, old, n) {
+    const P = this.geoFor(Math.floor(key / 64), key % 64), cap = Math.max(16, Math.ceil(n * 1.6)), cards = b.shade.length ? P.loCards : P.cards, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
+    im.setUsage(THREE.DynamicDrawUsage); if (old) { im.array.set(old.m.subarray(0, n * 16)); for (const q of old.meshes) q.dispose(); }
+    const meshes = [b.shade.length ? P.lo : P.geo, cards].filter(Boolean).map((g) => { const q = new THREE.InstancedMesh(g, propMat, 0); q.instanceMatrix = im; q.frustumCulled = false; return q; });
+    const c = { meshes, cap, m: im.array }; this.covers.set(key, c); return c;
   }
   // The mid band (light versions, out to MID_R): every block in reach together, one batch per species (the variants share
   // the light mesh unless their leaves show that far), packed per frame like the near band
