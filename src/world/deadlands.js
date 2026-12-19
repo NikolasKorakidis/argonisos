@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { heightAt, slopeGrade, hash2, fbm } from './gen.js';
 import { DEAD, ROAD, ROAD_W, MOUNDS, deadAt, deadWorld, deadLocal, roadAt } from './dead-form.js';
+import { LAB_R } from './maze.js';
 import { loadGLB, texPixels } from '../assets.js';
 import { seeded, smooth, lerp, clamp } from '../util/math.js';
 import { wettable } from './wetness.js';
@@ -382,6 +383,7 @@ function scatter(b, clear) {
 // ---- The site: built by structures.js after every other, its colliders among theirs
 export class DeadLands {
   constructor(St, scene) {
+    this.St = St;
     const b = new Builder(St), t0 = performance.now(), g = this.g = new THREE.Group(); this.parts = []; scene.add(g); g.matrixAutoUpdate = false;
     this.words = stones(b, St); g.add(this.words); dress(b, St);
     for (const [map, mat, reach, near] of [[b.big, MAT, 640, false], [b.small, MAT_SMALL, 178, true]]) for (const list of map.values()) {
@@ -400,6 +402,10 @@ export class DeadLands {
   }
   // drawn by square, by how far off it is (checked as the sites are); the vultures turn while any of it is near
   update(cam, t) {
+    // (and none of it from deep in the maze, away from its gate, while its roof stands: behind its walls it was drawn all
+    // the same, and again into the shadows of the fires on them)
+    const L = this.St.lab, lx = cam.x - DEAD.x, lz = cam.z - DEAD.z, la = L ? Math.atan2(lz, lx) - L.maze.gate.at : 0; this.g.visible = !(L && !L.broken && cam.y < DEAD.y + 20 && Math.hypot(lx, lz) < LAB_R - 5 && Math.abs(Math.atan2(Math.sin(la), Math.cos(la))) > 0.5);
+    if (!this.g.visible) return;
     for (const m of this.parts) { const s = m.geometry.boundingSphere, d = m === this.flock || m === this.smoke ? Math.hypot(DEAD.x - cam.x, DEAD.z - cam.z) : Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius; m.visible = d < m.userData.reach; }
     this.words.visible = Math.hypot(DEAD.x - cam.x, DEAD.z - cam.z) < 700; const F = this.flock;
     if (this.smoke?.visible) { SMOKE_U.uTime.value = t; SMOKE_U.uNight.value = LIGHT.night; SMOKE_U.uCol.value.setRGB(0.17, 0.15, 0.135).multiplyScalar(0.08 + 0.92 * LIGHT.day); }
