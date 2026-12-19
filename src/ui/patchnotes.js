@@ -42,7 +42,7 @@ export const PATCHES = [
         '<b>Arrows fall.</b> The further the target and the weaker the draw, the higher you must aim.',
       ] },
       { t: 'Smoother', icon: 'stone', items: [
-        '<b>Better on Windows.</b> The new light and shadow were much heavier on Windows PCs than they should have been. They are lighter now.',
+        '<b>Lighter on Windows.</b> The Labyrinth\'s new light and shadow no longer slow the rest of the island down on Windows PCs.',
         '<b>Rain no longer makes the game stutter,</b> above all in a big base.',
         'The short freeze once a minute, when the game saved itself, is gone.',
         'Running through the woods is smoother, and the first storm of a trial no longer stops the picture for a moment.',
