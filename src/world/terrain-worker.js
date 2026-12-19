@@ -163,7 +163,10 @@ function run(msg) {
     const parts = []; let len = 0;
     for (let j = 0; j < msg.n; j++) for (let i = 0; i < msg.n; i++) { const a = layoutCell(msg.cx + i, msg.cz + j); parts.push(a); len += a.length; }
     const items = new Float32Array(len); let o = 0; for (const a of parts) { items.set(a, o); o += a.length; }
-    self.postMessage({ type: 'flora', id: msg.id, items, cell: CELL }, [items.buffer]);
+    // (and how steep the land is under each, which says how deep a tree stands in it: vegetation.js matrixOf. Three looks at the
+    // land's height for each, thousands to a block, took the page 25-40 ms at a time as you walked)
+    const slope = new Float32Array(items.length / STRIDE); for (let i = 0, o = 0; i < slope.length; i++, o += STRIDE) { const x = items[o + 2], z = items[o + 4], h = heightAt(x, z); slope[i] = Math.hypot(heightAt(x + 1, z) - h, heightAt(x, z + 1) - h); }
+    self.postMessage({ type: 'flora', id: msg.id, items, slope, cell: CELL }, [items.buffer, slope.buffer]);
   }
   else throw new Error(`no such job: ${msg.type}`);
 }

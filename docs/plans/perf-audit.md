@@ -212,6 +212,10 @@ Ultra at 640×360, the machine quiet, the code before and after one after the ot
 - **Shadow materials** changed program between an instanced and a plain caster, 45 times a frame in a base (`core.js`).
 - **First draws:** a graphics card finishes a shader at its first draw, so compiling alone left a stall for the first rain
   and the first tree of a kind. The warm-up draws one thing with each shader (`main.js` `oneOfEach`, `hiddenEffects`).
+- **The woods' slow frames** (25 and 40 ms of our own code in one frame as you walk): a far block of trees coming into the
+  mid band had each tree's place worked out there and then, three looks at the land's height for each. The workers send the
+  land's slope with the layout now, far blocks are taken in a few milliseconds a frame (`takeBlocks`, `vegetation.js`), and
+  the two bands are never rebuilt in the same frame.
 - **No leak:** 22 minutes of simulated walking, storms and lightning; from the third round on the page's memory (99-100 MB),
   the card's, the programs, textures, geometries, listeners and objects all stay where they are.
 
