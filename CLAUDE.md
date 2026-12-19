@@ -130,7 +130,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   that only stones lie on rock (pickups). Use it; don't measure slope another way for any of these.
 - **The meadows' trees grow only in woods** (`pediasWood` in `flora.js`, about 70% of Pedias, glades round the trial's
   places); no tree may stand alone or in a pair there.
-  Tree crowns start above 2.9 m (1.5× the hero) at their smallest size (`tests/suites/woods.mjs` checks it).
+  Tree crowns start above 2.9 m (well over the hero's head) at their smallest size (`tests/suites/woods.mjs` checks it).
 - **Small things drop away before the mist** (`keepTo` in `vegetation.js`: the smallest from 35 to 75 m, each at its
   own distance; shrubs, logs and the like at the mist): both bands sink each one into the ground over its last
   `SHRINK` metres, measured from the player, so nothing pops. Screenshot tests that aim the camera far from the player
@@ -234,7 +234,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   through the far shadow map) and the flecks of sun on the forest floor. None of it may depend on where the player stands
   (`tests/suites/light.mjs` walks out of a wood and back and fails on any jump; notes in `docs/plans/light-study.md`) ·
   `occlusion.js` the camera's collision (`castCamera`: a sphere swept from the head against colliders, built pieces, site roofs and floors, cave rock and the ground pulls the camera in, Valheim's way; trunks stop it, leaves don't, and crowns still fade) · `pixel.js` the Pixel texture setting (`pixelSnap`/`pixelTex`: surface detail snapped to texels, the light never; `pixelate(mat, look)` puts any other material in texels, one program for all, the look in its uniforms: a material made later needs it, and a copy `pixelLike`; stone, bark, planks and the hero have their own, `ownTexels`) · `fx.js`, `bossfx.js` (the bosses' aura and the body blowing away: GPU points), `bossblows.js` (what follows each boss blow and the fight's bolts: scorch, glowing cracks, arcs, the goat's runes) on `emit.js` (a GPU particle pool, each particle written once as it's born), `lights.js` · `quality.js` the preset the game started with (Ultra's reach is built in at load) · `lensdirt.js` the lens dirt and the glow in the fog, folded into the bloom.
-- `src/player`: `player.js` controller and camera (`speeds.js` its speeds) · `hero.js` rig and clips: the old FBX clips plus the
+- `src/player`: `player.js` controller and camera (`speeds.js` its speeds, and how tall each body stands, `HEIGHT`: lengths on the body are written for one `BODY_REF` tall and go by `hero.k`, heights up it by `P.up(h)`) · `grace.js` the woman's own way of moving, worked out over the clips · `hero.js` rig and clips: the old FBX clips plus the
   Mixamo library `moves.glb`/`acts.glb` (made by `tools/assets/moves.mjs` from `incoming assets/mixamo/`, retargeted onto
   our rig's rest pose); a base layer blending walk/run/sprint, backwards, strafes and sneak by speed and direction; the
   action API `hero.action(name, {...})` for one-shots and loops (strikes, hits, deaths, actions); footsteps from the clips'

@@ -7,6 +7,7 @@ import { GLTFLoader } from '../../vendor/three/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from '../../vendor/three/jsm/utils/SkeletonUtils.js';
 import { loadGLB } from '../assets.js';
 import { seeded } from '../util/math.js';
+import { HEIGHT, BODY_REF } from '../player/speeds.js';
 
 // core.js's tone mapping, with the meadows' grade from the atmosphere pass (white balance, saturation, the shadows' tint)
 // put in front of it, since the page renders straight to the screen without that pass
@@ -133,21 +134,21 @@ export const copyModel = (root) => cloneSkinned(root);   // (rigged ones need th
 // Geometry only: the materials are shared (above) and the atlases live for the page
 export function disposeModel(root) { root.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); }
 
-// The hero, for scale, as hero.js load() dresses him: 1.95 m tall, the pale palette under a grey, his own head, body,
+// The hero, for scale, as hero.js load() dresses him: as tall (speeds.js HEIGHT), the pale palette under a grey, his own head, body,
 // legs and hair, and none of the armour parts (wear_*). Each call gets its own copy of the one loaded.
 let heroP = null;
 export function hero() {
   heroP ||= loadGLB('pack/hero').then((gl) => {
     const obj = gl.scene; obj.updateMatrixWorld(true); let map = null; obj.traverse((m) => { if (m.isMesh && !map) map = m.material.map; });
     const mat = new THREE.MeshStandardMaterial({ map, color: 0xc4c4c4, roughness: 0.8, metalness: 0 });
-    const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()); obj.scale.multiplyScalar(1.95 / size.y);
+    const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()); obj.scale.multiplyScalar(HEIGHT.man / size.y);
     obj.traverse((m) => { if (!m.isMesh) return; m.material = mat; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.name.startsWith('wear_')) m.visible = false; });
     obj.updateMatrixWorld(true); obj.position.y -= new THREE.Box3().setFromObject(obj).min.y;   // (feet on the ground)
     return obj;
   }).catch(() => {   // (no pack: a plain figure of the same height)
     const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xe9e0cc, roughness: 0.8 });
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.0, 4, 10), m); body.position.y = 0.95; const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), m); head.position.y = 1.72;
-    for (const x of [body, head]) { x.castShadow = true; g.add(x); } return g;
+    for (const x of [body, head]) { x.castShadow = true; g.add(x); } g.scale.setScalar(HEIGHT.man / BODY_REF); return g;
   });
   return heroP.then((h) => { const c = cloneSkinned(h); c.userData.hero = true; return c; });
 }

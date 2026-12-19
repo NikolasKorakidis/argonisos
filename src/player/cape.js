@@ -18,8 +18,10 @@ const DOWN = new THREE.Vector3(0, -1, 0), _sc = new THREE.Vector3();
 function turnWorld(bone, q) { bone.parent.getWorldQuaternion(_p); bone.getWorldQuaternion(_b); bone.quaternion.copy(_p.invert().multiply(_b.premultiply(q))); bone.updateMatrixWorld(true); }
 
 export class Cape {
-  // gl: the loaded pack model; model, bones: the hero's (scaled, on the hero, in its rest pose); parts: its meshes by name
-  constructor(gl, model, bones, parts) {
+  // gl: the loaded pack model; model, bones: the hero's (scaled, on the hero, in its rest pose); parts: its meshes by name;
+  // k: the body's size against the one the lengths here were measured on (hero.js k)
+  constructor(gl, model, bones, parts, k = 1) {
+    this.k = k;
     const src = []; gl.scene.updateMatrixWorld(true); let map = null;
     gl.scene.traverse((m) => { if (m.isMesh) { src.push(m.geometry.clone().applyMatrix4(m.matrixWorld)); map ||= m.material.map; } });
     const geo = src[0]; geo.computeBoundingBox();
@@ -28,17 +30,17 @@ export class Cape {
     const chest = local(B.mixamorigSpine2), shL = local(B.mixamorigLeftArm), shR = local(B.mixamorigRightArm), foot = local(B.mixamorigLeftFoot), knee = local(B.mixamorigLeftLeg);
     // how far back the body (and each piece of body armour) reaches over the shoulder blades, behind the chest bone
     const back = (m) => { let z = 0; const P = m.geometry.attributes.position;
-      for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, _v); root.worldToLocal(_v.applyMatrix4(m.matrixWorld)); if (Math.abs(_v.x - chest.x) < 0.12 && Math.abs(_v.y - chest.y) < 0.1) z = Math.min(z, _v.z - chest.z); }
+      for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, _v); root.worldToLocal(_v.applyMatrix4(m.matrixWorld)); if (Math.abs(_v.x - chest.x) < 0.12 * k && Math.abs(_v.y - chest.y) < 0.1 * k) z = Math.min(z, _v.z - chest.z); }
       return z; };
-    this.backBare = parts.base_body ? back(parts.base_body) : -0.13;
+    this.backBare = parts.base_body ? back(parts.base_body) : -0.13 * k;
     this.backArmour = Math.min(this.backBare, ...Object.entries(parts).filter(([n]) => /^wear_.*Armor$/.test(n)).map(([, m]) => back(m)));
     // fitted: its top a little over the chest bone, its hem at mid-calf, as wide as the shoulders and a hand more
-    const bb = geo.boundingBox, top = bb.max.y, len = top - bb.min.y, want = chest.y + 0.12 - (knee.y + foot.y) / 2;
-    const ky = want / len, kx = (shL.distanceTo(shR) + 0.1) / (bb.max.x - bb.min.x), kz = (kx + ky) / 2;
+    const bb = geo.boundingBox, top = bb.max.y, len = top - bb.min.y, want = chest.y + 0.12 * k - (knee.y + foot.y) / 2;
+    const ky = want / len, kx = (shL.distanceTo(shR) + 0.1 * k) / (bb.max.x - bb.min.x), kz = (kx + ky) / 2;
     geo.translate(0, -top, 0).scale(kx, ky, kz);   // (top at y = 0, hanging down -y, behind along -z)
     // (the front of its middle over the shoulder blades, which the back meets: its sides wrap forward round the body)
     const P0 = geo.attributes.position; this.front = -Infinity;
-    for (let i = 0; i < P0.count; i++) if (Math.abs(P0.getX(i)) < 0.08 && P0.getY(i) < -0.04 && P0.getY(i) > -0.3) this.front = Math.max(this.front, P0.getZ(i));
+    for (let i = 0; i < P0.count; i++) if (Math.abs(P0.getX(i)) < 0.08 * k && P0.getY(i) < -0.04 * k && P0.getY(i) > -0.3 * k) this.front = Math.max(this.front, P0.getZ(i));
     if (!Number.isFinite(this.front)) { geo.computeBoundingBox(); this.front = geo.boundingBox.max.z; }
     this.len = want;
     // bones: a chain down the middle of it, hung in a group that rides the chest bone
@@ -48,10 +50,10 @@ export class Cape {
     // each vertex follows the bone of the stretch it hangs in, shared half and half with the next across each joint
     const P = geo.attributes.position, n = P.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), Y = JOINTS.map((f) => -f * want);
     for (let i = 0; i < n; i++) {
-      const y = P.getY(i); let k = 0; while (k < Y.length - 1 && y < Y[k + 1]) k++;
-      const lo = k < Y.length - 1 ? Y[k + 1] : -want, t = (Y[k] - y) / Math.max(1e-4, Y[k] - lo);
-      const up = k > 0 ? Math.max(0, 0.5 - 2 * t) : 0, dn = k < Y.length - 1 ? Math.max(0, 0.5 - 2 * (1 - t)) : 0;
-      si.set([k, Math.max(0, k - 1), Math.min(Y.length - 1, k + 1), 0], i * 4); sw.set([1 - up - dn, up, dn, 0], i * 4);
+      const y = P.getY(i); let j = 0; while (j < Y.length - 1 && y < Y[j + 1]) j++;
+      const lo = j < Y.length - 1 ? Y[j + 1] : -want, t = (Y[j] - y) / Math.max(1e-4, Y[j] - lo);
+      const up = j > 0 ? Math.max(0, 0.5 - 2 * t) : 0, dn = j < Y.length - 1 ? Math.max(0, 0.5 - 2 * (1 - t)) : 0;
+      si.set([j, Math.max(0, j - 1), Math.min(Y.length - 1, j + 1), 0], i * 4); sw.set([1 - up - dn, up, dn, 0], i * 4);
     }
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
     // (painted as the hero's clothes are, a coarse wool: hero-look.js)
@@ -66,7 +68,7 @@ export class Cape {
     const back = armour ? this.backArmour : this.backBare, chest = this.group.parent;
     // (the group sits in the chest bone's space, which is turned and scaled: set its place and turn from the hero's frame)
     this.root.updateMatrixWorld(true); chest.updateMatrixWorld(true);
-    const want = new THREE.Matrix4().compose(this.root.worldToLocal(chest.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.12, back - GAP - this.front)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
+    const want = new THREE.Matrix4().compose(this.root.worldToLocal(chest.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.12 * this.k, back - GAP - this.front)), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1));
     _m.copy(chest.matrixWorld).invert().multiply(this.root.matrixWorld).multiply(want);
     _m.decompose(this.group.position, this.group.quaternion, this.group.scale); this.armour = armour;
   }
@@ -103,7 +105,7 @@ export class Cape {
       let z = Infinity;
       const along = (a, b, r) => { if ((y - a.y) * (y - b.y) > 0) return; const t = (y - a.y) / ((b.y - a.y) || 1e-4); z = Math.min(z, a.z + (b.z - a.z) * t - r); };
       for (let i = 0; i < torso.length - 1; i++) along(torso[i], torso[i + 1], -(this.armour ? this.backArmour : this.backBare) * 0.8);
-      for (const l of legs) { along(l[0], l[1], LEG_R); along(l[1], l[2], LEG_R * 0.8); }
+      for (const l of legs) { along(l[0], l[1], LEG_R * this.k); along(l[1], l[2], LEG_R * this.k * 0.8); }
       return z;
     };
     for (let it = 0; it < 3; it++) {
