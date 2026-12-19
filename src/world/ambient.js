@@ -53,6 +53,7 @@ export function updateAmbient(dt, c, amounts, t) {
   frame = (frame + 1) % REGROUND; const scale = renderer.domElement.height / 2, ease = dt === 0 ? 1 : Math.min(1, dt * 0.8);
   // fireflies want a clear night: fewer under cloud, none in the rain (the amount brings that)
   fireflies += (Math.max(0, Math.min(1, amounts.firefly || 0)) * (1 - WEATHER.k.overcast * 0.7) - fireflies) * ease; updateFireflies(fireflies, c, t);
+  if (amounts.roof) ROOF_AT.copy(amounts.roof); else ROOF_AT.z = 0;
   updateDrift(dt, c, t, 1 - Math.min(1, amounts.inside || 0));   // (inside: under the Labyrinth's roof, where nothing flies)
   for (const [name, S] of Object.entries(systems)) {
     const amt = Math.max(0, Math.min(1, amounts[name] || 0)), m = S.pts.material; m.uniforms.uOp.value += (amt - m.uniforms.uOp.value) * ease;
@@ -116,18 +117,19 @@ const SHADE = {
     vCol = uSunCol * lit * 0.9 + vec3(0.03); vA = vK * (0.05 + lit * 0.95);`,
   marshMist: `vCol = uCol; vA = 0.22 * vK * smoothstep(3.0, 14.0, d);`,
   gas: `vCol = mix(vec3(0.55, 0.85, 0.5), vec3(0.75, 0.95, 0.7), aSeed.w) * (0.25 + uNight * 0.9); vA = vK;`,
-  ash: `vCol = (aSeed.x < 0.2 ? vec3(0.16, 0.14, 0.12) : vec3(0.62, 0.57, 0.5)) * uLight; vA = vK * 0.85;`,
+  // (none under the Labyrinth's roof, uRoof its middle and radius: seen from its gate the pale flakes hung in the dark like sparks)
+  ash: `if (distance(p.xz, uRoof.xy) < uRoof.z) return; vCol = (aSeed.x < 0.2 ? vec3(0.16, 0.14, 0.12) : vec3(0.62, 0.57, 0.5)) * uLight; vA = vK * 0.85;`,
 };
-const drift = {};
+const ROOF_AT = new THREE.Vector3(0, 0, 0), drift = {};
 { let sd = 71; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
   for (const [name, K] of Object.entries(DRIFT)) {
     const g = new THREE.BufferGeometry(), seed = new Float32Array(K.n * 4); for (let i = 0; i < seed.length; i++) seed[i] = r();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(K.n * 3), 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
     const U = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uAmount: { value: 0 }, uScale: { value: 400 }, uFogR: { value: new THREE.Vector2(300, 2400) },
-      uWind: { value: new THREE.Vector2() }, uLight: { value: 1 }, uNight: { value: 0 }, uCol: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
+      uWind: { value: new THREE.Vector2() }, uRoof: { value: ROOF_AT }, uLight: { value: 1 }, uNight: { value: 0 }, uCol: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
       uShadow: ATMO.tShadowN, uShadowMat: ATMO.shadowMatN, uHeight: grassU.uHeight, uOrigin: grassU.uOrigin, uSize: grassU.uSize };
     const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: K.add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      vertexShader: `uniform vec3 uCam, uCol, uSunCol; uniform float uTime, uAmount, uScale, uLight, uNight, uSize; uniform vec2 uFogR, uWind, uOrigin; uniform sampler2D uHeight, uShadow; uniform mat4 uShadowMat;
+      vertexShader: `uniform vec3 uCam, uCol, uSunCol; uniform float uTime, uAmount, uScale, uLight, uNight, uSize; uniform vec2 uFogR, uWind, uOrigin; uniform vec3 uRoof; uniform sampler2D uHeight, uShadow; uniform mat4 uShadowMat;
         attribute vec4 aSeed; varying float vA, vK; varying vec3 vCol;
         void main() {
           vA = 0.0; vK = 0.0; vCol = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);   // (hidden: behind the near plane)

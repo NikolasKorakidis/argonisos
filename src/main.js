@@ -317,7 +317,7 @@ function loop() {
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)
   const open = (1 - LAB_DARK.k) * (1 - deadAir(camera.position.x, camera.position.z));   // (none of it under the Labyrinth's roof, nor in the Dead Lands, where ash falls instead)
   updateAmbient(fx, camera.position, { pollen: SUMMIT.on ? SUMMIT.motes : LIGHT.day * bw.p * wet * (1 - atmo.overcast * 0.7) * open, firefly: (LIGHT.dusk * 0.6 + LIGHT.night) * (bw.p + bw.y * 0.7) * wet * open,
-    leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k) * open, snow: snowK, inside: LAB_DARK.k }, t);
+    leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k) * open, snow: snowK, inside: LAB_DARK.k, roof: LAB_DARK.lab && !LAB_DARK.lab.broken ? LAB_DARK.lab.over : null }, t);
   // the player's mist: its ceiling a little over the tallest thing standing near you (trees, giants, buildings), eased so
   // it doesn't jump, and never lower than a few metres over the ground you stand on
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }

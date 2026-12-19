@@ -217,7 +217,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   (`indoor.js`). While the intro film is up nothing is drawn (`FILM_UP`, `film.js`) and the shaders are built asynchronously
   (`warming`, `main.js`). Shift+F4 with the overlay open times each part of the picture on the player's own card, for the
   report (`src/ui/cost.js`).
-- **In the maze fires burn only along the right way** to the arena (`litWay` in `labyrinth.js`); a bowl off it is cold.
+- **Two ways lead through the maze** (`M.ways` in `maze.js`: one round each side, 20 to 30 cells, nothing shared but the gate
+  and the arena's door), and its fires burn only along them (`litWay` in `labyrinth.js`); a bowl off them is cold.
+  `tests/suites/labyrinth.mjs` walks the hero along both by the controls.
 - **Heavy, pure work goes to the worker pool** (`world/pool.js`): terrain patches, flora cells and blocks, the grass
   texture, the map, and each cell's pickups (`pickup-layout.js`, laid out off the main thread: a cell's pickups appear a
   moment after you reach it). Jobs wait in one queue and run most urgent first (`PRIORITY`: the grass under your feet,

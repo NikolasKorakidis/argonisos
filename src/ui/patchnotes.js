@@ -15,7 +15,9 @@ export const PATCHES = [
       ] },
       { t: 'Inside the Labyrinth', icon: 'fire', items: [
         '<b>Deep and alone.</b> The further in you go, the darker and quieter it gets: no birds and no music, only the wind howling through the stone.',
-        '<b>Fires show the way.</b> The fires burning on the walls now stand only along the right path to the Minotaur. Walk from one to the next and you reach him; where none burns, you have taken a wrong turn.',
+        '<b>Two ways to the Minotaur.</b> The maze is much simpler: from the gate, one way leads round to the left and one to the right, and each is less than half as long as the old one.',
+        '<b>Fires show the way.</b> The fires on the walls burn only along those two ways. Walk from one to the next and you reach him; where none burns, you have taken a wrong turn.',
+        'The pale balls of light that hung in the corridors are gone.',
         '<b>A gate that looks like one.</b> Braziers burn just inside the entrance at the top of the stair, so the way in no longer looks like a wall.',
         '<b>Steady torchlight.</b> When you run with a torch, its light and shadows glide with you instead of jumping at every step, and you no longer throw a shadow from the torch in your own hand.',
         '<b>Living fire.</b> Torches, campfires and braziers flicker, and their light flickers with them. In the maze, on High and Ultra, the shadows move too.',

@@ -43,7 +43,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { LAB, LAB_R, DOME, layMaze, mazeWalls, cellAt, roofH, wallH } from './maze.js';
 import { sun } from '../render/core.js';
-import { INDOOR, LAB_U, LAB_SUN_GLSL, layIndoor, openAt, clear } from '../render/indoor.js';
+import { INDOOR, LAB_U, LAB_SUN_GLSL, layIndoor, clear } from '../render/indoor.js';
 import { heightAt } from './gen.js';
 import { wettable } from './wetness.js';
 import { pixelate } from '../render/pixel.js';
@@ -199,16 +199,6 @@ const SHAFT_U = { uShear: { value: new THREE.Vector2() } };
 SHAFT.onBeforeCompile = (sh) => { sh.uniforms.uShear = SHAFT_U.uShear; Object.assign(sh.uniforms, LAB_U); sh.vertexShader = 'attribute float aTop; uniform vec2 uShear; varying vec3 vPlan; varying float vNear;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.xz -= uShear * (aTop - transformed.y); vPlan = transformed;').replace('#include <project_vertex>', '#include <project_vertex>\n  vNear = -mvPosition.z;');
   sh.fragmentShader = 'varying vec3 vPlan; varying float vNear;\n' + LAB_SUN_GLSL + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.a *= smoothstep(1.0, 13.0, vNear); if (diffuseColor.a < 0.002) discard; diffuseColor.a *= labSun(vPlan);'); };   // (a card close to the eye fades away: standing in the light, the cards washed the whole view yellow)
 SHAFT.customProgramCacheKey = () => 'labShaft';
-const MIST = new THREE.PointsMaterial({ size: 9, sizeAttenuation: true, color: 0xb6bebb, transparent: true, opacity: 0.32, depthWrite: false, map: null });
-const mistTex = canvasTex(128, 128, 919, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
-MIST.map = mistTex;
-// (lit as what is round it: by the sky as open to it as the place is, and by the fires in sight of it (aLit: both baked as
-// it is laid). It glowed the same pale grey everywhere, the one thing to be seen in a corridor with no fire in it. Once
-// the roof has gone it is the mist of any low place)
-const MIST_U = { uMistDay: { value: 1 } };
-MIST.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, LAB_U, MIST_U); sh.vertexShader = 'attribute vec2 aLit; uniform float uLabP[16], uMistDay; varying vec3 vMist;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMist = uLabP[0] > 0.5 ? vec3(1.0, 1.05, 1.08) * (aLit.x * uMistDay) + vec3(1.0, 0.5, 0.2) * aLit.y : vec3(1.0);');
-  sh.fragmentShader = 'varying vec3 vMist;\n' + sh.fragmentShader.replace('#include <map_particle_fragment>', '#include <map_particle_fragment>\n  diffuseColor.rgb *= vMist;'); };
-MIST.customProgramCacheKey = () => 'labMist';
 
 // ---- building blocks. Every block is a box in the plan's own frame (site-local metres), run along t ([tx, tz]) and
 // turned so its depth runs along t's normal; its colour (vertex colours) from where it stands: the stone's tone for its
@@ -610,7 +600,7 @@ export function buildLabyrinth(St, ctx, K) {
   const PP = [], propsG = new THREE.Group(), vanLights = []; ctx.grp.add(propsG);
   const vanFire = () => { const f = St.flames.at(-1); f.removeFromParent(); propsG.add(f); vanLights.push(St.lights.at(-1)); };
   const dim = (k = 11, d = 15) => Object.assign(St.lights.at(-1), { k, d });   // (the maze's fires lighting less than the sites' great fires: structures.js update)
-  const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)) && M.path.includes(c));   // (on the right way only, as every fire in the maze: below)
+  const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)) && M.ways.some((w) => w.includes(c)));   // (on the right way only, as every fire in the maze: below)
   for (let i = 0, n = 0; i < meets.length && n < 8; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.9)); vanFire(); dim(); n++; }
   // the fires on the walls: a bronze bowl on a stone bracket at SCONCE.y, on the face of a ring's wall in a cell here and
   // there (never across a doorway); a lit one is a little light, enough to make for
@@ -623,7 +613,7 @@ export function buildLabyrinth(St, ctx, K) {
   const blocked = (R, am, more) => doors.some((d) => Math.abs(d.R - R) < 0.1 && Math.abs(Math.atan2(Math.sin(d.a - am), Math.cos(d.a - am))) * R < d.w / 2 + more);
   // (a place along a cell's walls, clear of its doorways: near its middle for choice, else wherever there is one)
   const spot = (c) => { const first = hash(c.id, 23) < 0.5; for (const q of [(hash(c.id, 21) - 0.5) * 0.3, 0, 0.28, -0.28, 0.38, -0.38]) for (const o of [first, !first]) { const a = (c.a0 + c.a1) / 2 + q * (c.a1 - c.a0); if (!blocked(o ? c.r1 : c.r0, a, 1.2)) return [a, o]; } return null; };
-  const litWay = new Map(), onWay = new Set(M.path); { let last = 0, due = false; M.path.forEach((c, i) => { if (!i) return; due ||= (M.path[i - 1].nb.filter((e) => e.open).length >= 3 && i - last > 1) || i - last >= SCONCE.apart; const at = due && spot(c); if (at) { litWay.set(c, at); last = i; due = false; } }); }
+  const litWay = new Map(), onWay = new Set(M.ways.flat()); for (const w of M.ways) { let last = 0, due = false; w.forEach((c, i) => { if (!i || litWay.has(c)) return; due ||= (w[i - 1].nb.filter((e) => e.open).length >= 3 && i - last > 1) || i - last >= SCONCE.apart; const at = due && spot(c); if (at) { litWay.set(c, at); last = i; due = false; } }); }
   for (const sg of [-1, 1]) { const [x, z] = way(sg * 3.9, -T / 2 - 2.2); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 1.2)); vanFire(); dim(20, 26); }
   for (const c of M.cells) {
     const lit = litWay.has(c), at = lit ? litWay.get(c) : !onWay.has(c) && hash(c.k * 7.3 + 1, c.i * 2.9 + 4) < SCONCE.cold ? spot(c) : null; if (!at) continue;
@@ -696,12 +686,9 @@ export function buildLabyrinth(St, ctx, K) {
     if (hasPiece(skull)) for (const sd of [-1, 1]) PP.push(...piece(skull, x + tx * sd * 1.4 - Math.cos(a) * 2.2, 0.05, z + tz * sd * 1.4 - Math.sin(a) * 2.2, -a - Math.PI / 2 + sd * 0.4, 1.8));
   });
   for (const m of K.mergeByMat(PP)) propsG.add(m);
-  // (the mist: soft sprites lying low along the corridors; the shafts: a cross of tall cards under each hole in the roof,
-  // slanting as the sun goes, SHAFT_U)
-  { const pts = []; M.cells.forEach((c, i) => { if (hash(c.k * 13.1, c.i * 7.7) > 0.3) return; const [x, z] = at(c, (hash(i, 2) - 0.5) * 6, (hash(i, 4) - 0.5) * 3); pts.push(x, 0.35 + hash(i, 5) * 0.4, z); });
-    layIndoor({ c: St.w(ctx, 0, 0), gate: gateA, ...plan });
-    const fires = St.lights.filter((l) => Math.hypot(l.x - s.x, l.z - s.z) < LAB_R), lit = []; for (let i = 0; i < pts.length; i += 3) { let w = 0; for (const l of fires) { const x = l.x - s.x, z = l.z - s.z, d = Math.hypot(x - pts[i], z - pts[i + 2]), R = l.d ?? 18; if (d < R) w += 0.2 * (1 - d / R) ** 2 * clear(pts[i], pts[i + 2], x, z, 1); } lit.push(openAt(pts[i], pts[i + 2]) * 0.9, w); }
-    const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)).setAttribute('aLit', new THREE.Float32BufferAttribute(lit, 2)), MIST); mist.renderOrder = 2; mist.frustumCulled = false; ctx.grp.add(mist); }
+  // (the shafts: a cross of tall cards under each hole in the roof, slanting as the sun goes, SHAFT_U. There was mist
+  // too, soft round sprites lying low in the corridors: by a fire or under a hole each showed as a pale ball of light)
+  layIndoor({ c: St.w(ctx, 0, 0), gate: gateA, ...plan });
   const shafts = []; for (const h of holes) for (const q of [0, Math.PI / 2, Math.PI / 4]) {
     const g = new THREE.PlaneGeometry(q === Math.PI / 4 ? LAB.ring * 0.5 : q ? h.w * 0.8 : LAB.ring * 0.6, h.top).translate(0, h.top / 2, 0).rotateY(-h.a + q).translate(h.x, 0, h.z);
     g.setAttribute('aTop', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(h.top), 1)); shafts.push(g); }
@@ -793,7 +780,7 @@ export function buildLabyrinth(St, ctx, K) {
   const toW = (c) => { const [x, z] = at(c); return St.w(ctx, x, z); };
   const posts = M.posts.map((c, i) => { const w = toW(c), nb = c.nb.filter((e) => e.open).map((e) => M.other(e, c)), look = nb.length ? toW(nb[0]) : w;
     return { x: w.x, y: w.y, z: w.z, cell: c.id, yaw: Math.atan2(look.x - w.x, look.z - w.z), patrol: i % 3 === 1 && nb.length ? [w, ...nb.slice(0, 2).map(toW)].map((q) => ({ x: q.x, z: q.z })) : null }; });
-  St.lab = { c: St.w(ctx, 0, 0), broken: false, maze: M, posts, cover, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map(), holes, doors: gateDoors };
+  St.lab = { c: St.w(ctx, 0, 0), broken: false, over: new THREE.Vector3(s.x, s.z, LAB_R), maze: M, posts, cover, local: (p) => [p.x - s.x, p.z - s.z], flow: new Map(), holes, doors: gateDoors };
   LAB_DARK.lab = St.lab; St.lab.figures = Promise.all(figures);   // (the colossi, in once the pack's model has loaded: for the tests)
   St.labyrinthCtx = ctx; St.finish(ctx, { r: LAB_R + 1 }); clearGrass('labFloor', { x: s.x, z: s.z, r: LAB_R + 8, whole: true, bare: true });   // (bare: or tufts stood in lines across the arena, grass.js)
 }
@@ -819,7 +806,6 @@ export function updateLabDark(dt, cam, still = false) {
     const sy = Math.max(0.12, lightDir.y), ux = lightDir.x / sy, uz = lightDir.z / sy; U[4] = ux; U[5] = uz; U[8] = FAINT * (1 + 3 * (LIGHT.night ?? 0));
     const hy = wallH(0) + ROOF.ridge + DOME.courses * DOME.course, ul = Math.hypot(ux, uz), off = Math.min(20, ul * hy) / (ul || 1), b = sun.intensity * lightDir.y * POOL_BACK * (1 - WEATHER.k.overcast * 0.6);
     U[9] = sun.color.r * b; U[10] = sun.color.g * b * 0.92; U[11] = sun.color.b * b * 0.8; U[12] = -ux * off; U[13] = -uz * off;
-    MIST_U.uMistDay.value = (LIGHT.day ?? 1) * (1 - WEATHER.k.overcast * 0.5) + 0.06 * (LIGHT.night ?? 0);
   }
   LAB_DARK.k += (want - LAB_DARK.k) * (still ? 1 : Math.min(1, dt * 1.4)); const k = LAB_DARK.k < 1e-3 ? 0 : LAB_DARK.k;
   return U[14] = k;

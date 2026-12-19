@@ -189,5 +189,3 @@ export function clear(ax, az, bx, bz, s = 0.16) {
   for (let i = 0; i < 40 && t < T - 0.3; i++) { const h = look(D, ax + dx * t, az + dz * t); v = Math.min(v, h / ((s * t) / T + 0.03)); if (v < -1) return 0; t += Math.min(6, Math.max(h, 0.45)); }
   return smooth(-1, 1, v);
 }
-// (how open to the sky a place in the plan is, 0 to 1: labyrinth.js, for the mist, and the tests)
-export const openAt = (x, z) => (INDOOR.open ? Math.min(1, look(INDOOR.open, x, z)) : 1);
