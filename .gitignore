@@ -21,4 +21,15 @@ assets/video/intros/
 .assets-git/
 
 # The team's asset list (a working spreadsheet): kept on this machine only
-Argonisos asset list.xlsx
+/*.xlsx
+# Nothing is left loose at the root: videos, sounds and pictures go into "incoming assets/" (the files as they came) and,
+# made ready for the game, into assets/. A stray one dropped here is never committed by mistake
+/*.mp4
+/*.mov
+/*.webm
+/*.mp3
+/*.wav
+/*.ogg
+/*.png
+/*.jpg
+/*.zip

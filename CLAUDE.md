@@ -5,7 +5,7 @@ A Valheim-style open-world survival game in three.js r160, plain ES modules, no 
 Layout: `src/` the game · `assets/models/` models, textures and packed plant geometry · `vendor/` third-party code (never
 edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `game.js`: leave it alone unless asked) ·
 `tests/` · `tools/` the dev server, the checks (`check-*.mjs`), the Claude Code lint hook and the asset pipeline
-(`tools/assets/`) · `docs/` plans (`docs/plans/`, each with a status line) and reviews (`docs/reviews/`) · `concept/` private.
+(`tools/assets/`) · `incoming assets/` files as they came, never in git (the Unity packs, `audio/`, `video/`, `mixamo/`, the asset list): nothing is left loose at the root · `docs/` plans (`docs/plans/`, each with a status line) and reviews (`docs/reviews/`) · `concept/` private.
 
 ## Rules
 - **`concept/` is private.** The whole folder is git-ignored; its design docs must never be committed, pushed, quoted
@@ -235,7 +235,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
-  AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the intro film played over it at every start (any key or click skips it; the video is in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
+  AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the two studios' logos and then the intro film, played over it at every start (any key or click skips: during the logos both, on to the film; during the film, on to the title; the videos are in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world
