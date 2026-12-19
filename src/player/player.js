@@ -19,9 +19,9 @@ const _cd = new THREE.Vector3(), _cb = new THREE.Vector3();
 const SWIM_DEPTH = 1.35, RADIUS = 0.38;
 // (SWIM_DEPTH, EYE and the shoulder's offset are on a body BODY_REF tall: each body's own by hero.k. EYE: how high the
 // follow camera's pivot stands over his feet, standing, crouched and swimming; swimDeep, tall, up: below)
-// PITCH: how far down and up you can look: up to 77°, near enough straight up, Valheim's way. (At 57° the gap in a roof
+// PITCH: how far down and up you can look: up to 83°, near enough straight up, Valheim's way. (At 57° the gap in a roof
 // right over your head couldn't be aimed at from inside, once the heroes' eyes came lower.)
-export const PITCH = [-1.25, 1.35];
+export const PITCH = [-1.25, 1.45];
 const EYE = { stand: 1.65, crouch: 1.35, oldCrouch: 1.45, swim: 1.2 };
 // The water's surface over (x, z): the river's or the lake's where they are (river.js), else the sea's (0). You swim where
 // it stands more than SWIM_DEPTH over the ground (his chest), and wade where it stands over your ankles: slower the deeper (WADE: the

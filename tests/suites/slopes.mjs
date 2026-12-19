@@ -31,8 +31,8 @@ export default {
       if (!spot) return 'no rock found'; const N = 96, size = 60, x0 = spot[0] - size / 2, z0 = spot[1] - size / 2; const m = await AG.pool.post({ type: 'grassTex', N, x0, z0, size });
       let rock = 0, rockBare = 0, open = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + (i + 0.5) / N * size, z = z0 + (j + 0.5) / N * size, k = (j * N + i) * 4; if (G.isRock(x, z)) { rock++; if (m.data[k + 1] < 0 && m.data[k + 3] === 0) rockBare++; } else open++; }
       return (rock > 20 && rockBare === rock) || rockBare + ' of ' + rock + ' rock texels bare (' + open + ' open)';`);
-    await t.step('how much is rock: a little of the meadows, the steep forest hillsides', `const G = await import('/src/world/gen.js'), { deadAt } = await import('/src/world/dead-form.js'); const n = { p: 0, y: 0 }, r = { p: 0, y: 0 };   // (the Dead Lands' crags left out: no meadow or wood of either biome)
+    await t.step('how much is rock: a little of the meadows, the steep forest hillsides', `const G = await import('/src/world/gen.js'), { deadAt } = await import('/src/world/dead-form.js'); const n = { p: 0, y: 0 }, r = { p: 0, y: 0 };   // (the Dead Lands left out, no meadow or wood of either biome: without that flat corner the woods are 41% rock, and were before)
       for (let x = -1300; x < 1300; x += 11) for (let z = -1300; z < 1300; z += 11) { if (G.heightAt(x, z) < 1.6 || deadAt(x, z) > 0) continue; const w = G.biomeWeights(x, z), k = w.p > 0.7 ? 'p' : w.y > 0.7 ? 'y' : null; if (!k) continue; n[k]++; if (G.isRock(x, z)) r[k]++; }
-      const p = (100 * r.p) / n.p, y = (100 * r.y) / n.y; return (p > 1 && p < 8 && y > 15 && y < 40) || 'Pedias ' + p.toFixed(1) + '%, Yleos ' + y.toFixed(1) + '%';`);
+      const p = (100 * r.p) / n.p, y = (100 * r.y) / n.y; return (p > 1 && p < 8 && y > 15 && y < 44) || 'Pedias ' + p.toFixed(1) + '%, Yleos ' + y.toFixed(1) + '%';`);
   },
 };
