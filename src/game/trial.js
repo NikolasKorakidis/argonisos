@@ -147,6 +147,7 @@ export class Trial {
       : { label: 'Pray to Zeus', sub: 'Altar of Zeus on Olympos', use: () => this.prayOlympos(u) };
     if (u.kind === 'offering') { const head = u.boss + 'Head'; if (st.offered[u.boss]) return { label: `${ITEMS[head].name} offered`, sub: POWERS[u.boss === 'minotaur' ? 'roar' : 'claw'].name, use: () => this.choosePower(u.boss) };
       return { label: inv.count(head) ? `Offer the ${ITEMS[head].name.toLowerCase()}` : `A place for the head of ${BOSS_NAME[u.boss]}`, sub: 'Offering stand', use: () => this.offer(u) }; }
+    if (u.kind === 'warning') return { label: 'Read the stone', sub: 'Standing stone', use: () => this.g.hud.toast(`The letters are old and deep: <b>${u.says}</b>`) };   // (world/deadlands.js)
     if (u.kind === 'loot') return st.looted.includes(u.id) ? { label: 'Empty', sub: 'Old chest', use: () => {} } : { label: 'Search the old chest', sub: u.sub || 'Abandoned house', use: () => this.loot(u) };
     if (u.kind === 'scrap') return st.scraps.includes(u.id) ? { label: 'You already copied these marks', sub: this.nextHint('scraps'), use: () => this.pointNext('scraps', true) } : { label: 'Copy the carved marks', sub: 'Ancient olive', use: () => this.clue(u, 'scraps', 'oliveScrap') };
     if (u.kind === 'carving') return st.carvings.includes(u.id) ? { label: 'You already took this carving', sub: this.nextHint('carvings'), use: () => this.pointNext('carvings', true) } : { label: 'Take a rubbing of the carving', sub: 'Giant cave', use: () => this.clue(u, 'carvings', 'caveCarving') };
@@ -200,7 +201,7 @@ export class Trial {
     }
     if (this.st.revealed[boss]) return;
     this.st.revealed[boss] = true;
-    g.hud.region(boss === 'labyrinth' ? 'The Labyrinth' : "The Chimera's Shrine", boss === 'labyrinth' ? 'The pieces fit: the way to the Minotaur is marked on your map' : 'The carvings fit: the Chimera\'s lair is marked on your map');
+    g.hud.region(boss === 'labyrinth' ? 'The Labyrinth' : "The Chimera's Shrine", boss === 'labyrinth' ? 'The pieces fit: far in the east, in the Dead Lands. The way is marked on your map' : 'The carvings fit: the Chimera\'s lair is marked on your map');
     g.sound?.('reveal'); g.map?.reveal(SITES[boss]);
   }
   // The clue sites not yet done, by distance from the player

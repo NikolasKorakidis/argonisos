@@ -1,5 +1,5 @@
-// The Labyrinth (world/maze.js lays it out, world/labyrinth.js builds it) in its field across the river from where you
-// wake: a real maze, huge, under a stone roof that steps up towards its middle, its walls well over twice the Minotaur's
+// The Labyrinth (world/maze.js lays it out, world/labyrinth.js builds it) in the Dead Lands, beyond the far
+// eastern hills (world/dead-form.js; tests/suites/deadlands.mjs): a real maze, huge, under a stone roof that steps up towards its middle, its walls well over twice the Minotaur's
 // height (none under 24 m) and no way to see into its arena from outside; dark inside at noon (black without a torch, lit
 // round you with one, its wall fires burning here and there, a basket of torches at its gate); the creatures find their way through it by its
 // doorways (navTarget); its dead keep their posts, one destroyed is back the next day, and none once it has fallen; the
@@ -30,11 +30,11 @@ export default {
     const plan = await t.eval(`const { LAB, LAB_R } = await import('/src/world/maze.js'), M = g.structures.lab.maze, seen = new Set([M.gate.cell.id]), q = [M.gate.cell];
       for (let h = 0; h < q.length; h++) for (const e of q[h].nb) if (e.open) { const o = M.other(e, q[h]); if (!seen.has(o.id)) { seen.add(o.id); q.push(o); } }
       const open = M.edges.filter((e) => e.open).length;
-      const Rv = (await import('/src/world/river.js')).RIVER, S0 = (await import('/src/world/sites.js')).START, Lc = g.structures.lab.c, b = Rv.bridge, side = !!b && ((S0.x - b.x) * Math.sin(b.rot) + (S0.z - b.z) * Math.cos(b.rot)) * ((Lc.x - b.x) * Math.sin(b.rot) + (Lc.z - b.z) * Math.cos(b.rot)) < 0;
+      const { DEAD, roadAt, deadWorld } = await import('/src/world/dead-form.js'), Lc = g.structures.lab.c, gt = M.gate.at, rd = roadAt(...deadWorld(0, 165)), side = Math.hypot(Lc.x - DEAD.x, Lc.z - DEAD.z) < 1 && Math.abs(Math.atan2(Math.sin(gt - DEAD.gate), Math.cos(gt - DEAD.gate))) < 0.2 && !!rd && rd.d < 4;
       return { side, across: 2 * LAB_R, cells: M.cells.length, reached: seen.size, steps: M.steps, deadEnds: M.deadEnds.length, loops: open - (M.cells.length - 1), halls: M.halls.length, posts: g.structures.lab.posts.length, cell: [LAB.ring, LAB.arc], h: LAB.h, holes: g.structures.lab.holes.length };`);
     t.metric('the maze', plan);
     t.check('huge: 200 m across and more, its corridors ten metres wall to wall, its roof well over twice the Minotaur\'s 10.5 m, broken through in a few places', plan.across > 200 && plan.cell[0] >= 8 && plan.h >= 24 && plan.holes >= 6 && plan.holes <= 40, JSON.stringify(plan));
-    t.check('…across the river from where you wake (the footbridge between), and its dead six of them', plan.posts === 6 && plan.side, JSON.stringify(plan));
+    t.check('…in the Dead Lands, its gate looking down its avenue to the old road, and its dead six of them', plan.posts === 6 && plan.side, JSON.stringify(plan));
     t.check('a real maze: every cell reached from the gate, a long way in (40 cells and more), dead ends and a few loops', plan.reached === plan.cells && plan.steps >= 40 && plan.deadEnds >= 12 && plan.loops >= 6 && plan.loops <= 40, JSON.stringify(plan));
 
     // no line of sight to the arena from outside: every straight line from round the maze (and from the gate's way up)

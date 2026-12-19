@@ -139,6 +139,14 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   lies over the grass's edge (`GRASS_R` 80 m, gone by `GRASS_END` 95 m: a dense near carpet hands over to a sparse far
   one at ~30 m in `grass.js`); all four live in `world/reach.js`. It hides how much less is drawn behind it (`farKeep`/`keepTo` in `vegetation.js`, `MID_R` 180 where impostors take over, `FAR_R`
   600, minor sites' `VIEW_R`). Change them together. The focus blur is the `focus` uniform.
+- **The Labyrinth stands in the Dead Lands** (layout 12): a bowl in the far eastern hills behind a crescent of crags, laid by
+  `dead-form.js` (pure: the land's form, `deadAt` how dead a place is, the road, the ground's colour; hooked into
+  `heightAt`/`groundColor` last, `setDeadHook`) after every other place is fixed, so nothing else moves. Its old field
+  (`OLD_LAB` in `sites.js`) is still levelled while the other places are laid out, as a ghost they keep off, then put
+  back; don't drop it, or the river and the spots move. It must not be seen from the meadows: raise nothing on it higher
+  than the crest's cover (`tests/suites/deadlands.mjs` looks from every place), and keep `VIEW_R.labyrinth` under the
+  start's distance. What lives asks `deadAt` (flora's `blight`, pickups, grass, creatures' `biomeKey`); the air and the
+  sounds ask `deadAir`, a smooth ease by distance. The maze turns with its gate (`GATE0` in `maze.js`).
 - Saves remember felled trees and pickups by their place in the layout: bump `WORLD_LAYOUT` in `save.js` whenever flora
   or pickup layout changes.
 - **The ground isn't just `heightAt`.** Buildings reshape the terrain (`groundcut.js`): under a floor it's always cut down
@@ -204,7 +212,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   nothing gets wet and no wind lines blow. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
 
 ## Code map
-- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `flora.js` species and
+- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `flora.js` species and
   layout (the ground cover, `groundCover`, comes last in each cell with dice of its own: flowers, bushes, stumps,
   logs, moss, pebbles, lilies… whose pack models keep their own size, `natural`; each piece goes by the biome where it
   stands, and some kinds pick their looks by land: `FLOWER_KINDS` per stretch of meadow, `BUSH`) · `reach.js` how far the mist and grass reach · `vegetation.js` near/mid/impostor bands (`impostors.js`: hemi-octahedral impostors painted at load, lit like the near trees) (`flora-pack.js` the pack's trees, rocks and shrubs in the carved species' places) · `rock.js` the shared stone material (`stony`, `ROCK_MAT`: grain, cracks, moss and lichen by biome) and `wood.js` bark (`barky`) and worked wood (`woody`: grain along each plank); one program each, patched in place, `keep()` so clones keep them · `trees.js` tree builders, wind and light uniforms · `grass.js` ·
@@ -233,7 +241,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   kick, emotes) and what cancels them; in and out of bed off its clear side (`wakeSpot`, the mirrored clips) · `night.js`
   the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
-  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
+  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js` (`resettle.js`: what an older save left where the ground has since changed).
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the intro film played over it at every start (any key or click skips it; the video is in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev

@@ -7,8 +7,9 @@
 // Valtos: dead and drowned trees, cypresses, sparse.
 import { heightAt, biomeWeights, fbm, hash2, slopeGrade, isRock, rockLimit, ROCK_GRADE, PEAK, routeAt } from './gen.js';
 import { smooth } from '../util/math.js';
-import { siteClear, ALL_SITES } from './sites.js';
+import { siteClear, ALL_SITES, SITES } from './sites.js';
 import { RIVER, riverAt } from './river.js';
+import { deadAt } from './dead-form.js';
 
 export const CELL = 64;
 // species: name for the builder, scale range, collision radius (and height) per unit of scale; 'res' marks things you can harvest (trees give logs, rocks stone)
@@ -269,7 +270,24 @@ function layoutRaw(cx, cz) {
     if (PEAK.on && Math.hypot(x0 + 32 - PEAK.x, z0 + 32 - PEAK.z) < PEAK.r * 0.92 + 46) mountainCover(out, x0, z0, h2);
     if (RIVER.on && x0 + CELL > RIVER.box[0] && x0 < RIVER.box[1] && z0 + CELL > RIVER.box[2] && z0 < RIVER.box[3]) riverCover(out, x0, z0, h2);
   }
+  if (Math.hypot(x0 + 32 - SITES.labyrinth.x, z0 + 32 - SITES.labyrinth.z) < 700) blight(out);
   return new Float32Array(out);
+}
+// The Dead Lands (dead-form.js): what would grow there laid out like anywhere else, and then killed, by dice of its own
+// for each thing's place: of the trees about one in four still stands, bare; of the rest only what was dead already (the
+// stones, stumps and fallen logs). At the edge the living and the dead stand among each other. What is gone
+// keeps its place in the list, as everywhere, at no size.
+const DRY = new Set(['rock', 'boulder', 'stump', 'log', 'driftwood', 'dead', 'qdead']);
+function blight(out) {
+  for (let o = 0; o < out.length; o += STRIDE) {
+    const x = out[o + 2], z = out[o + 4], k = deadAt(x, z); if (k <= 0) continue; const S = SPECIES[out[o]], d = (n) => hash2(Math.round(x * 10) + n * 1013, Math.round(z * 10) - n * 307);
+    if (S.name === 'boulder') { if (d(6) < k * 1.6) out[o + 6] = 0; continue; }   // (the great rounded ones belong to the green hills: here the rock stands in splinters)
+    if (S.name === 'rock' && k > 0.3) { if (d(6) < 0.55) out[o + 6] = 0; else out[o + 6] *= 0.5; continue; }
+    if (S.res === 'tree' && S.name !== 'titan') {
+      if (d(1) < k * 0.74) { out[o + 6] = 0; continue; } if (DRY.has(S.name) || d(2) > k * 1.6) continue;
+      out[o] = d(3) < 0.4 ? SP.qdead : SP.dead; const s = SPECIES[out[o]].s; out[o + 1] = Math.floor(d(4) * 3); out[o + 6] = s[0] * 0.8 + (s[1] - s[0] * 0.8) * d(5);
+    } else if (!DRY.has(S.name) && d(1) < k * 2.2) out[o + 6] = 0;
+  }
 }
 // The ground between (Patch 12, made to fit each place in Patch 13), laid out after everything else in the cell with dice
 // of its own (k from 1000), so nothing laid out before it moves. Each thing goes by the land where it stands (its own

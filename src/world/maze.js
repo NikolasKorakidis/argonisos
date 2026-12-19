@@ -24,12 +24,15 @@ export const wallH = (k) => roofH(k - 1);
 const TAU = Math.PI * 2, JAMB = 1.6, LOOPS = 20, LOOP_KEEP = 0.7, HALLS = 3, POSTS = 6;
 const wrap = (a) => ((a % TAU) + TAU) % TAU;
 
+// (the maze is laid out from its gate round: turned another way, it is the same maze turned with it, so the one that came
+// of the dice for the gate's first bearing, GATE0, when it stood in its old field, is the one that stands today)
+const GATE0 = 1.31122;
 // The maze for a gate looking out at angle gateA (site-local: x = cos, z = sin). Returns { cells, rings, edges, gate,
 // door (the arena's), path (the cells from the gate to the arena's door), deadEnds, halls, posts (the guards' cells) }.
 export function layMaze(gateA, seed = LAB.seed, { loops = LOOPS, keep = LOOP_KEEP } = {}) {
   const r = seeded(seed), rings = [], cells = [], edges = [];
   for (let k = 0; k < LAB.rings; k++) {
-    const r0 = LAB.arena + k * LAB.ring, r1 = r0 + LAB.ring, n = Math.round((TAU * (r0 + r1)) / 2 / LAB.arc), ph = (r() * TAU) / n, ring = [];
+    const r0 = LAB.arena + k * LAB.ring, r1 = r0 + LAB.ring, n = Math.round((TAU * (r0 + r1)) / 2 / LAB.arc), ph = gateA - GATE0 + (r() * TAU) / n, ring = [];
     for (let i = 0; i < n; i++) { const c = { id: cells.length, k, i, n, r0, r1, a0: ph + (i / n) * TAU, a1: ph + ((i + 1) / n) * TAU, nb: [] }; ring.push(c); cells.push(c); }
     rings.push(ring);
   }

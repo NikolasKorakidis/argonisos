@@ -3,10 +3,14 @@
 // place to go put a marker on the compass and the map. Players don't get this: they find their own way.
 import { SITES } from '../world/sites.js';
 import { biomeWeights } from '../world/gen.js';
+import { roadAt, ROAD, DEAD } from '../world/dead-form.js';
 import { icon } from '../ui/icons.js';
 
 const K = (k) => `<span class="kbd">${k}</span>`;
 const nearest = (P, list) => list.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+
+// (to the Labyrinth by the road: its foot first, until you're on it or past it)
+const toLab = (P) => { const q = roadAt(P.x, P.z), f = ROAD.pts[2]; return (q && q.d < 40) || Math.hypot(P.x - DEAD.x, P.z - DEAD.z) < DEAD.r - 60 ? SITES.labyrinth : { x: f[0], z: f[1] }; };
 
 export function steps(g) {
   const inv = g.inv, seen = (id) => inv.seen.has(id), has = (id, n) => inv.count(id) >= n, tr = () => g.trial.st, P = () => g.player.pos;
@@ -31,7 +35,7 @@ export function steps(g) {
     { t: 'Find the Ancient Temple and pray', h: 'It stands on a rise out in the meadows. The altar before its steps gives Zeus\'s Blessing, once a day.', done: () => tr().prayDay >= 1, go: () => SITES.temple },
     { t: 'Copy the marks of three ancient olives', h: () => `Marked olive trees glow in Pedias. Each one you copy marks the next. <b>${tr().scraps.length} / 3</b>`, done: () => tr().scraps.length >= 3 || tr().revealed.labyrinth, go: () => nearest(P(), left('scraps')) },
     { t: 'Gather the Minotaur\'s tribute', h: () => `<b>${Math.min(5, inv.count('deerHide'))} / 5</b> deer hides (deer) · <b>${Math.min(10, inv.count('olive'))} / 10</b> olives (olive trees, once a day each).`, done: () => (has('deerHide', 5) && has('olive', 10)) || !!g.trial.boss || tr().down.minotaur },
-    { t: 'Call the Minotaur', h: `Go to the Labyrinth and lay the tribute on its altar (${K('E')}). Eat well first.`, done: () => !!g.trial.boss || tr().down.minotaur, go: () => SITES.labyrinth },
+    { t: 'Call the Minotaur', h: `The Labyrinth is far in the east, in the Dead Lands: take the old road from the foot of the hills up over the crags. Lay the tribute on its altar (${K('E')}). Eat well first, and bring a torch.`, done: () => !!g.trial.boss || tr().down.minotaur, go: () => toLab(P()) },
     { t: 'Defeat the Minotaur', h: 'Arrows and spears hurt him most. Skeletons rise every 30 seconds. Leave the arena and he heals until you come back.', done: () => tr().down.minotaur, go: () => SITES.labyrinth },
     { t: 'Bring the Minotaur\'s head to Zeus\'s temple', h: `Pick up his head, then lay it on its stand before the temple's steps, the one on the left with the bull in gold and the light over it (${K('E')}).`, done: () => tr().offered.minotaur, go: () => stand('minotaur') },
     { t: 'Enter the forest of Yleos', h: `The dark forest ring around the meadows. Try the Minotaur's Roar (${K('F')}). Dryads fear no fire (only dryadlings shy from a campfire); giants hit very hard.`, done: () => g.owl.st.done.includes('yleos') || biomeWeights(P().x, P().z).y > 0.75 },

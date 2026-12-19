@@ -13,6 +13,7 @@ import { updateFireflies } from './fireflies.js';
 import { WEATHER } from './weather.js';
 import { LIGHT } from './sky.js';
 import { biomeWeights } from './gen.js';
+import { deadAir } from './dead-form.js';
 import { grassU } from './grass.js';
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
@@ -82,6 +83,7 @@ const DRIFT = {
   mote: { n: 360, box: 30, size: 0.035, add: true },
   marshMist: { n: 70, box: 90, size: 9, add: false },
   gas: { n: 48, box: 46, size: 0.5, add: true },
+  ash: { n: 420, box: 40, size: 0.055, add: false },   // (the Dead Lands': dead-form.js)
 };
 // where each kind is and how it moves (p: its place, h: how high over the ground, s: the size; aSeed four numbers 0..1)
 const MOVE = {
@@ -93,6 +95,8 @@ const MOVE = {
     h = 0.4 + aSeed.z * 1.6; vK = 0.5 + 0.5 * sin(t * 0.05 + ph * 5.0); s *= 0.6 + aSeed.y * 0.8;`,
   gas: `float life = fract(t / (7.0 + aSeed.y * 6.0) + aSeed.z * 5.0); vec2 off = vec2(sin(ph * 5.0), cos(ph * 3.0)) * 4.0 + vec2(sin(t * 0.4 + ph), cos(t * 0.3 + ph)) * 0.3 * life;
     h = 0.1 + life * 2.6; vK = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.55, 1.0, life)); s *= 0.6 + life * 1.4;`,
+  ash: `float life = fract(t / (22.0 + aSeed.y * 14.0) + aSeed.z); vec2 off = vec2(sin(t * 0.5 + ph * 3.0), cos(t * 0.4 + ph * 5.0)) * 0.9 + uWind * life * 5.0;
+    h = (1.0 - life) * 13.0; vK = smoothstep(0.0, 0.08, life) * smoothstep(0.0, 0.5, h); s *= 0.5 + aSeed.y;`,
 };
 // how each looks (vK from MOVE: a butterfly's wings beating, a mote's twinkle, a wisp's life; vA how much it shows)
 const LOOK = {
@@ -102,6 +106,7 @@ const LOOK = {
   mote: `float r = length(gl_PointCoord - 0.5) * 2.0, a = pow(max(1.0 - r, 0.0), 2.0) * vA; if (a < 0.003) discard; gl_FragColor = vec4(vCol * a, 1.0);`,
   marshMist: `float r = length(gl_PointCoord - 0.5) * 2.0, a = pow(max(1.0 - r, 0.0), 1.8) * vA; if (a < 0.003) discard; gl_FragColor = vec4(vCol, a);`,
   gas: `float r = length(gl_PointCoord - 0.5) * 2.0, a = pow(max(1.0 - r, 0.0), 2.5) * vA; if (a < 0.003) discard; gl_FragColor = vec4(vCol * a, 1.0);`,
+  ash: `if (vA < 0.01) discard; gl_FragColor = vec4(vCol, vA);`,
 };
 // each one's colour and how much it shows (the motes by the sun where it reaches them: the near shadow map)
 const SHADE = {
@@ -111,6 +116,7 @@ const SHADE = {
     vCol = uSunCol * lit * 0.9 + vec3(0.03); vA = vK * (0.05 + lit * 0.95);`,
   marshMist: `vCol = uCol; vA = 0.22 * vK * smoothstep(3.0, 14.0, d);`,
   gas: `vCol = mix(vec3(0.55, 0.85, 0.5), vec3(0.75, 0.95, 0.7), aSeed.w) * (0.25 + uNight * 0.9); vA = vK;`,
+  ash: `vCol = (aSeed.x < 0.2 ? vec3(0.16, 0.14, 0.12) : vec3(0.62, 0.57, 0.5)) * uLight; vA = vK * 0.85;`,
 };
 const drift = {};
 { let sd = 71; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
@@ -146,7 +152,7 @@ const _bw = { p: 1, y: 0, v: 0, r: 0 };
 // The biomes' kinds: how many by where the camera is, the hour and the weather, eased (at once in still pictures, dt 0)
 function updateDrift(dt, c, t, open = 1) {
   const w = biomeWeights(c.x, c.z, _bw), marsh = Math.min(1, w.v / 0.3), dry = 1 - Math.min(1, WEATHER.k.rain * 1.5), clear = 1 - WEATHER.k.overcast * 0.8, day = LIGHT.day * Math.min(1, Math.max(0, LIGHT.elev / 0.1));
-  const want = { butterfly: day * w.p * dry * clear * (1 - WEATHER.k.fog) * open, mote: day * w.y * dry * clear * open, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night) };
+  const dead = deadAir(c.x, c.z), want = { butterfly: (1 - dead) * day * w.p * dry * clear * (1 - WEATHER.k.fog) * open, mote: (1 - dead) * day * w.y * dry * clear * open, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night), ash: dead * open * (1 - 0.6 * Math.min(1, WEATHER.k.rain * 1.5)) };
   const ease = dt === 0 ? 1 : Math.min(1, dt * 0.5), scale = renderer.domElement.height / 2;
   for (const [name, D] of Object.entries(drift)) {
     D.k += (want[name] - D.k) * ease; D.pts.visible = D.k > 0.01; if (!D.pts.visible) continue;
