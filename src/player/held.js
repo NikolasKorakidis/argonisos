@@ -3,6 +3,7 @@
 // (tools/assets: Greek warfare for the Cretan bow, shields, the lightstone spear and sword; the rustic kit and Synty for the tools;
 // the team's own delivery for the stone spear and the hoe),
 // with the carved ones below standing in while they load or if a pack file is missing.
+import { burn, HAND_SEED } from '../render/flame.js';
 import * as THREE from 'three';
 import { loadFBX, loadPack, loadTex, fixMaterials, normalizeHandle } from '../assets.js';
 import { pixelate, pixelateAuto, autoLook } from '../render/pixel.js';
@@ -42,13 +43,13 @@ const bronze = ([r, g, b]) => r > 180 && r - b > 110;
 const M = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; return o; };
 const grp = (...a) => { const g = new THREE.Group(); a.forEach((o) => g.add(o)); return g; };
 const lash = (y, r) => M(new THREE.TorusGeometry(r, 0.012, 4, 10).rotateX(Math.PI / 2), cord, 0, y, 0);
-// A torch's flame on its head at height y: it burns straight up however the torch is held, and flickers (a class of its
-// own, so held models' clones keep it)
-const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+// A torch's flame on its head at height y: it burns straight up however the torch is held, flickering and leaning as its
+// light does (render/flame.js; a class of its own, so held models' clones keep it)
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), BURN = {};
 class Flame extends THREE.Mesh {
   onBeforeRender() {
-    const t = performance.now() / 1000, h = this.geometry.parameters.height; this.matrixWorld.decompose(_p, _q, _s);
-    const k = _s.x * (1 + Math.sin(t * 17 + h * 90) * 0.08 + Math.sin(t * 29) * 0.05); this.matrixWorld.compose(_p, _q.identity(), _s.set(k, k * (1 + Math.sin(t * 23 + h * 40) * 0.12), k));
+    const b = burn(HAND_SEED, BURN); this.matrixWorld.decompose(_p, _q, _s); const k = _s.x * (0.75 + 0.25 * b.h);
+    this.matrixWorld.compose(_p, _q.setFromEuler(_e.set(b.z * 0.3, 0, -b.x * 0.3)), _s.set(k, _s.x * (0.35 + 0.65 * b.h) * 1.05, k));
   }
 }
 function flame(y) {

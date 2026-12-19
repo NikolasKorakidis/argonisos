@@ -25,7 +25,7 @@
 //   the music and level with the blows, and dips less under thunder; the world's ambience goes down under it; the giants'
 //   roars, steps, slams and fire are layered with a deep synthesised boom (sub) you feel more than hear.
 import { smooth } from '../util/math.js';
-let ctx = null, out = null, mix = null, sfxSend = null, ambSend = null, level = null, comp = null, compT = null, lim = null, limT = null, stunF = null, sfxBus = null, ambBus = null, ambW = null, musicBus = null, recBus = null, duckG = null, fightG = null, verb = null, airOut = null, hallOut = null, noiseBuf = null, brownBuf = null;
+let ctx = null, out = null, mix = null, sfxSend = null, ambSend = null, level = null, comp = null, compT = null, lim = null, limT = null, stunF = null, sfxBus = null, ambBus = null, ambW = null, deepBus = null, musicBus = null, recBus = null, duckG = null, fightG = null, verb = null, airOut = null, hallOut = null, noiseBuf = null, brownBuf = null;
 let volume = 0.8, musicVol = 0.5, sfxVol = 1, ambVol = 1, fightK = 0;
 // (one gain for the whole mix before the limiter: what the old shared compressors' hidden makeup gain gave everything,
 // about +6.8 dB, now in sight, so the world, the effects and the music are as loud as they were outside a fight)
@@ -51,7 +51,7 @@ export function setFight(k) {
 // Where the listener is, from music.js each frame (it watches the world for the music): in a cave (0..1), in a stone hall
 // (the labyrinth's walls round you), indoors in a house, how high (m), how thick the fog, the morning or the evening, on
 // Olympos's snow, in the marsh, the player's place, and the cooking stands sizzling near ([{ id, x, y, z, k }])
-export const PLACE = { cave: 0, hall: 0, house: 0, alt: 0, fog: 0, morning: true, snow: false, marsh: 0, x: 0, z: 0, cook: [] };
+export const PLACE = { cave: 0, hall: 0, house: 0, lab: 0,   /* (how far into the Labyrinth: 0 outside, 1 at its heart, labyrinth.js labDepth) */ alt: 0, fog: 0, morning: true, snow: false, marsh: 0, x: 0, z: 0, cook: [] };
 // how the hero moves, from player.js: the footsteps' loudness by gait (sneaking, walking, sprinting), how fast the last
 // fall came down (m/s, for the landing)
 export const GAIT = { k: 1, fall: 8 };
@@ -116,7 +116,7 @@ function init() {
     comp = ctx.createDynamicsCompressor(); glue(comp); compT = ctx.createGain(); compT.gain.value = 0.6; makeupOf(glue).then((m) => { compT.gain.value = 1 / m; });
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9 * sfxVol; sfxBus.connect(comp).connect(compT).connect(mix);
     // (the ambience: the world's beds through ambW, muffled indoors, then the slider; the fires near you straight in)
-    ambBus = ctx.createGain(); ambBus.gain.value = ambVol; ambBus.connect(mix); ambW = ctx.createBiquadFilter(); ambW.type = 'lowpass'; ambW.frequency.value = 20000; ambW.Q.value = 0.5; ambW.connect(ambBus);
+    ambBus = ctx.createGain(); ambBus.gain.value = ambVol; ambBus.connect(mix); deepBus = ctx.createGain(); deepBus.connect(ambBus); ambW = ctx.createBiquadFilter(); ambW.type = 'lowpass'; ambW.frequency.value = 20000; ambW.Q.value = 0.5; ambW.connect(ambBus);
     musicBus = ctx.createGain(); musicBus.gain.value = 0.55 * musicVol; musicBus.connect(mix); const mv = ctx.createGain(); mv.gain.value = 0.7; musicBus.connect(mv).connect(verb);
     // (the recorded music, dry, under the slider and the duck that lowers it under loud thunder)
     recBus = ctx.createGain(); recBus.gain.value = REC_MUSIC * musicVol; duckG = ctx.createGain(); fightG = ctx.createGain(); fightG.gain.value = 1 + (FIGHT.music - 1) * fightK; recBus.connect(duckG).connect(fightG).connect(mix);
@@ -186,7 +186,7 @@ function spatial(at, near = 3, far = 50) {
 }
 // the room's ring (0 out of doors, 1 in a cave): every send a little wetter, and even the dry ones (the steps) a little
 let roomK = 0;
-const wetOf = (wet, bus) => (bus === ambBus || bus === ambW ? wet : wet * (1 + roomK) + roomK * 0.12), sendOf = (bus) => (bus === ambBus || bus === ambW ? ambSend : bus === sfxBus ? sfxSend : verb);
+const worldly = (bus) => bus === ambBus || bus === ambW || bus === deepBus, wetOf = (wet, bus) => (worldly(bus) ? wet : wet * (1 + roomK) + roomK * 0.12), sendOf = (bus) => (worldly(bus) ? ambSend : bus === sfxBus ? sfxSend : verb);
 // the long sounds playing from a place: they follow it (at may be a moving creature's position) and your turning
 const LIVE = new Set();
 function follow() {
@@ -220,7 +220,7 @@ function play(k, o = {}) {
   else if (dur && dur < len) { g.gain.setValueAtTime(g.gain.value, t + dur - 0.12); g.gain.linearRampToValueAtTime(0, t + dur); }
   if (dur && dur < len) s.stop(t + dur + 0.02);
   if (at && len > 2) LIVE.add({ at, near, far, v, g, p, f, cut: lp || 22000, fade, end: t + Math.min(len, dur || 1e9) });
-  AUDIO.log?.push({ k, i, t, vol: +(v * (sp ? sp.k : 1)).toFixed(3), bus: bus === ambBus ? 'amb' : bus === musicBus ? 'music' : 'sfx' });
+  AUDIO.log?.push({ k, i, t, vol: +(v * (sp ? sp.k : 1)).toFixed(3), bus: bus === ambBus || bus === deepBus ? 'amb' : bus === musicBus ? 'music' : 'sfx' });
   return true;
 }
 // the old helpers (the first packs' sounds), now through play()
@@ -648,16 +648,17 @@ export function voice(name) {
 // different places in it and a little apart in pace, so the loop's return never lines up and isn't heard
 const BEDS = {};
 function loopOf(buf, rate, dest) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(dest); s.start(0, Math.random() * buf.duration); return s; }
-function bed(k, v, dt, { tc = 1.2, bus = ambW, rate = 1 } = {}) {
-  if (!META[k]) return false; let b = BEDS[k]; if (AUDIO.solo && AUDIO.solo !== k) v = 0;   // (solo: checking the mix, one bed alone)
-  if (!b) { if (v < 0.002) return true; b = BEDS[k] = { g: ctx.createGain(), s: [], i: -1, j: -1, quiet: 0 }; b.g.gain.value = 0; b.g.connect(bus); }
+// (name: another bed of the same recording, at its own pace and on its own bus: the Labyrinth's wind)
+function bed(k, v, dt, { tc = 1.2, bus = ambW, rate = 1, name = k } = {}) {
+  if (!META[k]) return false; let b = BEDS[name]; if (AUDIO.solo && AUDIO.solo !== k) v = 0;   // (solo: checking the mix, one bed alone)
+  if (!b) { if (v < 0.002) return true; b = BEDS[name] = { g: ctx.createGain(), s: [], i: -1, j: -1, quiet: 0 }; b.g.gain.value = 0; b.g.connect(bus); }
   ease(b.g.gain, v, tc);
   if (v >= 0.002) { b.quiet = 0;
     if (!b.s.length && !b.loading) { const n = META[k].n; let i = Math.floor(Math.random() * n); if (n > 1 && i === b.i) i = (i + 1) % n; b.loading = true;
       fetchOne(k, i).then(async (buf) => { if (!buf || b.s.length) { b.loading = false; return; } const j = buf.duration < 30 ? (n > 1 ? (i + 1) % n : i) : -1, buf2 = j >= 0 ? (j === i ? buf : await fetchOne(k, j)) : null; b.loading = false; if (b.s.length) return;
         if (buf2) { const ga = ctx.createGain(), gb = ctx.createGain(); ga.gain.value = gb.gain.value = Math.SQRT1_2; ga.connect(b.g); gb.connect(b.g); b.s = [loopOf(buf, rate * 0.97, ga), loopOf(buf2, rate * 1.03, gb)]; b.g2 = [ga, gb]; }
         else b.s = [loopOf(buf, rate, b.g)];
-        b.i = i; b.j = j; AUDIO.log?.push({ k, i, t: now(), bed: true, bus: bus === musicBus ? 'music' : 'amb' }); }); } }
+        b.i = i; b.j = j; AUDIO.log?.push({ k: name, i, t: now(), bed: true, bus: bus === musicBus ? 'music' : 'amb' }); }); } }
   else if (b.s.length && (b.quiet += dt) > 25) { for (const s of b.s) { s.stop(); s.disconnect(); } b.g2?.forEach((g) => g.disconnect()); b.s = []; b.g2 = null; unload(k, b.i); if (b.j >= 0 && b.j !== b.i) unload(k, b.j); }   // (silent a while: stop it and free its sound)
   return true;
 }
@@ -667,13 +668,14 @@ const SYNTH = {
   windLow: [true, [['lowpass', 380, 0.6]]], windHigh: [false, [['bandpass', 900, 0.8]]], whistle: [false, [['bandpass', 1500, 14]]],
   leaves: [false, [['highpass', 2500, 0.5], ['lowpass', 7000, 0.5]]], leavesLo: [false, [['bandpass', 1100, 0.6], ['lowpass', 2400, 0.5]]],   // (the wind in the leaves: their hiss, and the softer rush under it)
   rainHiss: [false, [['highpass', 1500, 0.4], ['lowpass', 9000, 0.4]]], rainBody: [true, [['lowpass', 700, 0.5]]], roof: [false, [['bandpass', 600, 0.9], ['lowpass', 1400, 0.6]]],
+  howl: [false, [['bandpass', 300, 18], ['lowpass', 1400, 0.5]]], howl2: [false, [['bandpass', 520, 26], ['lowpass', 1600, 0.5]]], moan: [true, [['bandpass', 130, 5]]], depths: [true, [['lowpass', 75, 2.5]]],   // (the Labyrinth's: the wind howling in its ways, and the weight of the stone)
   sea: [true, [['lowpass', 500, 0.5]]], fire: [true, [['lowpass', 280, 0.7]]], roar: [true, [['lowpass', 120, 0.7]]],   // (roar: the storm wall's deep, endless roar, near it)
 };
-function synth(name, v, tc = 0.6, freq, dt = 1 / 60) {
+function synth(name, v, tc = 0.6, freq, dt = 1 / 60, bus = ambW) {
   if (AUDIO.solo && AUDIO.solo !== 'synth') v = 0; let b = amb[name];
   if (!b) { if (v < 0.002) return; const [brown, chain] = SYNTH[name], s = ctx.createBufferSource(); s.buffer = brown ? brownBuf : noiseBuf; s.loop = true; let node = s; const fs = [];
     for (const [type, f, q] of chain) { const bq = ctx.createBiquadFilter(); bq.type = type; bq.frequency.value = f; bq.Q.value = q; node.connect(bq); node = bq; fs.push(bq); }
-    const g = ctx.createGain(); g.gain.value = 0; node.connect(g).connect(ambW); s.start(0, Math.random() * 3); b = amb[name] = { g, f: fs, s, quiet: 0 }; }
+    const g = ctx.createGain(); g.gain.value = 0; node.connect(g).connect(bus); s.start(0, Math.random() * 3); b = amb[name] = { g, f: fs, s, quiet: 0 }; }
   ease(b.g.gain, v, tc); if (freq !== undefined) ease(b.f[0].frequency, freq, 1);
   if (v >= 0.002) b.quiet = 0; else if ((b.quiet += dt) > 10) { b.s.stop(); b.s.disconnect(); b.g.disconnect(); delete amb[name]; }
 }
@@ -736,7 +738,7 @@ export function waters(list) {
     }
     // (a fall carries a long way, swelling slowly as the spray gusts; a stream only some tens of metres)
     const sp = w.kind === 'fall' ? spatial(w, 18, 420) : w.kind === 'stream' ? spatial(w, 4, 55) : spatial(w, 6, 45), swell = w.kind === 'fall' ? 0.85 + 0.15 * Math.sin(t * 0.6 + s.ph) * Math.sin(t * 0.23 + s.ph * 1.7) : 1;
-    ease(s.g.gain, (w.kind === 'fall' ? 0.95 : w.kind === 'stream' ? 0.42 : 0.3) * Math.min(1.3, w.k) * sp.k * swell, 0.3, t); ease(s.p.pan, sp.pan, 0.12, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
+    ease(s.g.gain, (1 - labK) * (w.kind === 'fall' ? 0.95 : w.kind === 'stream' ? 0.42 : 0.3) * Math.min(1.3, w.k) * sp.k * swell, 0.3, t); ease(s.p.pan, sp.pan, 0.12, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
   }
   for (const [id, s] of WATERS) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.5); WATERS.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 3000); }
 }
@@ -772,12 +774,17 @@ export function updateAmbience(dt, w = {}) {
   if (!ctx) return; const t = now(), sh = (name, v, tc, freq) => synth(name, v, tc, freq, dt);
   follow(); sizzles(dt);
   const sk = stormK * stormK, wind = Math.max(w.wind ?? 0.3, sk);
-  const { rain = 0, night = 0, dusk = 0, fire = 0, inside = 0, roof = 0, forest = 0, deep = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0), yleos = 0 } = w, open = 1 - inside * 0.75;
+  // (into the Labyrinth, PLACE.lab: the world outside comes through the gate's passage behind you, duller with every turn,
+  // and by a fifth of the way in none of it is left; what is heard there instead: labyrinth(), below. Eased over a few
+  // seconds either way, so nothing is cut off at a corner; all of it gone once the roof has fallen, when there is sky again)
+  labIn += ((PLACE.lab > 0 ? 1 : 0) - labIn) * Math.min(1, dt * 0.8); labK += (sstep(0.005, 0.18, PLACE.lab) - labK) * Math.min(1, dt * 0.7); if (labK < 1e-3) labK = 0; else if (labK > 0.995) labK = 1;
+  const { night = 0, dusk = 0, fire = 0, roof = 0, forest = 0, deep = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0), yleos = 0 } = w, rain = (w.rain ?? 0) * (1 - 0.93 * labK), inside = Math.max(w.inside ?? 0, labIn * 0.9), open = (1 - inside * 0.75) * (1 - labK);
+  labyrinth(dt, w.rain ?? 0, wind);
   shut = Math.max(inside, roof * 0.6);
   // the room: the world outside muffled through walls (much) or under a roof (a little), and the stone hall's ring by
   // place (a cave, the labyrinth's walls, a house's room a little)
-  ease(ambW.frequency, inside ? 1200 : roof ? 2500 : 20000, 0.4, t);
-  roomK = Math.min(1, Math.max(PLACE.cave, PLACE.hall * 0.85, PLACE.house * 0.4)); ease(airOut.gain, 0.5 * (1 - roomK * 0.7), 0.5, t); ease(hallOut.gain, 0.6 * roomK, 0.5, t);
+  ease(ambW.frequency, labIn > 0.05 ? 20000 * Math.pow(0.05, labIn) * (1 - 0.55 * labK) : inside ? 1200 : roof ? 2500 : 20000, 0.4, t);
+  roomK = Math.min(1, Math.max(PLACE.cave, PLACE.hall * 0.85, PLACE.house * 0.4)); ease(airOut.gain, 0.5 * (1 - roomK * 0.7), 0.5, t); ease(hallOut.gain, 0.6 * roomK * (1 + 0.7 * labK), 0.5, t);   // (longest deep in the Labyrinth: every step rings off down its ways)
   // high on Olympos (hi): no meadow under you, the wind thin and strong; in fog the wind falls quieter and the birds hush
   const hi = sstep(200, 330, PLACE.alt), fog = PLACE.fog || 0, still = 1 - 0.5 * fog;
   // wind: a slow random walk of gusts, or the wind's own (wind.js); its recorded beds by its strength, a soft breeze, a
@@ -849,10 +856,37 @@ export function updateAmbience(dt, w = {}) {
   const recFrogs = bed('bedFrogs', sstep(0.12, 0.55, marsh) * (night > 0.3 || rain > 0.3 ? 0.6 : 0.3) * open, dt, { tc: 2 });
   frogT -= dt; if (frogT <= 0 && !recFrogs) { frogT = rnd(0.4, 1.6); if (marsh > 0.3 && (night > 0.3 || rain > 0.3)) { const p = rnd(-0.9, 0.9), f = rnd(110, 180); for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(f, 0.09, { type: 'sawtooth', vol: 0.02 * marsh, slide: -20, delay: i * 0.13, pan: p, wet: 0.3, bus: ambBus }); } }
   // music, without the team's: a lyre phrase now and then; a drone that swells at dawn and dusk
-  if (LYRE.off) { if (droneOn) { droneOn = false; stopDrone(); } return; }
+  if (LYRE.off || labK > 0.3) { if (droneOn) { droneOn = false; stopDrone(); } return; }
   musicT -= dt; if (musicT <= 0) { musicT = rnd(40, 90); phrase(night); }
   const wantDrone = dusk > 0.4; if (wantDrone !== droneOn) { droneOn = wantDrone; droneOn ? startDrone() : stopDrone(); }
 }
+// ---- inside the Labyrinth (the user, 19 Dec: "when you go deeper… I don't want to hear the birds anymore, and I want to
+// hear only some wind howling and a little bit more dark feeling in general"): the wind howling through its ways, two
+// thin voices of it rising and falling each on its own slow clock, never together, over the team's gale slowed to half
+// its pace and dulled to a hollow rush; the weight of the stone under it, felt more than heard, and a low drone that
+// comes and goes. And now and then, far off in the dark and drowned in the echo: water dripping, the stone groaning as
+// it settles, and, rarely, something breathing. All on deepBus: not dulled as the world outside is (ambW).
+let labK = 0, labIn = 0, dripT = 3, groanT = 14, bullT = 45, humT = 6;
+export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
+function labyrinth(dt, rain, wind) {
+  const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
+  sh('howl', q * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', q * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
+  sh('moan', q * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', q * (0.3 + 0.08 * Math.sin(t * 0.13)));
+  bed('bedWindStrong', q * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });
+  if (k < 0.4) return;
+  if ((humT -= dt) <= 0) { humT = rnd(16, 30); const f = [36.7, 41.2, 49][Math.floor(Math.random() * 3)], p = rnd(-0.4, 0.4); for (const [m, v] of [[1, 0.2], [1.007, 0.16], [2.01, 0.05], [2.99, 0.018]]) tone(f * m, 14, { vol: v * e, attack: 5, wet: 0.3, pan: p, bus: deepBus }); }
+  if ((dripT -= dt) <= 0) { dripT = rnd(2.5, 11) * (1 - 0.5 * rain); const p = rnd(-0.9, 0.9), n = Math.random() < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rnd(900, 1900); tone(f, 0.07, { vol: rnd(0.012, 0.035) * k, attack: 0.002, slide: f * 0.7, wet: 1, pan: p, delay: i * rnd(0.18, 0.5), bus: deepBus }); } }
+  if ((groanT -= dt) <= 0) { groanT = rnd(22, 55); const p = rnd(-0.8, 0.8), o = { pan: p, wet: 1, bus: deepBus };   // (the stone settling: a block's grinding, slowed right down)
+    if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * e, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * e, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * e, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
+  if ((bullT -= dt) <= 0) { bullT = rnd(50, 120); const p = rnd(-0.7, 0.7), o = { pan: p, wet: 1, bus: deepBus }, kind = Math.random();   // (him: a breath let go through the nose, or a hoof set down, a long way in)
+    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * e, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * e, attack: l * 0.35, brown: true, delay: d }); }
+    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * e, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * e, slide: -18, delay: i * 0.95 }); }
+    LAB_LOG('beast'); }
+}
+const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'amb' });
+// (the filter that makes the gale hollow: made once, the first time it is wanted)
+let hollowF = null;
+function hollow() { if (!hollowF) { hollowF = ctx.createBiquadFilter(); hollowF.type = 'lowpass'; hollowF.frequency.value = 520; hollowF.Q.value = 1.2; hollowF.connect(deepBus); } return hollowF; }
 function bird(k) {
   const p = rnd(-0.9, 0.9), kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
   if (kind === 0) for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(base * rnd(0.95, 1.08), 0.09, { ...o, vol: 0.022 * k, slide: rnd(400, 900), delay: i * 0.12 });   // chirps

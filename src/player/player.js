@@ -203,7 +203,9 @@ export class Player {
     else if (this.aiming || this.blocking || this.swing > 0) { const ty = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw)); this.yaw += clamp(angDiff(ty, this.yaw) * Math.min(1, dt * 14), -TURN_MAX * dt, TURN_MAX * dt); }   // (round to the aim quickly, but not in a blink)
     else if (speed > 0.3 && want.lengthSq()) { const ty = Math.atan2(want.x, want.z); this.yaw += angDiff(ty, this.yaw) * Math.min(1, dt * (this.onGround ? 10 : 4)); }
     // ---- collisions: trees, rocks, buildings
-    colliders.resolve(this.pos, RADIUS, this.pos.y);
+    // (caught between things that push him each into the other for half a second, he is set down at the nearest clear spot
+    // beside them: no wall, door or rock keeps anyone for good)
+    if (colliders.resolve(this.pos, RADIUS, this.pos.y) && colliders.depth(this.pos, RADIUS) > 0.12) { if ((this.caughtT = (this.caughtT || 0) + dt) > 0.5) { const q = colliders.clearSpot(this.pos, RADIUS, (x, z) => this.groundHere(x, z, this.pos.y + 0.3)); if (q) { this.pos.x = q.x; this.pos.z = q.z; this.freed = (this.freed || 0) + 1; } this.caughtT = 0; } } else this.caughtT = 0;
     // ---- Zeus's storm wall: the wind throws you back out
     const sw = stormWallDepth(this.pos.x, this.pos.z);
     if (sw > 0) {

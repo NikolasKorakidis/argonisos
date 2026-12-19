@@ -89,6 +89,7 @@ export function fitLens(bloom, { camera, scene, atmo, gfx }) {
   let pool = null; const draw = bloom.render;
   bloom.render = function (renderer, writeBuffer, readBuffer, ...rest) {
     pool ??= scene.children.filter((o) => o.isPointLight);
+    const out = 1 - A.uLabP.value[0] * A.uLabP.value[14];   // (no fog in the air, so none of it lit, under the Labyrinth's roof: indoor.js)
     const k = (LENS.k[gfx.level] ?? 1) * (LENS.calm ? 0.6 : 1), fog = scene.fog, day = LENS.day, veil = Math.min(1, LENS.veil);
     U.tScene.value = readBuffer.texture; U.sceneTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height); U.aspect.value = readBuffer.width / readBuffer.height;
     U.fogNF.value.set(fog.near, fog.far); U.fogCol.value.copy(fog.color);
@@ -96,12 +97,12 @@ export function fitLens(bloom, { camera, scene, atmo, gfx }) {
     _c.copy(A.sunCol.value); const top = Math.max(_c.r, _c.g, _c.b, 1e-4); U.sunTint.value.copy(_c.multiplyScalar(1 / top));
     camera.getWorldDirection(_f); const ahead = _f.dot(A.sunDir.value), facing = THREE.MathUtils.smoothstep(ahead, -0.15, 0.85);
     const thick = 1 - THREE.MathUtils.smoothstep(fog.far, 14, 220);   // (how thick the air is: 1 in a fog, nothing in the meadows' haze)
-    U.dirtSun.value = k * day * facing * facing * (0.12 + 0.65 * veil * Math.max(veil, thick));
+    U.dirtSun.value = out * k * day * facing * facing * (0.12 + 0.65 * veil * Math.max(veil, thick));
     U.dirtBloom.value = k * 0.5;
-    U.fogGlow.value = k * day * thick * (LENS.calm ? 0.7 : 1);
+    U.fogGlow.value = out * k * day * thick * (LENS.calm ? 0.7 : 1);
     // the lights, where they are on the screen and how far off, their halo's radius on the screen (a few metres across
     // in the fog), and their colour; those behind the camera are left out
-    U.halo.value = k * Math.max(thick, veil * 0.3); let n = 0;
+    U.halo.value = out * k * Math.max(thick, veil * 0.3); let n = 0;
     for (const L of pool) { if (n >= NL) break; if (!(L.intensity > 0)) continue;
       _p.copy(L.position).applyMatrix4(camera.matrixWorldInverse); const z = -_p.z; if (z < 0.3) continue;
       _p.applyMatrix4(camera.projectionMatrix); const rad = Math.min(0.6, (1.2 + 2.2 * thick) * camera.projectionMatrix.elements[5] * 0.5 / z);

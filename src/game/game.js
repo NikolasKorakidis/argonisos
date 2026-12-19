@@ -30,6 +30,7 @@ import { heldModel, isLeftHanded } from '../player/held.js';
 import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
 import { askLight, updateLights } from '../render/lights.js';
+import { FIRE_T, HAND_SEED, burnLight } from '../render/flame.js';
 import { camera } from '../render/core.js';
 import { input, hit, act } from '../input.js';
 import { extraOf } from './inventory.js';
@@ -261,6 +262,9 @@ export function installGame(g) {
   };
   g.update = (dt) => {
     g.altUsed = null; g.acts.update(dt);
+    if (g.S.still) FIRE_T.t = 100; else FIRE_T.t += dt;   // (the fires' clock: render/flame.js)
+    if (g.torchLight?.parent) {   // (before a menu or the owl's cards can end the frame: the torch went out while you looked in your pack)
+      const b = burnLight(g.torchLight.getWorldPosition(torchAt), HAND_SEED, 0.06); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js)
     g.owl.update(dt); g.guide.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open) { hud.prompt(null); return; }
@@ -310,9 +314,8 @@ export function installGame(g) {
     g.trial.update(dt);
     // loot from kills is picked up as you walk over it
     for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
-    if (g.torchLight?.parent) askLight(g.torchLight.getWorldPosition(torchAt), 7 + Math.sin(performance.now() * 0.02) * 0.6 + Math.random() * 0.4, 14, undefined, undefined, false);   // (it moves: never the fire's shadow caster, render/lights.js)
   };
-  g.lateUpdate = (dt) => { updateFx(dt, camera); updateLights(); g.occlusion.update(dt); };
+  g.lateUpdate = (dt) => { updateFx(dt, camera); if (!(g.paused && g.started)) updateLights(dt, g.S.still); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
   // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
   g.loaded = g.S.arena ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
