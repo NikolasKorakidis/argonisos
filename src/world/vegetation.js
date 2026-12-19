@@ -24,7 +24,7 @@ export const MID_R = ULTRA ? 340 : 180;       // light meshes out to here, impos
 // leaf cards in eight samples a pixel, where the impostors cost a tenth of that and now look the part)
 export const RING_R = ULTRA ? 600 : MID_R;
 const RING_M = 40, RING_SP = SPECIES.map((s) => ULTRA && s.name === 'titan');
-const SHADE_LAYER = 6; for (const L of [sun, sunFar]) L.shadow.camera.layers.enable(SHADE_LAYER);   // (the trees' shadow stand-ins: the sun's shadow cameras see them, no other camera does)
+export const SHADE_LAYER = 6; for (const L of [sun, sunFar]) L.shadow.camera.layers.enable(SHADE_LAYER);   // (the trees' shadow stand-ins: the sun's shadow cameras see them, no other camera does)
 const SHADE_R = SHADOW.farR;                  // (past the near band trees still cast to here, as far as the far shadow map reaches: a low sun's shadow from further off lands beyond the mist)
 const SPLIT = ULTRA ? 45 : 20;                // (a pack tree's own detail out to here; its thinned version beyond, to NEAR_R)
 const NEAR_KEEP = NEAR_R + CELL * 1.5, FAR = 256, FAR_R = ULTRA ? 1400 : 600;
@@ -51,6 +51,8 @@ function send(attr, n) { if (n <= 0) return; attr.clearUpdateRanges(); attr.addU
 // worked out again first (it is thrown away each frame as the batch is packed). The same hits come back, for a fraction of
 // the time: the fader's two rays from the camera to the hero every 80 ms took up to 1.7 ms (4.5 on Ultra) in the woods,
 // testing every leaf of every tree within a ray's length of the camera, on either side of it.
+// (a thing lower than this, metres, shelters nothing: the ground and the hero under it are within a step of its top)
+const COVER_LOW = 1.2;
 const _rim = new THREE.Matrix4(), _rmesh = new THREE.Mesh(), _rhits = [];
 function batchRaycast(raycaster, out) {
   const n = this.count, geo = this.geometry, a = this.instanceMatrix.array, b = this.userData.batch, slot = this.userData.far ? b.slot2 : b.slot, cen = b.cen; if (!n) return;
@@ -187,7 +189,7 @@ const NF = 6, MF = 6;
 const JIT = ULTRA ? 60 : 30;
 // (while blocks stream in, the mid band is rebuilt at most this often, seconds: each rebuild repacks every block in it,
 // and a teleport or a walk out of the woods brings several in a row; they come in behind the mist)
-const MID_WAIT = 0.4;
+const MID_WAIT = 0.4, AHEAD = 120;
 // (interleaved gradient noise. A plain per-pixel hash looked finer on the crowns where the bands meet, but its rougher
 // depth there made the woods' haze, marched from the depth, jump as you walked out of a wood: tests/suites/light.mjs)
 const DITHER = 'float igN(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }\n';
@@ -251,9 +253,12 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // downhill side (the layout's height is the ground at the trunk; drawing only). This is on top of the sink each pack
 // model already has in its geometry, down to where its roots close into the trunk (rootTop in flora-pack.js).
 const ROOTED = SPECIES.map((s) => s.res === 'tree' && s.name !== 'titan');
+// (a matrix from one list into another, with no view made for each: a rebuild copies tens of thousands)
+function copy16(to, o, from, i) { for (let e = 0; e < 16; e++) to[o + e] = from[i + e]; }
+// (slope: the land's steepness under each, as the worker that laid them out found it)
 function matrixOf(items, i, hidden) {
   const o = i * STRIDE, x = items[o + 2], z = items[o + 4], sc = items[o + 6]; let y = items[o + 3];
-  if (ROOTED[items[o]]) { const h = heightAt(x, z), g = Math.hypot(heightAt(x + 1, z) - h, heightAt(x, z + 1) - h); y -= sc * Math.min(1.3, 0.12 + g * 1.2); }
+  if (ROOTED[items[o]]) { let g = items.slope?.[i]; if (g === undefined) { const h = heightAt(x, z); g = Math.hypot(heightAt(x + 1, z) - h, heightAt(x, z + 1) - h); } y -= sc * Math.min(1.3, 0.12 + g * 1.2); }
   _e.set(0, items[o + 5], 0); _q.setFromEuler(_e); _p.set(x, y, z); _s.setScalar(hidden ? 0 : sc);
   return _m.compose(_p, _q, _s);
 }
@@ -279,9 +284,10 @@ export class Vegetation {
     this.near = new Map(); this.far = new Map(); this.timer = 0; this.removed = new CellIds();   // removed: "cx,cz,i" of felled trees
     this.bare = new CellIds();                             // "cx,cz,i" of the tomato bushes picked bare: drawn as their variant 1 (setBare)
     this.covered = new CellIds();                          // "cx,cz,i" of the ground cover under something built: hidden while it stands (cover)
-    this.batches = new Map(); this.nearDirty = false;   // the near band, batched (see rebuildNear)
+    this.batches = new Map(); this.nearDirty = false; this.nearV = 0;   // the near band, batched (see rebuildNear; nearV counts the rebuilds)
+    this.covers = new Map();                             // and its trees' crowns for the shelter map (crowns)
     this.shaken = new Set();                             // near cells with a tree shaking (shake)
-    this.mids = new Map(); this.midDirty = false; this.midT = 0;   // and the mid band, batched the same way (rebuildMid; midT: when last rebuilt)
+    this.mids = new Map(); this.midDirty = false; this.midT = 0; this.due = [];   // and the mid band, batched the same way (rebuildMid; midT: when last rebuilt; due: far blocks laid out and not yet taken in, takeBlocks)
     this.onCell = null;            // callback(cellKey, items, cx, cz, added) so gameplay can index harvestable things
     SHADOW.onPass = (L) => this.shadowPass(L);
   }
@@ -390,7 +396,7 @@ export class Vegetation {
       const cell = { meshes: null }; this.near.set(key, cell);
       this.pool.post({ type: 'flora', cx, cz, n: 1 }, PRIORITY.near, () => this.near.get(key) !== cell).then((m) => {   // (the trees round you before the far blocks; dropped unsent if the cell is by then: pool.js)
         if (this.near.get(key) !== cell) return;
-        cell.items = m.items; cell.cx = cx; cell.cz = cz; this.nearDirty = true; this.onCell?.(key, m.items, cx, cz);
+        cell.items = m.items; m.items.slope = m.slope; cell.cx = cx; cell.cz = cz; this.nearDirty = true; this.onCell?.(key, m.items, cx, cz);
       }, (err) => this.retry(this.near, key, cell, err));
     }
     for (const [key, c] of this.near) { const [cx, cz] = key.split(',').map(Number); if (Math.hypot((cx + 0.5) * CELL - pos.x, (cz + 0.5) * CELL - pos.z) > NEAR_KEEP + CELL) this.dropCell(this.near, key); void c; }
@@ -407,24 +413,33 @@ export class Vegetation {
     for (const [, bx, bz, key] of want) {
       const blk = { meshes: null }; this.far.set(key, blk);
       this.pool.post({ type: 'flora', cx: bx * per, cz: bz * per, n: per }, PRIORITY.background, () => this.far.get(key) !== blk).then((m) => {
-        if (this.far.get(key) !== blk) return;
-        // items come cell by cell, in order: recover each one's "cx,cz,i" id
-        const ids = new Map(), cnt = new Map();
-        for (let i = 0; i < m.items.length / STRIDE; i++) { const ck = Math.floor(m.items[i * STRIDE + 2] / CELL) + ',' + Math.floor(m.items[i * STRIDE + 4] / CELL), k = cnt.get(ck) || 0; cnt.set(ck, k + 1); ids.set(ck + ',' + k, i); }
-        blk.items = m.items; blk.ids = ids; blk.bx = bx; blk.bz = bz; blk.idOf = []; for (const [id, i] of ids) blk.idOf[i] = id;   // (the mid band is rebuilt only for a block that comes into it, below: every block arriving, out to the horizon, rebuilt it all, 5-9 ms a time on Ultra)
-        const hidden = new Set(); for (const [id, i] of ids) if (this.removed.has(id)) hidden.add(i); blk.imp = this.buildImpostors(m.items, hidden);
+        m.items.slope = m.slope; this.due.push([key, blk, m.items, bx, bz]);   // (taken in a few a frame: takeBlocks)
       }, (err) => this.retry(this.far, key, blk, err));
     }
-    let ring = ULTRA ? 2 : 0;   // (at most two ring blocks made a tick)
+    let ring = ULTRA ? 2 : 0, ahead = 1;   // (at most two ring blocks made a tick; and one block's trees placed ahead of its coming into the mid band, AHEAD metres before, so a rebuild finds them done)
     for (const [key, blk] of this.far) {
       const [bx, bz] = key.split(',').map(Number), d = Math.hypot((bx + 0.5) * FAR - pos.x, (bz + 0.5) * FAR - pos.z);
       if (d > farR + FAR * 1.4) { this.dropCell(this.far, key); continue; }
       if (!blk.items) continue;
+      if (!blk.mats && ahead && d < (ULTRA ? RING_R : MID_R) + FAR * 0.75 + AHEAD) { ahead--; this.blockMats(blk); }
       const inMid = d < MID_R + JIT / 2 + FAR * 0.75; if (inMid !== !!blk.mid) { blk.mid = inMid; this.midDirty = true; }
       if (!ULTRA) continue;
       const inRing = d < RING_R + JIT / 2 + MF + FAR * 0.75 && d > MID_R - FAR * 0.75;
       const moved = blk.ring && Math.hypot(blk.ringAt.x - pos.x, blk.ringAt.z - pos.z) > RING_M / 2;
       if (!inRing && blk.ring) this.dropRing(blk); else if (inRing && (!blk.ring || blk.ringDirty || moved) && ring) { ring--; blk.ringDirty = false; this.buildRing(blk, pos); }
+    }
+  }
+  // Far blocks come from the workers a row at a time as you walk, each some thousands of trees to take in: one a frame, or as
+  // many as fit in a few milliseconds (more of them while a whole land is coming in, after a jump), not all between two frames
+  takeBlocks() {
+    if (!this.due.length) return; const t0 = performance.now(), ms = this.due.length > 10 ? 10 : 2;
+    while (this.due.length && performance.now() - t0 < ms) {
+      const [key, blk, items, bx, bz] = this.due.shift(); if (this.far.get(key) !== blk) continue;
+      // items come cell by cell, in order: recover each one's "cx,cz,i" id
+      const ids = new Map(), cnt = new Map();
+      for (let i = 0; i < items.length / STRIDE; i++) { const ck = Math.floor(items[i * STRIDE + 2] / CELL) + ',' + Math.floor(items[i * STRIDE + 4] / CELL), k = cnt.get(ck) || 0; cnt.set(ck, k + 1); ids.set(ck + ',' + k, i); }
+      blk.items = items; blk.ids = ids; blk.bx = bx; blk.bz = bz; blk.idOf = []; for (const [id, i] of ids) blk.idOf[i] = id;   // (the mid band is rebuilt only for a block that comes into it, below: every block arriving, out to the horizon, rebuilt it all, 5-9 ms a time on Ultra)
+      const hidden = new Set(); if (this.removed.size) for (const [id, i] of ids) if (this.removed.has(id)) hidden.add(i); blk.imp = this.buildImpostors(items, hidden);
     }
   }
   // A cell or block whose layout failed in the pool (pool.js, after its tries): forgotten a couple of seconds later, so the
@@ -464,7 +479,7 @@ export class Vegetation {
   // list is rebuilt when cells come and go or a tree falls; each frame the trees in view, and every tree within the
   // shadow box round you (so shadows still fall from behind the camera), are packed to the front and only those drawn.
   rebuildNear() {
-    this.nearDirty = false; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
+    this.nearDirty = false; this.nearV++; SHADOW.farDirty = true;   // (the far shadow map is drawn again with them: core.js followShadow)
     const groups = new Map(), rm = this.removed.cells, cov = this.covered.cells, bare = this.bare.cells;
     for (const cell of this.near.values()) {
       const it = cell.items; if (!it) continue;
@@ -494,28 +509,52 @@ export class Vegetation {
         // casts without its full version being drawn, and one faded out of the camera's way keeps its shadow.)
         const shade = sh && P.geo2 && P.lo ? pair(P.lo, P.loCards, true) : []; for (const q of shade) { q.layers.set(SHADE_LAYER); q.userData.shade = true; }   // (trunk and leaves each with instances of their own: the far map draws only the leaves, see cull)
         const meshes = [...near, ...far, ...shade];
-        P.geo.computeBoundingSphere(); const bs = P.geo.boundingSphere.clone(); if (P.cards) { P.cards.computeBoundingSphere(); bs.union(P.cards.boundingSphere); }
+        if (!P.geo.boundingSphere) P.geo.computeBoundingSphere(); const bs = P.geo.boundingSphere.clone(); if (P.cards) { if (!P.cards.boundingSphere) P.cards.computeBoundingSphere(); bs.union(P.cards.boundingSphere); }
         b = { meshes, near, far, shade, sh, small: sh && !shade.length && sinks(sp), sNight: 0, sNear: 0, sAll: 0, tAll: 0, cap, sphere: bs, mats: new Float32Array(cap * 16), cen: new Float32Array(cap * 4), keep: new Float32Array(cap), refs: [], slot: new Int32Array(cap), slot2: new Int32Array(cap), n: 0 };
         for (const m of meshes) { m.castShadow = sh && (m.userData.shade || !shade.length); m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.userData.batch = b; m.userData.far = far.includes(m); m.raycast = batchRaycast; this.group.add(m); }
         this.batches.set(key, b);
       }
       b.n = n; b.refs = refs;
       for (let k = 0; k < n; k++) { const cell = refs[k * 2], it = cell.items, i = refs[k * 2 + 1], o = i * STRIDE, sc = it[o + 6];
-        b.mats.set(cell.mats.subarray(i * 16, i * 16 + 16), k * 16);
+        copy16(b.mats, k * 16, cell.mats, i * 16);
         b.cen[k * 4] = it[o + 2] + b.sphere.center.x * sc; b.cen[k * 4 + 1] = it[o + 3] + b.sphere.center.y * sc; b.cen[k * 4 + 2] = it[o + 4] + b.sphere.center.z * sc; b.cen[k * 4 + 3] = b.sphere.radius * sc;
         b.keep[k] = sinks(sp) ? keepTo(sp, it[o + 2], it[o + 4]) : Infinity; }
     }
+  }
+  // What the trees keep the rain off, for the shelter map (wetness.js): every near tree standing in the square half metres
+  // either way from (x, z), whichever way you look (the map is drawn once and kept as you turn), by the crown of the
+  // light stand-in that casts its shade; not what is too low to shelter anything. The meshes go into out; returned, a sum that
+  // tells one set of trees from another, so the map is drawn again only when the trees in it have changed.
+  crowns(x, z, half, out) {
+    let sum = 0;
+    for (const [key, b] of this.batches) {
+      let c = this.covers.get(key), n = 0; const up = b.sphere.center.y + b.sphere.radius;
+      for (let k = 0; k < b.n; k++) {
+        const r = b.cen[k * 4 + 3]; if (Math.abs(b.cen[k * 4] - x) > half + r || Math.abs(b.cen[k * 4 + 2] - z) > half + r || up * r / b.sphere.radius < COVER_LOW) continue;
+        if (!c || n === c.cap) c = this.crownsGrow(key, b, c, n);
+        const m = b.mats, o = k * 16; for (let e = 0; e < 16; e++) c.m[n * 16 + e] = m[o + e];
+        n++; sum = (sum + Math.imul(Math.round(m[o + 12] * 10) ^ key, 73856093) + Math.imul(Math.round(m[o + 14] * 10), 19349663)) | 0;
+      }
+      if (!c) continue; for (const q of c.meshes) { q.count = n; if (n) out.push(q); } if (n) send(c.meshes[0].instanceMatrix, n);
+    }
+    return sum;
+  }
+  crownsGrow(key, b, old, n) {
+    const P = this.geoFor(Math.floor(key / 64), key % 64), cap = Math.max(16, Math.ceil(n * 1.6)), cards = b.shade.length ? P.loCards : P.cards, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
+    im.setUsage(THREE.DynamicDrawUsage); if (old) { im.array.set(old.m.subarray(0, n * 16)); for (const q of old.meshes) q.dispose(); }
+    const meshes = [b.shade.length ? P.lo : P.geo, cards].filter(Boolean).map((g) => { const q = new THREE.InstancedMesh(g, propMat, 0); q.instanceMatrix = im; q.frustumCulled = false; return q; });
+    const c = { meshes, cap, m: im.array }; this.covers.set(key, c); return c;
   }
   // The mid band (light versions, out to MID_R): every block in reach together, one batch per species (the variants share
   // the light mesh unless their leaves show that far), packed per frame like the near band
   rebuildMid() {
     this.midDirty = false; SHADOW.farDirty = true;
-    const groups = new Map();
+    const groups = new Map(), any = this.removed.size + this.covered.size > 0; let was = null, list = null;   // (was, list: the group of the tree before, most often this one's too)
     for (const blk of this.far.values()) {
       if (!blk.mid || !blk.items) continue; const it = blk.items;
       this.blockMats(blk);   // (a rebuild, which comes with every block that streams in, then only copies them)
-      for (let i = 0; i < it.length / STRIDE; i++) { if (it[i * STRIDE + 6] <= 0 || this.gone(blk.idOf[i])) continue;
-        const key = blk.gkey[i]; (groups.get(key) || groups.set(key, []).get(key)).push(blk, i); }
+      for (let i = 0; i < it.length / STRIDE; i++) { if (it[i * STRIDE + 6] <= 0 || (any && this.gone(blk.idOf[i]))) continue;
+        const key = blk.gkey[i]; if (key !== was) { was = key; list = groups.get(key) || groups.set(key, []).get(key); } list.push(blk, i); }
     }
     for (const [key, b] of this.mids) if (!groups.has(key)) b.n = 0;
     for (const [key, refs] of groups) {
@@ -532,7 +571,7 @@ export class Vegetation {
         const shade = []; if (!SPECIES[it0[o0]].noShadow && !sinks(it0[o0])) { const st = new THREE.InstancedMesh(P.lo, cut(P.mat || propMat, 'n'), cap); shade.push(st);
           if (lc) { const sl = new THREE.InstancedMesh(lc, cut(P.cardMat || leafMat, 'n'), cap); sl.instanceMatrix = st.instanceMatrix; shade.push(sl); }
           for (const q of shade) { q.layers.set(SHADE_LAYER); q.castShadow = true; q.frustumCulled = false; q.count = 0; } }
-        P.lo.computeBoundingSphere(); const bs = P.lo.boundingSphere.clone(); if (meshes[1]) { lc.computeBoundingSphere(); bs.union(lc.boundingSphere); }
+        if (!P.lo.boundingSphere) P.lo.computeBoundingSphere(); const bs = P.lo.boundingSphere.clone(); if (meshes[1]) { if (!lc.boundingSphere) lc.computeBoundingSphere(); bs.union(lc.boundingSphere); }
         b = { meshes: [...meshes, ...shade], shade, cap, sphere: bs, mats: new Float32Array(cap * 16), cen: new Float32Array(cap * 4), keep: new Float32Array(cap), sinks: sinks(it0[o0]), sAll: 0, refs: [], n: 0 };
         for (const m of meshes) { m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; }
         for (const m of b.meshes) this.group.add(m);
@@ -540,14 +579,14 @@ export class Vegetation {
       }
       b.n = n; b.refs = refs;
       for (let k = 0; k < n; k++) { const blk = refs[k * 2], it = blk.items, i = refs[k * 2 + 1], o = i * STRIDE, sc = it[o + 6];
-        b.mats.set(blk.mats.subarray(i * 16, i * 16 + 16), k * 16);
+        copy16(b.mats, k * 16, blk.mats, i * 16);
         b.cen[k * 4] = it[o + 2] + b.sphere.center.x * sc; b.cen[k * 4 + 1] = it[o + 3] + b.sphere.center.y * sc; b.cen[k * 4 + 2] = it[o + 4] + b.sphere.center.z * sc; b.cen[k * 4 + 3] = b.sphere.radius * sc;
         b.keep[k] = blk.keep[i]; }
     }
   }
   // per frame, after the camera has moved: pack the trees worth drawing to the front of each batch
   cull(camera, pos) {
-    if (this.nearDirty) this.rebuildNear();
+    this.takeBlocks(); const full = this.nearDirty; if (full) this.rebuildNear();   // (the mid band's rebuild waits for a frame without the near one's)
     _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
     const nr = NEAR_R + NF, keep2 = (SHADOW.nearR * 1.5) ** 2, now = performance.now() / 1000;   // (keep2: a tree that casts by itself is kept this near, seen or not)
     for (const cell of this.shaken) { for (const [i, s] of cell.shake) if (now - s.t0 > SHAKE_T) cell.shake.delete(i); if (!cell.shake.size) { cell.shake = null; this.shaken.delete(cell); } }
@@ -593,7 +632,7 @@ export class Vegetation {
       if (sdst) { b.shade[0].count = b.tAll; send(b.shade[0].instanceMatrix, b.tAll); } if (cdst) { b.shade[1].count = b.sAll; send(b.shade[1].instanceMatrix, b.sAll); }
       send(b.near[0].instanceMatrix, m); if (dst2) send(b.far[0].instanceMatrix, m2);
     }
-    if (this.midDirty && now - this.midT > MID_WAIT) { this.midT = now; this.rebuildMid(); }
+    if (this.midDirty && !full && now - this.midT > MID_WAIT) { this.midT = now; this.rebuildMid(); }
     const lo = NEAR_R - NF, hi = MID_R + MF + JIT / 2;
     for (const b of this.mids.values()) {
       const dst = b.meshes[0].instanceMatrix.array, sdst = b.shade[0]?.instanceMatrix.array; let m = 0, s = 0;

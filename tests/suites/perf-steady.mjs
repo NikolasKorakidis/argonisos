@@ -73,5 +73,7 @@ export default {
     for (;;) { await t.eval(round); r2 = await t.eval(counts); added.push({ progs: r2.progs - r1.progs, vram: r2.vram - r1.vram, objs: r2.objs - r1.objs, geo: r2.geo - r1.geo }); if (less(r1, r2) || ++n >= LIMIT) break; r1 = r2; }
     t.metric('rounds of woods, fire and lake', `${added.length} compared · programs ${first.progs} → ${r2.progs} · card ${first.vram} → ${r2.vram} MB · geometries ${first.geo} → ${r2.geo} · objects ${first.objs} → ${r2.objs}`);
     t.check('walked again and again, the same round comes to add no programs, memory on the card or objects', less(r1, r2), JSON.stringify(added));
+    // the minute's save reads the map's explored ground: from the graphics card it waited for every frame under way, 100-155 ms
+    t.check('the map\'s explored ground is kept in memory, for the minute\'s save to read', await t.eval('return g.map.fctx.getContextAttributes().willReadFrequently'));
   },
 };

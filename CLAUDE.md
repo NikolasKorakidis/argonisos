@@ -162,8 +162,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   it with `veg.remove(cx, cz, i)`; never edit instance matrices directly.
 - **Built pieces are batched too** (`build/batch.js`): what stands still (not doors, gates or beds) is an instance in its
   32 m cell's batch for its model, material and depth priority; the support tint and the red flash are an instance colour
-  (`B.glow`). A piece keeps its own meshes for aiming and the shelter map, on a layer no camera draws (`PIECE_LAYER`):
-  a raycast at them needs `layers.enableAll()`. Change a piece's look or place through `B.dress` / `B.lift`, never its
+  (`B.glow`). A piece keeps its own meshes for aiming only, on a layer no camera draws (`PIECE_LAYER`:
+  a raycast at them needs `layers.enableAll()`) and in a group out of the scene's walk (`B.still`): nothing works out their
+  places each frame, so whatever moves one calls `p.obj.updateMatrixWorld(true)` as `dress` and `lift` do. Change a piece's look or place through `B.dress` / `B.lift`, never its
   meshes.
 - **Snapping** (`placeGhost` in `build.js`) scores each spot by how near the piece's reference point (a wall's foot, a
   roof panel's lower edge; a floor's whole surface) comes to where the aim lands, or to the line of aim metres before it;
@@ -220,8 +221,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Weather look** (graphics plan in `docs/plans/graphics-plan.md`): one wetness (`wetness.js`: `wettable()` patches a
   material, each kind with its own program key; clones lose patches, so placed pieces use `wetLike`), one wind
   (`wind.js`: direction, speed, gusts → `WIND_U` in `trees.js`: grass, flowers, trees, clouds, rain and wind lines all follow it), and the shelter maps (`wetness.js`, two
-  top-down depth maps of roofs/buildings and tree crowns round the player, kept up to date): under cover no rain falls,
-  nothing gets wet and no wind lines blow. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
+  top-down depth maps of roofs/buildings and tree crowns round the player, drawn again only when what they hold changes or
+  you have gone 14 m, never on a timer: `SHELTER_MAPS.redraws` counts them): under cover no rain falls,
+  nothing gets wet and no wind lines blow. `tests/suites/rain.mjs` holds what the rain may cost, in counts. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
 
 ## Code map
 - `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `flora.js` species and

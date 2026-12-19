@@ -50,7 +50,7 @@ function crosses(ax, az, bx, bz, x0, x1, z0, z1) {
 const _p = new THREE.Vector3(), _v = new THREE.Vector3();
 
 export class Home {
-  constructor(g, B) { this.g = g; this.B = B; this.restT = 0; this.comfortT = 0; this.wearT = 0; this.smokeT = 0; }
+  constructor(g, B) { this.g = g; this.B = B; this.restT = 0; this.comfortT = 0; this.wearT = 0; this.wearI = 0; this.smokeT = 0; }
   // ---- rest
   // a fire that warms you where you stand: one of yours burning (not a torch), or an old one of the island's
   warm(pos) { const f = this.B.nearFire(pos, REST.fire); return (!!f && !!f.def.fire) || !!this.g.structures?.nearSacredFire?.(pos); }
@@ -161,11 +161,15 @@ export class Home {
     for (const o of [0, 0.3, -0.3]) if (this.B.sheltered(_p.set(p.mid.x + o * s, top - 0.1, p.mid.z + o * c), 0.2)) { open = false; break; }
     p.exposedV = this.B.version; p.exposed = open; return open;
   }
+  // (after every change to what's built each piece's cover is asked after anew: all at once, a thousand pieces took a frame of
+  // 30 ms, in the rain only. So a few a frame, and a piece not yet asked again goes by what was true of it before)
   wear(dt) {
+    const wet = (this.g.weatherRain?.() ?? 0) > 0.3, B = this.B, n = B.placed.length; let asks = 24;
+    if (wet) for (let i = 0; i < 8 && i < n; i++) { const p = B.placed[this.wearI = (this.wearI + 1) % n]; if (weathers(p.def)) this.exposed(p); }
     if ((this.wearT -= dt) > 0) return; this.wearT = WEAR.step;
-    if (!((this.g.weatherRain?.() ?? 0) > 0.3)) return;
-    for (const p of this.B.placed) {
-      const d = p.def; if (!weathers(d) || p.hp <= d.hp * WEAR.min || !this.exposed(p)) continue;
+    if (!wet) return;
+    for (const p of B.placed) {
+      const d = p.def; if (!weathers(d) || p.hp <= d.hp * WEAR.min || !(p.exposedV !== B.version && asks-- > 0 ? this.exposed(p) : p.exposed)) continue;
       p.hp = Math.max(d.hp * WEAR.min, p.hp - (d.hp * (1 - WEAR.min) * WEAR.step) / WEAR.per);
     }
   }

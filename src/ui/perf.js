@@ -85,6 +85,7 @@ export function perfBegin(renderer) {
       let cause; if (added > 0 && prevProgs) cause = `shader compile (${added} new)`;
       else if (prevJs > dt * 0.5) { let best = '', bm = 0; for (const k in prevLaps) if (prevLaps[k] > bm) { bm = prevLaps[k]; best = k; } cause = `${best} ${bm.toFixed(1)} ms`; }
       else cause = 'browser or GPU (game code was quick)';
+      if (PERF.more?.rain > 0.05) cause += ', in the rain';
       PERF.last = { ms: dt, cause, at: now }; PERF.log.push(PERF.last); if (PERF.log.length > 20) PERF.log.shift();
     }
     // the graph: slide it one column left, draw this interval (the game's own code in the lower, lighter part)
@@ -116,6 +117,7 @@ export function perfEnd(info, more) {
     + `${info.calls} draws · ${(info.triangles / 1e6).toFixed(2)}M tris · ${progs} shaders (${progs - progs0} new since start)\n`
     + `VRAM ≈ ${MB(VRAM.tex + VRAM.rb + VRAM.buf)} MB (buffers of the frame and textures ${MB(VRAM.tex + VRAM.rb)}, geometry ${MB(VRAM.buf)}) · ${heap}\n`
     + `fire shadow ${fireRate.toFixed(0)}/s (${g.fire.casters} casters) · river copy ${g.water.grabbed ? 'on' : 'off'} · res changes ${g.changes} · GPU lost ${g.lost}\n`
+    + `rain ${Math.round(g.rain * 100)}% · wet ${Math.round(g.wet * 100)}% · shelter maps drawn ${g.shelter} times · ${g.built} pieces built\n`
     + `hitches ${PERF.hitches} (${(PERF.hitches / Math.max(mins, 1 / 60)).toFixed(1)}/min) · over 33 ms ${PERF.over33}\n`
     + (L ? `last: ${L.ms.toFixed(0)} ms, ${((n - L.at) / 1000).toFixed(0)} s ago: ${L.cause}` : 'last: none') + '\nF4: copy a report for us';
   PERF.more = g;

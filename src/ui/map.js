@@ -16,7 +16,7 @@ export class WorldMap {
   constructor(g) {
     this.g = g; this.open = false; this.zoom = 1; this.cx = 0; this.cz = 0; this.img = null;
     const st = (g.S.map ||= { known: [] }); this.st = st;
-    this.fog = document.createElement('canvas'); this.fog.width = this.fog.height = FOG; this.fctx = this.fog.getContext('2d'); this.fctx.fillStyle = '#d4c49a'; this.fctx.fillRect(0, 0, FOG, FOG);   // unexplored: blank parchment
+    this.fog = document.createElement('canvas'); this.fog.width = this.fog.height = FOG; this.fctx = this.fog.getContext('2d', { willReadFrequently: true }); this.fctx.fillStyle = '#d4c49a'; this.fctx.fillRect(0, 0, FOG, FOG);   // unexplored: blank parchment (kept in memory, not on the graphics card: the minute's save reads it, and waited there for every frame under way, 155 ms of one)
     this.base = document.createElement('canvas'); this.base.width = this.base.height = N;
     // (painted after the land round you is in, background work: a few seconds of one worker's time)
     g.pool.post({ type: 'mapImage', N, extent: EXT }, PRIORITY.background).then((m) => { const c = this.base.getContext('2d'), id = c.createImageData(N, N); id.data.set(m.data); c.putImageData(id, 0, 0); this.img = true; }, (err) => console.warn('Argonisos: the map\'s picture could not be made', err));   // (the pool already retried it: world/pool.js)

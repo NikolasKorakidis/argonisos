@@ -4,7 +4,7 @@ import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHAD
 import { MIST_R0 } from './world/reach.js';
 import { Terrain, rockGround } from './world/terrain.js';
 import { WorkerPool, PRIORITY } from './world/pool.js';
-import { Vegetation } from './world/vegetation.js';
+import { Vegetation, SHADE_LAYER } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
 import { loadDeadProps, warmDead } from './world/deadlands.js';
@@ -41,7 +41,7 @@ import { titleScreen, pauseMenu } from './ui/title.js';
 import { introFilm, backToTitle } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
-import { wettable, updateShelter, WET } from './world/wetness.js';
+import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
 import { updateWindLines } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
 import { SETTINGS, setPerfOverlay } from './ui/settings.js';
@@ -155,6 +155,19 @@ game.setFly = (on) => {
   if (on) { fly.pos.copy(camera.position); fly.yaw = player.camYaw; fly.pitch = player.camPitch; hud.toast('Flying: <span class="kbd">WASD</span> move · <span class="kbd">Space</span> / <span class="kbd">Q</span> up / down · <span class="kbd">Shift</span> ×4 · <span class="kbd">F9</span> land'); }
   else { player.spawn(camera.position.x, camera.position.z); player.camYaw = fly.yaw; player.yaw = fly.yaw + Math.PI; snapWeather(); }
 };
+// What the weather and the fights bring out only now and then, hidden until it comes (the rain, the wind's lines, the storm's
+// dust, a blow's flash and scorch): drawn once behind the loading screen, as a graphics card finishes a shader, and takes a
+// mesh's buffers and pictures, only at the first draw, so the first rain and the first thunderstorm stalled a frame
+// (and one stand-in for each of the shaders, of all the warm-up makes: the rest, and every picture on them, aren't sent to the
+// card for it. The first oak or fir of a kind to come into view in the woods stalled a frame by 50-100 ms for this)
+const oneOfEach = (w) => { const seen = new Set(); w.traverse((o) => { if (!o.material || Array.isArray(o.material)) return; const p = renderer.properties.get(o.material).currentProgram; if (p && !seen.has(p)) { seen.add(p); o.layers.enable(0); o.frustumCulled = false; } else o.layers.disable(0); }); };
+// (and a plain mesh casting the sun's shadow from each side, seen by the shadow cameras alone: where all that stood round
+// you at the start was batched or skinned, the first jar or plank you met made that shader mid-walk)
+const plainCasters = () => [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ side })); m.position.copy(player.pos); m.layers.set(SHADE_LAYER); m.castShadow = true; m.frustumCulled = false; m.userData.ownGeometry = true; return m; });
+const hiddenEffects = () => { const list = scene.children.filter((o) => !o.visible && !o.frustumCulled && o.material), seen = new Set();
+  // (and those drawn over the air, render/over.js: one of each material there, in view for this one draw whatever it hangs in)
+  for (const o of over.children) if (!o.visible && o.material && !seen.has(o.material)) { seen.add(o.material); if (o.frustumCulled) { o.frustumCulled = false; o.userData.culled = true; } list.push(o); }
+  for (const o of list) { o.visible = true; if (o.geometry.instanceCount === 0) { o.geometry.instanceCount = 1; o.userData.none = true; } } return list; };
 // the title screen until the land around you and the hero are in (?play skips it, for tests)
 // Once the land round you is in, every shader the scene needs is compiled before the loading bar fills, so nothing
 // stalls the first time it comes into view. (renderer.compile, not compileAsync: in three r160 the async one throws if a
@@ -173,7 +186,10 @@ const warmUp = () => { if (warmed) return; warmed = 2; const w = veg.warmMeshes(
   w.add(...warmDead());   // (and what stands in the Dead Lands: world/deadlands.js)
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
-  try { renderer.compile(scene, camera); renderer.compile(over, camera); if (fire) renderer.render(scene, camera); for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ } fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
+  let shy = [];
+  try { renderer.compile(scene, camera); renderer.compile(over, camera); oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } catch { /* a warm-up only */ }
+  for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } if (o.userData.culled) { o.frustumCulled = true; delete o.userData.culled; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
+  fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)
 // (and the meadow's grass clumps in, so their shaders are compiled with the rest: grass.js)
 const loaded = () => Math.min(GRASS.settled ? 1 : 0.97, (terrain.drawn > 40 && terrain.pending === 0 ? 0.6 : terrain.drawn / 70) + (player.hero.model ? 0.25 : 0) + (veg.near.size > 6 ? 0.15 : 0));
@@ -213,7 +229,8 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 
 // ---- Loop
 // (what the performance overlay shows besides its own measures: asked only when it writes its text, ui/perf.js)
-const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log });
+const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log,
+  rain: WEATHER.k.rain, wet: WET.value, shelter: SHELTER_MAPS.redraws, built: game.build?.placed.length ?? 0 });
 const LOW_FOG = 720;
 const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
@@ -275,8 +292,8 @@ function loop() {
   lap('hud'); veg.cull(camera, focus); lap('tree packing');   // the near trees worth drawing this frame
   game.structures?.cull(camera.position, dt); lap('sites');
   // what stands over the ground round you (roofs, the sites, tree crowns): below it stays dry, no rain falls and no wind
-  // lines blow; re-drawn every half second while it rains (a roof you've just built shelters at once), else every two
-  updateShelter(renderer, scene, focus, () => ({ solid: [...(game.build?.placed || []).map((p) => p.obj), ...(game.structures?.groups || [])], canopy: [...veg.batches.values()].flatMap((b) => b.meshes) }), dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
+  // lines blow; drawn again when it changes or you have walked on (wetness.js)
+  updateShelter(renderer, focus, game, dt, WET.value > 0.001 || WEATHER.k.rain > 0.02); lap('shelter maps');
   const bw = openAir(biomeWeights(focus.x, focus.z), focus.x, focus.z);   // (the Dead Lands' air is open country's: dead-form.js)
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)

@@ -39,7 +39,7 @@ const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.
 caster.castShadow = BOOT_GFX === 'high' || ULTRA; caster.shadow.mapSize.set(SHADOW_N, SHADOW_N); caster.shadow.bias = -0.004; caster.shadow.normalBias = 0.03;
 caster.shadow.camera.near = 0.25; caster.shadow.camera.layers.set(FIRE_LAYER); caster.shadow.autoUpdate = false;
 // (updates: how many times its map has been drawn, for the performance overlay and the tests)
-export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, key: null, drawn: 0 };
+export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, built: null, key: null, drawn: 0 };   // (built: what you have built round the fire, as a few meshes in place of its batches: build/batch.js casters)
 // the casters' list as the shadow pass walks it: a stand-in root whose children are the meshes found (never added to it,
 // so they keep their own parents), each checked before every update that it is still in the scene and shown
 const CASTERS = new THREE.Object3D(); CASTERS.layers.enableAll(); caster.shadow.casters = CASTERS;
@@ -49,7 +49,7 @@ const _s = new THREE.Sphere(), _p = new THREE.Vector3();
 function findCasters() {
   const P = caster.position, R = caster.distance, walled = INDOOR.p[0] > 0.5; FIRE_SHADOW.moving.length = 0; [prior, found] = [found, prior]; found.clear();
   scene.traverse((o) => {
-    if (!o.isMesh || !o.castShadow || (o.isInstancedMesh && !o.frustumCulled) || (walled && o.userData.labWall)) return;
+    if (!o.isMesh || !o.castShadow || (o.isInstancedMesh && !o.frustumCulled) || (o.userData.built && FIRE_SHADOW.built) || (walled && o.userData.labWall)) return;
     // (an instanced mesh by the ball round all its instances: its geometry's own is one instance's, at the world's middle,
     // so every instanced mesh in the game was 'by' any fire built near the spawn)
     const inst = o.boundingSphere !== undefined; if (inst ? !o.boundingSphere : !o.geometry.boundingSphere) inst ? o.computeBoundingSphere() : o.geometry.computeBoundingSphere();
@@ -62,6 +62,7 @@ function findCasters() {
 function listCasters() {
   const list = CASTERS.children; list.length = 0;
   for (const o of found) { let p = o.parent, ok = o.visible; for (; p && ok; p = p.parent) { if (!p.visible || found.has(p)) ok = false; if (p === scene) break; } if (ok && p === scene) list.push(o); }
+  for (const m of FIRE_SHADOW.built?.(caster.position, caster.distance) || []) { m.layers.enable(FIRE_LAYER); list.push(m); }
   FIRE_SHADOW.casters = list.length;
 }
 // The warm-up at load (main.js warmUp): a stand-in of every material in the game drawn once into the fire's map, so the
