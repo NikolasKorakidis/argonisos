@@ -10,6 +10,7 @@ import { fitLens } from './lensdirt.js';
 import { tileNoise, hash21, seeded } from '../util/math.js';
 import { ULTRA } from './quality.js';
 import { CAPS } from './caps.js';
+import { patchIndoor } from './indoor.js';
 
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
@@ -170,6 +171,8 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
       ${line}
     #endif`);
 }
+
+patchIndoor();   // (under the Labyrinth's roof: no light through its walls, and the sky's only by its holes, render/indoor.js)
 
 // The land's shadow map (above, terrSun; baked by world/farlight.js): r, g the older bake's heights (the hills alone, and
 // with the woods' crowns), b, a the newer's. Every lit material shares it by reference: three's built-in materials copy

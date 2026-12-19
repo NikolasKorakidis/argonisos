@@ -257,7 +257,7 @@ function loop() {
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);
-  { const sk = SHADOW.sky * (LIGHT.day + 0.6 * LIGHT.night) * (1 - atmo.overcast * 0.8); followShadow(focus, lightDir, !LIGHT.moon); setShadowSky(sk + (LAB_DARK.sky - sk) * LAB_DARK.k, LIGHT.moon ? SHADOW.nightFade : 0); }   // (the share of sky light a shadow takes: core.js; nearly all of it under the Labyrinth's roof)
+  { const sk = SHADOW.sky * (LIGHT.day + 0.6 * LIGHT.night) * (1 - atmo.overcast * 0.8); followShadow(focus, lightDir, !LIGHT.moon); setShadowSky(sk, LIGHT.moon ? SHADOW.nightFade : 0); }   // (the share of sky light a shadow takes: core.js; under the Labyrinth's roof render/indoor.js has its own)
   updateFarLight(lightDir);   // (the land's shadow, drawn again as the light moves on: world/farlight.js)
   LIGHT_U.uSunDir.value.copy(lightDir); LIGHT_U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity * 0.32);
   lap('water, shadows'); terrain.update(camera.position); lap('terrain');

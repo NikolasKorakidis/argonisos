@@ -7,6 +7,7 @@ import { clearGrass } from './grass.js';
 import { loadFBX } from '../assets.js';
 import { CLIPS } from '../player/hero.js';
 import { askLight } from '../render/lights.js';
+import { burnLight, burnShape, fireSeed } from '../render/flame.js';
 import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
@@ -21,10 +22,11 @@ import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
-import { buildLabyrinth, labNav, underLab } from './labyrinth.js';
+import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
+import { topOf } from './colliders.js';
 
 const rnd = (() => { let s = 77; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })(), rr = (a, b) => a + rnd() * (b - a);
 function canvasTex(draw, n = 512, rep = 1) { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -398,11 +400,11 @@ export class Structures {
     return top;
   }
   w(ctx, x, z, y = 0) { const c = Math.cos(ctx.rot), sn = Math.sin(ctx.rot); return new THREE.Vector3(ctx.s.x + x * c + z * sn, ctx.s.y + y, ctx.s.z - x * sn + z * c); }
-  solid(ctx, x, z, r, h = 99, y = 0) { const p = this.w(ctx, x, z, y); this.solids.push({ x: p.x, z: p.z, r, y: p.y, h }); }
+  solid(ctx, x, z, r, h = 99, y = 0, top) { const p = this.w(ctx, x, z, y); this.solids.push({ x: p.x, z: p.z, r, y: p.y, h, ...(top ? { top } : null) }); }
   // (a wall's posts are marked so: nothing is searched through one, game/loot.js)
   wall(ctx, x0, z0, x1, z1, h, t = 0.45) { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / (t * 1.4))); for (let i = 0; i <= n; i++) { this.solid(ctx, x0 + (x1 - x0) * (i / n), z0 + (z1 - z0) * (i / n), t, h); this.solids[this.solids.length - 1].wall = true; } }
   stepTops(ctx, w, d, n, sh) { for (let i = 0; i < n; i++) { const k = (n - i) * 0.6; this.top(ctx, -w / 2 - k, w / 2 + k, -d / 2 - k, d / 2 + k, (i + 1) * sh); } }
-  top(ctx, x0, x1, z0, z1, y, roof) { const t = { ctx, x0, x1, z0, z1, y }; (roof ? this.roofs : this.tops).push(t); }
+  top(ctx, x0, x1, z0, z1, y, roof, o) { const t = { ctx, x0, x1, z0, z1, y, ...o }; (roof ? this.roofs : this.tops).push(t); }
   // merge the site's parts, and keep grass off its footprint (a circle of radius r, or a w × d rectangle)
   finish(ctx, foot) {
     for (const m of mergeByMat(ctx.P, this.stores.filter((st) => st.ctx === ctx))) ctx.grp.add(m);
@@ -410,7 +412,7 @@ export class Structures {
     if (foot.r) clearGrass(key, { x: ctx.s.x, z: ctx.s.z, r: foot.r });
     else { const c = this.w(ctx, foot.x || 0, foot.z || 0); clearGrass(key, { x: c.x, z: c.z, hw: foot.w / 2, hd: foot.d / 2, rot: ctx.rot }); }
   }
-  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = new THREE.Mesh(FLAME_GEO, SMAT.flame); c1.scale.setScalar(big); f.add(c1); ctx.grp.add(f); this.flames.push(f); this.lights.push(this.w(ctx, x, z, y + 0.6)); }
+  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = new THREE.Mesh(FLAME_GEO, SMAT.flame); c1.scale.setScalar(big); f.add(c1); ctx.grp.add(f); const p = this.w(ctx, x, z, y + 0.6); p.reach = 0.06 + 0.14 * big; p.seed = fireSeed(p.x, p.z); f.userData.light = p; this.flames.push(f); this.lights.push(p); }
   // ---- ruins (see above)
   ruinOf(key, ctx) { return ((this.ruins ||= {})[key] = { key, ctx, whole: [], falls: [], debris: [], fallen: [], walls: [], rubble: [], broken: false, t: -1 }); }
   // a part that falls: its pieces (site-local), the foot it goes over (pivot) and which way (yaw); o: { t0: when it goes
@@ -1058,7 +1060,7 @@ export class Structures {
     if (hasPiece('plFireBowl')) P.push(...piece('plFireBowl', fx, bowlY, fz, 0, 0.6));
     else P.push([new THREE.CylinderGeometry(0.34, 0.2, 0.2, 12).translate(fx, bowlY + 0.1, fz), SMAT.bronze]);
     for (let k = 0; k < 3; k++) P.push([new THREE.CylinderGeometry(0.035, 0.045, 0.42, 5).rotateZ(Math.PI / 2).rotateY(k * 1.05).translate(fx, bowlY + 0.2, fz), GMAT.ember]);
-    this.fire(ctx, fx, bowlY + 0.18, fz, 0.55); this.flames.push(offeringFire(ctx.grp, fx, bowlY + 0.18, fz, i));
+    this.fire(ctx, fx, bowlY + 0.18, fz, 0.55); { const c = offeringFire(ctx.grp, fx, bowlY + 0.18, fz, i); c.userData.light = this.lights.at(-1); this.flames.push(c); }
     this.solid(ctx, fx, fz, 0.42, 0.9);
     // at every other one a water-bearer in marble, left by those who tended it (on the stele's other side, clear of the trunk)
     const kore = i % 2 ? null : siteProp('bearer', 1.75), ka = -0.75, kx = Math.sin(ka) * (R + 1.0), kz = Math.cos(ka) * (R + 1.0), ky = gy(kx, kz);
@@ -1117,7 +1119,7 @@ export class Structures {
     if (hasPiece(CAVE_PK.fire)) P.push(...piece(CAVE_PK.fire, hx, hy - 0.05, hz, 0.4, 1.8));
     else for (let k = 0; k < 10; k++) { const q = (k / 10) * Math.PI * 2; boulder(P, hx + Math.cos(q) * 1.0, hy + 0.12, hz + Math.sin(q) * 1.0, 0.24, SMAT.rock); }
     for (let k = 0; k < 4; k++) P.push([new THREE.CylinderGeometry(0.09, 0.11, 1.2, 6).rotateZ(Math.PI / 2).rotateY(k * 0.8).translate(hx, hy + 0.14, hz), GMAT.ember]);
-    this.fire(ctx, hx, hy + 0.25, hz, 1.5); this.flames.push(offeringFire(ctx.grp, hx, hy + 0.3, hz, i, 0x3a3734));
+    this.fire(ctx, hx, hy + 0.25, hz, 1.5); { const c = offeringFire(ctx.grp, hx, hy + 0.3, hz, i, 0x3a3734); c.userData.light = this.lights.at(-1); this.flames.push(c); }
     this.stash(ctx, 'woodpile', () => firewood(P, hx + 2.4, hy, hz + 1.4, 1.3, 1.6, 4), hx + 2.4, hz + 1.4, hy, { sub: 'Giant cave' });   // (his firewood worth taking: game/loot.js)
     // his supper on the spit, turning over the fire on two forked posts
     for (const sx of [-1, 1]) P.push([new THREE.CylinderGeometry(0.07, 0.09, 1.75, 6).translate(hx + sx * 1.3, hy + 0.87, hz), W], [new THREE.ConeGeometry(0.1, 0.3, 5).rotateZ(sx * 0.6).translate(hx + sx * 1.36, hy + 1.8, hz), W]);
@@ -1518,7 +1520,11 @@ export class Structures {
     g.position.set(x, y, z); g.scale.setScalar(sc); g.rotation.y = (v * 2.1 + x) % 6.28; ctx.grp.add(g); return g;
   }
   local(t, x, z) { const dx = x - t.ctx.s.x, dz = z - t.ctx.s.z, c = Math.cos(-t.ctx.rot), s = Math.sin(-t.ctx.rot); return [dx * c + dz * s, -dx * s + dz * c]; }
-  floorAt(x, z, y, step = 0.6) { let best = -Infinity; for (const t of this.tops) { if (Math.abs(x - t.ctx.s.x) > 75 || Math.abs(z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, x, z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1) { const ty = t.ctx.s.y + t.y; if (ty <= y + step && ty > best) best = ty; } }
+  // (gone: a ruin the top goes with, sz: how steeply it rises along its z, a metre for a metre)
+  floorAt(x, z, y, step = 0.6) { let best = -Infinity; for (const t of this.tops) { if (t.gone?.broken || Math.abs(x - t.ctx.s.x) > 75 || Math.abs(z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, x, z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1) { const ty = t.ctx.s.y + t.y + (t.sz ? lz * t.sz : 0); if (ty <= y + step && ty > best) best = ty; } }
+    // (and whatever stands on a site, its collider's top: you land on a block, a plinth or a basket you have jumped on, where
+    // you used to drop through its top into the middle of it. As high as the feet pass it: Colliders.resolve)
+    for (const c of this.g.colliders?.near(x, z, 0) || []) if (c.h < 60 && c.ref?.site && Math.hypot(x - c.x, z - c.z) < c.r) { const ty = topOf(c, x, z); if (ty <= y + 0.3 && ty > best) best = ty; }
     for (const k of this.caveRocks || []) { if (Math.abs(x - k.ctx.s.x) > 70 || Math.abs(z - k.ctx.s.z) > 70) continue; const [u, v] = this.local(k, x, z), ty = k.ctx.s.y + roofAt(k.R, u, v); if (ty <= y + step && ty > best) best = ty; }   // (the hill's rock over a cave)
     return best; }
   // (above: how far over p a roof must be; the old houses' roofs are registered bay by bay, less the holes in them)
@@ -1538,8 +1544,11 @@ export class Structures {
     if (this.falling?.length) this.falls(dt);
     for (const f of this.ticks) f(dt);
     for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { R.glow.m.emissiveIntensity = 1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3); askLight(R.glow.p, 22, 26, 0xff7a30); }   // (the Chimera's fissures, glowing)
-    this.flames.forEach((f, i) => { f.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.12 + Math.sin(t * 5.3 + i * 2) * 0.08, 1); f.rotation.y = t * 0.6; });
-    this.lights.forEach((p, i) => { if (p.distanceToSquared(P) < 80 * 80) askLight(p, (p.k ?? 18) * (1 + Math.sin(t * 13 + i) * 0.08), p.d ?? 18); });   // (k, d: a fire's own strength and reach, the Labyrinth's dimmer)
+    // (each flame and its light burning as one, render/flame.js: the light leaning, sinking and reddening as the flame does.
+    // k, d: a fire's own strength and reach, the Labyrinth's dimmer; and in there a fire counts as far as the way to it
+    // goes, not as near as it lies behind a wall: labNear)
+    for (const p of this.lights) if (p.distanceToSquared(P) < 80 * 80) { const b = burnLight(p, p.seed, p.reach), d = labNear(this.lab, p, this.cam || P); if (d < Infinity) askLight(p, (p.k ?? 18) * b.k, p.d ?? 18, b.col, undefined, true, d, b.at); }
+    for (const f of this.flames) { const p = f.userData.light; if (p?.burn) burnShape(f, p.burn); f.rotation.y = t * 0.6; }
     for (const q of this.glows || []) if (q.p.distanceToSquared(P) < 40 * 40) askLight(q.p, q.k, q.d, q.c);   // (the caves' steles, lit cold)
     for (const u of this.uses) if (u.glyphs) u.glyphs.material.emissiveIntensity = u.taken ? 0.15 : 1.2 + Math.sin(t * 2 + u.at.x) * 0.4;
     for (const u of this.uses) if (u.beacon?.visible) { moveBeacon(u.beacon, t, this.cam); askLight(u.at.clone().setY(u.at.y + 2.4), 14, 12, 0xffc860); }   // (the stand lit gold too)

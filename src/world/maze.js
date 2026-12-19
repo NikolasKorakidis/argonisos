@@ -17,6 +17,10 @@ import { seeded } from '../util/math.js';
 // dome); pad: the flat ground under it all and how far out the land is eased back to its own (sites.js)
 export const LAB = { arena: 30, ring: 11, rings: 7, wall: 2.6, door: 5.8, doorH: 12, gate: 11, arc: 13, h: 26, step: 2, pad: [118, 136], seed: 5 };
 export const LAB_R = LAB.arena + LAB.ring * LAB.rings;   // (the outer wall's radius: 107 m, 214 m across)
+// the dome over the arena (a tholos): how many courses, each how high, how thick, the oculus's radius at its crown, how
+// many pieces each course comes down in; ridge: how far the walls stand up through the roofs, which it springs from
+// (labyrinth.js builds it; render/indoor.js works out what light comes in under it)
+export const DOME = { courses: 13, course: 1.75, thick: 3.2, oculus: 10, pieces: 10, ridge: 0.9 };
 // The roof over ring j (0 the innermost), metres up, and the height of the wall on ring boundary k (0 the arena's, RINGS the
 // outer): as high as the roof of the ring inside it, which rests on it (the arena's wall carries the dome)
 export const roofH = (j) => LAB.h + (LAB.rings - 1 - Math.min(LAB.rings - 1, Math.max(0, j))) * LAB.step;

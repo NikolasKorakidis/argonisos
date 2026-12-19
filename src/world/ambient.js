@@ -16,6 +16,7 @@ import { biomeWeights } from './gen.js';
 import { grassU } from './grass.js';
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
+import { LAB_IN, LAB_U } from '../render/indoor.js';
 
 const KINDS = {
   pollen: { n: 260, R: 18, H: 5, size: 0.07, color: [1.0, 0.95, 0.75], add: false },
@@ -28,8 +29,9 @@ for (const [name, K] of Object.entries(KINDS)) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(K.n * 3), a = new Float32Array(K.n);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aA', new THREE.BufferAttribute(a, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uCol: { value: new THREE.Vector3(...K.color) }, uSize: { value: K.size }, uScale: { value: 400 }, uOp: { value: 0 } },
-    vertexShader: 'attribute float aA; varying float vA; uniform float uSize, uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = min(uSize * uScale / max(-mv.z, 0.1), 14.0); vA = aA * smoothstep(0.6, 2.0, -mv.z); gl_Position = projectionMatrix * mv; }',
+    uniforms: { uCol: { value: new THREE.Vector3(...K.color) }, uSize: { value: K.size }, uScale: { value: 400 }, uOp: { value: 0 }, uLabP: LAB_U.uLabP },
+    // (and none of them in under the Labyrinth's roof: they aren't lit, and those that drifted in at its gate hung there as white specks against the dark)
+    vertexShader: LAB_IN + 'attribute float aA; varying float vA; uniform float uSize, uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = min(uSize * uScale / max(-mv.z, 0.1), 14.0); vA = aA * smoothstep(0.6, 2.0, -mv.z) * (uLabP[0] > 0.5 ? 1.0 - labInside(labPlace((modelMatrix * vec4(position, 1.0)).xyz)) : 1.0); gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform vec3 uCol; uniform float uOp; varying float vA; void main(){ float d = length(gl_PointCoord - 0.5), a = smoothstep(0.5, 0.12, d) * vA * uOp; if (a < 0.01) discard; gl_FragColor = vec4(uCol, a); }',
     transparent: true, depthWrite: false, blending: K.add ? THREE.AdditiveBlending : THREE.NormalBlending,
   });

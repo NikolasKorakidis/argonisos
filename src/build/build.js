@@ -21,6 +21,7 @@ import { ITEMS } from '../game/items.js';
 import { icon } from '../ui/icons.js';
 import { Inventory, COLS } from '../game/inventory.js';
 import { askLight } from '../render/lights.js';
+import { burnLight, burnShape, fireSeed } from '../render/flame.js';
 import { wetLike } from '../world/wetness.js';
 import { pixelate, pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
@@ -36,7 +37,7 @@ const LINE_NEAR = 6, LINE_FAR = 0.25;
 // (how far proud of a panel's thatch a roof piece stacked on it lies: lift; and what a sloped piece hanging by its top
 // loses against one resting on its eave, in snapping: placeGhost)
 const STACK = 0.05, HANG = 0.6;
-const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
+const _v = new THREE.Vector3(), _fs = new THREE.Vector3(), _ray = new THREE.Raycaster();
 _ray.layers.enableAll();   // (a batched piece's own meshes are on a layer of their own, which no camera draws: batch.js)
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
 const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
@@ -1223,8 +1224,9 @@ export class Build {
         const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8);
         p.state.rainT = wet ? (p.state.rainT || 0) + dt : 0;
         if (p.state.fuel <= 0 || p.state.rainT > 8 + (p.uid.length % 5)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); if (p.state.rainT > 8) { g.nearMsg?.(p.pos, 'The rain put the fire out'); g.sound?.('douse', { at: p.pos }); } }
-        const t = performance.now() * 0.001, k = 1 + Math.sin(t * 13 + p.pos.x) * 0.08 + Math.sin(t * 7.3) * 0.06;
-        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; p.flame.scale.set(fs, fs * k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs); p.flame.rotation.y = t * 0.7; }
+        // (its flame and its light burning as one, render/flame.js, gently: a camp's fire, not a brazier in a draught)
+        p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)); const b = burnLight(p.lightPos, p.seed ??= fireSeed(p.pos.x, p.pos.z), p.def.fire ? 0.08 : 0.03, 0.75);
+        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; burnShape(p.flame, b); p.flame.scale.multiply(_fs.set(fs, fs * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs)); p.flame.rotation.y = performance.now() * 0.0007; }
         if (p.def.fire && Math.random() < dt * 3) dust(p.pos.clone().setY(p.pos.y + 0.9), 1, 0x8a8a8a, 0.25);
         lights.push(p);
         // standing in the fire burns
@@ -1242,7 +1244,7 @@ export class Build {
     for (const q of new Set([...heated, ...ringed, ...(this.ringed || [])])) this.tintCook(q, ringed.has(q)); this.ringed = ringed;
     // light from the shared pool (the nearest fires get it, the nearest of all casting shadows: render/lights.js); a fire
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
-    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
+    for (const p of lights) { const b = p.lightPos.burn; askLight(p.lightPos, (p.def.fire ? 82 : 9.2) * b.k * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, b.col, p.def.fire ? 2 : 1.6, true, undefined, b.at); }
     if (this.chest && !input.uiOpen) this.closeChest();
     this.home.update(dt);
   }
