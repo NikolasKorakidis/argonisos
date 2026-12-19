@@ -839,18 +839,18 @@ export function updateAmbience(dt, w = {}) {
 let labK = 0, labIn = 0, dripT = 3, groanT = 14, bullT = 45, humT = 6;
 export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
 function labyrinth(dt, rain, wind) {
-  const t = now(), k = labK, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
-  sh('howl', k * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', k * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
-  sh('moan', k * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', k * (0.3 + 0.08 * Math.sin(t * 0.13)));
-  bed('bedWindStrong', k * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });
+  const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
+  sh('howl', q * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', q * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
+  sh('moan', q * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', q * (0.3 + 0.08 * Math.sin(t * 0.13)));
+  bed('bedWindStrong', q * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });
   if (k < 0.4) return;
-  if ((humT -= dt) <= 0) { humT = rnd(16, 30); const f = [36.7, 41.2, 49][Math.floor(Math.random() * 3)], p = rnd(-0.4, 0.4); for (const [m, v] of [[1, 0.2], [1.007, 0.16], [2.01, 0.05], [2.99, 0.018]]) tone(f * m, 14, { vol: v * k, attack: 5, wet: 0.3, pan: p, bus: deepBus }); }
+  if ((humT -= dt) <= 0) { humT = rnd(16, 30); const f = [36.7, 41.2, 49][Math.floor(Math.random() * 3)], p = rnd(-0.4, 0.4); for (const [m, v] of [[1, 0.2], [1.007, 0.16], [2.01, 0.05], [2.99, 0.018]]) tone(f * m, 14, { vol: v * e, attack: 5, wet: 0.3, pan: p, bus: deepBus }); }
   if ((dripT -= dt) <= 0) { dripT = rnd(2.5, 11) * (1 - 0.5 * rain); const p = rnd(-0.9, 0.9), n = Math.random() < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rnd(900, 1900); tone(f, 0.07, { vol: rnd(0.012, 0.035) * k, attack: 0.002, slide: f * 0.7, wet: 1, pan: p, delay: i * rnd(0.18, 0.5), bus: deepBus }); } }
   if ((groanT -= dt) <= 0) { groanT = rnd(22, 55); const p = rnd(-0.8, 0.8), o = { pan: p, wet: 1, bus: deepBus };   // (the stone settling: a block's grinding, slowed right down)
-    if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * k, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * k, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * k, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
+    if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * e, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * e, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * e, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
   if ((bullT -= dt) <= 0) { bullT = rnd(50, 120); const p = rnd(-0.7, 0.7), o = { pan: p, wet: 1, bus: deepBus }, kind = Math.random();   // (him: a breath let go through the nose, or a hoof set down, a long way in)
-    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * k, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * k, attack: l * 0.35, brown: true, delay: d }); }
-    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * k, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * k, slide: -18, delay: i * 0.95 }); }
+    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * e, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * e, attack: l * 0.35, brown: true, delay: d }); }
+    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * e, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * e, slide: -18, delay: i * 0.95 }); }
     LAB_LOG('beast'); }
 }
 const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'amb' });

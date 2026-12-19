@@ -639,7 +639,7 @@ export function buildLabyrinth(St, ctx, K) {
     const hx = d.x + tx * (LAB.gate / 2 - 0.35) + nx * 8, hz = d.z + tz * (LAB.gate / 2 - 0.35) + nz * 8, sw = -0.12;
     const cx = Math.cos(sw) * nx - Math.sin(sw) * nz, cz = Math.sin(sw) * nx + Math.cos(sw) * nz;   // (the way it stands out from its hinge, a little past square)
     PP.push([leaf(lh).translate(0, lh / 2 + 0.1, 0).rotateY(Math.atan2(-cz, cx)).translate(hx + cx * lw / 2, 0, hz + cz * lw / 2), aged]);
-    into(RU.walls, () => St.wall(ctx, hx + cx * 0.3, hz + cz * 0.3, hx + cx * (lw - 0.3), hz + cz * (lw - 0.3), lh, 0.46));   // (the whole leaf: at two metres apart its colliders let you walk through it between them)
+    into(RU.walls, () => St.wall(ctx, hx + cx * 0.3, hz + cz * 0.3, hx + cx * (lw - 0.3), hz + cz * (lw - 0.3), lh, 0.46)); for (const q of RU.walls) if (q.h === lh) delete q.wall;   // (the whole leaf: at two metres apart its colliders let you walk through it between them)
     // (the fallen one lies on the stair, down its one side, its foot where it hung: a ramp of bronze a little steeper than
     // the stair, waist-high over its treads. You jump up on it and walk it, as steep as it lies; its sides stop you, all
     // the way round. The player, 19 Dec: "I jumped on the door and I fell inside the door and then I got stuck": it had

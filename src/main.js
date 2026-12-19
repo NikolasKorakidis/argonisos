@@ -253,7 +253,7 @@ function loop() {
   if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
   const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
   const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
-  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still); updateLabDark(dt, camera.position, S.still); lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
+  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still, LAB_DARK.k); updateLabDark(dt, camera.position, S.still); lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);
