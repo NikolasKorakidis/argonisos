@@ -597,7 +597,7 @@ export class Build {
   // Giants' caves, each within so many metres of its middle. Free build may build there
   sacred(pos) {
     if (this.g.S.freeBuild) return false;
-    const Z = (this.holy ||= [[SITES.labyrinth, LAB_R + 8], [SITES.chimera, 45], [SITES.temple, 32], [SITES.peak, 20], ...SITES.caves.map((c) => [c, 16])].filter(([s]) => s));
+    const Z = (this.holy ||= [[SITES.labyrinth, LAB_R + 8], [SITES.chimera, 118], [SITES.temple, 32], [SITES.peak, 20], ...SITES.caves.map((c) => [c, 16])].filter(([s]) => s));
     return Z.some(([s, r]) => (pos.x - s.x) ** 2 + (pos.z - s.z) ** 2 < r * r);
   }
   // furniture's footing, aimed at a piece: a level top facing up (a floor, a rug, a table), not a roof's slope nor the

@@ -18,13 +18,14 @@ import { groundDetail, SHADOW, renderer } from '../render/core.js';
 import { dust, burst, addShake } from '../render/fx.js';
 import { clamp, seeded } from '../util/math.js';
 import { propGeo, propMat, leafMat } from './trees.js';
-import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, mist, dice } from './greek.js';
+import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, dice } from './greek.js';
 import { wettable } from './wetness.js';
 import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
 import { DeadLands } from './deadlands.js';
+import { Lair } from './lair.js';
 import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
@@ -157,7 +158,7 @@ const BAY = 2.5, STOREY = 3, PITCH = 0.75;
 // far behind it the ridge of rock stands, and how far in front of it the character creator puts the hero (metres)
 const RUIN = { r: 10, w: 9, d: 5, back: 8.5, view: 4.5 };
 const LEDGE = { rise: 1.2, out: 1.6, size: 0.55, turn: 0, side: 3.2, size2: 0.5, turn2: 1.9 };
-const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 760, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
+const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 760, chimera: 620, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
   .map(([k, r]) => [k, ULTRA ? Math.round(r * (r < 700 ? 1.8 : 1.25)) : r]));
 // The pack's temple is converted at half the demo scene's size (tools/assets/manifest.json plTemple) and stood here TK
 // times as big; its plan (templeHall) is written at the converted size and grown by this. At 2.25 it is near the real
@@ -341,7 +342,7 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
+    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
     for (const g of this.groups) { const d = g.position.distanceTo(cam); g.visible = d < g.userData.viewR * (1 + Math.max(0, cam.y - 60) / 200);
       if (!g.userData.texAhead && d < (g.userData.far === null ? g.userData.viewR * 1.25 + 60 : FAR_SITE + 200)) this.texAhead(g);
       const F = g.userData.far; if (F === null || !g.visible) continue;   // (null: too small a site for one)
@@ -480,6 +481,7 @@ export class Structures {
     for (const m of S.mtn) this.mtnSpot(m);
     if (RIVER.bridge) this.bridge(RIVER.bridge);
     this.dead = new DeadLands(this, this.g.scene);   // (what stands in the country round the Labyrinth: deadlands.js, dice of its own)
+    this.chimera = new Lair(this, this.g.scene); this.lair = SITES.chimera.lair = this.chimera.ground;   // (and about the Chimera's altar, lair.js; its fighting ground, for the fight: { r, cover, vents })
     const col = this.solids.map((c) => ({ ...c, ref: { site: true } })); this.g.colliders.addGroup('sites', col);
     for (const [k, R] of Object.entries(this.ruins || {})) this.g.colliders.addGroup('ruin:' + k, R.walls.map((c) => ({ ...c, ref: { site: true } })));   // (the walls that will fall, on their own)
   }
@@ -949,40 +951,19 @@ export class Structures {
   // own ways (labyrinth.js labNav). Null when the way is open, and always once a boss has broken it open (ruin): it
   // comes straight for you, round what still stands (creatures.js steer).
   navTarget(from, to) { return labNav(this.lab, from, to); }
-  // ---- the Chimera's shrine: a sunken court of dark, mossy flagstones deep in the forest, ringed by columns lost to ivy,
-  // some fallen. On the altar the beast itself in black stone (the lion crouched to spring, the goat rising from its back,
-  // the serpent coiled over) with ember eyes. Tripods burn round the court and a low mist lies over the stones.
+  // ---- the Chimera's lair: the middle of it, the altar on its burnt shoulder of mountain (lair-form.js the land, lair.js all that
+  // stands about it). Bare rock, and on three black steps the beast itself in black stone (the lion crouched to spring, the
+  // goat rising from its back, the serpent coiled over) with ember eyes, four great claws of basalt closing over it.
+  // Whatever stands here goes when it comes, so that it is fought over a clear floor: nothing else is within 14 m.
   shrine(s) {
-    const ctx = this.site(s, 0.8), P = ctx.P, lr = dice(4242), pack = hasPiece('plSteps'), moss = (list) => list.map(([g, m]) => [g, mossy(m)]);   // (with the pack: its columns, beams, drums and steps, grown over)
-    const floor = new THREE.CylinderGeometry(19, 19, 0.08, 64, 1).translate(0, 0.04, 0), fu = floor.attributes.uv, fp = floor.attributes.position;
-    for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 2.6, fp.getZ(i) / 2.6); P.push([floor, GMAT.darkFlags]);
-    for (const [r0, r1] of [[9.4, 10], [12.6, 12.9]]) P.push([new THREE.RingGeometry(r0, r1, 64).rotateX(-Math.PI / 2).translate(0, 0.085, 0), GMAT.basalt]);
-    // What the Chimera's coming breaks (ruinOf, ruin): half the standing columns topple out of the court into the forest,
-    // the beams they held come down, the beast in stone on the altar bursts apart, and the court's floor splits in glowing
-    // fissures round the crater where it lands (its own dice: ruinDice)
-    const RU = this.ruinOf('chimera', ctx), into = (list, fn) => { const keep = this.solids; this.solids = list; fn(); this.solids = keep; }, lump = (x, z, r, h = 1) => { const p = this.w(ctx, x, z); RU.rubble.push({ x: p.x, z: p.z, r, y: p.y, h }); };
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * 17, z = Math.sin(a) * 17, br = i % 4 === 2 ? rr(0.3, 0.6) : 0, topple = !br && [0, 3, 4, 7, 8, 11].includes(i), cp = topple ? [] : P, t0 = 0.3 + ruinDice(i * 41 + 7) * 1.6;
-      if (topple) into(RU.walls, () => this.solid(ctx, x, z, 0.6)); else this.solid(ctx, x, z, 0.6);
-      if (!pack) column(cp, x, 0, z, 6, 0.55, SMAT.moss, br); else cp.push(...moss(br ? piece('plColumnHalf', x, 0, z, a, [0.5, br * 1.3, 0.5]) : piece('plColumn', x, 0, z, a, [1.15, 1, 1.15])));
-      if (!br && i % 2 === 0) { const a2 = ((i + 2) / 12) * Math.PI * 2, len = Math.hypot(Math.cos(a2) * 17 - x, Math.sin(a2) * 17 - z) + 1.2, ang = -Math.atan2(Math.sin(a2) * 17 - z, Math.cos(a2) * 17 - x), mx = (x + Math.cos(a2) * 17) / 2, mz = (z + Math.sin(a2) * 17) / 2;
-        const bp = pack ? moss(piece('plBeam', mx, 5.95, mz, ang, [len / 10, 1, 1.1])) : [[uvBox(len, 0.7, 1.1).rotateY(ang).translate(mx, 6.0, mz), SMAT.moss]];
-        // (its beam comes down with it, rolling a little as it lands across the court's edge)
-        this.fallPart(RU, bp, new THREE.Vector3(mx, 0, mz), 0, { t0: t0 + 0.25, dur: 1.05, tilt: 0.06, roll: 0.25 * (i % 4 ? 1 : -1), stay: true, drop: 5.45, w: len, reach: 0, k: 1.3 });
-        for (let k = -2; k <= 2; k++) lump(mx + Math.cos(-ang) * k * len * 0.2, mz + Math.sin(-ang) * k * len * 0.2, 0.7); }
-      if (br) for (let k = 0; k < 3; k++) { const t = a + Math.PI / 2 + (lr() - 0.5) * 0.5, d = 1.5 + k * 1.1, dx = x + Math.cos(a + 0.5) * d, dz = z + Math.sin(a + 0.5) * d;   // its drums, fallen in a line
-        if (pack) P.push(...moss(piece('twDrum', dx, 0, dz, -t, [1.3, 1.3, 0.4]))); else P.push([new THREE.CylinderGeometry(0.5, 0.53, 0.95, 18).rotateZ(Math.PI / 2).rotateY(-t).translate(dx, 0.5, dz), SMAT.moss]); this.solid(ctx, dx, dz, 0.55, 1); }
-      if (i % 3 === 0) for (let k = 0; k < 9; k++) { const q = k * 0.85 + i; cp.push([new THREE.IcosahedronGeometry(1, 0).scale(0.32, 0.45, 0.3).translate(x + Math.cos(q) * 0.55, 0.3 + k * 0.55, z + Math.sin(q) * 0.55), GMAT.ivy]); }   // ivy climbing
-      if (topple) {   // (it goes over with its ivy)
-        const yaw = Math.atan2(Math.cos(a), Math.sin(a)) + (ruinDice(i * 13) - 0.5) * 0.5;   // (outward, into the trees)
-        this.fallPart(RU, cp, new THREE.Vector3(x + Math.sin(yaw) * 0.65, 0, z + Math.cos(yaw) * 0.65), yaw, { t0, dur: 1.6, tilt: Math.PI / 2 - 0.04, stay: true, drop: 0.05, w: 1.2, reach: 4, k: 1.2 });
-        for (let k = 1; k <= 4; k++) lump(x + Math.sin(yaw) * k * 1.3, z + Math.cos(yaw) * k * 1.3, 0.6); }
-    }
-    const top = pack ? 1.4 : steps(P, 7, 7, 4, 0.4, 0, SMAT.moss); if (pack) P.push(...moss(pieceAt('plSteps', 0, 0, 0, 0, 4 / 3)));
-    P.push([uvBox(3.2, 1.2, 2.4).translate(0, top + 0.6, 0), GMAT.basalt], [uvBox(3.4, 0.16, 2.6).translate(0, top + 1.28, 0), GMAT.basalt]);
-    if (pack) P.push(...piece('plSymChimera', 0, top + 0.12, 1.21, 0, 1.25).map(([g]) => [g, GMAT.oldBronze]));   // the beast in bronze relief on the altar's face
+    const ctx = this.site(s, Math.atan2(Math.cos(s.gate), Math.sin(s.gate))), B = GMAT.basalt;   // (its +z looks out through the cleft)
+    for (let k = 0; k < 57; k++) rnd();   // (as many draws on the shared dice as the shrine in the forest before it made, so every site after it comes out as it did)
+    const RU = this.ruinOf('chimera', ctx), into = (list, fn) => { const keep = this.solids; this.solids = list; fn(); this.solids = keep; }, top = 0.9;
+    for (let i = 0; i < 3; i++) { const w = 7.6 - i * 1.5, g = uvBox(w, 0.34, w).translate(0, 0.13 + i * 0.3, 0), q = g.attributes.position; for (let k = 0; k < q.count; k++) q.setX(k, q.getX(k) * (1 + 0.02 * Math.sin(q.getZ(k) * 3 + i))); RU.whole.push([g, SMAT.dark]); this.top(ctx, -w / 2, w / 2, -w / 2, w / 2, (i + 1) * 0.3, false, { gone: RU }); }
+    RU.whole.push([uvBox(3.2, 1.2, 2.4).translate(0, top + 0.6, 0), B], [uvBox(3.4, 0.16, 2.6).translate(0, top + 1.28, 0), B]);
+    if (hasPiece('plSymChimera')) RU.whole.push(...piece('plSymChimera', 0, top + 0.12, 1.21, 0, 1.25).map(([g]) => [g, GMAT.oldBronze]));   // the beast in bronze relief on the altar's face
     // the Chimera in black stone, larger than life and turned three-quarters to whoever comes to the altar
-    const y0 = top + 1.36, B = GMAT.basalt, Q = [];
+    const y0 = top + 1.36, Q = [];
     Q.push([new THREE.SphereGeometry(1, 16, 12).scale(0.62, 0.55, 1.05).translate(0, y0 + 0.75, -0.1), B]);
     for (const [x, z] of [[-0.42, 0.6], [0.42, 0.6], [-0.45, -0.75], [0.45, -0.75]]) Q.push([new THREE.CylinderGeometry(0.15, 0.18, 0.75, 8).translate(x, y0 + 0.37, z), B], [new THREE.SphereGeometry(0.2, 8, 6).scale(1, 0.6, 1.3).translate(x, y0 + 0.08, z + 0.08), B]);
     Q.push([new THREE.IcosahedronGeometry(0.62, 1).scale(1.1, 1.05, 0.85).translate(0, y0 + 1.25, 0.85), B]);
@@ -996,24 +977,19 @@ export class Structures {
     for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2; Q.push([new THREE.ConeGeometry(0.13, 0.55, 5).rotateX(-Math.PI / 2 - 0.5).rotateZ(q).translate(Math.cos(q) * 0.42, y0 + 1.25 + Math.sin(q) * 0.42, 0.7), B]); }   // the mane
     for (const [g, m] of Q) RU.whole.push([g.translate(0, -y0, 0).scale(1.35, 1.35, 1.35).rotateY(0.5).translate(0, y0, 0), m]);   // (it bursts apart as the beast itself comes: onBreak)
     RU.onBreak = () => { const p = this.w(ctx, 0, 0, y0 + 1.2); burst(p, { color: 0x2c2a28, n: 50, speed: 7, size: 0.3, life: 2, grav: 14, up: 6 }); dust(p, 10, 0x5a554e, 0.8); this.g.sound?.('collapse', { at: p, k: 1.2 }); };
-    // tripods round the court, roots through the stones, the bones of the beast's meals, broken offerings
-    for (const [x, z] of [[-7.2, 7.2], [7.2, 7.2], [-7.2, -7.2], [7.2, -7.2]]) { tripod(P, x, 0, z, 1.3, GMAT.oldBronze); this.fire(ctx, x, 1.45, z, 1.0); this.solid(ctx, x, z, 0.45); }
-    for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), r0 = rr(4, 12); P.push([new THREE.TorusGeometry(rr(1, 2.2), rr(0.12, 0.22), 5, 9, Math.PI * rr(0.5, 0.9)).rotateX(Math.PI / 2 + rr(-0.3, 0.3)).rotateY(a).translate(Math.cos(a) * r0, 0, Math.sin(a) * r0), SMAT.wood]); }
-    for (let k = 0; k < 16; k++) { const a = lr() * 6.28, r0 = 6.4 + lr() * 2.5, len = 0.4 + lr() * 0.5, rot = lr() * 3, bone = BONES[k % 4];
-      if (hasPiece(bone)) { if (k % 2 === 0) P.push(...piece(bone, Math.cos(a) * r0, 0.08, Math.sin(a) * r0, rot * 2, 1.1)); continue; }
-      P.push([new THREE.CylinderGeometry(0.04, 0.035, len, 5).rotateZ(Math.PI / 2).rotateY(rot).translate(Math.cos(a) * r0, 0.12, Math.sin(a) * r0), SMAT.bone]); if (k % 5 === 0) P.push([new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.9, 1.2).translate(Math.cos(a) * r0 + 0.3, 0.2, Math.sin(a) * r0), SMAT.bone]); }
-    for (let k = 0; k < 4; k++) { const a = 0.6 + k * 1.6, x = Math.cos(a) * 5.4, z = Math.sin(a) * 5.4; amphora(P, x, 0.25, z, 0.8, 1.4 + lr() * 0.3, a); bowl(P, x + 0.5, 0.09, z + 0.3, 1.1); }
-    // a statue of some hero who came for the beast, broken and fallen among the drums (fixed places: the dice above keep theirs)
-    for (const [k, R, a, rot, r] of [['broken1', 15.0, 4.25, 1.0, 0.45], ['broken3', 14.2, 1.45, 2.4], ['broken5', 13.4, 3.45, 0.6], ['broken8', 14.6, 5.65, 1.9], ['broken7', 13.0, 1.75, 0.3]]) {
-      const x = Math.cos(a) * R, z = Math.sin(a) * R, pk = sitePropAt(k, 1.15); if (!pk) break;
-      P.push([pk[0].rotateY(rot).translate(x, 0.08, z), pk[1]]); if (r) this.solid(ctx, x, z, r, 2);
+    // the claws: each rising at a corner of the steps and bending in over it, toppling outward as the beast comes
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2, R = 6.1, H = [6.4, 5.7, 6.9, 5.3][i], g = new THREE.CylinderGeometry(0.07, 0.62, H, 6, 7).translate(0, H / 2, 0).toNonIndexed(), q = g.attributes.position;
+      for (let k = 0; k < q.count; k++) { const t = Math.max(0, q.getY(k) / H), b = 1 + 0.12 * Math.sin(t * 19 + i * 2); q.setXYZ(k, q.getX(k) * b, q.getY(k) - t * t * 0.5, q.getZ(k) * b * 1.25 - 2.3 * t ** 2.2 + 0.5 * t); } g.computeVertexNormals();
+      const x = Math.cos(a) * R, z = Math.sin(a) * R, yaw = Math.atan2(Math.cos(a), Math.sin(a)); g.rotateY(yaw).translate(x, -0.15, z); into(RU.walls, () => this.solid(ctx, x, z, 0.7, 6));
+      this.fallPart(RU, [[g, B], [new THREE.CylinderGeometry(0.95, 1.1, 0.4, 7).translate(x, 0.12, z), SMAT.dark]], new THREE.Vector3(x + Math.sin(yaw) * 0.6, 0, z + Math.cos(yaw) * 0.6), yaw, { t0: 0.15 + ruinDice(i * 41 + 7) * 0.7, dur: 1.15, tilt: Math.PI / 2 - 0.1, w: 1.2, reach: 4, k: 1.3 });
     }
-    mist(ctx.grp, 14, 15, 0x9fb0a6, 5);
-    this.solid(ctx, 0, 0, 1.7, top + 1.2);
-    if (pack) for (let i = 0; i < 3; i++) { const k = 3.5 - i * 0.778; this.top(ctx, -k, k, -k, k, (i + 1) * 0.467); } else this.stepTops(ctx, 7, 7, 4, 0.4);
+    into(RU.walls, () => this.solid(ctx, 0, 0, 1.9, 4.6));
+    // what is left of the altar, low in the cracked rock: nothing a man or the beast can be caught on
+    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? SMAT.dark : B, 1.5, 0.6, 1.2); }
     this.uses.push({ kind: 'summon', boss: 'chimera', at: this.w(ctx, 0, 1.6), r: 3.4, center: this.w(ctx, 0, 0), land: this.w(ctx, 0, -9) });
     this.crater(RU, [0, -9], 19, 4243, true); this.finishRuin(RU);
-    this.finish(ctx, { r: 18.5 });
+    this.finish(ctx, { r: 36 });
   }
   // ---- an ancient olive with marks cut into a little stele before it, offerings left at its foot and a small fire kept
   // burning beside them, its smoke rising over the meadow so you see from afar that something waits there
