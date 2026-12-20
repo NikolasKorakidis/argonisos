@@ -129,3 +129,28 @@ attack at once with 1.1–2.1 s more between blows, the rest circling 4.5–6.5 
 ## The storm
 A bolt every 2.6–4.2 s (1.5–2.6 enraged) about the arena; 30% of them (45%) within 4 m of you, glowing 1.3 s first:
 14–18 to you within 2.8 m, 35 to him (175 since Patch 25, for his ×5 health), and it destroys his dead.
+
+# The Chimera fight (Patch 37)
+The user, 20 December: "now it's impossible to beat". Played by a bot through the controls (`node tests/bot/chimera.mjs`,
+`tests/bot/chimera-bot.js`), as three kinds of player who differ in how soon and how often they see what is coming, how
+well they time a roll and how much breath they keep. Gear of its time: Lightstone Spear, Crude Bow, Cretan armour, cooked
+food (125 health), skills at 12. The bot never blocks. Aimed at: a beginner mostly loses, an average player wins about
+half, a good one nearly always, a win takes three to six minutes, and no blow kills from full health.
+
+| | won | median win | median loss | its health left at a loss |
+|---|---|---|---|---|
+| before (3300 health): beginner | 0 of 14 | - | 23 s | 2677 |
+| before: average | 0 of 14 | - | 126 s | 1947 |
+| before: good | 0 of 14 | - | 169 s | 2569 |
+| now (3900 health), in the lair: beginner | 0 of 7 | - | 40 s | 2872 |
+| now: average | 6 of 7 | 263 s (219 to 273) | 219 s | 719 |
+| now: good | 7 of 7 | 281 s (256 to 314) | - | - |
+
+The "before" fights were on its old ground, with the new bow and bolts but the old spear; the "now" fights in the lair with
+the two-handed spear. Average came out above the half aimed at, on only seven fights. Hardest single blow after armour: 33.5
+before, 30 now. The numbers are `FIGHT` in `src/game/chimera-fight.js` and the timing is `MOVES` in
+`src/creatures/chimera-moves.js`.
+
+**What made it impossible:** the fire turned after you over 26 m with no way out of it (with the burning, about 60% of all
+the damage), it ran faster than you can sprint (7.2 m/s against 6.84), a common blow ran on top of its moves, and nearly
+everything threw you about.
