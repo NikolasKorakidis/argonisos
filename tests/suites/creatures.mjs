@@ -22,7 +22,7 @@ async function fxTour(t, moves, D) {
   for (const [k, w, ready, extra = '', n = 4] of moves) {
     await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => (!c0.move || c0.move.k === 'tired') && c0.state !== 'attack', 8000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
       c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; c.state = 'chase'; c.atkCd = 99; for (const q in c.cd || {}) c.cd[q] = 99;   // (free of whatever it was at, and nothing else of its own to start while this one plays)
-      const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
+      const b0 = EMIT.born; if (c.type === 'chimera') { c.ch.rest = 99; g.trial.cancelMove(c); (await import('/src/game/chimera-fight.js')).chimeraMove(g.trial, c, '${k}'); } else c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
       const ok = await until(() => { const m = c.move; return ${ready}; }, 8000); await frames(${n}); g.paused = true; await frames(2); return (ok && EMIT.born > b0) || JSON.stringify({ ok, born: EMIT.born - b0, move: c.move?.k, ph: c.move?.ph });`);
     await t.shot(`fx-${k}`, { hud: false }); await t.eval('g.paused = false; return true;');
   }
@@ -198,7 +198,7 @@ export default {
     await t.step('…and its fight still draws the camera back to take it in (the Chimera keeps the boss camera)', `return (P.bossCam && P.bossK > 0.3) || JSON.stringify({ bossCam: P.bossCam, bossK: P.bossK });`);
     await t.step('its aura is on it (smoke, fiery flecks, sparks at its jaws)', aim('g.trial.boss', 34));
     await t.shot('chimera');
-    await fxTour(t, [['claw', 0.7, 'm?.hit0'], ['sting', 0.8, 'm?.hit0'], ['breath', 0.8, 'm?.ph === 1 && m.t < 0.9'], ['pounce', 0.75, 'm?.ph === 2']], 42);
+    await fxTour(t, [['claws', 0, 'm?.did0'], ['sting', 0, 'm?.did'], ['breath', 0, 'm?.lit && m.e > 2.6'], ['pounce', 0, 'm?.landed']], 42);
     await t.step('effect goat-spell: the goat head calls the forest, its signs on the ground and its light streaming to where they rise', `const c = g.trial.boss; if (!c) return 'no chimera'; const { EMIT } = await import('/src/render/emit.js'); const b0 = EMIT.born; AG.AUDIO.calls = []; g.trial.help(c); await frames(25); g.paused = true; await frames(2);
       return (EMIT.born - b0 > 100 && (AG.AUDIO.calls || []).some((q) => q.k === 'goatSpell')) || JSON.stringify({ born: EMIT.born - b0 });`);
     await t.shot('fx-goat-spell', { hud: false }); await t.eval('g.paused = false; g.setFly(false); return true;');

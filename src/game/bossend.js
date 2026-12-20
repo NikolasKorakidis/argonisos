@@ -24,7 +24,7 @@ import { angDiff, smooth, clamp } from '../util/math.js';
 const rr = (a, b) => a + Math.random() * (b - a);
 export const TIMES = {
   minotaur: { steps: [0.5, 1.05], knee: 1.75, up: 2.1, both: 3.45, topple: 4.15, down: 5.0, boom: 5.75, reach: 75, bolts: [6.45, 6.95, 7.3], last: 8.1, go: 11.2, spread: 2.6, head: 'Head', hurt: ['Spine2', 'Hips', 'RightHand'] },
-  chimera: { down: 2.5, boom: 3.2, reach: 85, bolts: [3.9, 4.4], last: 5.1, go: 7.5, spread: 3, head: 'head', hurt: ['spine3', 'neck'] },
+  chimera: { down: 3.2, still: 5.2, boom: 5.7, reach: 85, bolts: [6.4, 6.9], last: 7.6, go: 10, spread: 3, head: 'head', hurt: ['spine3', 'neck'] },
 };
 const LEAD = 0.3;   // (how long before a bolt lands its strike begins: the cloud flickering, the leader coming down, lightning.js)
 const back = (u) => 1 - (1 - u) ** 2;
@@ -74,7 +74,7 @@ export function stepEnd(trial, E, dt) {
     g.hud.region(`${trial.bossName(c.type)} has fallen`, 'Take its head to Zeus at the Ancient Temple');
   }
   // (he lies still now: held as he is, and the bits he'll go into worked out a little each frame, in time for it)
-  if (once('still', T.down + (E.staged ? 0.6 : 0.45))) { c.body.still = true; E.at = part(T.head); readyBits(c.body.obj, E.at, 26000); }
+  if (once('still', T.still ?? T.down + (E.staged ? 0.6 : 0.45))) { c.body.still = true; E.at = part(T.head); readyBits(c.body.obj, E.at, 26000); }
   if (once('boom', T.boom)) {
     const p = E.down.clone().setY(c.pos.y + 0.5); boom(p, { reach: T.reach, secs: 1.5 }); FX.boomFx(p, T.reach * 0.8, 1.5); g.sound?.('sonicBoom', { at: p }); g.flashSky?.(0.45); flare(p.clone().setY(p.y + 2), 16, 0.8, 0.4); jolt(p, 1); addShake(0.6); ring(p, { reach: T.reach * 0.7, time: 1.2, k: 0.32 }); slowMo(0.12, 0.4);
     drain(0.88, 2.2); g.sound?.('hush', { secs: T.last - T.boom + 0.2 });

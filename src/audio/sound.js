@@ -601,6 +601,21 @@ const SFX = {
   // a giant's weapon or claws swept through the air (at): a slowed whoosh over a low rush of air
   bossSwing: ({ at, k = 1 } = {}) => { const s = place(at, 12, 140); if (s.k < 0.02) return; note('bossSwing', s.k); play('whoosh', { vol: 0.75 * k, at, near: 12, far: 140, wet: 0.2, rate: [0.42, 0.5], gap: 0.1 });
     noise(0.7, { type: 'lowpass', freq: 600, vol: 0.32 * s.k * k, attack: 0.25, slide: -350, brown: true, wet: 0.2, pan: s.pan * 0.6 }); },
+  // the Chimera's three voices and what they do (what: game/chimera-fight.js), at: the lion's growl as it gathers and the snap
+  // of its jaws; the serpent's hiss; the goat's bleat, broken and far too deep, the breath it draws in on its fire, a gob
+  // spat, and it choking; a head badly hurt; fire bursting where it lands and venom spattering
+  beast: ({ at, what, k = 1 } = {}) => {
+    const s = place(at, 14, 160), v = k * s.k, o = { at, near: 14, far: 160, wet: 0.35 }, p = { pan: s.pan * 0.6, wet: 0.3 }; if (v < 0.01) return; note('beast:' + what, v);
+    if (what === 'growl') { play('growl', { ...o, vol: 0.6 * k, rate: [0.46, 0.6], gap: 0.2 }); sub(0.9, { f0: 58, f1: 40, k: 0.3 * k, at, near: 14, far: 160, attack: 0.2, rumble: 0.5 }); }
+    else if (what === 'snap') { play('slamHit', { ...o, vol: 0.32 * k, rate: [1.5, 1.7], gap: 0 }); play('growl', { ...o, vol: 0.5 * k, rate: [0.75, 0.85], gap: 0 }); noise(0.07, { ...p, freq: 1900, q: 1.2, vol: 0.4 * v }); }
+    else if (what === 'hiss') { noise(0.95, { ...p, type: 'highpass', freq: 3800, q: 0.7, vol: 0.2 * v, attack: 0.25, slide: 900 }); noise(0.8, { ...p, type: 'bandpass', freq: 5200, q: 2.5, vol: 0.1 * v, attack: 0.1 }); }
+    else if (what === 'bleat') { for (let i = 0; i < 7; i++) { tone(208 - i * 7, 0.15, { ...p, type: 'sawtooth', vol: 0.085 * v * (1 - i * 0.08), slide: -26, attack: 0.02, delay: i * 0.115 }); tone(104 - i * 3, 0.15, { ...p, type: 'square', vol: 0.04 * v, attack: 0.02, delay: i * 0.115 }); } noise(0.85, { ...p, type: 'bandpass', freq: 900, q: 1.4, vol: 0.1 * v, attack: 0.05, slide: -300 }); }
+    else if (what === 'fill') { noise(1.35, { ...p, type: 'bandpass', freq: 420, q: 0.9, vol: 0.42 * v, attack: 1.1, slide: 900, brown: true }); sub(1.4, { f0: 34, f1: 62, k: 0.45 * k, at, near: 14, far: 160, attack: 1.1, rumble: 0.4 }); }
+    else if (what === 'spit') { play('fireBurst', { ...o, vol: 0.34 * k, rate: [1.2, 1.4], gap: 0 }); noise(0.2, { ...p, freq: 700, q: 0.8, vol: 0.2 * v, slide: -300 }); }
+    else if (what === 'burst') { play('fireBurst', { ...o, vol: 0.5 * k, rate: [0.8, 0.95], gap: 0 }); sub(0.5, { f0: 70, f1: 34, k: 0.35 * k, at, near: 14, far: 160, attack: 0.005 }); }
+    else if (what === 'splat') { noise(0.35, { ...p, type: 'lowpass', freq: 1100, q: 1, vol: 0.4 * v, slide: -700 }); noise(1.2, { ...p, type: 'highpass', freq: 4200, q: 0.7, vol: 0.12 * v, attack: 0.1 }); }
+    else if (what === 'choke') { play('fireBurst', { ...o, vol: 0.8 * k, rate: [0.5, 0.55], gap: 0 }); for (let i = 0; i < 5; i++) { noise(0.16, { ...p, type: 'bandpass', freq: 620 - i * 40, q: 1.6, vol: 0.5 * v, delay: 0.15 + i * 0.24 }); tone(150 - i * 12, 0.15, { ...p, type: 'sawtooth', vol: 0.09 * v, slide: -50, delay: 0.15 + i * 0.24 }); } }
+    else if (what === 'hurt') { play('bossRoar', { ...o, vol: 0.6 * k, rate: [1.12, 1.22], gap: 0.1 }); tone(330, 0.7, { ...p, type: 'sawtooth', vol: 0.07 * v, slide: -190, attack: 0.02 }); } },
   // the serpent's sting (at): a dry hiss rising and the whip of the tail
   sting: ({ at } = {}) => { const s = place(at, 10, 100); if (s.k < 0.02) return; note('sting', s.k); noise(0.55, { type: 'highpass', freq: 3500, q: 0.7, vol: 0.2 * s.k, attack: 0.4, slide: 1500, wet: 0.2, pan: s.pan });
     play('whoosh', { vol: 0.6, at, near: 10, far: 100, wet: 0.1, rate: [0.8, 0.9], delay: 0.35, gap: 0.05 }); },

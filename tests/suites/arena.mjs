@@ -28,22 +28,24 @@ const RESET = (boss, site) => `g.arena.reset(); await frames(5); const T = g.tri
 // forced and run a frame at a time (a charge and a pounce carried along as they would carry it); then those in it are
 // struck down by it (creatures.js caught), each for at least what it would deal you, a giant (which keeps its feet) for
 // just that; the one out of it is untouched, and so is the beast. you: where you stand; in, out: [kind, metres ahead, to
-// the side]; a sting's victims stand on its way from the tail's tip to you (u: how far along)
+// the side]
 const CAUGHT = (boss) => `const A = g.arena, T = g.trial, c = T.boss, Cs = g.creatures, { MOVE } = await import('/src/game/trial.js'); if (!c) return 'no boss';
   const was = { god: A.A.god, freeze: A.A.freeze }; A.set('god', true); A.set('freeze', true); await until(() => !(c.intro > 0) && c.fall === undefined, 10000); T.calm(); await frames(3);
   let yaw = c.yaw, open = -1; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, d = Cs.clearTo(c, a, 30); if (d > open + 0.5) { open = d; yaw = a; } }
   const o0 = c.pos.clone(), f = new V(Math.sin(yaw), 0, Math.cos(yaw)), sd = new V(f.z, 0, -f.x), at = (a, s) => [o0.x + f.x * a + sd.x * s, o0.z + f.z * a + sd.z * s];
-  const DMG = { slam: MOVE.slam.dmg, sweep: c.T.dmg, throw: [24, 34], charge: MOVE.charge.dmg, claw: [22, 32], sting: [52, 72], breath: [9, 13], pounce: [40, 50] };
+  const DMG = { slam: MOVE.slam.dmg, sweep: c.T.dmg, throw: [24, 34], charge: MOVE.charge.dmg }, CF = c.T.think ? await import('/src/game/chimera-fight.js') : null; if (CF) for (const k in CF.FIGHT) DMG[k] = CF.FIGHT[k].dmg;   // (the Chimera's own: game/chimera-fight.js)
   const BL = ${JSON.stringify(boss === 'minotaur' ? [
     { k: 'slam', w: 0.95, you: [-22, 0], in: [['skeleton', 6.5, 0], ['deer', 6.5, 2.2], ['hog', 8, -2], ['giant', 5, -5]], out: [['fox', 30, 0]] },
     { k: 'sweep', w: 1, you: [-16, 8], in: [['skeleton', 5, 0], ['deer', 6, 2.5], ['hog', 7, -2.5]], out: [['fox', -6, 0]] },
     { k: 'throw', w: 0.65, you: [26, 0], in: [['skeleton', 23, 0], ['deer', 22, 0.6], ['hog', 23.5, -0.5]], out: [['fox', 22, 8]] },
     { k: 'charge', w: 1.3, you: [45, 0], in: [['skeleton', 7, 0], ['deer', 11, 0.8], ['hog', 15, -0.8]], out: [['fox', 11, 7]] }]
   : [
-    { k: 'claw', w: 0.7, you: [-30, 10], in: [['skeleton', 6, 0], ['deer', 6, 2], ['hog', 7, -2], ['dryad', 5, 1]], out: [['fox', 3, 10]] },
-    { k: 'sting', w: 0.8, you: [-11, 4], in: [['skeleton', 0.8], ['deer', 0.86], ['dryad', 0.89], ['hog', 0.93]], out: [] },
-    { k: 'breath', w: 0.8, you: [-30, 10], in: [['skeleton', 12, 0], ['deer', 16, 1], ['hog', 20, -1], ['dryad', 14, -1]], out: [['fox', 12, 9]] },
-    { k: 'pounce', w: 0.75, you: [24, 0], in: [['skeleton', 19, 3], ['deer', 22, -3], ['hog', 15, 4], ['dryad', 19, -5]], out: [['fox', 19, 13]] }])};
+    { k: 'bite', you: [-30, 10], in: [['skeleton', 8, 0], ['deer', 8.4, 1], ['hog', 7.6, -1]], out: [['fox', 8, 7]] },
+    { k: 'claws', you: [-30, 10], in: [['skeleton', 6, 0], ['deer', 6, 3], ['hog', 7, -2], ['dryad', 5, 1]], out: [['fox', 3, 11]] },
+    { k: 'sting', you: [-11.5, 2], in: [['skeleton', -12, 2.8], ['deer', -11, 1], ['hog', -12.3, 1.5]], out: [['fox', -12, 9]] },
+    { k: 'sweep', you: [-30, 10], in: [['skeleton', -9, -4], ['deer', -12, 0], ['hog', -8, 6]], out: [['fox', 10, 0]] },
+    { k: 'breath', you: [-30, 10], in: [['skeleton', 12, 0], ['deer', 16, 1], ['hog', 20, -1], ['dryad', 14, -1]], out: [['fox', 31, 0]] },
+    { k: 'pounce', you: [18, 0], in: [['skeleton', 17, 1.5], ['deer', 18, -2], ['hog', 19, 2], ['dryad', 16, -1]], out: [['fox', 18, 13]] }])};
   const bad = [], seen = {}, h0 = Cs.hurt;
   for (const b of BL) {
     for (const q of [...Cs.list]) if (!q.boss) Cs.remove(q);
@@ -51,14 +53,13 @@ const CAUGHT = (boss) => `const A = g.arena, T = g.trial, c = T.boss, Cs = g.cre
     const [yx, yz] = at(...b.you); P.spawn(yx, yz); P.hv.set(0, 0, 0); await frames(3);
     const spawn = ([kind, x, z]) => { const v = Cs.spawn(kind, x, z, { level: 0, summoned: kind === 'skeleton' }); v.state = 'idle'; return v; };
     let ins, outs;
-    if (b.k === 'sting') { const tip = c.body.point('tail11'), ch = P.pos.clone().setY(P.pos.y + 1); ins = b.in.map(([kind, u]) => { const p = tip.clone().lerp(ch, u); return [kind, p.x, p.z]; }); outs = [['fox', ch.x + sd.x * 8, ch.z + sd.z * 8]]; }
-    else { ins = b.in.map(([kind, a, s]) => [kind, ...at(a, s)]); outs = b.out.map(([kind, a, s]) => [kind, ...at(a, s)]); }
+    ins = b.in.map(([kind, a, s]) => [kind, ...at(a, s)]); outs = b.out.map(([kind, a, s]) => [kind, ...at(a, s)]);
     const vs = ins.map(spawn), os = outs.map(spawn), hp0 = os.map((v) => v.hp), bh = c.hp, log = new Map();
     Cs.hurt = function (v, list, from, o = {}) { if (o.by) log.set(v, { n: list[0][0], by: o.by === c }); return h0.call(this, v, list, from, o); };
-    const m = { k: b.k, ph: 0, ...(b.k === 'charge' ? { ph: 1, v: 2, run: 0, from: c.pos.clone(), dir: yaw } : {}), ...T.timed(c, b.k, b.w) }; c.move = m;
-    for (let i = 0; i < 900 && c.move === m; i++) { await frames(1); const dt = 1 / 60;
+    const m = { k: b.k, ph: 0, ...(b.k === 'charge' ? { ph: 1, v: 2, run: 0, from: c.pos.clone(), dir: yaw } : {}), ...(CF ? {} : T.timed(c, b.k, b.w)) }; if (CF) CF.chimeraMove(T, c, b.k); else c.move = m; const M = c.move;
+    for (let i = 0; i < 900 && c.move === M; i++) { await frames(1); const dt = 1 / 60;
       if (m.k === 'charge' && m.ph === 1) c.pos.addScaledVector(new V(Math.sin(m.dir), 0, Math.cos(m.dir)), m.v * dt);
-      T.runMove(c, m, dt, c.pos.distanceTo(P.pos), Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z));
+      (CF ? CF.chimeraThink.bind(null, T) : T.runMove.bind(T))(...(CF ? [c] : [c, m]), dt, c.pos.distanceTo(P.pos), Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z));
       if (c.ctl?.at) { c.pos.x = c.ctl.at.x; c.pos.z = c.ctl.at.z; }
       c.pos.y = Cs.groundAt(c.pos.x, c.pos.z, c.pos.y + 2); }
     c.move = null; await until(() => !g.combat.thorns.length, 5000); await until(() => vs.every((v) => v.dead || v.T.heavy), 2000); Cs.hurt = h0;
@@ -110,7 +111,7 @@ const RULES = [
 ];
 // ...and against the Chimera: an arrow into its tail strikes it (its long body is hit along its whole length: gap)
 const TAIL = `${ARROW} const c = g.trial.boss, A = g.arena; if (!c) return 'no boss'; A.set('freeze', true); await frames(3);
-  const f = new V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), sd = new V(f.z, 0, -f.x), tail = c.pos.clone().addScaledVector(f, c.T.body[0] + 2).setY(c.pos.y + c.T.h * 0.35);
+  const f = new V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), sd = new V(f.z, 0, -f.x), tail = c.body.point('tail8');
   let o = null; for (const s of [1, -1]) { const q = tail.clone().addScaledVector(sd, 14 * s); if (!g.combat.sweep(q, tail)) { o = q; break; } } if (!o) return 'no clear line to its tail';
   P.spawn(o.x, o.z); const h0 = c.hp, r = await loose(o, tail.clone().sub(o).normalize().multiplyScalar(70)); return (r.hit && c.hp < h0) || JSON.stringify({ ...r, hp: c.hp, h0 });`;
 

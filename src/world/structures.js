@@ -1497,7 +1497,7 @@ export class Structures {
     const t = performance.now() * 0.001, P = this.g.player.pos;
     if (this.falling?.length) this.falls(dt);
     for (const f of this.ticks) f(dt);
-    for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { R.glow.m.emissiveIntensity = 1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3); askLight(R.glow.p, 22, 26, 0xff7a30); }   // (the Chimera's fissures, glowing)
+    for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { const low = this.g.trial?.boss && !this.g.trial.arrival && !this.g.trial.boss.dead, q = (R.glow.k = (R.glow.k ?? 1) + ((low ? 0.3 : 1) - (R.glow.k ?? 1)) * Math.min(1, dt * 0.35)); R.glow.m.emissiveIntensity = (1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3)) * q; askLight(R.glow.p, 22 * q, 26, 0xff7a30); }   // (the Chimera's fissures, glowing: cooled while it is fought, so the marks of its blows show on them)
     // (each flame and its light burning as one, render/flame.js: the light leaning, sinking and reddening as the flame does.
     // k, d: a fire's own strength and reach, the Labyrinth's dimmer; and in there a fire counts as far as the way to it
     // goes, not as near as it lies behind a wall: labNear)

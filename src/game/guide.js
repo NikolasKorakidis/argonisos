@@ -42,7 +42,7 @@ export function steps(g) {
     { t: 'Take rubbings in three Giant caves', h: () => `Each cave has a giant guard and a carving inside: some lie in the forest, one far north by Olympos. <b>${tr().carvings.length} / 3</b>`, done: () => tr().carvings.length >= 3 || tr().revealed.chimera, go: () => nearest(P(), left('carvings')) },
     { t: 'Gather the Chimera\'s tribute', h: () => `<b>${Math.min(3, inv.count('dryadHeart'))} / 3</b> dryad hearts (some dryads carry one) · <b>${Math.min(10, inv.count('pomegranate'))} / 10</b> pomegranates (meadow groves).`, done: () => (has('dryadHeart', 3) && has('pomegranate', 10)) || !!g.trial.boss || tr().down.chimera },
     { t: 'Call the Chimera', h: `Go south through the forest, up to the rock that burns, and lay the tribute on the altar (${K('E')}). Lightstone gear and Cretan armour help.`, done: () => (g.trial.boss?.type === 'chimera') || tr().down.chimera, go: () => SITES.chimera },
-    { t: 'Defeat the Chimera', h: 'Never stand behind it: the tail stings and poisons. Dryads join every 30 seconds.', done: () => tr().down.chimera, go: () => SITES.chimera },
+    { t: 'Defeat the Chimera', h: 'Each head warns you before it strikes: get clear, then hit back. An arrow in the goat\'s mouth as it fills with fire chokes it, and a charge into a rock stuns it.', done: () => tr().down.chimera, go: () => SITES.chimera },
     { t: 'Bring the Chimera\'s head to Zeus\'s temple', h: `Lay it on its stand before the temple's steps, the one on the right with the beast in gold and the light over it (${K('E')}).`, done: () => tr().offered.chimera, go: () => stand('chimera') },
   ];
 }

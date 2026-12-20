@@ -75,9 +75,6 @@ export default {
       const wall = B.place('wall', w, P.yaw), c = g.creatures.spawn('hog', P.pos.x + f.x * 2.6, P.pos.z + f.z * 2.6, { level: 0, aware: true, young: false }); c.yaw = Math.atan2(-f.x, -f.z);
       const through = g.creatures.walled(c, P.pos, c.pos.distanceTo(P.pos)); B.remove(wall, false); const open = g.creatures.walled(c, P.pos, c.pos.distanceTo(P.pos)); g.creatures.remove(c);
       return (through && !open) || JSON.stringify({ through, open });`);
-    await t.step('23 the Chimera\'s sting poisons only when it lands: not rolled clear of, not blocked', `${F} const { TYPES } = await import('/src/creatures/creatures.js'); P.stats.god = true; const c = fake({ T: TYPES.chimera, type: 'chimera', boss: true, pos: ahead(5) }); const out = {};
-      const sting = () => { P.stats.remove('poisoned'); g.trial.runMove(c, { k: 'sting', ph: 0, t: 0, hit: 0, dur: 1 }, 0.016, 5, P.yaw); return P.stats.has('poisoned'); };
-      P.dodge = { t: 0.2, yaw: P.yaw }; out.rolled = sting(); P.dodge = null; out.hit = sting(); P.stats.remove('poisoned'); P.stats.god = false; return (!out.rolled && out.hit) || JSON.stringify(out);`);
     await t.step('23 arrows grow with the Bowman skill, Zeus\'s Blessing and the Cretan helmet, take the bow\'s own backstab, and a full set\'s bonus counts', `${F} wear('cretanBow', 'cretanHelmet', 'cretanArmor', 'cretanLegs', 'cretanCape'); g.give('crudeArrow', 10); const S = P.stats, sk = S.skills.bow, lv = sk.level;
       sk.level = 21; S.add('zeusBlessing'); g.combat.shoot(1); const a = g.combat.arrows.at(-1), want = S.damageK('bow') * 1.1 * 1.05; sk.level = lv; S.remove('zeusBlessing');
       const { SET_BONUS } = await import('/src/game/items.js'), armour = g.armor(); wear();

@@ -2,7 +2,8 @@
 // in the vertex shader (as the fireflies' and the rain's are), so the main thread only sets a few uniforms a frame:
 // - aura: always about a living boss, bound to it as it moves. Round the Minotaur a dark dust swirls low about his
 //   hooves, embers rise round him and his muzzle snorts smoke and sparks every few seconds; along the Chimera's long back
-//   smoke drifts off on the wind, fiery flecks stream from its mane and flanks, and sparks spit from the lion's jaws.
+//   a thin smoke drifts off on the wind, with a few embers in it, and more fall from the goat's jaws, where its fire is
+//   (Patch 37: few, so that its three faces, which tell you what is coming, are never behind them).
 //   What has risen trails behind as the beast goes (uVel), so a charge leaves a wake.
 // - dissolve: its body going to light, bit by bit (further down).
 // And the sonic boom of its fall (boom), and the world's colour drained while it is struck (drain).
@@ -82,20 +83,20 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
           L = mix(3.0, 6.0, aSeed.y); u = fract(uTime / L + aSeed.z); age = u * L;
           vec3 b = uCenter + F * z0 + Sd * (aSeed2.y - 0.5) * uR * 0.8 + vec3(0.0, uH * (0.5 + 0.3 * aSeed2.w), 0.0);
           p = b + vec3(0.0, age * (0.9 + 0.8 * aSeed2.z), 0.0) + W * age * (0.8 + 0.5 * aSeed2.z) - uVel * age * 0.8;
-          col = mix(vec3(0.06, 0.055, 0.05), vec3(0.2, 0.1, 0.05), (1.0 - u) * 0.6); alpha = 0.34 * sin(3.1416 * u); size = (1.4 + 1.8 * aSeed2.x) * (0.5 + 0.9 * u); soft = 1.0; cover = 1.0;
-        } else if (k < 0.86) {   // fiery flecks streaming off its mane and flanks, most from the forequarters
+          col = mix(vec3(0.05, 0.047, 0.045), vec3(0.1, 0.065, 0.045), (1.0 - u) * 0.6); alpha = 0.2 * sin(3.1416 * u); size = (1.4 + 1.8 * aSeed2.x) * (0.5 + 0.9 * u); soft = 1.0; cover = 1.0;
+        } else if (k < 0.52) {   // a few embers in it, off its spine
           L = mix(1.4, 3.2, aSeed.y); u = fract(uTime / L + aSeed.z); age = u * L;
-          float z = mix(uBody.x, uBody.y + uR * 0.6, pow(aSeed2.x, 0.45));
-          vec3 b = uCenter + F * z + Sd * (aSeed2.y - 0.5) * uR * 1.3 + vec3(0.0, uH * (0.25 + 0.55 * aSeed2.w), 0.0);
+          float z = mix(uBody.x, uBody.y * 0.5, aSeed2.x);
+          vec3 b = uCenter + F * z + Sd * (aSeed2.y - 0.5) * uR * 0.9 + vec3(0.0, uH * (0.6 + 0.2 * aSeed2.w), 0.0);
           p = b + vec3(0.0, age * (1.4 + 1.6 * aSeed2.z), 0.0) + W * age * 0.6 + vec3(sin(age * 3.0 + aSeed.w * 30.0), 0.0, cos(age * 2.6 + aSeed.w * 20.0)) * 0.5 - uVel * age * 0.9;
           float fl = 0.6 + 0.4 * sin(uTime * (11.0 + 9.0 * aSeed2.z) + aSeed.w * 50.0);
-          col = mix(vec3(1.0, 0.62, 0.18), vec3(0.9, 0.2, 0.04), u) * 3.2 * fl; alpha = smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.5, 1.0, u)); size = 0.09 + 0.1 * aSeed2.x;
-        } else {   // sparks spitting from the lion's jaws, arcing out and falling
+          col = mix(vec3(1.0, 0.62, 0.18), vec3(0.9, 0.2, 0.04), u) * 2.6 * fl; alpha = smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.5, 1.0, u)); size = 0.06 + 0.07 * aSeed2.x;
+        } else if (k < 0.58) {   // embers dripping from the goat's jaws
           L = mix(0.6, 1.3, aSeed.y); u = fract(uTime / L + aSeed.z); age = u * L;
-          vec3 v = F * (2.0 + 4.0 * aSeed2.x) + Sd * (aSeed2.y - 0.5) * 4.0 + vec3(0.0, 1.0 + 3.0 * aSeed2.z, 0.0);
-          p = uHead + F * uR * 0.4 + v * age + vec3(0.0, -4.9 * age * age, 0.0) - uVel * age;
+          vec3 v = F * (0.4 + 1.2 * aSeed2.x) + Sd * (aSeed2.y - 0.5) * 1.2 + vec3(0.0, 0.8 * aSeed2.z, 0.0);
+          p = uHead + F * 0.5 + v * age + vec3(0.0, -4.9 * age * age, 0.0) - uVel * age;
           col = mix(vec3(1.0, 0.85, 0.5), vec3(1.0, 0.35, 0.05), u) * 4.5; alpha = 1.0 - u; size = 0.06 + 0.05 * aSeed2.w;
-        }
+        } else return;
       }
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
       // (gone before they reach the lens: the boss camera is close, and a glowing fleck a metre or two away blooms into a disc)
@@ -107,7 +108,7 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
 const aura = new THREE.Points(auraGeo, auraMat); aura.frustumCulled = false; aura.visible = false; aura.renderOrder = 4; over.add(aura);
 // how the aura sits on each boss: its height and girth (from TYPES: h, r), its long body's span along its heading (the
 // Chimera's: T.body) and the bone its snorts and sparks come from
-const LOOK = { minotaur: { kind: 0, head: 'Head' }, chimera: { kind: 1, head: 'head' } };
+const LOOK = { minotaur: { kind: 0, head: 'Head' }, chimera: { kind: 1, head: 'goatHead' } };
 const A = { c: null, t: 0, k: 0, last: new THREE.Vector3(), vel: new THREE.Vector3(), head: new THREE.Vector3() };
 // put the aura on a boss (null: none); it fades in over a second or so, and out over a couple once the boss is dead
 export function bossAura(c) { if (A.c === c) return; A.c = c; A.k = 0; BOSSFX.aura = c?.type || null; if (c) { A.last.copy(c.pos); A.vel.set(0, 0, 0); } }

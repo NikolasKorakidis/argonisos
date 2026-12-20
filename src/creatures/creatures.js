@@ -25,6 +25,7 @@ import { stormWallDepth } from '../world/stormwall.js';
 import { SPECIES } from '../world/flora.js';
 import { waterAt } from '../world/river.js';
 import { glance } from '../game/stone.js';
+import { chimeraHurt } from '../game/chimera-fight.js';
 import { deadAt, DEAD } from '../world/dead-form.js';
 import { burntAt } from '../world/lair-form.js';
 import { LAB_R } from '../world/maze.js';
@@ -220,6 +221,7 @@ export class Creatures {
     } else if (c.T.block && !c.boss && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
     if (c.floor && !opts.sure) total = Math.min(total, Math.max(0, c.hp - c.floor));   // (never past the health at which he turns to stone, however great the blow: trial.js begin)
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
+    if (c.ch) chimeraHurt(this.g.trial, c, total, from, opts);   // (which of the Chimera's heads took it: game/chimera-fight.js)
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
     if (!c.boss) c.hitT = Math.max(c.hitT, 0.25); else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
