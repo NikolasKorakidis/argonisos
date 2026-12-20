@@ -4,6 +4,39 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-37', name: 'Patch 37', title: 'The Burning Mountain', date: '20 December 2026',
+    intro: 'The Chimera has a home worthy of it in the far south, the spear is fought with in both hands, a bow hits as hard as you draw it, and Giants fall like Giants.',
+    sections: [
+      { t: 'The Chimera\'s lair', icon: 'fire', items: [
+        '<b>A new home in the far south.</b> The Chimera now lives on a burnt height over the sea, where fire comes out of the bare rock and never goes out.',
+        '<b>Follow the path up</b> through the forest and past the ruined hall of the smith god, and look up: the mountain itself has the shape of the beast.',
+        '<b>A ground made for the fight.</b> A wide, level ring with great stones to hide behind. The altar breaks when the beast comes.',
+        '<b>Read the old stones</b> on the way. They tell how it was killed once before.',
+        '<b>The southern Giants\' Cave has moved</b> to the far north, by Olympos.',
+        '<b>Your old trial goes on.</b> Anything you had built where the land has changed lies in a grave with a light over it. Trees you felled and things you picked up have come back across the island.',
+      ] },
+      { t: 'The spear', icon: 'spear', items: [
+        '<b>Held in both hands,</b> whether you stand, run, sneak or jump.',
+        '<b>Three new blows.</b> A quick thrust with one hand, a harder lunge with both, then a spin that hits everyone around you. You move slower while you spin.',
+        '<b>A new guard.</b> Blocking holds the spear across your front in both hands, and it jolts when a blow lands on it.',
+      ] },
+      { t: 'The bow', icon: 'bow', items: [
+        '<b>You hit as hard as you draw.</b> At 40% of the draw an arrow does 40% of its damage; at full draw, all of it.',
+        '<b>A longer draw.</b> Both bows take two seconds more to draw fully. Drawing costs no more stamina in all than before.',
+      ] },
+      { t: 'Zeus\'s lightning', icon: 'zeus', items: [
+        '<b>Time to get away.</b> In a boss fight, the bolt meant for you marks a circle twice as wide, with you at its middle, and strikes more than three seconds later.',
+        '<b>The ground warns you.</b> Stones lift off the earth and sparks crawl over it, faster and faster, until the bolt lands.',
+        '<b>Use it.</b> Lead the skeletons into the circle and step out: the bolt strikes them too.',
+      ] },
+      { t: 'The Giants', icon: 'stone', items: [
+        '<b>They fall like Giants.</b> A slain Giant staggers, then comes down forward, backward or on its knees, and the ground shakes under it.',
+        '<b>They find their way.</b> Giants walk round boulders, out of caves and through the woods to reach you, step over low things, and break thin trees in their path. They no longer stand stuck behind a rock.',
+        'You hear and feel their footsteps as they come.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-36', name: 'Patch 36', title: 'The Dead Lands', date: '19 December 2026',
     intro: 'The Labyrinth has moved to a dead land far from your first steps, its Minotaur fights and dies like a legend, arrows fall, weapons weigh, and rain no longer makes the game stutter.',
     sections: [
