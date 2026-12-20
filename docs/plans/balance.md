@@ -154,3 +154,31 @@ before, 30 now. The numbers are `FIGHT` in `src/game/chimera-fight.js` and the t
 **What made it impossible:** the fire turned after you over 26 m with no way out of it (with the burning, about 60% of all
 the damage), it ran faster than you can sprint (7.2 m/s against 6.84), a common blow ran on top of its moves, and nearly
 everything threw you about.
+
+# The Chimera in three phases (Patch 38)
+The fight is now one phase per head: the lion to 70%, a burning it can't be hurt in (three rings of fire, rocks for cover),
+the goat to 35% (its fire cracks a rock, then breaks it; three never break), a fall and a silence, then the serpent (a
+strike from above, venom pools, a low lash to jump; its body takes half; three bites into its own body end it). The sky
+goes red with the goat and green with the serpent (`render/mood.js`). Played by the same bot through the controls, gear
+as above; the Patch 37 fight played again by today's bot for a fair comparison, since the bot now walks through venom
+rather than waiting for it to dry, jumps a low sweep rather than trying to walk out of it, and no longer counts one
+fight's chokes and crashes into the next.
+
+| | won | median win | goat's phase from | serpent's from |
+|---|---|---|---|---|
+| Patch 37 (3900 health), today's bot: average | 4 of 7 | 257 s | 64 s | 173 s |
+| Patch 37: good | 7 of 7 | 287 s | 99 s | 197 s |
+| Patch 38 (4600 health): beginner | 0 of 7 | - | - | - |
+| Patch 38: average (four runs) | 12 of 28 | about 290 to 410 s | about 95 s | about 215 s |
+| Patch 38: good (three runs) | 20 of 21 | about 320 to 390 s | about 115 s | about 235 s |
+
+Average lost a little against Patch 37 (43% against 57%, within what seven fights can tell), good is unchanged, and a
+fight now takes five to seven minutes. Hardest single blow after armour 23 to 29, as before.
+
+**What it took:** with the strike at 58 to 66 and venom 6, nearly every loss was to it in the serpent's phase. A bot
+arrives there worn down, and the strike's spot was fixed only 0.35 s before the fangs came, a perfect roll. Now it locks
+0.45 s before (`MOVES.strike.lock` 0.75), hits for 44 to 52 with venom 2, and comes every 4.2 to 6 s; the lash 38 to 46,
+every 8 to 11 s. After that the losses spread over every phase with no single cause. One fight ran to the time limit
+while the bot, refusing to step into a pool, stood off and the serpent spat 64 times: the serpent only spits at range,
+so a player who keeps away gets nowhere, but nothing makes them come. The numbers are `FIGHT` and `PHASES` in
+`src/game/chimera-fight.js`.

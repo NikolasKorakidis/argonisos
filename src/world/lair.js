@@ -17,7 +17,7 @@ import { WIND_U } from './trees.js';
 import { WEATHER } from './weather.js';
 import { LIGHT } from './sky.js';
 import { fireSeed } from '../render/flame.js';
-import { over } from '../render/core.js';
+import { over, SHADOW } from '../render/core.js';
 import { AIR_U, AIR_GLSL } from '../render/over.js';
 
 // ---- The models, besides those the Dead Lands load (the spears, shields, helmets, bones, crags)
@@ -65,10 +65,19 @@ const WORDS = [
 // built of blocks no man now could lift
 function fin(b, [u, v, r, h, i]) {
   const [x, z] = lairWorld(u, v), yaw = inward(x, z) + b.r(-0.25, 0.25), k = { 0: [0, 0.58], 2: [1, 0.66], 3: [0, 0.64], 5: [2, 0.84] }[i];
-  b.put('fin', x, z, { i: k[0], s: [k[1] * 1.06, k[1], k[1]], yaw, sink: 0.35, foot: 0.3, look: 'serp', tint: ROCK, lean: 0.07, dim: 1.05, burn: 0.35 });
+  const keep = b.big; b.big = new Map(); b.put('fin', x, z, { i: k[0], s: [k[1] * 1.06, k[1], k[1]], yaw, sink: 0.35, foot: 0.3, look: 'serp', tint: ROCK, lean: 0.07, dim: 1.05, burn: 0.35 }); const own = b.big; b.big = keep;   // (a mesh of its own: the goat's fire breaks three of them, Lair.shatter)
   for (let n = 0; n < 4; n++) { const a = yaw + Math.PI / 2 + (n % 2 ? 0 : Math.PI) + b.r(-0.5, 0.5), d = r * b.r(0.75, 1.02); b.put('shard', x + Math.sin(a) * d, z + Math.cos(a) * d, { look: 'serp', tint: ROCK, s: b.r(0.6, 1.05), lean: b.r(0.1, 0.45), to: a, sink: 0.25 }); }
+  return own;
 }
-const BLOCK = 0x8d8a80;
+// what is left of a fin the fire broke: its pieces thrown down round its foot, by dice of their own (the layout after it unmoved)
+function rubble(b, [u, v, r, , i]) {
+  const [x, z] = lairWorld(u, v), d = b.d, keep = b.big, n0 = b.props.length; b.d = seeded(7300 + i); b.big = new Map();
+  for (let n = 0; n < 8; n++) { const a = b.d() * TAU, q = r * (n < 2 ? 0.2 : 0.35 + 0.8 * Math.sqrt(b.d())), k = b.r(0.55, 1.15) * (n < 2 ? 1.5 : 1), lump = rough(new THREE.IcosahedronGeometry(k, 0).scale(b.r(0.9, 1.3), b.r(0.45, 0.7), b.r(0.8, 1.1)).translate(0, k * 0.25, 0), 0.8, 0.14);
+    b.carve('rubble', [[lump, 0x6a655d]], x + Math.sin(a) * q, z + Math.cos(a) * q, { look: 'serp', tint: ROCK, sink: 0.15, slope: true, foot: k, burn: 0.6, dim: 0.9 }); }
+  for (let n = 0; n < 4; n++) { const a = b.d() * TAU, q = r * b.r(0.5, 1.2); b.put('shard', x + Math.sin(a) * q, z + Math.cos(a) * q, { look: 'serp', tint: ROCK, s: b.r(0.6, 1), lay: Math.PI / 2, roll: b.r(-0.4, 0.4), sink: 0.1, burn: 0.5, dim: 0.85 }); }
+  const own = b.big; b.big = keep; b.d = d; b.props.length = n0; return own;
+}
+const BLOCK = 0x8d8a80, HARD = [3], _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _ax = new THREE.Vector3();   // (HARD: the fins that never break, besides the corners)
 function corner(b, [u, v, r, h, i]) {
   const [x, z] = lairWorld(u, v), yaw = inward(x, z) + (i === 1 ? 0.2 : -0.25), parts = [], d = 1.05, ch = 0.82, n = Math.round(h / ch);
   for (let c = 0; c < n; c++) for (const [len, side] of [[4.1 - Math.max(0, c - 1) * 0.55, 0], [2.9 - c * 0.42, 1]]) {
@@ -257,7 +266,8 @@ export class Lair {
     const b = this.b = new Builder(St, { seed: 6181, ash: SOOT, warm: COOL }), g = this.g = new THREE.Group(), t0 = performance.now(), ctx = { s: { x: 0, y: 0, z: 0 }, rot: 0 }; this.St = St; this.parts = []; scene.add(g); g.matrixAutoUpdate = false;
     // the fighting ground, in world metres (St.lair, SITES.chimera.lair): its radius, the stones to hide behind, the flames in it (not solid)
     this.ground = { r: 34, cover: COVER.map(([u, v, r, h]) => { const [x, z] = lairWorld(u, v); return { x, z, r, h }; }), vents: VENTS.map(([u, v]) => { const [x, z] = lairWorld(u, v); return { x, z }; }) };
-    const walls = []; for (const c of COVER) { if (c[4] % 3 === 1) walls.push(corner(b, c)); else fin(b, c); const [x, z] = lairWorld(c[0], c[1]); St.solid(ctx, x, z, c[2], c[3], LAIR.y - 0.5); }
+    // (the two corners and the greatest fin, HARD, stand whatever comes; the goat's fire cracks the others and breaks them: Lair.crack, shatter)
+    const walls = [], own = []; for (const c of COVER) { if (c[4] % 3 === 1) walls.push(corner(b, c)); else own[c[4]] = [fin(b, c), HARD.includes(c[4]) ? null : rubble(b, c)]; const [x, z] = lairWorld(c[0], c[1]); St.solid(ctx, x, z, c[2], c[3], LAIR.y - 0.5); }
     crest(b); sanctuary(b, St); challengers(b); this.edge(ctx);
     const stones = WORDS.map((W) => { if (W.way) { const q = beside(W.way, W.off); return { ...W, x: q.x, z: q.z, yaw: Math.atan2(q.p.x - q.p.dx * 5 - q.x, q.p.z - q.p.dz * 5 - q.z) }; } const [x, z] = W.at ? lairWorld(...W.at) : round(...W.ring); return { ...W, x, z, yaw: W.at ? GY + W.yaw : inward(x, z) }; });
     this.words = inscribed(b, St, stones, 0x5f665f); g.add(this.words);
@@ -265,6 +275,9 @@ export class Lair {
     St.top(hall, -5.2, 5.2, -7.3, 7.3, F.y - 0.24); St.top(hall, -4.8, 4.8, -6.9, 6.9, F.y);   // (the hall's two steps, walked on)
     for (const [map, mat, reach, near] of [[b.big, MAT, 620, false], [b.small, MAT_SMALL, 178, true]]) for (const list of map.values()) {
       const m = new THREE.Mesh(b.merge(list, near), mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; if (near) m.userData.nearShadow = true; m.userData.reach = near ? Math.min(reach, Math.max(...list.map((p) => p.keep)) + 4) : reach; g.add(m); this.parts.push(m); }
+    own.forEach(([stone, broken], i) => { const C = this.ground.cover[i], made = (map) => { const m = new THREE.Mesh(b.merge([...map.values()].flat(), false), MAT); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.reach = 620; g.add(m); this.parts.push(m); return m; };
+      C.mesh = made(stone); if (broken) { C.rubble = made(broken); C.rubble.visible = false; C.rubble.userData.off = true; } C.hits = 0; });   // (off: kept hidden by the cull below until the stone breaks)
+    for (const [i, C] of this.ground.cover.entries()) C.hard = !own[i]?.[1];
     // the spring's water, a hoof's print of it
     { const P = b.pool, s = new THREE.Shape(); for (let k = 0; k <= 22; k++) { const a = (k / 22 - 0.5) * 5.2; s[k ? 'lineTo' : 'moveTo'](Math.sin(a) * 2.15, Math.cos(a) * 2.15); } for (let k = 22; k >= 0; k--) { const a = (k / 22 - 0.5) * 4.4; s.lineTo(Math.sin(a) * 0.85, Math.cos(a) * 0.85 - 0.25); }
       const m = this.pool = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: 0x14383c, roughness: 0.35, envMapIntensity: 0.2, transparent: true, opacity: 0.86, side: THREE.DoubleSide })); m.position.set(P.x, P.y, P.z); m.rotation.y = P.yaw; m.receiveShadow = true; g.add(m); }
@@ -276,6 +289,15 @@ export class Lair {
     const M = all[VENTS.length + SLOPES.length]; this.smoke = smoke([[M.x, M.y + 5, M.z]], new THREE.Vector3(M.x, M.y + 26, M.z), 40); g.add(this.smoke);
     this.props = b.props; this.b = null; this.tris = this.parts.reduce((s, m) => s + m.geometry.attributes.position.count / 3, 0); this.ms = performance.now() - t0;
   }
+  // ---- the cover in the Chimera's fight (game/chimera-fight.js): a fin cracked by the goat's fire (it settles, leaning), broken by it
+  // (its rubble in its place, its collider gone), and all of them stood up again as they were for the next fight
+  crack(C) { if (C.hard || C.broken) return; C.hits = 1; const y = LAIR.y, a = C.lean = (C.lean ?? 0) + 0.06; C.mesh.matrix.makeTranslation(-C.x, -y, -C.z).premultiply(_m.makeRotationAxis(_ax.set(Math.cos(C.x + C.z), 0, Math.sin(C.x + C.z)), a)).premultiply(_m2.makeTranslation(C.x, y - 0.12, C.z)); C.mesh.matrixWorldNeedsUpdate = true; SHADOW.farDirty = true; }
+  shatter(C, colliders) { if (C.hard || C.broken) return false; C.broken = true; C.hits = 2; C.mesh.visible = false; C.rubble.visible = true; C.mesh.userData.off = true; C.rubble.userData.off = false; C.solid ||= this.solidOf(C, colliders); if (C.solid) colliders.removeOne(C.solid); SHADOW.farDirty = true; return true; }
+  mend(colliders) {
+    for (const C of this.ground.cover) { if (C.hard) continue; C.solid ||= this.solidOf(C, colliders); if (C.broken && C.solid) colliders.addOne(C.solid); C.broken = false; C.hits = 0; C.lean = 0; C.mesh.visible = true; C.mesh.matrix.identity(); C.mesh.matrixWorldNeedsUpdate = true; C.rubble.visible = false; C.mesh.userData.off = false; C.rubble.userData.off = true; }
+    SHADOW.farDirty = true;
+  }
+  solidOf(C, colliders) { for (const q of colliders.near(C.x, C.z, 1)) if (Math.abs(q.x - C.x) < 0.01 && Math.abs(q.z - C.z) < 0.01 && q.r === C.r) return q; return null; }
   // What the fight is held in: the scarp's foot all round, and the cleft's sides, left open between them
   edge(ctx) {
     for (let a = -180; a < 180; a += 2.3) { const r = footAt(a) + 1.25, u = Math.sin(a * DEG) * r, v = Math.cos(a * DEG) * r; if (v > 0 && Math.abs(u) < 8.6) continue; const [x, z] = lairWorld(u, v); this.St.solid(ctx, x, z, 1.3, 9, LAIR.y - 1); }
@@ -285,6 +307,6 @@ export class Lair {
   update(cam, t, dt) {
     const d = Math.hypot(LAIR.x - cam.x, LAIR.z - cam.z), U = FLAME_U; this.fire.visible = d < 1500; this.g.visible = d < 780; U.uRain.value += (Math.min(1, WEATHER.k.rain * 1.3) - U.uRain.value) * (dt === 0 ? 1 : Math.min(1, dt * 0.4)); U.uTime.value = t; U.uNight.value = Math.max(LIGHT.night, LIGHT.dusk * 0.6);
     if (!this.g.visible) return; this.words.visible = this.drawn.visible = this.pool.visible = d < 230; this.smoke.visible = true; smokeAir(t);
-    for (const m of this.parts) { const s = m.geometry.boundingSphere; m.visible = Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius < m.userData.reach; }
+    for (const m of this.parts) { const s = m.geometry.boundingSphere; m.visible = !m.userData.off && Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius < m.userData.reach; }
   }
 }

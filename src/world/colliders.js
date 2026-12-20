@@ -15,6 +15,7 @@ export class Colliders {
     for (const c of list) { const k = Math.floor(c.x / G) + ',' + Math.floor(c.z / G), a = this.grid.get(k); if (!a) continue; const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); if (!a.length) this.grid.delete(k); }
     this.groups.delete(key); this.v++;
   }
+  addOne(c) { const k = Math.floor(c.x / G) + ',' + Math.floor(c.z / G); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(c); const g = this.groups.get(c.key); if (g && !g.includes(c)) g.push(c); this.v++; }   // (one taken out by removeOne put back: the Chimera's lair, lair.js mend)
   removeOne(c) { const k = Math.floor(c.x / G) + ',' + Math.floor(c.z / G), a = this.grid.get(k); if (a) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } const g = this.groups.get(c.key); if (g) { const i = g.indexOf(c); if (i >= 0) g.splice(i, 1); } this.v++; }
   *near(x, z, r) {
     const x0 = Math.floor((x - r - 4) / G), x1 = Math.floor((x + r + 4) / G), z0 = Math.floor((z - r - 4) / G), z1 = Math.floor((z + r + 4) / G);

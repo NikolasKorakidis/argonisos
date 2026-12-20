@@ -4,6 +4,34 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '20 December 2026',
+    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each.',
+    sections: [
+      { t: 'The lion', icon: 'fire', items: [
+        '<b>The first phase is the lion\'s.</b> It is fast and fights up close: bite, claws, pounce and charge. The goat sleeps, and the serpent only guards its back.',
+        '<b>Its weakness:</b> lure its charge into a rock and strike its head while it is stunned.',
+        '<b>When the lion is beaten</b> its head drops and hangs for the rest of the fight. The beast curls up and burns, and nothing can hurt it.',
+        '<b>Waves of fire</b> burst out of the ground and race across the lair. Get a rock between you and where each one starts, then move: the ground under you goes up next.',
+      ] },
+      { t: 'The goat', icon: 'fire', items: [
+        '<b>The goat wakes with a scream</b> and the sky turns red. Its fire sweeps the ground, so keep a rock between you and it.',
+        '<b>The fire breaks rocks.</b> A rock cracks the first time the fire hits it and bursts apart the second time. Three stones never break: the two old walls and the greatest stone.',
+        '<b>Its weakness:</b> shoot an arrow into its glowing throat. The fire bursts inside it and it hurts far more than before.',
+        '<b>When the goat falls</b>, so does the whole beast. Then all goes quiet...',
+      ] },
+      { t: 'The serpent', icon: 'fire', items: [
+        '<b>...until the tail moves.</b> The serpent rises out of the body, grown huge, and the sky turns a sickly green.',
+        '<b>It strikes from above</b> where its mark shows on the ground, spits venom that stays burning on the ground, and sweeps its whole length round low: jump it.',
+        '<b>Hide behind a rock</b> and it loses you. It searches, and its head comes slowly round the stone.',
+        '<b>Its weakness:</b> blows on the body do little. Stand right by the body and roll away at the last moment: its fangs go into its own body. Three bites end it.',
+      ] },
+      { t: 'The fight', icon: 'fire', items: [
+        '<b>A longer fight.</b> The Chimera has more health (4600), and a full fight takes about five to seven minutes.',
+        '<b>Its helpers</b> come only while the goat is awake.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-37', name: 'Patch 37', title: 'The Burning Mountain', date: '20 December 2026',
     intro: 'The Chimera has a home worthy of it in the far south and a new fight to go with it, the spear is fought with in both hands, a bow hits as hard as you draw it, and Giants fall like Giants.',
     sections: [

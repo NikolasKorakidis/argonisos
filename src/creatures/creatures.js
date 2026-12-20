@@ -25,7 +25,7 @@ import { stormWallDepth } from '../world/stormwall.js';
 import { SPECIES } from '../world/flora.js';
 import { waterAt } from '../world/river.js';
 import { glance } from '../game/stone.js';
-import { chimeraHurt } from '../game/chimera-fight.js';
+import { chimeraHurt, chimeraTake, chimeraWard } from '../game/chimera-fight.js';
 import { deadAt, DEAD } from '../world/dead-form.js';
 import { burntAt } from '../world/lair-form.js';
 import { LAB_R } from '../world/maze.js';
@@ -197,7 +197,7 @@ export class Creatures {
   }
   // ---- damage dealt to a creature. Returns the damage done
   hurt(c, dmgList, from, opts = {}) {
-    if (c.dead) return 0; if (c.stone && !opts.sure) { glance(this.g, c, opts.by ? null : from); return 0; }   // (stone: nothing hurts him, game/stone.js; sure: the dev tools' own, which nothing stops)
+    if (c.dead) return 0; if (c.stone && !opts.sure) { glance(this.g, c, opts.by ? null : from); return 0; } if (c.ward && !opts.sure) { chimeraWard(this.g, c, opts.by ? null : from); return 0; }   // (stone: nothing hurts him, game/stone.js; sure: the dev tools' own, which nothing stops)
     let total = 0;
     for (const [n0, kind] of dmgList) { let n = n0; if (!opts.by && c.T.weak?.includes(kind)) n *= 1.5; if (!opts.by && c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }   // (a boss's blow, by: whole, as to you unarmoured)
     total *= opts.k ?? 1;
@@ -219,6 +219,7 @@ export class Creatures {
       }
     // (the others with a guard of their own, a dryad's, take one blow in four on it; not a boss: its guard is its moves)
     } else if (c.T.block && !c.boss && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    if (c.ch) total = chimeraTake(this.g.trial, c, total, from, opts);   // (in its last phase the Chimera's body takes little: game/chimera-fight.js)
     if (c.floor && !opts.sure) total = Math.min(total, Math.max(0, c.hp - c.floor));   // (never past the health at which he turns to stone, however great the blow: trial.js begin)
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
     if (c.ch) chimeraHurt(this.g.trial, c, total, from, opts);   // (which of the Chimera's heads took it: game/chimera-fight.js)

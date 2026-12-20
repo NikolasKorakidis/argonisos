@@ -61,3 +61,39 @@ export function woundFx(p, col = 0x7a1208) { for (let i = 0; i < 26; i++) { cons
 export function rakeFx(a, b, f) { const along = b.clone().sub(a), n = Math.min(34, Math.ceil(along.length() / 0.07)); for (let i = 0; i < n; i++) for (let k = -1.5; k < 2; k++) spawn(a.clone().addScaledVector(along, (i + Math.random()) / n).addScaledVector(f, 0.9).add(V(0, 0.45 + k * 0.34, 0)), V(0, rr(-0.2, 0.1), 0), { life: rr(0.12, 0.24), size: rr(0.08, 0.14), col: 0xffd2a0, k: 0.5 * soft(), cover: 0.25, fade: 0.02, soft: 0.6 }); }
 // spittle flung off the lion's jaws as they open and as they snap shut
 export function slaverFx(p, f, n = 8) { for (let i = 0; i < n; i++) spawn(p, f.clone().multiplyScalar(rr(1, 5)).add(V(rr(-2, 2), rr(-1, 2), rr(-2, 2))), { life: rr(0.4, 0.8), size: rr(0.05, 0.12), col: 0xe8ecd8, k: 0.9, cover: 0.7, grav: 12 }); }
+// ---- its phases. A ring of fire running out over the ground from o, its front at r metres, each frame: flames standing up
+// along it but where a rock shelters the ground behind it (open(a, r): whether the front burns at that heading)
+export function ringFx(o, r, open, dt, k = 1) {
+  const n = some(dt * r * 55 * k); for (let i = 0; i < n; i++) { const a = rr(0, 6.283); if (!open(a, r)) continue; const q = V(o.x + Math.sin(a) * r, o.y + 0.2, o.z + Math.cos(a) * r), out = V(Math.sin(a), 0, Math.cos(a));
+    spawn(q, out.clone().multiplyScalar(rr(3, 7)).add(V(0, rr(6, 13), 0)), Math.random() < 0.25 ? { life: rr(0.3, 0.55), size: rr(1, 1.8), col: HOT, k: 2.6 * soft(), cover: 0.06, grow: 1.8, soft: 1, heat: 0.8 } : { life: rr(0.45, 0.85), size: rr(1.6, 2.8), col: Math.random() < 0.5 ? FIRE : DEEP, k: 2.2 * soft(), cover: 0.12, drag: 1.5, grow: 1.6, soft: 1, heat: 1, turb: 0.8, flick: 0.3 }); }
+  if (Math.random() < dt * r * 0.6) { const a = rr(0, 6.283); if (open(a, r)) spawn(V(o.x + Math.sin(a) * r, o.y + 2.5, o.z + Math.cos(a) * r), V(rr(-1, 1), rr(2, 4), rr(-1, 1)), { life: rr(1.8, 2.8), size: rr(1.6, 2.6), col: SMOKE, cover: 0.8, grow: 2, soft: 1, wind: 0.6, turb: 0.5, fade: 0.3 }); }
+}
+// the beast burning as it lies curled (pts: points along its back), the fire welling up out of its hide
+export function burnFx(pts, k, dt) {
+  for (const p of pts) { for (let i = some(dt * 110 * k); i > 0; i--) spawn(p.clone().add(V(rr(-2, 2), rr(-0.6, 1.2), rr(-2, 2))), V(rr(-0.6, 0.6), rr(2.5, 7), rr(-0.6, 0.6)), { life: rr(0.45, 0.9), size: rr(1, 2.2), col: Math.random() < 0.3 ? HOT : Math.random() < 0.6 ? FIRE : DEEP, k: 2.2 * soft(), cover: 0.1, grow: 1.4, soft: 1, heat: 1, turb: 0.7, flick: 0.4 });
+    if (Math.random() < dt * 5 * k) spawn(p.clone().setY(p.y + 2), V(rr(-0.5, 0.5), rr(1.5, 3), rr(-0.5, 0.5)), { life: rr(1.6, 2.6), size: rr(1.4, 2.4), col: SMOKE, cover: 0.85, grow: 2.2, soft: 1, wind: 0.5, turb: 0.5, fade: 0.3 }); }
+  askLight(pts[Math.floor(pts.length / 2)].clone().setY(pts[0].y + 2), 50 * k * soft(), 30, 0xff8a30, undefined, false);
+}
+// the air of each phase about you (p): embers drifting in the red of the goat's, motes of venom in the green of the serpent's
+export function airFx(p, kind, dt) {
+  for (let i = some(dt * 22); i > 0; i--) { const a = rr(0, 6.283), d = rr(2, 16), q = V(p.x + Math.cos(a) * d, p.y + rr(-1, 9), p.z + Math.sin(a) * d);
+    if (kind === 'ember') spawn(q, V(rr(-0.6, 0.6), rr(0.4, 1.6), rr(-0.6, 0.6)), { life: rr(2, 3.5), size: rr(0.04, 0.09), col: Math.random() < 0.4 ? 0xffa040 : DEEP, k: 3 * soft(), cover: 0, drag: 0.4, wind: 1, turb: 0.8, flick: 0.6, fade: 0.3 });
+    else spawn(q, V(rr(-0.3, 0.3), rr(-0.2, 0.4), rr(-0.3, 0.3)), { life: rr(2.5, 4), size: rr(0.05, 0.1), col: VENOM, k: 1.4 * soft(), cover: 0.2, drag: 0.5, wind: 0.6, turb: 0.6, fade: 0.3 }); }
+}
+// a rock cracked by the fire (p: its foot, h: how tall): splinters and dust off it, embers in the cracks
+export function crackFx(p, h) {
+  for (let i = 0; i < 30; i++) { const a = rr(0, 6.283), s = rr(2, 6); spawn(p.clone().setY(p.y + rr(0.5, h)), V(Math.cos(a) * s, rr(1, 5), Math.sin(a) * s), { life: rr(0.6, 1.2), size: rr(0.08, 0.2), col: 0x5a5650, cover: 1, grav: 14, drag: 0.3 }); }
+  for (let i = 0; i < 14; i++) spawn(p.clone().add(V(rr(-1.5, 1.5), rr(0.2, h * 0.7), rr(-1.5, 1.5))), V(rr(-1, 1), rr(0.5, 2), rr(-1, 1)), { life: rr(1.6, 2.6), size: rr(1.2, 2.2), col: 0x6a6258, cover: 0.7, grow: 2, soft: 1, wind: 0.4, fade: 0.3 });
+  for (let i = 0; i < 24; i++) spawn(p.clone().setY(p.y + rr(0.3, h)), V(rr(-2, 2), rr(1, 4), rr(-2, 2)), { life: rr(0.6, 1.4), size: rr(0.05, 0.1), col: 0xffa040, k: 3.5 * soft(), cover: 0, grav: 6, heat: 0.9 });
+}
+// and broken: the stone burst apart, pieces flung out and a cloud of dust rolling off it
+export function breakFx(p, r, h) {
+  for (let i = 0; i < 70; i++) { const a = rr(0, 6.283), s = rr(3, 11); spawn(p.clone().setY(p.y + rr(0.3, h)), V(Math.cos(a) * s, rr(2, 9), Math.sin(a) * s), { life: rr(0.8, 1.6), size: rr(0.15, 0.45), col: i % 4 ? 0x4e4a45 : 0x2a2622, cover: 1, grav: 16, drag: 0.2 }); }
+  for (let i = 0; i < 30; i++) { const a = rr(0, 6.283), d = rr(0, r * 1.4); spawn(V(p.x + Math.cos(a) * d, p.y + rr(0.3, h * 0.8), p.z + Math.sin(a) * d), V(Math.cos(a) * rr(1, 4), rr(0.5, 2.5), Math.sin(a) * rr(1, 4)), { life: rr(2, 3.5), size: rr(2, 3.6), col: 0x6e665c, cover: 0.75, drag: 0.8, grow: 2.2, soft: 1, wind: 0.5, turb: 0.4, fade: 0.25 }); }
+  for (let i = 0; i < 40; i++) spawn(p.clone().setY(p.y + rr(0.3, h)), V(rr(-5, 5), rr(2, 8), rr(-5, 5)), { life: rr(0.8, 1.6), size: rr(0.06, 0.12), col: 0xffa040, k: 4 * soft(), cover: 0, grav: 9, drag: 0.4, heat: 0.9 });
+  askLight(p.clone().setY(p.y + h * 0.6), 40 * soft(), 22, 0xff9a40, undefined, false);
+}
+// a blow on it while it burns, or while it lies as dead: fire off its hide where you struck, and nothing taken
+export function wardFx(p, d) { for (let i = 0; i < 18; i++) spawn(p, d.clone().multiplyScalar(rr(2, 5)).add(V(rr(-2, 2), rr(0, 3), rr(-2, 2))), { life: rr(0.25, 0.5), size: rr(0.3, 0.7), col: i % 3 ? FIRE : HOT, k: 2.4 * soft(), cover: 0.1, drag: 2, grow: 1.4, soft: 1, heat: 1 }); }
+// venom off the serpent as it swells and rises out of the body
+export function swellFx(p, k, dt) { for (let i = some(dt * 50 * k); i > 0; i--) spawn(p.clone().add(V(rr(-1.2, 1.2), rr(-0.8, 0.8), rr(-1.2, 1.2))), V(rr(-0.8, 0.8), rr(0.5, 2.2), rr(-0.8, 0.8)), Math.random() < 0.5 ? { life: rr(0.5, 1), size: rr(0.1, 0.22), col: VENOM, k: 2 * soft(), cover: 0.3, grav: 4 } : { life: rr(1.2, 2.2), size: rr(1, 1.8), col: MIST, k: 0.8, cover: 0.4, grow: 1.6, soft: 1, wind: 0.3, turb: 0.4, fade: 0.3 }); askLight(p.clone(), 14 * k * soft(), 16, VENOM, undefined, false); }

@@ -58,6 +58,7 @@ export class ChimeraRig {
       const toe = V(r[4].x, 0, r[4].z), l1 = r[0].distanceTo(r[1]), l2 = r[1].distanceTo(r[2]), ln = V().subVectors(r[2], r[0]).normalize(), pole = V().subVectors(r[1], r[0]); pole.addScaledVector(ln, -pole.dot(ln)).normalize(); if (f) pole.set(Math.sign(r[0].x) * 0.25, 0, -1).addScaledVector(ln, 0).normalize(); else pole.set(Math.sign(r[0].x) * 0.2, 0, 1).normalize();
       return { i, fore: f, b, mid: f ? null : `Leg_${n}3`, hip, r, toe, l1, l2, pole, home: V(toe.x * UNIT * (f ? 1 : 1.02), 0, toe.z * UNIT + (f ? 0.15 : -0.55)), at: V(), from: V(), to: V(), yaw: 0, yaw0: 0, sw: -1, T: 0.4, k: 0, lift: 0.8, pos: V(), q: Q(), pitch: 0, air: 0, set: false }; });
     this.len = TAIL.map((n, i) => this.R[n].p.distanceTo(this.R[TAIL[i + 1] || (this.has.snake ? 'snakeHead' : 'tail11')].p)); if (!this.has.snake) this.len[10] = 20; this.long = this.len.reduce((a, b) => a + b, 0) * UNIT;
+    this.grow = 1; this.gS = 1; this.S = TAIL.map(() => 1); this.lenS = [...this.len]; this.longS = this.long;   // (grow: how many times its size the serpent's head is, the tail swelling to it: the Chimera's last phase)
     this.tip = V(); this.tipV = V(); this.tipSet = false; this.pts = Array.from({ length: 12 }, () => V()); this.curve = Array.from({ length: 41 }, () => V());
     this.lookAt = V(0, 2, 12); this.look = V(0, 2, 12); this.tailAt = V(); this.s = { gx: 0, gz: 0, vx: 0, vz: 0, hx: 0, hy: 0, ux: 0, uy: 0, bp: 0, br: 0, vp: 0, vr: 0 }; this.chestV = V(); this.chest0 = null; this.low = [0, 0]; this.gait = { ...GAITS[0], at: [...GAITS[0].at] };
   }
@@ -159,7 +160,8 @@ export class ChimeraRig {
   }
   // ---- the tail: a curve from its root to the serpent's head, as long as the tail is
   tail(dt, st, I, M, yaw) {
-    const { D, P, R } = this, p = this.p; P.tail1.copy(R.tail1.p).sub(R.hips.p).applyQuaternion(D.hips).add(P.hips); const root = _a.copy(P.tail1).applyMatrix4(M), lng = this.long, tl = clamp(p.tl, 0, 1), wv = p.wave;
+    const { D, P, R } = this, p = this.p; if (Math.abs(this.grow - this.gS) > 1e-4) this.swell(this.grow); const S = this.S;
+    P.tail1.copy(R.tail1.p).sub(R.hips.p).applyQuaternion(D.hips).add(P.hips); const root = _a.copy(P.tail1).applyMatrix4(M), lng = this.longS, tl = clamp(p.tl, 0, 1), wv = p.wave;
     // where the serpent's head wants to be: round the root, or at a place in the world; weaving, and trailing behind as it turns
     const t = this.t, sway = wv * (0.32 * Math.sin(t * 0.8) + 0.12 * Math.sin(t * 1.9 + 1)) - clamp(this.w * 0.6, -0.6, 0.6), h = yaw + Math.PI + p.ta + sway, gy = this.ground(root.x - Math.sin(yaw) * 6, root.z - Math.cos(yaw) * 6, this.body.position.y) + (st.air || 0);
     const T = this.aim ||= V(); T.set(root.x + Math.sin(h) * p.tr, gy + p.ty + wv * 0.35 * Math.sin(t * 1.3 + 0.7) - this.go * 0.4, root.z + Math.cos(h) * p.tr); if (p.tk > 0.001) T.lerp(this.tailAt, p.tk);
@@ -173,12 +175,18 @@ export class ChimeraRig {
     const N = this.curve.length - 1, build = (q) => { C1.copy(A).addScaledVector(d0, q); C2.copy(E).addScaledVector(d1, -q * 0.9); C2.y = Math.max(C2.y, 8); let l = 0; for (let i = 0; i <= N; i++) { pt(i / N, this.curve[i]); this.curve[i].y = Math.max(this.curve[i].y, 6.5); if (i) l += this.curve[i].distanceTo(this.curve[i - 1]); } return l; };
     let lo = 2, hi = want * 1.3; for (let i = 0; i < 9; i++) { const q = (lo + hi) / 2; if (build(q) > want) hi = q; else lo = q; } build((lo + hi) / 2);
     // along it, a bone at a time; a slow wave running down it
-    const pts = this.pts; pts[0].copy(A); let i = 0, l = 0; for (let j = 0, s = 0; j < 11; j++) { s += this.len[j]; while (i < N && l + this.curve[i].distanceTo(this.curve[i + 1]) < s) { l += this.curve[i].distanceTo(this.curve[i + 1]); i++; } const a = this.curve[Math.min(i, N)], b = this.curve[Math.min(i + 1, N)], q = a.distanceTo(b); pts[j + 1].copy(a); if (q > 1e-4) pts[j + 1].lerp(b, clamp((s - l) / q, 0, 1)); const am = wv * (1 - p.tk) * (1 - tl) * 4.5 * Math.sin((j / 10) * Math.PI) * Math.sin(t * 2.1 - j * 0.75); pts[j + 1].x += am; }
-    let par = 'hips'; for (let j = 0; j < 11; j++) { const n = TAIL[j], nx = TAIL[j + 1] || (this.has.snake ? 'snakeHead' : null); if (j) P[n].copy(R[n].p).sub(R[par].p).applyQuaternion(D[par]).add(P[par]); const rest = _d.copy(nx ? R[nx].p : _e.copy(R[n].p).addScaledVector(Z, -20)).sub(R[n].p).applyQuaternion(D[par]).normalize(); _f.subVectors(pts[j + 1], P[n]); if (_f.lengthSq() < 1) _f.copy(rest); D[n].copy(D[par]).premultiply(_q.setFromUnitVectors(rest, _f.normalize())); par = n; }
+    const pts = this.pts; pts[0].copy(A); let i = 0, l = 0; for (let j = 0, s = 0; j < 11; j++) { s += this.lenS[j]; while (i < N && l + this.curve[i].distanceTo(this.curve[i + 1]) < s) { l += this.curve[i].distanceTo(this.curve[i + 1]); i++; } const a = this.curve[Math.min(i, N)], b = this.curve[Math.min(i + 1, N)], q = a.distanceTo(b); pts[j + 1].copy(a); if (q > 1e-4) pts[j + 1].lerp(b, clamp((s - l) / q, 0, 1)); const am = wv * (1 - p.tk) * (1 - tl) * 4.5 * Math.sin((j / 10) * Math.PI) * Math.sin(t * 2.1 - j * 0.75); pts[j + 1].x += am; }
+    let par = 'hips'; for (let j = 0; j < 11; j++) { const n = TAIL[j], nx = TAIL[j + 1] || (this.has.snake ? 'snakeHead' : null); if (j) P[n].copy(R[n].p).sub(R[par].p).multiplyScalar(S[j - 1]).applyQuaternion(D[par]).add(P[par]); const rest = _d.copy(nx ? R[nx].p : _e.copy(R[n].p).addScaledVector(Z, -20)).sub(R[n].p).applyQuaternion(D[par]).normalize(); _f.subVectors(pts[j + 1], P[n]); if (_f.lengthSq() < 1) _f.copy(rest); D[n].copy(D[par]).premultiply(_q.setFromUnitVectors(rest, _f.normalize())); par = n; }
     if (this.has.snake) {   // the serpent's head: level, and looking where it looks, as far as its neck lets it turn from the tail's end
-      const n = 'snakeHead'; P[n].copy(R[n].p).sub(R[par].p).applyQuaternion(D[par]).add(P[par]); const along = _d.set(0, 0, -1).applyQuaternion(D[par]).normalize(), see = _e.copy(this.look).applyMatrix4(I).sub(P[n]).normalize(), dir = V().copy(along).lerp(see, clamp(p.sl, 0, 1) * (1 - p.tk) * 0.75).normalize(); if (dir.lengthSq() < 0.5) dir.copy(along);
+      const n = 'snakeHead'; P[n].copy(R[n].p).sub(R[par].p).multiplyScalar(S[10]).applyQuaternion(D[par]).add(P[par]); const along = _d.set(0, 0, -1).applyQuaternion(D[par]).normalize(), see = _e.copy(this.look).applyMatrix4(I).sub(P[n]).normalize(), dir = V().copy(along).lerp(see, clamp(p.sl, 0, 1) * (1 - p.tk) * 0.75).normalize(); if (dir.lengthSq() < 0.5) dir.copy(along);
       const up = V(0, 1, 0).addScaledVector(dir, -dir.y); if (up.lengthSq() < 0.02) up.set(0, 0, 1); carry(D[n], _a.set(0, 0, -1), Y, dir.clone(), up.normalize()); if (tl > 0.01) D[n].slerp(_s.copy(D[par]), tl * 0.6);
-      P.snakeJaw.copy(R.snakeJaw.p).sub(R[n].p).applyQuaternion(D[n]).add(P[n]); D.snakeJaw.copy(D[n]).multiply(euler(_q, -clamp(p.sj, 0, 1.3) * 0.8, 0, 0)); }
+      P.snakeJaw.copy(R.snakeJaw.p).sub(R[n].p).multiplyScalar(S[10]).applyQuaternion(D[n]).add(P[n]); D.snakeJaw.copy(D[n]).multiply(euler(_q, -clamp(p.sj, 0, 1.3) * 0.8, 0, 0)); }
+  }
+  // the serpent grown to G times its size at the head: the tail's bones from the third on each a share of it bigger, so the
+  // tail swells and lengthens towards the head and its root still fits the hips (S: how big each bone is in the world)
+  swell(G) {
+    this.gS = G; const g = Math.pow(G, 1 / 9); let k = 1; for (let j = 0; j < 11; j++) { const b = this.B[TAIL[j]]; if (j >= 2) { b.scale.setScalar(g); k *= g; } this.S[j] = k; }
+    this.lenS = this.len.map((l, j) => l * this.S[j]); this.longS = this.lenS.reduce((a, b) => a + b, 0) * UNIT;
   }
   // the bones written: each turned against the one it hangs from; and the trunk let down next frame if a leg could not reach
   write() {

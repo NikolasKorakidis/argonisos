@@ -44,7 +44,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // what plays and what has: the tracks sounding now (the last one is the current one, the others fading out), when each
 // last ended, and the director's state; log (an array, for the tests) gets every track started ({ key, t }); rest: for so
 // many seconds the director starts nothing (after a boss falls; the tests, weighing the world without music)
-export const MUSIC = { hold: false, playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
+export const MUSIC = { hold: false, hush: 0, playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
 const same = (a, b) => !!a && !!b && (AUDIO.music[a]?.same || a) === (AUDIO.music[b]?.same || b);
 const current = () => MUSIC.playing.find((p) => !p.out) || null;
 
@@ -116,7 +116,7 @@ export function updateMusic(dt, g) {
   // a boss fight
   const boss = g.trial?.boss, kind = boss && !boss.dead && !g.trial.away ? g.trial.bossKind : g.trial?.calling, bk = kind ? (kind === 'chimera' ? 'bossChimera' : 'bossMinotaur') : null;
   setFight(bk ? 1 : 0);
-  if (bk) { if (cur?.key !== bk) start(bk, { loop: true, fade: 2, vol: BOSS_VOL }); return; }   // (a fifth louder than the rest: the user, 25 Nov)
+  if (bk) { if (cur?.key !== bk) start(bk, { loop: true, fade: 2, vol: BOSS_VOL }); else if (!cur.out) { const v = BOSS_VOL * (1 - 0.97 * MUSIC.hush); if (Math.abs((cur.hv ?? BOSS_VOL) - v) > 0.01) { cur.hv = v; cur.g.gain.setTargetAtTime(Math.max(0.0001, v), cur.ctx.currentTime, MUSIC.hush > 0.5 ? 0.35 : 1.2); } } return; }   // (hush: the Chimera's false end, game/chimera-fight.js)   // (a fifth louder than the rest: the user, 25 Nov)
   if (cur?.key.startsWith('boss')) { stop(cur, 4); MUSIC.quiet = rnd(...QUIET); MUSIC.rest = 10; return; }   // (a few seconds' hush for the beast fallen)
   // the story: a new trial begins; the owl's first talk
   if (!D.begun) { D.begun = true; if (!g.loaded) { start('story'); return; } MUSIC.quiet = 90; }

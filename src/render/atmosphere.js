@@ -23,6 +23,7 @@ import { MIST_R0, MIST_R1 } from '../world/reach.js';
 import { WET_U, SHELTER } from '../world/wetness.js';
 import { ULTRA } from './quality.js';
 import { CAPS, filterable } from './caps.js';
+import { moods } from './mood.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
@@ -532,6 +533,7 @@ function grade(o) {
   tot = Math.max(tot, 1e-3); ATMO.gTint.value.setRGB(_t.r / tot, _t.g / tot, _t.b / tot); ATMO.gSat.value = sat / tot; ATMO.gShadow.value.setRGB(_sh.x / tot, _sh.y / tot, _sh.z / tot);
   const k = sstep(0.3, 0.95, o.overcast) * (1 - 0.6 * o.night), [r, g, b, sw, sh] = WET_G;
   if (k > 0) { ATMO.gTint.value.lerp(_t.setRGB(r, g, b), k); ATMO.gSat.value += (sw - ATMO.gSat.value) * k; ATMO.gShadow.value.lerp(_t.setRGB(...sh), k); }
+  for (const [L, a] of moods()) { ATMO.gTint.value.lerp(_t.setRGB(...L.tint), a); ATMO.gSat.value += (L.sat - ATMO.gSat.value) * a; ATMO.gShadow.value.lerp(_t.setRGB(...L.shadow), a); ATMO.gContrast.value += (L.contrast - ATMO.gContrast.value) * a; }   // (the Chimera's fight: mood.js)
   const H = GRADE.hold; if (H) { ATMO.gTint.value.setRGB(...H.tint); ATMO.gSat.value = H.sat; ATMO.gShadow.value.setRGB(...H.shadow); ATMO.gContrast.value = H.contrast; }
 }
 // A look held whatever the place and the hour (the title on the summit, ui/summit.js): { tint: [r, g, b], sat, shadow:

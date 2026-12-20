@@ -55,7 +55,7 @@ TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 450
   weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, help: [1, 3], stone: 0.5, bolt: 175 };
 // (Patch 37: the Chimera's fight is its own, chimera-fight.js: moves, phases, what it takes and gives. Its body as long as it
 // was but the reach of a blade found by its ribs rather than by the tail (body, r); it walks you down at 4.2 m/s)
-TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, hp: [3900, 3900], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
+TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, hp: [4600, 4600], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', help: [1, 2], bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
 // from high metres up (drop) and lands (land), roars a while before it comes for you (roar), and the camera is yours again (done)
@@ -369,6 +369,7 @@ export class Trial {
     // at half his health he turns to stone, and stands so until his dead are beaten (stone.js)
     if (c.T.stone && stoneDue(c)) stoneStart(this, c);
     if (c.stone) { c.ctl = { want: 0, face: c.yaw, dec: 14 }; return 'idle'; }
+    if (c.T.think && c.ch?.slain) return c.T.think(this, c, dt, d, toP);   // (the Chimera lying slain, its serpent fighting on: it goes nowhere, chimera-fight.js)
     // you're out of the fight's reach (update: away): back to its arena's middle, to stand there gathering its strength
     if (this.away && c.arena) { this.cancelMove(c); this.unspend(c); c.homing = false; c.state = 'idle'; this.home(c, dt); return null; }
     // leash: a boss doesn't wander off its arena. It follows you over all the ground the fight counts (FLEE.r), so only a
