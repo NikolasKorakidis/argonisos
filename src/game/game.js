@@ -183,20 +183,21 @@ export function installGame(g) {
   // little more, an axe or a club dearer, a spear's two-handed thrust the dearest; a tool's swing costs what it always has
   const SWING = { unarmed: 4, dagger: 4, sword: 5, axe: 6, mace: 6, spear: 7 }, swingCost = (d) => (d?.type === 'weapon' || !d ? SWING[d?.skill ?? 'unarmed'] : null) ?? 5;
   player.holding = () => g.heldSlot();
-  player.onStrike = () => {
+  player.onStrike = (kind, sweep = null) => {
     // (struck with what the swing began with: had that left the hand meanwhile (dropped, broken), the blow is lost; a
     // blow asked for outside a swing, as the tests do, is struck with what's in the hand)
     const slot = player.swing > 0 ? player.strikeSlot ?? null : g.heldSlot(); if (slot && (slot.worn !== 'hand' || !inv.slots.includes(slot))) return;
-    const item = slot ? ITEMS[slot.id] : null;
-    const hitSomething = g.combat.strike(item) || g.harvest.strike(item) || false;
+    const item = slot ? ITEMS[slot.id] : null, move = player.swing > 0 ? player.strikeMove : null, first = !sweep || !player.struck?.size; if (sweep) player.struck ||= new Set();
+    // (a spin, struck frame by frame as it comes round, meets a tree or a rock only if it met nobody, and wears the spear once)
+    const hitSomething = g.combat.strike(item, move, sweep, sweep && player.struck) || ((!sweep || (sweep.end && !player.struck.size)) && g.harvest.strike(item)) || false;
     // (a wrong tool's clink wears nothing; at naught a tool breaks but stays in the pack, put away until it's mended at a
     // workbench, Valheim's way: review, Nov, it used to be lost for good)
-    if (hitSomething && hitSomething !== 'clink' && slot?.dur !== undefined) {
+    if (hitSomething && hitSomething !== 'clink' && first && slot?.dur !== undefined) {
       const name = ITEMS[slot.id].name.toLowerCase(), was = slot.dur; slot.dur = Math.max(0, slot.dur - 1);
       if (slot.dur <= 0) { hud.toast(`Your ${name} broke: mend it at a workbench`); delete slot.worn; player.equip = { kind: 'disarm', t: 0 }; } else if (was > ITEMS[slot.id].dur * 0.1 && slot.dur <= ITEMS[slot.id].dur * 0.1) hud.toast(`Your ${name} is wearing out`);
       hud.dirtyInv = true; refreshLook();
     }
-    if (!item) player.stats.train('unarmed', 12.5);
+    if (!item && first) player.stats.train('unarmed', 12.5);
   };
 
   // ---- E: the nearest thing you can use

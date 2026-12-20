@@ -104,7 +104,7 @@ export class Player {
     if (this.swing > 0 || this.dead || this.swimming || this.equip || this.hero.moveK < 0.5 || this.stats.has('stunned')) return false;
     if (!this.stats.use(cost, kind === 'punch' ? 'unarmed' : null)) { this.onToast?.('Too tired'); return false; }
     this.combo = this.comboT > 0 && this.swingKind === kind ? this.combo + 1 : 0; this.strikeMove = strikeOf(kind, this.combo);
-    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
+    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.struck = null; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
     this.stats.learn(kind === 'punch' ? 'unarmed' : kind);   // (the first swing finds its skill, before any blow lands; a tool's has none)
     return true;
   }
@@ -155,7 +155,7 @@ export class Player {
       if (canSprint) this.sneaking = false;
       this.sprinting = canSprint;
       const base = this.swimming ? SWIM * S.skillK('swimming') : canSprint ? SPRINT * S.skillK('sprinting') : this.sneaking ? SNEAK : aiming ? AIM : RUN;
-      want.multiplyScalar(base * S.speedK * (1 + this.speedMod) * (this.overweight && !this.swimming ? 0.6 : 1) * (this.blocking ? BLOCK_K : 1) * held * (1 - (1 - WADE) * this.wading));
+      want.multiplyScalar(base * S.speedK * (1 + this.speedMod) * (this.overweight && !this.swimming ? 0.6 : 1) * (this.blocking ? BLOCK_K : 1) * (this.swing > 0 ? this.strikeMove?.walk ?? 1 : 1) * held * (1 - (1 - WADE) * this.wading));
       // the lie of the land: slower and leaning in up a slope, a little quicker leaning back down one
       if (this.onGround && !this.swimming) { const d = want.clone().normalize(), e = 0.7; this.slope = clamp((this.groundHere(this.pos.x + d.x * e, this.pos.z + d.z * e) - this.groundHere(this.pos.x - d.x * e, this.pos.z - d.z * e)) / (2 * e), -1, 1);
         want.multiplyScalar(this.slope > 0 ? 1 - 0.35 * Math.min(this.slope, 0.8) : 1 + 0.12 * Math.min(-this.slope, 0.6)); }
@@ -255,8 +255,10 @@ export class Player {
     }
     // ---- strikes
     if (this.swing > 0) {
-      const m = this.strikeMove || strikeOf(this.swingKind), held = this.stopT > 0; this.swing -= (dt / m.time) * (held ? 0.1 : 1); if (held) this.stopT -= dt;
-      if (!this.swingHit && this.swing < 1 - m.at) { this.swingHit = true; this.onStrike?.(this.swingKind); }
+      const m = this.strikeMove || strikeOf(this.swingKind), held = this.stopT > 0, u0 = 1 - this.swing; this.swing -= (dt / m.time) * (held ? 0.1 : 1); if (held) this.stopT -= dt;
+      // (a spin strikes all the way round, what its point has passed since the last frame: from, to, against the facing)
+      if (m.sweep) { const a = clamp(u0, ...m.sweep), b = clamp(1 - this.swing, ...m.sweep); if (b > a) this.onStrike?.(this.swingKind, { from: m.point(a), to: m.point(b), start: a === m.sweep[0], end: b === m.sweep[1] }); }
+      else if (!this.swingHit && this.swing < 1 - m.at) { this.swingHit = true; this.onStrike?.(this.swingKind); }
       if (this.swing <= 0) { this.swing = 0; this.comboT = 0.45; }
     } else if (this.comboT > 0) this.comboT -= dt;
     if (this.equip) { this.equip.t += dt / 0.9; if (this.equip.t >= 1) { this.equip.done?.(); this.equip = null; } }

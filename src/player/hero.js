@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { FootIK, soleOf } from './footik.js';
 import { Grace } from './grace.js';
 import { Cape, CAPE_MODEL } from './cape.js';
+import { Spear, BLOWS, pointing } from './spear.js';
 import { heroMaterial, restLook, KIND } from './hero-look.js';
 import { loadFBX, loadGLB, loadPack, loadTex } from '../assets.js';
 import { clamp, lerp, smooth, angDiff } from '../util/math.js';
@@ -292,14 +293,18 @@ const want = (name) => { const C = move(name); if (!C.ready) loadMoves('moves').
 // a stretch of its clip (from, to: seconds), the moment in it the weapon meets what's in front (hit: the clip's own
 // second, found from where the striking hand stops dead), and how long the swing takes in the game (time). The hit is
 // when the damage is dealt (player.update → onStrike); tools and fists keep the old clips, stretched as they always were.
-// A sword's combo is Valheim's: two quick cuts, forehand and back, and a thrust
+// A sword's combo is Valheim's: two quick cuts, forehand and back, and a thrust. A spear's: a quick thrust with one hand, a
+// deep one with both and the body behind it, and a spin that sweeps it round at everyone about him (spear.js; sweep: from
+// when to when in the swing it strikes what it passes; walk: the share of your speed left while it goes; force: its share of the weapon's damage)
 const STRIKE = {
   punch: { clip: 'punch', from: 0, to: 1.03, hit: 0.46, time: 0.45 }, tool: { clip: 'attack', from: 0, to: 2.27, hit: 1.02, time: 0.74 },
   chop: { clip: 'chop', from: 0.15, to: 1.6, hit: 0.88, time: 0.75 }, sweep: { clip: 'sweep', from: 0.3, to: 1.75, hit: 0.93, time: 0.75 },
   slash: { clip: 'slash', from: 0.4, to: 1.5, hit: 0.84, time: 0.72 }, slash2: { clip: 'slash2', from: 0.12, to: 1.3, hit: 0.62, time: 0.72 },
   stab: { clip: 'stab', from: 0.12, to: 1.35, hit: 0.38, time: 0.7 },
+  // (the spear's are poses, not clips: spear.js BLOWS; the old stab stands in for them should there be no spear to pose with)
+  ...Object.fromEntries(Object.entries(BLOWS).map(([k, { time, hit, sweep, walk, force }]) => [k, { clip: 'stab', from: 0.12, to: 1.35, pose: k, time, at: hit / time, sweep: sweep?.map((t) => t / time), walk, force, point: (u) => pointing(k, u * time) }])),
 };
-const STRIKES = { punch: ['punch'], tool: ['tool'], axe: ['chop', 'sweep'], mace: ['chop', 'sweep'], sword: ['slash', 'slash2', 'stab'], dagger: ['stab', 'sweep'], spear: ['stab'] };
+const STRIKES = { punch: ['punch'], tool: ['tool'], axe: ['chop', 'sweep'], mace: ['chop', 'sweep'], sword: ['slash', 'slash2', 'stab'], dagger: ['stab', 'sweep'], spear: ['jab', 'thrust', 'spin'] };
 // the kind of strike an item makes (its weapon skill, or a tool's, or a fist's)
 export const strikeKind = (item) => (!item ? 'punch' : STRIKES[item.skill] ? item.skill : 'tool');
 // A clip's pose at a time (seconds), straight from its tracks: { bones: { name: [x, y, z, w] }, hips: [x, y, z] (its hips'
@@ -317,6 +322,7 @@ export function samplePose(C, time) {
 // the n-th move of a combo with that kind: { C, from, to, time, at (the fraction of the swing where it hits) }
 export function strikeOf(kind, n = 0) {
   const list = STRIKES[kind] || STRIKES.tool; let s = STRIKE[list[n % list.length]];
+  if (s.pose) return { ...s, C: want(s.clip) };
   if (!(CLIPS[s.clip] || want(s.clip)).ready) s = kind === 'punch' ? STRIKE.punch : STRIKE.tool;
   return { ...s, C: CLIPS[s.clip], at: (s.hit - s.from) / (s.to - s.from) };
 }
@@ -373,6 +379,8 @@ function legFit(B) {
   return out;
 }
 const _fk = new THREE.Quaternion();
+// The actions a spear stays in both hands through (spear.js): flinches, looking about, getting down to sneak and up again
+const KEEPS_SPEAR = new Set(['hitSmall', 'hitLarge', 'look', 'breathe', 'crouchDown', 'crouchUp']);
 // a bone's local rotation with its fit: its parent's undone before it, its own after (the world rotation then W·k)
 function fitBone(b, k, kp) { if (kp) b.quaternion.premultiply(_fk.copy(kp).invert()); b.quaternion.multiply(k); }
 
@@ -442,6 +450,7 @@ export class Hero {
     obj.updateMatrixWorld(true); this.legFit = legFit(bones);
     const restQ = new Map(); for (const f of this.legFit) for (const [b, k, kp] of f) { restQ.set(b, b.quaternion.clone()); fitBone(b, k, kp); }
     obj.updateMatrixWorld(true); for (const sd of ['Left', 'Right']) { const f = bones[`mixamorig${sd}Foot`], t = bones[`mixamorig${sd}ToeBase`]; if (f && t) f.userData.sole = soleOf(f, t); }
+    const rest = { q: new Map(), p: new Map() }; for (const b of Object.values(bones)) { rest.q.set(b, b.getWorldQuaternion(new THREE.Quaternion())); rest.p.set(b, b.getWorldPosition(new THREE.Vector3())); }   // (as he stands at rest: spear.js)
     for (const [b, q] of restQ) b.quaternion.copy(q); obj.updateMatrixWorld(true);
     if (gl && kind.brows) { let head = null; obj.traverse((m) => { if (m.name === 'base_head') head = m; }); if (head && kind.brows === 'thin') thinBrows(head); const brows = head && kind.brows === 'new' && newBrows(head, mat); if (brows) head.parent.add(brows); }
     this.mat = gl ? mat : null;
@@ -459,7 +468,7 @@ export class Hero {
     // (where every painted part lies in the rest pose, for its painted detail: hero-look.js)
     if (gl) { const all = []; obj.traverse((m) => { if (m.isMesh) all.push(m); }); if (this.cape) all.push(this.cape.mesh); restLook(all, this.wrap); }
     this.skin = null;
-    this.mixer = new THREE.AnimationMixer(obj); this.grace = this.look.body === 'woman' && gl ? new Grace(this) : null;
+    this.mixer = new THREE.AnimationMixer(obj); this.grace = this.look.body === 'woman' && gl ? new Grace(this) : null; this.spear = new Spear(this, rest, GRIP);
     // Bones are in centimetres: attachment points sit in bone space, the objects on them undo the model scale
     const B = this.bones;
     B.mixamorigRightHand.add(this.handR); B.mixamorigLeftHand.add(this.handL); B.mixamorigLeftForeArm.add(this.armL);
@@ -550,7 +559,7 @@ export class Hero {
   // end, head up and forward over the thumb (bone +X thumb side, +Y fingers, +Z palm); its head (the model's +x: an axe's
   // blade, a hammer's face, a dagger's edge; held.js turns each so) faces the way the knuckles do, the way the hand
   // strikes, so a blade cuts edge first instead of lying flat across the swing
-  holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(this.heldS(obj)); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; }
+  holdRight(obj) { this.handR.clear(); if (obj) { this.handR.add(obj); obj.scale.setScalar(this.heldS(obj)); obj.position.fromArray(GRIP.at); obj.rotation.set(0, Math.PI, GRIP.tilt, 'ZYX'); } this.gripR = !!obj; this.spearIn = !!obj?.userData.spear; }
   // Hang a shield on the upper back (BACK), or take it off (null): flat against the back, its painted face out, standing
   // up, outside the armour and the cape; the cape is kept between it and the back (cape.js shield)
   slingShield(obj) { this.backShield.clear(); this.slung = obj || null; if (obj) this.backShield.add(obj); this.placeBack(); }
@@ -865,15 +874,16 @@ export class Hero {
     // (drawing and sheathing: the arms only; the old clips' legs, made on another body, skate on ours)
     if (st.equip) { const E = st.equip.kind === 'equip' ? C.equip : C.disarm, w = Math.min(1, Math.sin(Math.min(st.equip.t, 1) * Math.PI) * 2.5); this.overlay(E, st.equip.t, w, true); }
     // the block: the guard raised, the whole body braced standing (its hips lower), the arms only while moving
-    if (this.blockK > 0.01) { this.blockT += dt; this.overlay(C.block, (this.blockT / C.block.dur) % 1, this.blockK, this.upperK, true); } else this.blockT = 0;
-    if (st.swing > 0) {
+    const spear = this.spear?.on ? this.spear : null;   // (the spear's guard and blows are poses of its own, laid on below)
+    if (this.blockK > 0.01 && !spear) { this.blockT += dt; this.overlay(C.block, (this.blockT / C.block.dur) % 1, this.blockK, this.upperK, true); } else this.blockT = 0;
+    if (st.swing > 0 && !(spear && st.strike?.pose)) {
       const S = st.strike || strikeOf(st.swingKind === 'punch' ? 'punch' : 'tool'), p = 1 - st.swing, k = S.time;
       this.overlay(S.C, (S.from + p * (S.to - S.from)) / S.C.dur, Math.min(1, p * k / 0.07, st.swing * k / 0.15 + 0.1), this.upperK);
     }
     // the guard thrown back as a blow meets it (parried: a parry's whole kick, a plain block's smaller one), the chest
     // rocked back and the arms knocked up, then brought to bear again (KICK)
-    if (this.kickT > 0) { this.kickT = Math.max(0, this.kickT - dt); const u = 1 - this.kickT / KICK.t, a = -KICK.lean * this.kickK * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - u) ** 1.6, ax = _sv.set(1, 0, 0).applyQuaternion(this.root.quaternion);
-      for (const [n, k] of KICK.bones) if (B[n]) turnWorld(B[n], _sq.setFromAxisAngle(ax, a * k)); }
+    if (this.kickT > 0) { this.kickT = Math.max(0, this.kickT - dt); const u = this.kick = 1 - this.kickT / KICK.t, a = -KICK.lean * this.kickK * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - u) ** 1.6, ax = _sv.set(1, 0, 0).applyQuaternion(this.root.quaternion);
+      if (!spear) for (const [n, k] of KICK.bones) if (B[n]) turnWorld(B[n], _sq.setFromAxisAngle(ax, a * k)); }
     // standing idle a while (nothing in hand but a tool, no bow, no guard, not in the creator: calm): a look around
     const idle = lib && speed < 0.05 && st.onGround && !st.swimming && !st.swing && !st.bow && !st.equip && !st.blocking && !st.sneaking && !st.guard && !this.calm && !this.actions.length;
     this.stillT = idle ? this.stillT + dt : 0;
@@ -902,7 +912,7 @@ export class Hero {
     // the woman's own way of moving over the clips (grace.js), giving way to a blow, the bow, the guard, whatever else the body does
     if (this.grace) {
       let act = 0; for (const h of this.actions) if (h.C.ready && h.name !== 'look' && h.name !== 'breathe') act = Math.max(act, h.w);
-      const bow = st.bow && st.bow.st !== 'ready' && st.bow.st !== 'equip' && st.bow.st !== 'disarm', on = st.swing > 0 || bow || this.kickT > 0 || st.swimming ? 0 : (1 - act) * (1 - this.blockK), eq = st.equip || (st.bow && st.bow.t >= 0) ? 0 : on;
+      const bow = st.bow && st.bow.st !== 'ready' && st.bow.st !== 'equip' && st.bow.st !== 'disarm', on = st.swing > 0 || bow || this.kickT > 0 || st.swimming ? 0 : (1 - act) * (1 - this.blockK) * (1 - (spear ? spear.body : 0)), eq = st.equip || (st.bow && st.bow.t >= 0) ? 0 : on;
       this.grace.update(dt, W.w, this.ph, on, [this.upright ? 0 : this.gripL ? eq * 0.5 : eq, this.gripR ? eq * 0.6 : eq], Math.min(1, jumpT * 8));
     }
     // a closed fist round a held handle, the bow or the shield's grip (the clips leave the hands open)
@@ -922,6 +932,13 @@ export class Hero {
       const w = st.water ?? 0, sh = (B.mixamorigLeftArm.getWorldPosition(_ab[0]).y + B.mixamorigRightArm.getWorldPosition(_ab[1]).y) / 2, hd = B.mixamorigHead.getWorldPosition(_ab[2]).y;
       this.lift = lerp(this.lift, clamp(Math.max(w + SWIM.shoulder - sh, w + SWIM.head * this.k - hd), -1.6, 1.6) * this.swimK, e(6));
     } else { this.lift = lerp(this.lift, 0, e(6)); this.swimFix = 0; }
+    // the spear in both hands: carried, struck with or held across as the guard, over all of the above (spear.js), as far as
+    // the rest of the body leaves it (not swimming, nor in a roll, a fall or at a meal; drawn, once it's over the shoulder)
+    if (this.spear) {
+      let room = 1 - this.swimK; for (const h of this.actions) if (h.C.ready && !KEEPS_SPEAR.has(h.name)) room = Math.min(room, 1 - h.w);
+      if (st.equip) room *= st.equip.kind === 'equip' ? smooth(0.4, 0.75, st.equip.t) : 0;
+      this.spear.update(dt, st, W.w, clamp(room, 0, 1), Math.min(1, jumpT * 8) * (1 - this.fallK));
+    }
     this.wrap.position.y += this.lift;
     // feet on the real ground: the hips drop for the lower foot, the legs bend, planted feet follow the slope
     if (st.ground) {
