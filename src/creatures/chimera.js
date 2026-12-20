@@ -54,7 +54,7 @@ export class ChimeraBody {
   cue(k) { const M = MOVES[k]; return M?.hit ? { st: k, hit: hitOf(k), dur: M.dur } : null; }
   point(name) { const b = this.bones?.[name] || (name === 'goatHead' ? this.bones?.spine3 : name === 'snakeHead' ? this.bones?.tail11 : null); return b ? b.getWorldPosition(new THREE.Vector3()) : null; }
   // whether an arrow at p is in one of its heads (true), over its back in the empty air (false), or neither (its body's to say: combat.js)
-  struck(p) { for (const [n, r] of [['head', 1.9], ['goatHead', 1.6], ['snakeHead', 1.3], ['tail8', 1], ['tail5', 1.1]]) { const b = this.bones?.[n]; if (b && b.getWorldPosition(_p).distanceTo(p) < r) return true; } return p.y > this.obj.position.y + 7.4 ? false : undefined; }
+  struck(p) { for (const [n, r] of [['head', 1.9], ['goatHead', 1.6], ['snakeHead', 1.3], ['tail8', 1], ['tail5', 1.1]]) { const b = this.bones?.[n]; if (b && b.getWorldPosition(_p).distanceTo(p) < r) return true; } const o = this.obj, f = (p.x - o.position.x) * Math.sin(o.rotation.y) + (p.z - o.position.z) * Math.cos(o.rotation.y), y = p.y - o.position.y; return f > 4.5 || y > (f > 2.5 ? 6.6 : 7.4) ? false : undefined; }   // (before its chest there is only the lion's head: an arrow for the goat flies over it)
   act(name, { at = 0, rate = 1 } = {}) { if (!this.rig) return; this.acted = name ? { k: name === 'Death' ? 'death' : name, e: at, rate } : false; return this.acted; }
   jolt(part, k, side) { this.rig?.jolt(part, k, side); }
   flash(k, glow = 0) { if (this.skin) this.skin.uSkinT.value = performance.now() / 1000 % 1000; for (const m of this.mats) m.emissive?.setRGB(k * 0.5 + glow * 0.3, glow * 0.18, glow * 0.04); }
