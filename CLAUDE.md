@@ -184,6 +184,12 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   Running from a fight doesn't end it (`FLEE`: past 105 m it walks back to its arena and heals 5%/s until you return);
   only falling or leaving the game does. Its aura is `render/bossfx.js`,
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
+- **The Giants find their way by a map of their own** (`nav.heavy` in `nav.js`, `OVER` in creatures.js: what's lower than
+  1.6 m they step over), in the open and in an arena; a thin tree in the way comes down under the club (`fells`). They fall
+  by the hero's death clips or to their knees and on their face (`falls`, `lies`; `RigBody.die` in models.js), and so do the
+  dryads. `tests/suites/giants.mjs` (a ring of boulders and the caves are what used to hold one fast).
+- **Zeus's bolts for you** (`STORM` in trial.js) gather where you stand, 5.6 m round, for 3.25 s (`stormGatherFx`), and kill
+  his dead too: a test that calls `T.bolt` gives its own `warn`.
 - **The Minotaur turns to stone at half his health** (`game/stone.js`: `c.floor` keeps any blow from taking him lower first,
   `c.stone` while it lasts, his dead in `WAVES`), and **a boss's end is staged** (`game/bossend.js`, `TIMES`: the fall, the boom,
   the bolts, the gold, the light). A test or a tool that means to kill him outright passes `{ sure: true }` to
