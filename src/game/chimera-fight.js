@@ -18,6 +18,7 @@ import { MOVES, POUNCE, track } from '../creatures/chimera-moves.js';
 import { addShake, cracks, dust, mark, punch, ring } from '../render/fx.js';
 import * as FX from '../render/bossblows.js';
 import * as CF from '../render/chimerafx.js';
+import { askLight } from '../render/lights.js';
 import { angDiff, clamp, lerp, rr } from '../util/math.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), FOOT = { pos: V(), dmgK: 1, T: {}, body: {} };   // (FOOT: what burns you when nothing strikes you: a pool, a flame)
@@ -29,13 +30,13 @@ export const FIGHT = {
   claws: { dmg: [42, 50, 'slash'], turn: 0.6, cd: [5, 8], reach: 8.8, arc: [-1.15, 0.5] },
   crush: { dmg: [48, 56, 'blunt'], turn: 0.4, cd: [5, 8], at: 4.5, r: 6, big: true },
   pounce: { dmg: [60, 68, 'slash'], edge: [24, 30, 'blunt'], turn: 0.9, cd: [11, 15], r: 4, wave: 8, near: 13, far: 27, big: true },
-  charge: { dmg: [56, 64, 'blunt'], turn: 0.9, cd: [14, 19], top: 12.5, acc: 15, steer: 0.18, wide: 2.5, far: 34, big: true },
+  charge: { dmg: [56, 64, 'blunt'], turn: 0.9, cd: [14, 19], top: 12.5, acc: 15, steer: 0.15, wide: 2.5, far: 34, big: true },
   sting: { dmg: [50, 58, 'pierce'], turn: 0.25, cd: [4, 6], r: 1.5, far: 13.5, venom: 5 },
   sweep: { dmg: [40, 48, 'blunt'], turn: 0, cd: [6, 9], far: 12.6 },
   spit: { dmg: [18, 24, 'pierce'], turn: 0.6, cd: [9, 13], r: 2.3 },
   breath: { dmg: [14, 18, 'fire'], tick: 0.15, turn: 0.3, cd: [15, 20], near: 7, far: 25, half: 0.17, swing: 0.95, big: true },
   gobs: { dmg: [26, 32, 'fire'], turn: 0.6, cd: [11, 15], r: 2.6, big: true },
-  roar: { push: 10, r: 11 }, rest: [[1, 1.7], [0.8, 1.4], [0.5, 1]], tired: { after: [3, 4], secs: [5, 5, 4.5] }, down: { lie: 5 }, out: { goat: 24, snake: 22 },
+  roar: { push: 10, r: 11 }, rest: [[1.5, 2.4], [0.8, 1.4], [0.5, 1]], tired: { after: [3, 4], secs: [5, 5, 4.5] }, down: { lie: 5 }, out: { goat: 24, snake: 22 },
   wound: { lion: 260, snake: 150, goat: 130, throat: 7 }, pool: { r: 2.4, life: 6, dmg: [9, 12, 'fire'], every: 0.5, most: 7 }, vent: { warn: 1.7, burn: 2.2, r: 2.5, dmg: [18, 22, 'fire'] },
 };
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;   // (what stops a giant: trial.js)
@@ -68,7 +69,7 @@ export function threats(tr) {
     else if (m.k === 'pounce' && m.bite && !m.landed) { add('pounce', M.hit); add('wave', M.hit, { jump: true }); }
     else if (m.k === 'breath' && e < M.hit + M.pour) { const B = FIGHT.breath, now = beam(m), end = (m.flip ? -1 : 1) * B.swing, lo = Math.min(now, end) - B.half, hi = Math.max(now, end) + B.half;   // (all the ground it has still to run over, but for the lee of a rock)
       add('breath', M.hit, { dur: M.pour, in: (x, z) => { const q = from(c.pos, c.yaw, x, z); return q.D > B.near && q.D < B.far && q.a > lo - 0.5 / q.D && q.a < hi + 0.5 / q.D && !tr.g.creatures.cover(c.pos, V(x, c.pos.y, z)); } }); }
-    else if (m.k === 'charge' && !m.over) { const P = tr.g.player.pos, f = from(c.pos, m.dir ?? c.yaw, P.x, P.z).f - 8.6, go = Math.max(0, f) / FIGHT.charge.top; add('charge', m.run ? e + go : MOVES.ready.hit + go + 0.35, { dur: 2 }); } }
+    else if (m.k === 'charge' && !m.over) { const P = tr.g.player.pos, f = from(c.pos, m.dir ?? c.yaw, P.x, P.z).f - 8.6, go = Math.max(0, f) / FIGHT.charge.top; add('charge', m.run ? e + go : MOVES.ready.hit + go + 0.35, { dur: 2, in: (x, z) => { const q = from(c.pos, m.run ? m.dir : c.yaw, x, z); return q.f > -1 && q.f < FIGHT.charge.far && Math.abs(q.s) < FIGHT.charge.wide; } }); } }
   for (const q of F?.lobs || []) out.push({ id: q, k: q.venom ? 'spit' : 'gob', e: q.t, tti: q.T - q.t, in: (x, z) => Math.hypot(x - q.to.x, z - q.to.z) < q.r + 0.2 });
   for (const q of F?.pools || []) out.push({ id: q, k: 'pool', e: q.t + 0.4, tti: 0, dur: q.life, in: (x, z) => Math.hypot(x - q.p.x, z - q.p.z) < q.r + 0.1 });
   for (const q of F?.vents || []) out.push({ id: q, k: 'vent', e: q.t, tti: Math.max(0, FIGHT.vent.warn - q.t), dur: 2, in: (x, z) => Math.hypot(x - q.p.x, z - q.p.z) < FIGHT.vent.r + 0.2 });
@@ -96,10 +97,10 @@ export function chimeraThink(tr, c, dt, d, toP) {
 }
 // Which move: the ones that could reach you from where you stand to it, the likelier the better they answer it, not the same again
 function choose(tr, c, d, off, toP) {
-  const g = tr.g, P = g.player, F = c.ch, a = Math.abs(off), ph = F.phase, T = FIGHT, cd = F.cd, open = d < 12 || tr.clearLine(c, d), goat = F.heads.goat > 0.5, snake = F.heads.snake > 0.5, q = from(c.pos, c.yaw, P.pos.x, P.pos.z), w = {}, B = g.creatures;
+  const g = tr.g, P = g.player, F = c.ch, a = Math.abs(off), ph = F.phase, T = FIGHT, cd = F.cd, open = d < 12 || tr.clearLine(c, d), goat = F.heads.goat > 0.5, snake = F.heads.snake > 0.5, q = from(c.pos, c.yaw, P.pos.x, P.pos.z), w = {}, B = g.creatures, L = g.structures?.lair, shut = !L || Math.hypot(P.pos.x - c.arena.x, P.pos.z - c.arena.z) < L.r + 2;   // (shut: you are in its ring, not away down the cleft, where it only walks after you)
   if (d > 5 && d < 10.8 && a < 0.5) w.bite = 3; if (d < 9 && d > 3 && a < 0.95) w.claws = 2.4; if (Math.hypot(q.f - T.crush.at, q.s) < T.crush.r - 0.3) w.crush = a > 0.7 ? 2.6 : 1.4;
-  if (open && d > T.pounce.near && d < T.pounce.far && a < 0.5 && B.clearTo(c, toP, d) > d - 4) w.pounce = 3;
-  if (ph > 1 && d > 15 && d < 34 && a < 0.45) w.charge = ph > 2 ? 2.6 : 1.5;   // (a rock before you or not: it sees only you, and that is how it is stunned)
+  if (shut && open && d > T.pounce.near && d < T.pounce.far && a < 0.5 && B.clearTo(c, toP, d) > d - 4) w.pounce = 3;
+  if (shut && ph > 1 && d > 15 && d < 34 && a < 0.45) w.charge = ph > 2 ? 2.6 : 1.5;   // (a rock before you or not: it sees only you, and that is how it is stunned)
   if (snake && a > 1 && d < T.sting.far) { w.sting = a > 1.7 ? 3 : 1.8; w.sweep = a > 1.5 ? 2 : 1.2; } if (snake && open && d > 11 && d < 32 && !goat) w.spit = 1.4;
   if (goat && d > T.breath.near + 1 && d < T.breath.far - 1 && a < 0.8) w.breath = 4; if (goat && d > 8 && d < 32) w.gobs = 2;
   let sum = 0; for (const k in w) { if (cd[k] > 0) w[k] = 0; else if (k === F.last) w[k] *= 0.3; sum += w[k]; } let r = Math.random() * sum; for (const k in w) if (w[k] > 0 && (r -= w[k]) <= 0) return k; return null;
@@ -201,7 +202,8 @@ function charge(tr, c, m, dt, d, toP, H) {
     if (!m.gored && ZONE.charge(c, m, P.pos.x, P.pos.z)) { const r = H.blow('charge', D.dmg, c.pos); if (r !== null && r !== 'dodged') m.gored = true; }
     const x = c.pos.x, z = c.pos.z, dx = Math.sin(m.dir), dz = Math.cos(m.dir); let wall = null; for (const o of [0, -1.5, 1.5]) wall ||= g.colliders.pick(x + dz * o, z - dx * o, dx, dz, 7.5, SOLID);
     if (wall && m.run > 0.15) { const q = H.ahead(8, 1); FX.crashFx(q, H.ahead(6, 0.1)); H.thud(q, 1.1); g.sound?.('collapse', { at: q, k: 1 }); dust(q, 18, 0x7a6c5c, 1.1); g.creatures.smash(c, q, 4, D.dmg); c.speed = 0; B.jolt('head', 2); say(tr, c.ch, 'crash', 'It runs headlong into the rock and is <b>stunned</b>'); c.ch.big = 0; tr.crashes = (tr.crashes || 0) + 1; return over(tr, c, 'down'); }
-    const past = (P.pos.x - x) * dx + (P.pos.z - z) * dz; if (past < -4 || m.run > 3.2 || c.pos.distanceTo(m.from) > D.far) { m.over = true; m.e2 = 0; } return 'run'; }
+    const past = (P.pos.x - x) * dx + (P.pos.z - z) * dz; const out = (x - c.arena.x) * dx + (z - c.arena.z) * dz > 0 && Math.hypot(x - c.arena.x, z - c.arena.z) > (g.structures?.lair?.r ?? 99) - 4;   // (about to run out of its ring by the cleft)
+    if (past < -4 || out || m.run > 3.2 || c.pos.distanceTo(m.from) > D.far) { m.over = true; m.e2 = 0; } return 'run'; }
   m.e2 += dt; c.after = true; B.play('skid', m.e2, m.flip); c.ctl = { want: 0, dec: 13, face: m.e2 > 0.7 ? toP : m.dir, turn: m.e2 > 0.7 ? 0.8 : 0.2 }; if (c.speed > 2 && Math.random() < dt * 30) dust(H.ahead(3, 0.2), 4, 0x8a7a64, 0.8); return m.e2 < MOVES.skid.dur + 0.3 ? 'skid' : over(tr, c);
 }
 // The goat's fire. While it fills its chest an arrow in its throat chokes it (onHurt); then the fire runs along the ground
@@ -243,6 +245,7 @@ function choke(tr, c, q) { const F = c.ch, g = tr.g; CF.chokeFx(q); g.sound?.('b
 function pool(tr, c, p, o = {}) { const L = c.ch.pools; if (L.length >= FIGHT.pool.most) L.shift(); L.push({ p, r: FIGHT.pool.r, life: FIGHT.pool.life, t: 0, tick: 0.3, ...o }); }
 export function chimeraStep(tr, dt) {
   const c = tr.boss, F = c?.ch, g = tr.g, P = g.player; if (!F || !dt) return; { const l = tr.runL ||= P.pos.clone(), v = tr.run ||= V(); v.lerp(V((P.pos.x - l.x) / dt, 0, (P.pos.z - l.z) / dt).clampLength(0, 7), Math.min(1, dt * 5)); l.copy(P.pos); }
+  { const t = g.S.time, n = Math.max(1 - clamp((t - 0.2) / 0.08, 0, 1), clamp((t - 0.72) / 0.08, 0, 1)); if (n > 0 && !c.dead && c.body.rig) { const q = V(c.pos.x - Math.sin(c.yaw) * 7, c.pos.y + 6.5, c.pos.z - Math.cos(c.yaw) * 7); askLight(q, 20 * n, 26, 0xffa468, undefined, false); } }   // (by night the glow of the fire in it falls on its own back and tail, so the serpent is seen coming)
   const D = FIGHT, high = P.pos.y - groundAt(tr, P.pos), burn = (name, dmg, p, secs, venom, acc) => { FOOT.pos.copy(p); FOOT.blowName = name; const r = g.combat.hitPlayer(FOOT, dmg, { from: p.clone(), tick: acc }); if (typeof r === 'number' && r > 0) P.stats.add(venom ? 'poisoned' : 'burning', secs); };
   for (let i = F.lobs.length - 1; i >= 0; i--) { const q = F.lobs[i]; q.t += dt; q.p.addScaledVector(q.v, dt); q.v.y -= 12 * dt; q.h.set(clamp(q.t / q.T, 0, 1) * 0.75); CF.gobFx(q.p, q.v, dt, q.venom); if (q.t < q.T) continue; F.lobs.splice(i, 1); q.h.done(); CF.splashFx(q.to, q.r, q.venom); g.sound?.('beast', { at: q.to, what: q.venom ? 'splat' : 'burst' });
     if (!c.dead) { FOOT.pos.copy(q.to); FOOT.blowName = q.venom ? 'spit' : 'gob'; if (!P.dead && Math.hypot(P.pos.x - q.to.x, P.pos.z - q.to.z) < q.r) { const r = g.combat.hitPlayer(FOOT, q.venom ? D.spit.dmg : D.gobs.dmg, { from: q.to.clone().addScaledVector(q.v, -0.05) }); if (typeof r === 'number' && r > 0) P.stats.add(q.venom ? 'poisoned' : 'burning', 3); } pool(tr, c, q.to, { r: q.r * 0.85, venom: q.venom }); } }

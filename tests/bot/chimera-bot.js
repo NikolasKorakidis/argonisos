@@ -3,7 +3,8 @@
 // after it starts to show, and not always (see). SK: how good each player is. react and jitter seconds before it answers;
 // see how often it notices at all; rollP how often it thinks to roll; err how badly it times one; keep the breath it saves
 // for a roll, reserve for anything else; turn how fast it looks round (rad/s); greed how it strikes when it shouldn't; rest
-// how much breath it goes off to get back; bow how often it tries for the goat's throat. Time is stepped (VT), nothing drawn.
+// how much breath it goes off to get back; bow how often it tries for the goat's throat. The weapon is the one it is given
+// ('bow': it keeps its distance and shoots); a shield is worn, but it never blocks. Time is stepped (VT), nothing drawn.
 (async () => {
   const { input } = await import('/src/input.js');
   const { ITEMS } = await import('/src/game/items.js');
@@ -18,9 +19,9 @@
   const armourIds = Object.values(ITEMS).filter((d) => d.type === 'armor' && /cretan/i.test(d.id)).map((d) => d.id);
   function gear(o = {}) {
     const inv = g.inv, slots = new Array(inv.slots.length).fill(null); let i = 0; const put = (id, n = 1) => { const d = ITEMS[id]; slots[i++] = { id, n, ...(d.dur ? { dur: d.dur } : {}) }; };
-    const w = o.weapon || 'lightstoneSpear'; put(w); if (o.shield) put(o.shield); put('crudeBow'); put('lightstoneArrow', 40); i = 12; for (const a of armourIds) put(a);
+    const far = o.weapon === 'bow', bow = o.bow || 'crudeBow', w = far ? bow : o.weapon || 'lightstoneSpear', shield = !far && ITEMS[w].hands === 1 ? 'peltaShield' : null; put(w); if (shield) put(shield); if (!far) put(bow); put('lightstoneArrow', 100); i = 12; for (const a of armourIds) put(a);
     inv.slots = slots; inv.onChange?.();
-    for (const id of [...armourIds, w, o.shield].filter(Boolean)) { const k = inv.slots.findIndex((s) => s?.id === id); if (k >= 0 && !inv.slots[k].worn) g.equip(k, { quiet: true }); }
+    for (const id of [...armourIds, w, shield].filter(Boolean)) { const k = inv.slots.findIndex((s) => s?.id === id); if (k >= 0 && !inv.slots[k].worn) g.equip(k, { quiet: true }); }
     for (const k of Object.keys(SKILLS)) Object.assign(S.skills[k], { level: o.skill ?? 12, xp: xpForLevel(o.skill ?? 12), seen: true });
   }
   function fill(o = {}) { const F = ['cookedFish', 'cookedMeat', 'acorn']; S.food = F.map((id) => ({ id, t: ITEMS[id].food.duration, def: ITEMS[id].food })); for (const c of Object.keys(S.cond)) S.remove?.(c); if (o.rested !== false) S.add('rested'); S.health = S.maxHealth; S.stamina = S.maxStamina; }
@@ -61,6 +62,8 @@
   function open(dir) { const c = T.boss; for (const o of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7]) { const a = dir + o; let ok = true; for (const r of [1, 2.2]) { const x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; if (blockedAt(x, z) || (c && !c.dead && bodyHit(c, x, z) && !bodyHit(c, P.pos.x, P.pos.z))) { ok = false; break; } } if (ok) return a; } return dir; }
   // the nearest way out of what is coming: the heading and how far, or null
   function wayOut(list, far = 18) { const was = mind?.went?.[list[0]?.id]; let best = null; for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832; for (let r = 1; r <= far; r += 1) { const x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; if (blockedAt(x, z) || (T.boss && bodyHit(T.boss, x, z))) break; if (list.every((t) => !t.in(x, z))) { const cost = r + (was !== undefined ? Math.abs(ang(a, was)) * 2.5 : 0); if (!best || cost < best.cost) best = { a, r, cost }; break; } } } return best; }
+  // the bow brought to bear on a point, allowing for the arrow's fall; returns how far off it still is
+  function aimBow(q, dt) { const M = mind, dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz), f = P.bow?.f || 0.2, v = 18 + 44 * f, t = Math.hypot(l, q.y - P.pos.y - 1.5) / v, up = Math.atan2(q.y - P.pos.y - 1.5 + 4.9 * t * t, l); look(Math.atan2(dx, dz) + M.aimErr[0], dt * 2); P.camPitch += Math.max(-4 * dt, Math.min(4 * dt, up + M.aimErr[1] - P.camPitch)); return Math.abs(ang(Math.atan2(dx, dz) + M.aimErr[0] + Math.PI, P.camYaw)) + Math.abs(up + M.aimErr[1] - P.camPitch); }
   function think(dt) {
     const c = T.boss; input.lmb = false; input.rmb = false; stop();
     if (!c || c.dead || T.arrival || P.dead) return; const M = mind;
@@ -68,9 +71,9 @@
     // what is seen coming: each threat noticed once, after a reaction time, if at all
     const all = threats(), seen = [];
     for (const t of all) { let n = M.seen.get(t.id); if (!n) M.seen.set(t.id, (n = { at: K.react + rnd(-K.jitter, K.jitter), ok: Math.random() < (t.k === 'bolt' ? Math.max(K.see, 0.6) : t.small ? K.see * 0.75 : K.see), roll: Math.random() < K.rollP, err: gauss() * K.err })); if (!n.ok && t.dur && t.tti <= 0 && t.in(P.pos.x, P.pos.z) && (n.felt = (n.felt || 0) + dt) > K.react + 0.2) n.ok = true; if (n.ok && t.e >= n.at) seen.push(Object.assign(t, { n })); }
-    { const m = c.move, slot = (id) => g.inv.slots.findIndex((s) => s?.id === id), bowI = slot('crudeBow'), spearI = slot(M.weapon || 'lightstoneSpear');
-      if (m?.k === 'breath' && m.fills && m !== M.saw && m.e > K.react + 0.1) { M.saw = m; const r = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z); M.arch = Math.random() < K.bow && r > 7 && r < 26 && P.onGround ? m : null; if (M.arch) { g.equip(bowI, { quiet: true }); M.archs = (M.archs || 0) + 1; M.shot = 0; M.aimErr = [gauss() * K.err * 0.5, gauss() * K.err * 0.5]; } }
-      if (M.arch) { const q = c.body.point('goatHead'), b = P.bow; if (c.move === M.arch && m.fills && q) { const dx = q.x - P.pos.x, dz = q.z - P.pos.z, l = Math.hypot(dx, dz), f = b?.f || 0.2, v = 18 + 44 * f, t = Math.hypot(l, q.y - P.pos.y - 1.5) / v, up = Math.atan2(q.y - P.pos.y - 1.5 + 4.9 * t * t, l); look(Math.atan2(dx, dz) + M.aimErr[0], dt * 2); P.camPitch += Math.max(-4 * dt, Math.min(4 * dt, up + M.aimErr[1] - P.camPitch)); input.lmb = !(m.e > 1.75 && f > 0.26); return; } if (spearI >= 0 && !g.inv.slots[spearI].worn) g.equip(spearI, { quiet: true }); M.arch = null; P.camPitch = -0.25; } }
+    { const m = c.move, slot = (id) => g.inv.slots.findIndex((s) => s?.id === id), bowI = slot(M.bow), spearI = slot(M.weapon);
+      if (!M.far && m?.k === 'breath' && m.fills && m !== M.saw && m.e > K.react + 0.1) { M.saw = m; const r = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z); M.arch = Math.random() < K.bow && r > 7 && r < 26 && P.onGround ? m : null; if (M.arch) { g.equip(bowI, { quiet: true }); M.archs = (M.archs || 0) + 1; M.shot = 0; M.aimErr = [gauss() * K.err * 0.5, gauss() * K.err * 0.5]; } }
+      if (M.arch) { const q = c.body.point('goatHead'), f = P.bow?.f || 0.2; if (c.move === M.arch && m.fills && q) { aimBow(q, dt); input.lmb = !(m.e > 1.75 && f > 0.26); return; } if (spearI >= 0 && !g.inv.slots[spearI].worn) g.equip(spearI, { quiet: true }); M.arch = null; P.camPitch = -0.25; } }
     for (const t of seen) if (t.k === 'charge' && !t.wide) { t.wide = t.in; const px = Math.cos(c.yaw) * 1.4, pz = -Math.sin(c.yaw) * 1.4, f = t.wide; t.in = (x, z) => f(x, z) || f(x + px, z + pz) || f(x - px, z - pz); }   // (a runaway beast is given room, not just missed)
     const danger = seen.filter((t) => t.in(P.pos.x, P.pos.z) && t.tti > -0.2);
     const st = S.stamina;
@@ -96,6 +99,11 @@
     if (foe) { const a = Math.atan2(foe.k.pos.x - P.pos.x, foe.k.pos.z - P.pos.z); look(a, dt); if (foe.d > 2 + foe.k.T.r) go(open(a), false); else if (st > 8) input.lmb = true; return; }
     if (M.rest && K.spot !== 'near') {   // off to get breath back, out of its reach, round to one side
       look(toC, dt); const want = 12; if (gapd < want) { const ax = P.pos.x - c.arena.x, az = P.pos.z - c.arena.z, out = Math.hypot(ax, az); let w = toC + Math.PI + 0.7 * M.side; if (out > 20) { const t1 = Math.atan2(ax, az) + 1.9, t2 = t1 - 3.8; w = Math.abs(ang(t1, toC)) > Math.abs(ang(t2, toC)) ? t1 : t2; } const a = open(w); go(held.some((t) => t.in(P.pos.x + Math.sin(a) * 2, P.pos.z + Math.cos(a) * 2)) ? a + 1.2 : a, gapd < 7 && st > 14); } return;
+    }
+    if (M.far) {   // the archer: some way off it, a full draw at its body, or at the goat's throat as it fills
+      const fills = c.move?.k === 'breath' && c.move.fills && M.arch !== c.move, q = (K.bow && fills && c.body.point('goatHead')) || c.pos.clone().setY(c.pos.y + 3.4), off = aimBow(q, dt), f = P.bow?.f || 0;
+      if (gapd < 8 && !spent && !(f > 0.6)) { const a = open(toC + Math.PI + 0.6 * M.side); if (!held.some((t) => t.in(P.pos.x + Math.sin(a) * 2, P.pos.z + Math.cos(a) * 2))) { look(a, dt); go(a, st > 40); return; } }
+      if (gapd > 26) { go(open(toB), false); } const loose = off < 0.05 && (f >= 0.98 || (fills && c.move.e > 2 && f > 0.3)); input.lmb = !loose; if (loose && M.loosed !== P.bow) { M.loosed = P.bow; M.aimErr = [gauss() * K.err * 0.35, gauss() * K.err * 0.2]; } return;
     }
     // where to strike from: the beginner the nearest of it, the others its flank by the hind leg, away from jaws and tail
     let aim = toB, want = gapd; if (K.spot === 'flank') { const f = c.flank || [-2.5, 1], sx = Math.cos(c.yaw), sz = -Math.sin(c.yaw); const s2 = ((P.pos.x - c.pos.x) * sx + (P.pos.z - c.pos.z) * sz) >= 0 ? 1 : -1; const zz = spent && c.openAt ? c.openAt[0] : f[0], w = c.T.r + 1.2; const x = c.pos.x + Math.sin(c.yaw) * zz + sx * w * s2, z = c.pos.z + Math.cos(c.yaw) * zz + sz * w * s2; aim = Math.atan2(x - P.pos.x, z - P.pos.z); want = Math.hypot(x - P.pos.x, z - P.pos.z); }
@@ -123,18 +131,21 @@
     g.S.peaceful = true; g.S.time = 0.4; g.S.timeScale = 0; gear(o); fill({ rested: skill !== 'beginner' }); g.owl.st.queue = []; input.locked = true; input.uiOpen = false;
     const u = g.structures.uses.find((v) => v.kind === 'summon' && v.boss === 'chimera'); P.seat = null; g.acts.pose = null; P.spawn(u.center.x + 12, u.center.z + 8);
     T.st.down.chimera = false; T.st.revealed.chimera = true; g.give('dryadHeart', 3); g.give('pomegranate', 10); T.summon(u);
-    mind = { seen: new Map(), rolled: new Set(), side: Math.random() < 0.5 ? 1 : -1, rolls: 0, rest: false, combo: 0, helpT: 0, weapon: o.weapon || 'lightstoneSpear' }; L = null; freeze();
-    let lastM = null; const MV = {}; let t = 0, start = 0, boss = null, n = 0, tired = 0; const max = o.max || 600, tl = [];
+    mind = { seen: new Map(), rolled: new Set(), side: Math.random() < 0.5 ? 1 : -1, rolls: 0, rest: false, combo: 0, helpT: 0, weapon: o.weapon || 'lightstoneSpear', bow: o.bow || 'crudeBow', far: o.weapon === 'bow', aimErr: [0, 0] }; L = null; freeze();
+    let lastM = null; const MV = {}; let t = 0, start = 0, boss = null, n = 0, tired = 0, wide = 0, held = 0, stuck = 0, inRock = 0; const was = [0, 0], freed0 = g.creatures.unsticks; const max = o.max || 600, tl = [];
     for (;;) {
       if (!boss && T.boss) boss = T.boss;
       if (boss && !T.arrival && !start) { start = t; S.health = S.maxHealth; S.stamina = S.maxStamina; L = { boss, by: {}, taken: 0, dealt: 0, bolt: 0, blows: 0, arrows: 0, low: 1e9, worst: 0, last: null }; }
-      if (L) { L.far = Math.max(L.far || 0, Math.hypot(P.pos.x - boss.arena.x, P.pos.z - boss.arena.z)); if (T.away) L.awayT = (L.awayT || 0) + 1 / 60; if (boss.tired > 0) tired += 1 / 60; if (Math.floor((t - start) / 10) > tl.length - 1) tl.push([Math.round(S.health), Math.round(boss.hp)]); }
+      if (L) { L.far = Math.max(L.far || 0, Math.hypot(P.pos.x - boss.arena.x, P.pos.z - boss.arena.z)); if (T.away) L.awayT = (L.awayT || 0) + 1 / 60; if (boss.tired > 0) tired += 1 / 60;
+        // (where it goes: how far from the middle, how long it wants to walk and can't, how deep its middle is in a rock or the scarp)
+        wide = Math.max(wide, Math.hypot(boss.pos.x - boss.arena.x, boss.pos.z - boss.arena.z)); for (const k of colls.near(boss.pos.x, boss.pos.z, 3)) if (!k.low && k.ref?.sp === undefined) inRock = Math.max(inRock, k.r - Math.hypot(k.x - boss.pos.x, k.z - boss.pos.z));
+        if (n % 60 === 0) { held = !boss.move && boss.state === 'chase' && boss.speed > 1.5 && Math.hypot(boss.pos.x - was[0], boss.pos.z - was[1]) < 0.4 ? held + 1 : 0; stuck = Math.max(stuck, held); was[0] = boss.pos.x; was[1] = boss.pos.z; } if (Math.floor((t - start) / 10) > tl.length - 1) tl.push([Math.round(S.health), Math.round(boss.hp)]); }
       if (L && boss.move && boss.move !== lastM) { lastM = boss.move; MV[lastM.k] = (MV[lastM.k] || 0) + 1; }
       think(1 / 60); step(); t += 1 / 60; n++;
       if (L && (P.dead || boss.dead || t - start > max)) break; if (!L && t > 30) return { err: 'no fight' };
       if (n % 240 === 0) await new Promise((r) => setTimeout(r, 0));
     }
-    const r = { skill, win: !!boss.dead, secs: +(t - start).toFixed(0), hp: Math.round(S.health), bossHp: Math.round(Math.max(0, boss.hp)), taken: Math.round(L.taken), dealt: Math.round(L.dealt), bolt: Math.round(L.bolt), blows: L.blows, rolls: mind.rolls, worst: +L.worst.toFixed(1), killer: boss.dead ? null : P.dead ? L.last : 'time', by: L.by, waves: T.waves, tired: +tired.toFixed(0), tl: o.tl ? tl : undefined, chokes: T.chokes || 0, crashes: T.crashes || 0, archs: mind.archs || 0, far: +L.far.toFixed(0), awayT: L.awayT, moves: MV, phase: boss.ch?.phase }; T.chokes = T.crashes = 0;
+    const r = { skill, win: !!boss.dead, secs: +(t - start).toFixed(0), hp: Math.round(S.health), bossHp: Math.round(Math.max(0, boss.hp)), taken: Math.round(L.taken), dealt: Math.round(L.dealt), bolt: Math.round(L.bolt), blows: L.blows, rolls: mind.rolls, worst: +L.worst.toFixed(1), killer: boss.dead ? null : P.dead ? L.last : 'time', by: L.by, waves: T.waves, tired: +tired.toFixed(0), tl: o.tl ? tl : undefined, chokes: T.chokes || 0, crashes: T.crashes || 0, archs: mind.archs || 0, far: +L.far.toFixed(0), awayT: L.awayT, moves: MV, phase: boss.ch?.phase, weapon: mind.weapon, arrows: L.arrows, wide: +wide.toFixed(1), stuck, inRock: +inRock.toFixed(1), freed: g.creatures.unsticks - freed0 }; T.chokes = T.crashes = 0;
     L = null; freeze(); return r;
   }
   window.BOT = { fight, virtual, step, ready, VT, gear, fill, SK, threats, reset, get mind() { return mind; } };

@@ -55,7 +55,7 @@ TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 450
   weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, help: [1, 3], stone: 0.5, bolt: 175 };
 // (Patch 37: the Chimera's fight is its own, chimera-fight.js: moves, phases, what it takes and gives. Its body as long as it
 // was but the reach of a blade found by its ribs rather than by the tail (body, r); it walks you down at 4.2 m/s)
-TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, hp: [3000, 3000], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
+TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, hp: [3900, 3900], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', help: [1, 2], bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
 // from high metres up (drop) and lands (land), roars a while before it comes for you (roar), and the camera is yours again (done)
