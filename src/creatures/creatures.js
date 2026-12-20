@@ -26,6 +26,7 @@ import { SPECIES } from '../world/flora.js';
 import { waterAt } from '../world/river.js';
 import { glance } from '../game/stone.js';
 import { deadAt, DEAD } from '../world/dead-form.js';
+import { burntAt } from '../world/lair-form.js';
 import { LAB_R } from '../world/maze.js';
 import { icon } from '../ui/icons.js';
 import { rr, angDiff, clamp } from '../util/math.js';
@@ -138,7 +139,8 @@ export class Creatures {
     c.max = c.hp; this.list.push(c); return c;
   }
   // ---- the spawner
-  biomeKey(x, z) { if (deadAt(x, z) > 0.25) return Math.hypot(x - DEAD.x, z - DEAD.z) < LAB_R + 12 ? null : 'dead'; const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
+  biomeKey(x, z) { if (burntAt(x, z) > 0.25) return null;   // (nothing lives on the burnt rock of the Chimera's lair)
+    if (deadAt(x, z) > 0.25) return Math.hypot(x - DEAD.x, z - DEAD.z) < LAB_R + 12 ? null : 'dead'; const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
   trySpawn() {
     const P = this.g.player.pos, key = this.biomeKey(P.x, P.z); if (!key) return;
     const near = this.list.filter((c) => !c.dead && !c.boss && c.pos.distanceTo(P) < 90).length; if (near >= CAP[key]) return;
