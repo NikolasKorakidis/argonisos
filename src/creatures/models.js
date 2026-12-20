@@ -186,10 +186,12 @@ class PackBody {
 // given: put back first to the clip's pose, which the mixer skips re-applying when nothing changed, and to rest for a
 // bone the clip doesn't move at all. Only the bindings a playing clip drives are put back: the others' buffers still
 // hold the last pose some clip gave them long ago (a leg of the Minotaur's charge, held up off the ground in his idle).
+// (every bone put back as the clips have it: what's laid over them, the feet's bend, a fall's travel or its pose, goes on afresh)
+function restate(body) { const M = body.mixer, off = M._accuIndex + 1; for (let i = 0; i < M._nActiveBindings; i++) { const b = M._bindings[i]; b.binding.setValue(b.buffer, off * b.valueSize); } }
 function plantFeet(body, dt, ground, rootY, active, legs, k = 1, lock = false) {
   if (!body.ik) { body.ik = new FootIK(body.bones, ground, legs, k, lock); body.legRest = body.ik.legs.flatMap((L) => [L.up, L.knee, L.foot]).map((b) => [b, b.quaternion.clone()]); }
   for (const [b, q] of body.legRest) b.quaternion.copy(q);
-  const M = body.mixer, off = M._accuIndex + 1; for (let i = 0; i < M._nActiveBindings; i++) { const b = M._bindings[i]; b.binding.setValue(b.buffer, off * b.valueSize); }
+  restate(body);
   const m = body.obj.children[0]; m.position.y = body.ik.plan(dt, rootY, active); body.obj.updateMatrixWorld(true); body.ik.solve(rootY, dt);
 }
 
@@ -212,6 +214,14 @@ function rigTemplate(kind) {
 // tool)
 const held = {}, CLUB = { at: [0, 8, 3], turn: [0, 0, -1.9] };
 const packHeld = ({ model, len }) => (held[model] ||= loadPack(model).then((gl) => { const h = normalizeHandle(gl.scene, len); h.position.y = -8; share(h); return h; }).catch(() => null));
+// How one on the rig falls dead (the user, 20 Dec: "when they die, I want them to give like a good animation"): on its
+// back or over onto its left side, by the hero's own deaths (moves.glb), or, a Giant, down on its knees and forward on its
+// face (posture.js, as the Minotaur goes). rate: how fast the clip plays (a Giant's slow, a tree coming down); KNEEL: the
+// moments of the last, in seconds: the first knee down, both, the topple begun, the ground
+const FALLS = { back: 'deathBack', left: 'deathLeft' }, KNEEL = { knee: 0.75, both: 1.6, topple: 2, down: 2.85 };
+const eased = (t, a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+// (when in a death clip the body comes down: its hips within a hand of as low as they go)
+const downOf = (C) => (C.down ??= (() => { const t = C.clip.tracks.find((x) => x.name === 'mixamorigHips.position'); if (!t) return C.dur * 0.6; let lo = 1e9, hi = -1e9; for (let i = 1; i < t.values.length; i += 3) { lo = Math.min(lo, t.values[i]); hi = Math.max(hi, t.values[i]); } for (let i = 1, j = 0; i < t.values.length; i += 3, j++) if (t.values[i] < lo + (hi - lo) * 0.12) return t.times[j]; return C.dur; })());
 const DRESS = {
   dryad: () => ({ file: 'pack/dryad', mat: new THREE.MeshStandardMaterial({ map: TEX.bark, roughness: 0.95, color: 0xb8c49a }), scale: 1.05, pace: 1.1, crown: 0x5d8a34, eyes: 0xc8ff8a, hold: { model: 'witchStaff', len: 230, at: [0, -140, 6], turn: [0, 0, 0] } }),
   // a dryadling: a little one, the dryad's height brought down to its own (creatures.js h)
@@ -219,7 +229,7 @@ const DRESS = {
   // a skeleton archer: Synty's skeleton on the rig, the Cretan bow in its left hand (holdL: an item, held as the hero holds
   // it); without the pack the hero's body in bone-white
   skeletonArcher: () => ({ file: 'pack/skeletonArcher', mat: new THREE.MeshStandardMaterial({ color: 0xd9cdb0, roughness: 0.8 }), scale: 1, pace: 1, crown: null, eyes: 0xbfe8ff, holdL: 'cretanBow', blows: 'archer', tint: 0.82 }),
-  giant: () => ({ file: 'pack/giant', mat: new THREE.MeshStandardMaterial({ map: TEX.hide, roughness: 0.9, color: 0x8a8f9a }), scale: 3.1, pace: 0.7, crown: null, eyes: 0xffd27a, club: true, hold: { model: 'mutantClub', len: 95, ...CLUB }, tint: 0.5 }),
+  giant: () => ({ file: 'pack/giant', mat: new THREE.MeshStandardMaterial({ map: TEX.hide, roughness: 0.9, color: 0x8a8f9a }), scale: 3.1, pace: 0.7, crown: null, eyes: 0xffd27a, club: true, strides: true, falls: 0.8, hold: { model: 'mutantClub', len: 95, ...CLUB }, tint: 0.5 }),
 };
 class RigBody {
   constructor(kind, size = 1) {
@@ -246,14 +256,40 @@ class RigBody {
       // (the throw is in acts.glb, fetched for the dryads as their bodies come in)
       // (and the hero's hit reactions from moves.glb: the big one for a stagger, the small one for a flinch)
       const go = () => { act(CLIPS.run, 'run'); act(CLIPS.attack, 'attack', true); act(CLIPS.punch, 'punch', true); if (D.holdL && CLIPS.bowDraw.ready) act(CLIPS.bowDraw, 'shoot', true); loadMoves('acts').then(() => !this.gone && CLIPS.throw && act(CLIPS.throw, 'throw', true));
-        loadMoves('moves').then(() => { if (this.gone) return; if (CLIPS.hitLarge?.ready) act(CLIPS.hitLarge, 'stagger', true); if (CLIPS.hitSmall?.ready) act(CLIPS.hitSmall, 'flinch', true); }); if (CLIPS.disarm.ready) { const a = this.mixer.clipAction(CLIPS.disarm.clip.clone()); a.time = CLIPS.disarm.dur * 0.97; a.paused = true; a.play(); this.acts.idle = a; } this.ready = true; };
+        loadMoves('moves').then(() => { if (this.gone) return; if (CLIPS.hitLarge?.ready) act(CLIPS.hitLarge, 'stagger', true); if (CLIPS.hitSmall?.ready) act(CLIPS.hitSmall, 'flinch', true);
+          for (const n of Object.values(FALLS)) if (CLIPS[n]?.ready) act(CLIPS[n], n, true); if (D.strides && CLIPS.walk?.ready) act(CLIPS.walk, 'walk'); }); if (CLIPS.disarm.ready) { const a = this.mixer.clipAction(CLIPS.disarm.clip.clone()); a.time = CLIPS.disarm.dur * 0.97; a.paused = true; a.play(); this.acts.idle = a; } this.ready = true; };
       const wait = () => (CLIPS.run.ready && CLIPS.attack.ready && CLIPS.disarm.ready && (!D.holdL || CLIPS.bowDraw.ready) ? go() : setTimeout(wait, 300)); wait();
     }).catch((e) => console.warn(kind, 'rig failed', e));
   }
+  // Falling dead (how: 'back', 'left' or, to its knees and on its face, 'knees'): returns how long until it's down, or 0
+  // where the clips aren't in and it only topples as it stands
+  die(how) {
+    if (!this.ready) return 0; const name = FALLS[how], C = name && CLIPS[name], a = C ? this.acts[name] : this.acts.flinch; if (!a || (C && !C.ready)) return 0;
+    const rate = C ? (this.dress.falls ?? 1.35) : 0.8; a.reset(); a.timeScale = rate; a.play();
+    this.fall = { how, C, a, t: 0, down: C ? downOf(C) / rate : KNEEL.down, was: Object.values(this.acts).map((x) => [x, x.getEffectiveWeight()]).filter(([x, w]) => x !== a && w > 0) }; return this.fall.down;
+  }
+  falling(dt) {
+    const F = this.fall, w = Math.min(1, (F.t += dt) / 0.18); F.a.setEffectiveWeight(F.C ? w : w * (1 - eased(F.t, 0.5, 1.1))); for (const [x, k] of F.was) x.setEffectiveWeight(F.C ? k * (1 - w) : k * (1 - w) + (x === this.acts.idle ? eased(F.t, 0.5, 1.1) : 0)); this.mixer.update(dt);
+    for (const [b, q] of this.legRest || []) b.quaternion.copy(q); restate(this); const m = this.obj.children[0];
+    if (F.C) { m.position.y = 0; const hip = this.bones.mixamorigHips, r = F.C.root?.evaluate(Math.min(F.a.time, F.C.dur)); if (r) { hip.position.x += r[0] * w; hip.position.z += r[2] * w; } }
+    else {
+      const t = F.t, tip = clamp((t - KNEEL.topple) / (KNEEL.down - KNEEL.topple), 0, 1), after = Math.max(0, t - KNEEL.down), P = (this.posture ||= newPosture());
+      P.k = eased(t, 0.25, KNEEL.knee); P.both = eased(t, KNEEL.knee + 0.3, KNEEL.both); P.bow = 0.55 * P.k - 0.3 * tip; P.head = 0.6 * P.k - 0.45 * tip; P.arms = 0.9 * eased(tip, 0.25, 0.8);
+      P.topple = 1.5 * tip ** 2.4 - (after > 0 ? 0.07 * Math.exp(-after * 7) * Math.abs(Math.sin(after * 9)) : 0); P.sway = t < KNEEL.topple ? 0.05 * Math.sin(t * 3) * P.both : 0;
+      this.plain ||= Object.fromEntries(Object.entries(this.bones).map(([n, b]) => [n.replace('mixamorig', ''), b])); applyPosture({ obj: this.obj, bones: this.plain }, P);
+    }
+  }
+  // the feet that came down since the last call, where they did (a Giant's: KitBody footfalls)
+  footfalls(dt) {
+    if (!this.bones || !this.dress.strides) return null; const h = 1.95 * this.dress.scale, up = 0.03 * h, down = 0.01 * h, out = []; this.ff ||= [{ lo: Infinity }, { lo: Infinity }];
+    ['mixamorigLeftFoot', 'mixamorigRightFoot'].forEach((n, i) => { const p = at(this.bones[n]), f = this.ff[i], y = p.y - this.obj.position.y; f.lo = Math.min(f.lo + dt * up * 0.5, y); if (y - f.lo > up) f.up = true; else if (f.up && y - f.lo < down) { f.up = false; out.push(p); } }); return out;
+  }
   animate(st, speed, dt) {
     if (!this.ready) return; this.t += dt;
+    if (st === 'dead' && this.fall) { this.falling(dt); return; }
     if (st === 'dead') { this.deadT += dt; this.obj.rotation.x = -Math.min(Math.PI / 2, this.deadT * 2.5 * this.deadT * 2); this.mixer.update(0); return; }
-    const runV = (this.dress.scale) * 3.9, k = clamp(speed / (runV * 0.5), 0, 1);
+    // (a Giant strides: the walk at its own length of leg, the run only over half as fast again)
+    const runV = (this.dress.scale) * 3.9, walkV = this.dress.scale * 1.07, strides = !!this.acts.walk, k = clamp(speed / (strides ? walkV * 0.35 : runV * 0.5), 0, 1), jog = strides ? clamp(speed / walkV - 1.4, 0, 1) : 1;
     const A = this.acts, q = this.cued?.st === st ? this.cued : null, fresh = st !== this.prevSt; this.prevSt = st;
     // a blow or a throw taken up: its clip from the top, over the run and the stance (which give way to it, so it's seen
     // whole, not half mixed with them), until it has settled or the creature does something else (a throw cut short)
@@ -264,7 +300,8 @@ class RigBody {
     let w = 0; const o = this.one;
     if (o) { if (st !== o.st) o.t = Math.min(o.t, 0.15); o.t -= dt; o.e += dt; w = clamp(Math.min(o.e / 0.08, o.t / 0.15), 0, 1); o.a.setEffectiveWeight(w); if (o.a === this.move?.a && (o.st === 'attack' || o.st === 'throw')) o.a.timeScale = paceOf(this.move, dt); if (o.t <= 0) this.one = null; }   // (an archer's draw held at full draw too: paceOf)
     // (backing off: the run played backwards)
-    A.run && (A.run.setEffectiveWeight(k * (1 - w)), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
+    if (strides) { A.walk.setEffectiveWeight(k * (1 - w) * (1 - jog)); A.walk.timeScale = clamp(speed / walkV, 0.5, 1.5); }
+    A.run && (A.run.setEffectiveWeight(k * (1 - w) * jog), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
   cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, this.dress.pace); }
