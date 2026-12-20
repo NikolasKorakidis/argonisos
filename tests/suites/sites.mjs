@@ -17,9 +17,11 @@
 // altar's dais) moved with it; and on 18 December for the Labyrinth's towers, its arena's colonnade and horns, the colossi
 // and the great stair down to its gate: all but the plants changed; and on 19 December for the Labyrinth moved to the far
 // eastern hills, its whole plan turned with its gate, and the Dead Lands round it (world/deadlands.js): their solids, their
-// stone to read and their groups added, the Labyrinth's own moved: again all but the plants)
+// stone to read and their groups added, the Labyrinth's own moved: again all but the plants; and on 20 December for the
+// Chimera's lair on the southern end (world/lair.js: its altar new, its stones to read added) and the Giants' cave moved to
+// the far north: again all but the plants)
 const FINGERPRINT = {
-  solids: '11494181', tops: '86c4653d', uses: '7e6c4395', colliders: '5469546e', plants: 'a0d2be97', groups: '3cf299cf',
+  solids: '2f26acff', tops: '367381a9', uses: 'f242dae0', colliders: 'b2536eb7', plants: 'a0d2be97', groups: 'a93ba8fd',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
