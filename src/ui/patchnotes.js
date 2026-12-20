@@ -5,7 +5,7 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-37', name: 'Patch 37', title: 'The Burning Mountain', date: '20 December 2026',
-    intro: 'The Chimera has a home worthy of it in the far south, the spear is fought with in both hands, a bow hits as hard as you draw it, and Giants fall like Giants.',
+    intro: 'The Chimera has a home worthy of it in the far south and a new fight to go with it, the spear is fought with in both hands, a bow hits as hard as you draw it, and Giants fall like Giants.',
     sections: [
       { t: 'The Chimera\'s lair', icon: 'fire', items: [
         '<b>A new home in the far south.</b> The Chimera now lives on a burnt height over the sea, where fire comes out of the bare rock and never goes out.',
@@ -14,6 +14,14 @@ export const PATCHES = [
         '<b>Read the old stones</b> on the way. They tell how it was killed once before.',
         '<b>The southern Giants\' Cave has moved</b> to the far north, by Olympos.',
         '<b>Your old trial goes on.</b> Anything you had built where the land has changed lies in a grave with a light over it. Trees you felled and things you picked up have come back across the island.',
+      ] },
+      { t: 'The Chimera', icon: 'fire', items: [
+        '<b>Three heads, three dangers.</b> The lion fights in front and the serpent guards its back. Hurt the beast enough and the goat wakes, and breathes fire.',
+        '<b>It can be beaten now.</b> Every attack shows itself before it lands, and every one has an answer: step aside, roll, jump the tail, or get off the marked ground.',
+        '<b>Hide from the fire</b> behind the great stones, or get in close under the beast.',
+        '<b>Make it choke.</b> While the goat\'s throat glows, put an arrow in it: the fire goes off inside and the beast goes down.',
+        '<b>Lure its charge into a rock</b> and it is stunned. Strike the serpent while its fangs are stuck in the ground and it falls limp.',
+        '<b>A new body and new movements,</b> from the way it walks to the way it dies.',
       ] },
       { t: 'The spear', icon: 'spear', items: [
         '<b>Held in both hands,</b> whether you stand, run, sneak or jump.',
