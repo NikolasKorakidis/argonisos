@@ -328,10 +328,10 @@ export class Combat {
       // post it passed through in the frame; the flight cut short there, and only what's before that can be hit)
       const wall = this.sweep(prev, p); if (wall) p.copy(wall.at);
       // (a creature anywhere along that flight; a giant boss by its body's whole length, the Chimera's head and tail too:
-      // creatures.js gap)
+      // creatures.js gap; and each of the Chimera's heads where it is just then: chimera.js struck)
       _seg.set(prev, p); let hitC = null;
       for (const c of g.creatures.list) { if (c.dead || (a.glanced && c.stone)) continue;
-        if (c.T.body) { const L = prev.distanceTo(p), n = Math.max(1, Math.ceil(L / 0.25)); for (let j = 0; j <= n && !hitC; j++) { _q.copy(prev).lerp(p, j / n); if (_q.y > c.pos.y - 0.2 && _q.y < c.pos.y + c.T.h && g.creatures.gap(c, _q.x, _q.z).d < c.T.r) hitC = c; } if (hitC) break; continue; }
+        if (c.T.body) { const L = prev.distanceTo(p), n = Math.max(1, Math.ceil(L / 0.25)); for (let j = 0; j <= n && !hitC; j++) { _q.copy(prev).lerp(p, j / n); if (c.body.struck?.(_q) ?? (_q.y > c.pos.y - 0.2 && _q.y < c.pos.y + c.T.h && g.creatures.gap(c, _q.x, _q.z).d < c.T.r)) hitC = c; } if (hitC) break; continue; }
         _m.copy(c.pos).setY(c.pos.y + c.T.h * 0.55); if (_seg.closestPointToPoint(_m, true, _q).distanceTo(_m) < c.T.r + c.T.h * 0.25) { hitC = c; break; } }
       if (hitC?.stone) { g.creatures.hurt(hitC, a.dmg, p, { ranged: true }); a.glanced = true; a.flat = 0; a.v.multiplyScalar(-0.12).y += 2; continue; }   // (stone: it glances off and falls, game/stone.js)
       if (hitC) { g.creatures.hurt(hitC, a.dmg, prev, { ranged: true, k: a.k, backstab: a.backstab, knock: a.knock }); P.stats.train('bow', 12.5); scene.remove(a.m); this.arrows.splice(i, 1); g.sound?.('arrowHit', { at: p.clone() }); continue; }

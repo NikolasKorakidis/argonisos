@@ -1,6 +1,6 @@
 // Creature bodies. Deer, foxes, rabbits (hares) and hogs (boars) are the rigged low-poly pack (Idle / Walk / Gallop /
-// Attack / Death...), young or grown by level, each in one of the pack's variations; the Minotaur, the skeletons and the
-// Chimera are rigged characters with their own clips (KitBody). Dryads, dryadlings and giants are the packs' characters
+// Attack / Death...), young or grown by level, each in one of the pack's variations; the Minotaur and the skeletons
+// are rigged characters with their own clips (KitBody); the Chimera is posed by code, no clips at all (chimera.js). Dryads, dryadlings and giants are the packs' characters
 // fitted onto the hero's Mixamo rig (so they share its run and strike clips), or the hero's own body dressed in bark or
 // stone-grey hide without the packs. Every body exposes the same small interface: obj, animate(state, speed, dt),
 // flash(k), dispose(), and cue(move) for the blows (BLOWS), point(bone) for where a part of it is in the world.
@@ -14,6 +14,7 @@ import { clamp, hash21 } from '../util/math.js';
 import { pixelate } from '../render/pixel.js';
 import { bossSkin, newSkin } from '../render/bossskin.js';
 import { applyPosture, newPosture } from './posture.js';
+import { ChimeraBody } from './chimera.js';
 import { renderer, scene, camera, sceneTarget } from '../render/core.js';
 
 const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o });
@@ -65,9 +66,6 @@ export const BLOWS = {
   minotaur: { attack: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }], ['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], slam: [['Attack1', { hit: 1.25, to: 2, rate: 1.15 }]], sweep: [['Attack2', { hit: 1.5, to: 2.45, rate: 1.1 }]],
     throw: [['Attack3', { hit: 0.62, to: 1.35, rate: 1.1 }]], roar: [['Taunt', { hit: 0.9, to: 2, rate: 1.2 }]] },
   skeleton: { attack: [['Attack1', { hit: 0.85, to: 1.45, rate: 1.1, tense: [0.5, 0.22] }], ['Attack2', { hit: 0.88, to: 1.6, rate: 1.1, tense: [0.42, 0.22] }], ['Attack3', { hit: 0.75, to: 1.9, rate: 1.1, tense: [0.5, 0.22] }]] },
-  // (breath: the lion's head drawn low, then held there while the fire pours out, hold)
-  chimera: { attack: [['Attack1', { from: 0.45, hit: 1.1, to: 2.2, rate: 1.1 }]], claw: [['Attack1', { from: 0.45, hit: 1.1, to: 2.2, rate: 1.1 }]], sting: [['Attack2', { hit: 1.65, to: 2.5, rate: 1.3 }]],
-    breath: [['Roar', { from: 0.3, hit: 0.95, to: 3.2, hold: true }]], roar: [['Roar', { hit: 1.3, to: 2.4, rate: 1.2 }]] },
 };
 const TENSE_K = 0.15;
 // A stagger (a blow parried: creatures.js stagger) plays the body's flinch slowed to this share of its pace, so the reel
@@ -293,9 +291,6 @@ const KIT = {
       attack: [['Attack2', 1.53], ['Attack3', 0.53]], slam: [['Attack1', 1.17]], sweep: [['Attack2', 1.53]], roar: [['Taunt', 0.93]], paw: [['RamStart', 1.3]], hit: [['GotHit', 0.2]], dazed: [['RamWall', 0.17]] } },
   skeleton: { file: 'pack/skeleton', guard: GUARD, legs: (s) => [`Base_Human${s[0]}Thigh1`, `Base_Human${s[0]}Calf`, `Base_Human${s[0]}Foot`], h: 1.9, walk: 1.02, run: 1.02, fix: { Walk: ['base_sk', 0, false, 'all'] },
     clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', attack: [['Attack1', 0.8], ['Attack2', 0.8], ['Attack3', 0.67]], roar: [['Taunt', 0.87]], rise: [['Taunt', 0.87]], hit: [['GotHit', 0.2]], stagger: [['GotHit', 0.2]] } },
-  // the Chimera: a great spined beast six metres long; its fire, claws and sting are the boss's moves (trial.js)
-  chimera: { file: 'pack/chimera', boss: true, len: 6, tall: 0.39, feet: ['Leg_L_F5', 'Leg_R_F5', 'Leg_L_B5', 'Leg_R_B5'], walk: 2.4, run: 2.4, clips: { idle: 'Idle', walk: 'Walk', run: 'Walk', dead: 'Death', tired: 'Idle',
-    attack: [['Attack1', 1.1]], roar: [['Roar', 1.3]], crouch: [['Block', 0.4]], leap: [['Attack1', 1.02]], hit: [['GotHit', 0.2]] } },
 };
 // The shield raised (a skeleton keeping its distance between blows, creatures.js guarding), over whatever its clip does:
 // turns of the shield arm's bones, each [bone, the axis in the body's own frame (side: its left; up; fwd: its front),
@@ -431,7 +426,8 @@ export function poseOf(kind, clip, at = 0) {
   }).catch(() => null);
 }
 export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 1, pick = {}) {
-  if (kind === 'chimera' || kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
+  if (kind === 'chimera') return new ChimeraBody(free);   // (three heads, posed rather than played: chimera.js)
+  if (kind === 'minotaur' || kind === 'skeleton') return new KitBody(kind, size, pace);
   if (kind === 'dryadling') return new RigBody('dryadling', 1 + level * 0.1);
   if (kind === 'dryad' || kind === 'giant' || kind === 'skeletonArcher') return new RigBody(kind);
   const ages = AGES[kind] || AGES.rabbit, lv = pick.age ?? clamp(level, 0, 2), small = pick.age !== undefined ? pick.age === 0 : young ?? (lv === 0 && hash21(Math.round(x * 10) + 0.5, Math.round(z * 10) - 0.5) < YOUNG);

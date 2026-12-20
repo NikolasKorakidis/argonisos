@@ -27,7 +27,6 @@ const MEASURE = [
   ['dryad', 0, 'attack', 'attack', 'mixamorigRightHand', 'stop'], ['dryad', 0, 'throw', 'throw', 'mixamorigRightHand', 'peak'],
   ['minotaur', 0, 'slam', 'Attack1', 'axe', 'stop'], ['minotaur', 0, 'attack', 'Attack2', 'axe', 'fwd'], ['minotaur', 0, 'attack', 'Attack3', 'axe', 'fwd'], ['minotaur', 0, 'roar', 'Taunt', 'Head', 'peak'],
   ['skeleton', 0, 'attack', 'Attack1', 'Base_HumanRPalm', 'stop'], ['skeleton', 0, 'attack', 'Attack2', 'Base_HumanRPalm', 'stop'], ['skeleton', 0, 'attack', 'Attack3', 'Base_HumanLPalm', 'stop'],
-  ['chimera', 0, 'claw', 'Attack1', 'Leg_R_F5', 'low'], ['chimera', 0, 'sting', 'Attack2', 'tail11', 'fwd'], ['chimera', 0, 'breath', 'Roar', 'head', 'low'], ['chimera', 0, 'roar', 'Roar', 'head', 'peak'],
 ];
 
 export default {
@@ -55,7 +54,7 @@ export default {
     // ---- every attacker's damage when its clip strikes
     await t.eval(`AG.S.peaceful = true; P.stats.damage = () => {}; const real = g.combat.hitPlayer.bind(g.combat); window._real = real;
       g.combat.hitPlayer = (c, dmg, o) => { const mv = c.body?.move; window._rec = { c, e: c.atkE ?? c.move?.e, hitAt: c.hitAt ?? c.move?.hit, off: mv ? (mv.a.time - mv.hit) / mv.rate : NaN, clip: mv?.name, from: o?.from, tense: mv?.tense ? [mv.t0, mv.t1] : null }; return real(c, dmg, o); }; return true;`);
-    const kinds = ['hog', 'dryadling', 'dryad', 'giant', 'skeleton', 'minotaur', 'chimera'];
+    const kinds = ['hog', 'dryadling', 'dryad', 'giant', 'skeleton', 'minotaur'];   // (the Chimera's blows have no clips to keep time with: chimera.mjs)
     for (const k of kinds) {
       const r = await t.eval(`${H} clear(); const T = (await import('/src/creatures/creatures.js')).TYPES['${k}'], c = place('${k}', T.reach + T.r * 0.5 - 0.3); if (!(await ready(c))) return 'body never came in';
         const res = []; AG.AUDIO.calls = [];
@@ -146,7 +145,7 @@ export default {
       return (landed && drawn > 5 && !hit && !b.m.parent) || JSON.stringify({ landed, drawn, hit, y: +b.m.position.y.toFixed(1) });`);
 
     // ---- the bosses' moves keep time with their clips
-    const moves = [['minotaur', 'slam', 3], ['minotaur', 'throw', 12], ['minotaur', 'roar', 4], ['chimera', 'claw', 4], ['chimera', 'sting', 4], ['chimera', 'breath', 7]];
+    const moves = [['minotaur', 'slam', 3], ['minotaur', 'throw', 12], ['minotaur', 'roar', 4]];
     for (const [k, mv, d] of moves) {
       const r = await t.eval(`${H} clear(); const c = place('${k}', ${d}); if (!(await ready(c))) return 'body never came in'; c.boss = true; c.cd = { charge: 99, slam: 99, roar: 99, throw: 99, strike: 99, breath: 99, pounce: 99 };
         let at = null; const rt = g.combat.throwAt.bind(g.combat), rs = P.stats.add.bind(P.stats), note = () => { if (!at && c.move) at = { e: c.move.e, off: off(c) }; };
