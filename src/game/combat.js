@@ -26,15 +26,15 @@ export const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 
 // and 14 by 100 (at half a draw twice and a half that): past some 25 m you aim above what you want to hit, and learn by how much. life: s before it's given up (over the sea).
 export const ARROW = { V: [18, 62], G: 9.8, DRAG: 0.06, life: 12 };
 // The bow is drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way). Holding LMB draws it, letting go looses
-// the arrow, with all of the bow's damage only at a full draw: less the less it was drawn (minK of it at none),
-// and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
+// the arrow, with all of the bow's damage only at a full draw, and of it just the share that was drawn (the user, 20 Dec:
+// "if you draw the bow 40%, you do 40% of the damage"; it never went under a quarter of it before), and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
 // arrow stays in the quiver (the user, 19 Dec: a click threw an arrow before the bow was even up). A full draw takes the bow's own seconds (items.js draw: the crude
-// bow 1.5, the Cretan 1.25), up to a third (skill) less with the Bowman skill at 100. Drawn and held, the bow costs stamina
-// (stam a second, less with the skill) and stamina doesn't come back meanwhile; run out and the draw is let down, the
+// bow 3.5, the Cretan 3.25: two more than before, the user's, 20 Dec), up to a third (skill) less with the Bowman skill at
+// 100. The whole draw costs pull stamina however long it takes, and held drawn the bow costs stam a second (both less with the skill), and stamina doesn't come back meanwhile; run out and the draw is let down, the
 // arrow kept, as raising the guard with RMB lets it down (Valheim's bow blocks). The first raise of the arms (raise s at most, or that share of a quicker draw) brings
 // the bow up and nocks; the rest pulls the string (the clip's pull, PULL on, stretched over it). After the loose the
 // arms follow through a moment (loose s) before they lower, or draw again at once if LMB is pressed again
-const BOW = { minK: 0.25, skill: 1 / 3, stam: 4, raise: 0.3, share: 0.2, loose: 0.22 }, PULL = 0.62;   // (raise and share: always up and nocked before DRAW_MIN)
+const BOW = { skill: 1 / 3, pull: 6, stam: 4, raise: 0.3, share: 0.2, loose: 0.22 }, PULL = 0.62;   // (raise and share: always up and nocked before DRAW_MIN)
 // How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): a firm kick the way
 // it went, by the weapon's heft and the damage done, more for a killing blow, never more than HIT_MAX (a pickaxe on rock
 // stays the hardest of the everyday blows). Every blow that lands holds the whole world a few frames (render/fx.js
@@ -256,7 +256,7 @@ export class Combat {
       else if (!free) this.letDown();
       else if (!input.lmb) {   // loosed: as strong as it was drawn
         const f = b.f, from = this.bowFrom(b); if (f < DRAW_MIN) this.letDown(); else { this.shoot(f); this.setBow('loose', { ...from, f, bow }); }
-      } else if (!S.use(BOW.stam * dt, 'bow')) { this.letDown('Too tired to hold the draw'); this.spent = true; }
+      } else if (!S.use((b.st === 'draw' ? BOW.pull / b.F : BOW.stam) * dt, 'bow')) { this.letDown('Too tired to hold the draw'); this.spent = true; }
       else { b.f = Math.min(1, b.f + dt / b.F); b.ph = this.drawPhase(b.f, b.F); if (b.st === 'draw' && b.f >= 1) { this.setBow('aim', { f: 1, ph: 1, F: b.F, bow, ammo: b.ammo }); } }
     } else if (want) {
       if (this.arrowsLeft() <= 0) { this.say('No arrows. Craft some at a workbench.'); this.spent = true; }
@@ -290,7 +290,7 @@ export class Combat {
     const m = arrowOf(id) ? arrowOf(id).clone() : fallbackArrow(); m.position.copy(start); scene.add(m);
     // (the bow's pierce and the arrow's added up, Valheim's way, any other kind the arrow carries (fire, poison) as it is;
     // all of it as strong as the draw)
-    const A = ITEMS[id].dmg, drawK = BOW.minK + (1 - BOW.minK) * power, dmg = [[(bow.dmg[0][0] + A[0][0]) * drawK, 'pierce'], ...A.slice(1).map(([n, kd]) => [n * drawK, kd])];
+    const A = ITEMS[id].dmg, dmg = [[(bow.dmg[0][0] + A[0][0]) * power, 'pierce'], ...A.slice(1).map(([n, kd]) => [n * power, kd])];
     // (an arrow grows with the Bowman skill as a blade does with its own, with Zeus's Blessing and with what the helmet
     // adds to bows (bowDmg); it takes the bow's own sneak-attack multiplier)
     let helm = 0; for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id]?.bowDmg) helm += ITEMS[s.id].bowDmg;

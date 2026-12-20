@@ -80,10 +80,12 @@ export const MOVE = {
   throw: { size: 2.6, cd: [5, 7], t: 0.65 },
   tired: { after: [[2, 3], [3, 4]], secs: [[4, 5], [2.6, 3.2]], wall: [4.5, 3.5] },
 };
-// The fight's storm (Trial.storm): a bolt every every s; that share of them near you (within spread m), their place
-// glowing warn s first (never while you're stunned and can't get out of the way); a bolt hurts what stands within r m of
-// it (dmg you, boss: the boss, unless its TYPES entry has a bolt of its own; the boss's dead it destroys)
-const STORM = { every: [[2.6, 4.2], [1.5, 2.6]], near: [0.3, 0.45], spread: 4, warn: 1.3, r: 2.8, dmg: [14, 18, 'force'], boss: 35, lead: 0.3 };   // (lead: how long before a bolt lands its strike begins, lightning.js)
+// The fight's storm (Trial.storm): a bolt every every s; that share of them for you, where you stand, the ground there
+// glowing and lifting warn s first, all of r m round it (never while you're stunned and can't get out of the way; stunned
+// in one, it waits until you have grace s to run). (The user, 20 Dec: "twice as big… always start from the center of our
+// hero… strike 2.5 times later… this way we can also lure the skeletons in there": it was 2.8 m, within 4 m of you, after
+// 1.3 s.) A bolt hurts all that stands in it (dmg you, boss: the boss, unless its TYPES entry has a bolt of its own; the boss's dead it destroys)
+const STORM = { every: [[2.6, 4.2], [1.5, 2.6]], near: [0.3, 0.45], warn: 3.25, grace: 2, r: 5.6, dmg: [14, 18, 'force'], boss: 35, lead: 0.3 };   // (lead: how long before a bolt lands its strike begins, lightning.js)
 // Running from a fight (update, bossThink; the reviewer, 24 Nov: "no more fled from combat"): further than r metres from
 // the arena's middle (half again the 70 at which a fight used to end) you're out of it, and back in it once within r - back.
 // While you're out the fight waits: the beast walks back to within home metres of its arena's middle and stands there,
@@ -598,8 +600,8 @@ export class Trial {
   // the boss bar golden while the boss is spent
   tiredBar(on) { if (this.barTired === on) return; this.barTired = on; const i = this.bar.querySelector('i'); i.style.background = on ? 'linear-gradient(90deg, #c98a2a, #ffd56a)' : ''; i.style.boxShadow = on ? '0 0 12px #ffc850' : ''; }
   // ---- Zeus's storm over a boss fight (update): from the summons until the beast dies, a bolt comes down about the arena
-  // every few seconds (sooner once it's enraged), lighting the ruin, its thunder at once; some near you, their place
-  // glowing and crackling on the ground a second first (STORM.warn), to be got out of; a bolt hurts whatever it falls on,
+  // every few seconds (sooner once it's enraged), lighting the ruin, its thunder at once; some for you, the ground round
+  // your feet glowing, crackling and lifting a good while first (STORM.warn), to be got out of, or to lead its dead into; a bolt hurts whatever it falls on,
   // you, the boss or its dead. The storm itself (rain, wind, the dark) is weather.js's thunder.
   storm(dt) {
     const c = this.boss, P = this.g.player; if (!c?.arena || c.dead || this.arrival) return;
@@ -608,16 +610,18 @@ export class Trial {
     this.skyT = (this.skyT ?? 1) - dt; if (this.skyT <= 0) { this.skyT = rr(...(c.enraged ? [0.8, 2] : [1.4, 3.2])); skyStrike(0, Math.random() < 0.5); }
     if (this.stormT <= 0) {
       const en = c.enraged ? 1 : 0; this.stormT = rr(...STORM.every[en]);
-      if (Math.random() < STORM.near[en] && !P.dead && !this.away && !P.stats.has('stunned')) { const a = Math.random() * 6.283, r = Math.random() * STORM.spread; this.bolt(P.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r))); }
+      if (Math.random() < STORM.near[en] && !P.dead && !this.away && !P.stats.has('stunned')) this.bolt(P.pos.clone());
       else for (let i = 0; i < 6; i++) { const a = Math.random() * 6.283, r = rr(16, 48), p = c.arena.clone().add(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); if (p.distanceTo(P.pos) > 10) { this.bolt(p, { warn: 0 }); break; } }
     }
   }
   // a bolt at p (on the ground there): warned (seconds of glow first) or not
-  bolt(p, { warn = STORM.warn, big = 1.3 } = {}) { p.y = this.g.creatures.groundAt(p.x, p.z, p.y + 2); const h = warn ? mark(p, { r: STORM.r, color: 0x9fc4ff, life: warn + 1 }) : null; if (warn) this.g.sound?.('zap', { at: p, dur: warn }); this.bolts.push({ p, t: Math.max(warn, STORM.lead), warn, h, big }); }
+  bolt(p, { warn = STORM.warn, big = 1.3 } = {}) { p.y = this.g.creatures.groundAt(p.x, p.z, p.y + 2); const h = warn ? mark(p, { r: STORM.r, color: 0xc8dcff, life: warn + STORM.grace + 2 }) : null; if (warn) this.g.sound?.('zap', { at: p, dur: warn }); this.bolts.push({ p, t: Math.max(warn, STORM.lead), warn, h, big }); }
   updateBolts(dt) {
     const g = this.g, P = g.player;
     for (let i = this.bolts.length - 1; i >= 0; i--) {
-      const b = this.bolts[i]; b.t -= dt; if (b.h) b.h.set(Math.min(1, 1 - b.t / b.warn) * (0.65 + 0.35 * Math.sin(b.t * 40)));
+      const b = this.bolts[i]; b.t -= dt; if (b.warn > STORM.grace && !b.sky && P.stats.has('stunned') && Math.hypot(P.pos.x - b.p.x, P.pos.z - b.p.z) < STORM.r) b.t = Math.max(b.t, STORM.grace);
+      // (the ring there at once, then brighter, its pulse quickening as the bolt nears)
+      if (b.h) { const u = Math.min(1, Math.max(0, 1 - b.t / b.warn)); b.ph = (b.ph || 0) + dt * (5 + 26 * u * u); b.h.set(Math.min(1, (b.warn - b.t) * 5 + 0.05) * (0.45 + 0.55 * u) * (0.8 + 0.2 * Math.sin(b.ph))); FX.stormGatherFx(b, STORM.r, u, dt); }
       // (heavier than a storm's own (the user, 25 Nov): its strike begins a moment before it lands, the cloud over it
       // flickering and the leader coming down, so that its first return stroke falls with the blow; more strokes, thicker)
       if (!b.sky && b.t <= STORM.lead) { b.sky = true; strike({ at: b.p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 40, 190, (Math.random() - 0.5) * 40)), ground: b.p, light: 1.8, big: b.big * 1.4, kind: 'boss', hit: Math.max(0, b.t), impact: false }); }

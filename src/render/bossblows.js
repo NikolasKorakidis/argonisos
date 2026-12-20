@@ -246,3 +246,19 @@ export function boltFx(p, big = 1, bare = false) {
   boltCracks(p, { r: 3 * big }); scorch(p, { r: 1.7 * big, glow: 7 }); if (!bare) smoke(p, 14, { r: 1.2, life: 5, size: 1.4, delay: 3 }); embers(p, Math.round(30 * big), { r: 1.6 * big, life: 3, delay: 4 });
 }
 LIGHTNING.impact = boltFx;
+// the ground a bolt is coming for, r metres out, called every frame as it gathers (u: 0 to 1 how near it is): pebbles and
+// grit work loose and float up off it, more and higher as it nears, sparks jump out of it, and little arcs crawl about
+// over it and, towards the end, up into the air (the user, 20 Dec: "little rocks coming off the ground, like
+// electricity… and some small sparkles"). b keeps its own light and how much is owed between frames
+export function stormGatherFx(b, r, u, dt) {
+  const p = b.p, k = soft(), due = (name, rate) => { const v = (b[name] || 0) + rate * dt, n = Math.floor(v); b[name] = v - n; return n; }, spot = (q = 1) => { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r * q; return V(p.x + Math.cos(a) * d, p.y + 0.1, p.z + Math.sin(a) * d); };
+  for (let i = due('eRock', 14 + 60 * u); i > 0; i--) spawn(spot(), V(rr(-0.15, 0.15), rr(0.5, 1) * (0.7 + 2 * u), rr(-0.15, 0.15)), { life: rr(0.9, 1.7), size: rr(0.08, 0.17) * (Math.random() < 0.15 ? 2 : 1), col: 0x6a6158, k: rr(0.7, 1.1), cover: 1, drag: 0.5, grav: -0.5 * u, turb: 0.12, fade: 0.1 });
+  for (let i = due('eSpark', 20 + 130 * u * u); i > 0; i--) spawn(spot(), V(rr(-1.6, 1.6), rr(1, 3.5) * (0.6 + u), rr(-1.6, 1.6)), { life: rr(0.2, 0.55), size: rr(0.035, 0.07), col: 0xc4dcff, k: 6 * k, cover: 0, grav: 5, drag: 1, flick: 0.6, near: true });
+  // (an arc: a jagged line of points close enough together to be one, there for a blink)
+  for (let i = due('eArc', 5 + 26 * u); i > 0; i--) {
+    const a = spot(0.95), up = Math.random() < 0.25 + 0.35 * u, e = up ? a.clone().add(V(rr(-0.7, 0.7), rr(0.8, 1.4 + 1.6 * u), rr(-0.7, 0.7))) : a.clone().add(V(rr(-1, 1), 0, rr(-1, 1)).normalize().multiplyScalar(rr(0.8, 2.4))), n = 5 + Math.floor(Math.random() * 3), life = rr(0.07, 0.16);
+    if (!up) { const d = Math.hypot(e.x - p.x, e.z - p.z); if (d > r) { e.x = p.x + (e.x - p.x) * r / d; e.z = p.z + (e.z - p.z) * r / d; } }
+    let q = a; for (let j = 1; j <= n; j++) { const w = a.clone().lerp(e, j / n); if (j < n) w.add(V(rr(-0.2, 0.2), rr(0, 0.22), rr(-0.2, 0.2))); const m = Math.max(2, Math.ceil(q.distanceTo(w) / 0.022)); for (let h = 0; h < m; h++) spawn(q.clone().lerp(w, h / m), V(), { life, size: 0.034, col: 0xb4d0ff, k: 4 * k, cover: 0, flick: 0.5, fade: 0.01, near: true }); q = w; }
+  }
+  b.lp ||= p.clone().setY(p.y + 0.15); askLight(b.lp, (0.8 + 4 * u * u) * (0.7 + 0.3 * Math.random()) * k, r * 2.4, 0x9fc4ff, undefined, false);
+}

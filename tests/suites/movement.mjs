@@ -62,7 +62,7 @@ export default {
       // (in the meadows' wide clearing, nothing within 5 m to roll into; timed by the dodge's own clock, which a slow machine's
       // long frames don't stretch)
       const fresh = async (rmb) => { AG.teleport(-220, 360, 0.6, -0.2); await until(() => AG.terrain.pending === 0, 20000); P.stats.stamina = P.stats.maxStamina; await until(() => P.onGround && !P.dodge && P.dodgeCd <= 0 && P.hero.moveK > 0.9, 3000); await frames(10);
-        if (rmb) { input.lmb = true; await until(() => P.bow?.st === 'aim', 3000); } };   // (the bow drawn: LMB held)
+        if (rmb) { input.lmb = true; await until(() => P.bow?.st === 'aim', 8000); } };   // (the bow drawn: LMB held)
       const dodge = async (keys, o = {}) => {
         await fresh(o.rmb); o.before?.(); for (const k of keys) input.keys['Key' + k] = true; input.rmb = true; input.clicks.push(2); await until(() => P.guardUp || P.blocking, 500); await frames(1);
         const p0 = P.pos.clone(), st0 = P.stats.stamina; let air = false, safe = 0, n = 0, secs = 0; input.pressed.add('Space');
