@@ -28,12 +28,12 @@ export const FIGHT = {
   bite: { dmg: [56, 64, 'pierce'], turn: 0.5, cd: [3, 5], at: 8.2, r: 2.3 },
   claws: { dmg: [42, 50, 'slash'], turn: 0.6, cd: [5, 8], reach: 8.8, arc: [-1.15, 0.5] },
   crush: { dmg: [48, 56, 'blunt'], turn: 0.4, cd: [5, 8], at: 4.5, r: 6, big: true },
-  pounce: { dmg: [60, 68, 'slash'], edge: [24, 30, 'blunt'], turn: 0.9, cd: [10, 14], r: 4.4, wave: 8.5, near: 13, far: 27, big: true },
-  charge: { dmg: [56, 64, 'blunt'], turn: 0.9, cd: [14, 19], top: 12.5, acc: 15, steer: 0.28, wide: 2.5, far: 34, big: true },
-  sting: { dmg: [50, 58, 'pierce'], turn: 0.25, cd: [4, 6], r: 1.6, far: 13.5, venom: 5 },
+  pounce: { dmg: [60, 68, 'slash'], edge: [24, 30, 'blunt'], turn: 0.9, cd: [11, 15], r: 4, wave: 8, near: 13, far: 27, big: true },
+  charge: { dmg: [56, 64, 'blunt'], turn: 0.9, cd: [14, 19], top: 12.5, acc: 15, steer: 0.18, wide: 2.5, far: 34, big: true },
+  sting: { dmg: [50, 58, 'pierce'], turn: 0.25, cd: [4, 6], r: 1.5, far: 13.5, venom: 5 },
   sweep: { dmg: [40, 48, 'blunt'], turn: 0, cd: [6, 9], far: 12.6 },
   spit: { dmg: [18, 24, 'pierce'], turn: 0.6, cd: [9, 13], r: 2.3 },
-  breath: { dmg: [17, 21, 'fire'], tick: 0.15, turn: 0.3, cd: [15, 20], near: 7, far: 25, half: 0.17, swing: 0.95, big: true },
+  breath: { dmg: [14, 18, 'fire'], tick: 0.15, turn: 0.3, cd: [15, 20], near: 7, far: 25, half: 0.17, swing: 0.95, big: true },
   gobs: { dmg: [26, 32, 'fire'], turn: 0.6, cd: [11, 15], r: 2.6, big: true },
   roar: { push: 10, r: 11 }, rest: [[1, 1.7], [0.8, 1.4], [0.5, 1]], tired: { after: [3, 4], secs: [5, 5, 4.5] }, down: { lie: 5 }, out: { goat: 24, snake: 22 },
   wound: { lion: 260, snake: 150, goat: 130, throat: 7 }, pool: { r: 2.4, life: 6, dmg: [9, 12, 'fire'], every: 0.5, most: 7 }, vent: { warn: 1.7, burn: 2.2, r: 2.5, dmg: [18, 22, 'fire'] },
@@ -62,12 +62,13 @@ const passes = (c, m, x, z) => { const M = MOVES.sweep, a = from(root(c), c.yaw 
 // What is coming, for the tests and the bot that plays the fight (nothing the game shows): each { id, k, e how long it has
 // been there to see, tti seconds until it lands, dur how long it stays, in(x, z) whether it would catch one standing there, jump }
 export function threats(tr) {
-  const c = tr.boss, out = [], m = c?.move, F = c?.ch; if (m && !m.bare) { const M = MOVES[m.k], e = m.e, add = (k, at, o = {}, i = 0) => { if (at - e > -0.05 || o.dur) out.push({ id: m.k + m.n + k + i, k, e, tti: at - e, in: (x, z) => ZONE[k](c, m, x, z, i), ...o }); };
+  const c = tr.boss, out = [], m = c?.move, F = c?.ch; if (m && !m.bare) { const M = MOVES[m.k], e = m.e, add = (k, at, o = {}, i = 0) => { if (at - e > -0.05 || o.dur) out.push({ id: m.k + m.n + (i || ''), k, e, tti: at - e, in: (x, z) => ZONE[k](c, m, x, z, i), ...o }); };
     if (m.k === 'claws') M.hit.forEach((h, i) => add('claws', h, {}, i)); else if (m.k === 'bite' || m.k === 'crush') add(m.k, M.hit); else if (m.k === 'sting' && m.to) add('sting', M.hit);
     else if (m.k === 'sweep') { const P = tr.g.player.pos, t = passes(c, m, P.x, P.z); if (e < t + 0.05) add('sweep', t, { jump: true }); }
     else if (m.k === 'pounce' && m.bite && !m.landed) { add('pounce', M.hit); add('wave', M.hit, { jump: true }); }
-    else if (m.k === 'breath' && e < M.hit + M.pour) { if (e > M.hit - 0.5) add('breath', M.hit, { dur: M.pour }); }
-    else if (m.k === 'charge' && !m.over) add('charge', m.run ? e : MOVES.ready.hit, { dur: 2 }); }
+    else if (m.k === 'breath' && e < M.hit + M.pour) { const B = FIGHT.breath, now = beam(m), end = (m.flip ? -1 : 1) * B.swing, lo = Math.min(now, end) - B.half, hi = Math.max(now, end) + B.half;   // (all the ground it has still to run over, but for the lee of a rock)
+      add('breath', M.hit, { dur: M.pour, in: (x, z) => { const q = from(c.pos, c.yaw, x, z); return q.D > B.near && q.D < B.far && q.a > lo - 0.5 / q.D && q.a < hi + 0.5 / q.D && !tr.g.creatures.cover(c.pos, V(x, c.pos.y, z)); } }); }
+    else if (m.k === 'charge' && !m.over) { const P = tr.g.player.pos, f = from(c.pos, m.dir ?? c.yaw, P.x, P.z).f - 8.6, go = Math.max(0, f) / FIGHT.charge.top; add('charge', m.run ? e + go : MOVES.ready.hit + go + 0.35, { dur: 2 }); } }
   for (const q of F?.lobs || []) out.push({ id: q, k: q.venom ? 'spit' : 'gob', e: q.t, tti: q.T - q.t, in: (x, z) => Math.hypot(x - q.to.x, z - q.to.z) < q.r + 0.2 });
   for (const q of F?.pools || []) out.push({ id: q, k: 'pool', e: q.t + 0.4, tti: 0, dur: q.life, in: (x, z) => Math.hypot(x - q.p.x, z - q.p.z) < q.r + 0.1 });
   for (const q of F?.vents || []) out.push({ id: q, k: 'vent', e: q.t, tti: Math.max(0, FIGHT.vent.warn - q.t), dur: 2, in: (x, z) => Math.hypot(x - q.p.x, z - q.p.z) < FIGHT.vent.r + 0.2 });
@@ -132,8 +133,8 @@ function run(tr, c, m, dt, d, toP) {
       return e < M.dur ? 'bite' : over(tr, c); }
     case 'claws': {
       for (const i of [0, 1]) { const side = (i === 0) !== !!m.flip ? -1 : 1;
-        if (once('sw' + i, M.hit[i] - 0.16)) g.sound?.('bossSwing', { at: ahead(6, 2) });
-        if (once('did' + i, M.hit[i])) { const q = ahead(7.4, 0.2); q.x += Math.cos(c.yaw) * side * -1.2; q.z -= Math.sin(c.yaw) * side * -1.2; blow('claws', D.dmg, c.pos, { i, smash: ahead(6), r: 4 }); FX.arc(ahead(2.2, 1.2), c.yaw, { r0: 5.2, r1: 7.2, a0: side * 1, a1: side * -0.6, time: 0.12, fade: 0.35, col: 0xffd0a0, k: 1.5, tilt: side * 0.12 }); FX.stepFx(q, 2.4); dust(q, 7, 0x7a6c5c, 0.7); addShake(0.35 * near(P, q, 25)); } }
+        if (once('sw' + i, M.hit[i] - 0.16)) g.sound?.('bossSwing', { at: ahead(6, 2) }); if (e > M.hit[i] - 0.15 && e < M.hit[i] + 0.04) { const paw = B.point(side < 0 ? 'Leg_R_F5' : 'Leg_L_F5'); if (paw && m['paw' + i]) CF.rakeFx(m['paw' + i], paw, fwd()); m['paw' + i] = paw; }
+        if (once('did' + i, M.hit[i])) { const q = ahead(7.4, 0.2); q.x += Math.cos(c.yaw) * side * -1.2; q.z -= Math.sin(c.yaw) * side * -1.2; blow('claws', D.dmg, c.pos, { i, smash: ahead(6), r: 4 }); FX.stepFx(q, 2.4); dust(q, 7, 0x7a6c5c, 0.7); addShake(0.35 * near(P, q, 25)); } }
       return e < M.dur ? 'claws' : over(tr, c, F.phase > 2 && d < 8 && F.cd.crush <= 0 && Math.random() < 0.5 ? 'crush' : null); }
     case 'crush': {
       if (once('up', 0.5)) g.sound?.('roar', { at: c.pos, giant: true });
@@ -194,7 +195,7 @@ function flares(tr, c, n) { const F = c.ch, P = tr.g.player, all = (tr.g.structu
 function charge(tr, c, m, dt, d, toP, H) {
   const g = tr.g, P = g.player, D = FIGHT.charge, B = c.body, R = MOVES.ready, e = m.e;
   if (!m.run) { B.play('ready', e, m.flip); c.ctl = { want: 0, face: e < R.lock ? toP : undefined, turn: D.turn }; c.after = false;
-    for (const [i, t] of [[0, 0.6], [1, 1.06]]) if (e >= t && !m['rake' + i]) { m['rake' + i] = true; const q = H.ahead(3.5, 0.2); FX.stepFx(q, 2); dust(q, 6, 0x9a8a70, 0.7); g.sound?.('giantStep', { at: q, k: 0.5 }); }
+    for (const [i, t] of [[0, 0.64], [1, 1.28]]) if (e >= t && !m['rake' + i]) { m['rake' + i] = true; const q = H.ahead(3.5, 0.2); FX.stepFx(q, 2); dust(q, 6, 0x9a8a70, 0.7); g.sound?.('giantStep', { at: q, k: 0.5 }); }
     if (e < R.dur) return 'ready'; if (Math.abs(angDiff(toP, c.yaw)) > 0.5) return over(tr, c); m.run = 0.001; m.dir = c.yaw; m.v = 3; m.from = c.pos.clone(); m.t0 = e; g.sound?.('roar', { boss: true, at: c.pos }); g.sound?.('charge', { at: c.pos, dur: 2.2 }); }
   if (!m.over) { m.run += dt; m.v = Math.min(D.top, m.v + D.acc * dt); const off = angDiff(toP, m.dir); if (Math.abs(off) < 1.2) m.dir += clamp(off, -D.steer * dt, D.steer * dt); B.play('run', e - m.t0); c.ctl = { want: m.v, face: m.dir, turn: 3, acc: 99, dec: 99 }; FX.chargeFx(c, m.v, dt);
     if (!m.gored && ZONE.charge(c, m, P.pos.x, P.pos.z)) { const r = H.blow('charge', D.dmg, c.pos); if (r !== null && r !== 'dodged') m.gored = true; }
@@ -207,9 +208,9 @@ function charge(tr, c, m, dt, d, toP, H) {
 // from one side of it to the other (beam), stopped by a rock, over the heads of whoever is close in under it
 function breath(tr, c, m, dt, H) {
   const g = tr.g, P = g.player, F = c.ch, D = FIGHT.breath, M = MOVES.breath, B = c.body, e = m.e, q = B.point('goatHead') || H.at(9); m.from = c.pos; m.fills = e > 0.25 && e < M.hit - 0.05;
-  if (m.fills) { CF.fillFx(q.clone().addScaledVector(H.fwd(), 0.8), H.fwd(), clamp((e - 0.25) / 1.5, 0, 1), dt); if (!m.hush) { m.hush = true; g.sound?.('beast', { at: q, what: 'fill' }); } }
+  if (m.fills) { CF.fillFx(q.clone().addScaledVector(H.fwd(), 0.8), H.fwd(), clamp((e - 0.25) / 2, 0, 1), dt); if (!m.hush) { m.hush = true; g.sound?.('beast', { at: q, what: 'fill' }); } }
   if (e > M.hit - 0.45 && !m.vents) { m.vents = true; if (F.phase > 2) flares(tr, c, 2); }
-  const a = c.yaw + beam(m), dir = V(Math.sin(a), 0, Math.cos(a)); (B.goatTo ||= V()).copy(c.pos).addScaledVector(dir, 14); if (e < 1.1) B.goatTo = null;
+  const a = c.yaw + beam(m), dir = V(Math.sin(a), 0, Math.cos(a)); (B.goatTo ||= V()).copy(c.pos).addScaledVector(dir, 14); if (e < 1.5) B.goatTo = null;
   if (e >= M.hit && e < M.hit + M.pour) {
     if (!m.lit) { m.lit = true; g.sound?.('breath', { at: q }); tr.after(1.1, () => c.move === m && g.sound?.('breath', { at: c.pos })); }
     // (how far it gets that way before a rock)
