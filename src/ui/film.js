@@ -10,7 +10,7 @@ import { MUSIC } from '../audio/music.js';
 
 export const FILM = 'assets/video/pack/intro.mp4', FILM_CALM = 'assets/video/pack/intro-calm.mp4';   // (the calm one, with softer lightning, for Calm Flashes)
 // the studios' logos, in the order they're shown (some 8 s each, both fading to black at the end)
-export const STUDIOS = ['assets/video/pack/studio-5peaks.mp4', 'assets/video/pack/studio-sleeping-giant.mp4'];
+export const STUDIOS = ['assets/video/pack/studio-5peaks.mp4', 'assets/video/pack/studio-sleeping-giant-2.mp4'];
 // What the narrator says, word by word as he says it, shown in the black under the picture: { cues: [[[word, from, to], …], …] }
 // in the film's seconds (the same in both films). It lies beside them, and without it there are simply no subtitles.
 const SUBS = 'assets/video/pack/intro-subs.json', NAMES = /^(Olympus|Hera|Hercules|Zeus(['’]s)?|Artemis|Argonisos|Golden|Hind)[.,]?$/, LINGER = 0.9;

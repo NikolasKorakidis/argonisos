@@ -42,6 +42,9 @@ export const PATCHES = [
         '<b>They find their way.</b> Giants walk round boulders, out of caves and through the woods to reach you, step over low things, and break thin trees in their path. They no longer stand stuck behind a rock.',
         'You hear and feel their footsteps as they come.',
       ] },
+      { t: 'The start', icon: 'lyre', items: [
+        '<b>The Sleeping Giant logo looks and sounds better:</b> sharper, on a true black background, and loud enough to hear on any speakers.',
+      ] },
     ],
   },
   {
