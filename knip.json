@@ -16,5 +16,6 @@
     "tests/**/*.{js,mjs}",
     "tools/**/*.mjs",
     "legacy/*.js"
-  ]
+  ],
+  "paths": { "/src/*": ["./src/*"] }
 }
