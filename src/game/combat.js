@@ -38,9 +38,9 @@ const BOW = { skill: 1 / 3, pull: 6, stam: 4, raise: 0.3, share: 0.2, loose: 0.2
 // How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): a firm kick the way
 // it went, by the weapon's heft and the damage done, more for a killing blow, never more than HIT_MAX (a pickaxe on rock
 // stays the hardest of the everyday blows). Every blow that lands holds the whole world a few frames (render/fx.js
-// hitStop, Valheim's freeze frame): STOP s, the heavy weapons' longer, a kill's longer still. A swing that meets nothing
+// hitStop, Valheim's freeze frame): STOP s, the heavy weapons' longer, a kill's longer still, a spin's second and third (more) hardly. A swing that meets nothing
 // is not felt at all. (Patch 29, the player: "a lot more shaking"; before it the kicks were a third of these.)
-const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unarmed: 0.03 }, HEAVY = new Set(['axe', 'mace']), HIT_MAX = 0.65, STOP = { blow: 0.05, heavy: 0.07, kill: 0.09 };
+const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unarmed: 0.03 }, HEAVY = new Set(['axe', 'mace']), HIT_MAX = 0.65, STOP = { blow: 0.05, heavy: 0.07, kill: 0.09, more: 0.025 };
 // A blow taken (hitPlayer): the view kicked away from whoever struck it and the camera jolted, by how much it hurt
 // (TAKEN: from base to most, a whole kick at full damage), a rumble under a big one, and a moment's hit-stop. On the guard:
 // a plain block kicks less (by how much it held) and shoves you back a step, dull, and costs the stamina the blow drew; a
@@ -107,21 +107,24 @@ export class Combat {
     this.nock = new THREE.Group(); this.nock.visible = false; scene.add(this.nock);
     this.park(makeThorn());   // (out of sight, so warmUp compiles the thorn's shaders with the rest)
   }
-  // ---- melee (called when a swing lands)
-  strike(item) {
+  // ---- melee (called when a swing lands; move: which of the weapon's moves it is, hero.js STRIKE, for its share of the
+  // damage). sweep: a spin's, called each frame of it ({ from, to } the way its point has come round since the last, against
+  // the facing, start: the first): everyone it passes is struck, each once (struck, kept by the swing)
+  strike(item, move = null, sweep = null, struck = null) {
     const g = this.g, P = g.player, kind = item?.skill || 'unarmed', reach = REACH[kind] ?? (item ? 2.1 : 1.7);
     // (the nearest in the arc first: a swing meets the beast in front of you before the one behind it)
-    const targets = g.creatures.inArc(P.pos, P.yaw, reach).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, WIDE.has(kind) ? 2 : 1);
-    g.sound?.('swing', { kind: item && !item.skill ? 'tool' : kind });   // (the whoosh of every swing, a miss too: sound.js, by the weapon's weight)
+    let targets = g.creatures.inArc(P.pos, P.yaw, reach).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, WIDE.has(kind) ? 2 : 1);
+    if (sweep) targets = g.creatures.inArc(P.pos, P.yaw, reach, Math.PI).filter((c) => { if (struck.has(c)) return false; const a = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z) - P.yaw, lo = Math.min(sweep.from, sweep.to), x = a - Math.PI * 2 * Math.floor((a - lo) / (Math.PI * 2)); return x <= Math.max(sweep.from, sweep.to) && struck.add(c); });
+    if (!sweep || sweep.start) g.sound?.('swing', { kind: item && !item.skill ? 'tool' : kind });   // (the whoosh of every swing, a miss too: sound.js, by the weapon's weight)
     if (!targets.length) return false;
-    const dmg = item?.dmg || (P.stats.has('claws') ? [[30, 'slash'], [10, 'poison']] : [[2, 'blunt']]), k = P.stats.damageK(kind) * this.blessK();
+    const dmg = item?.dmg || (P.stats.has('claws') ? [[30, 'slash'], [10, 'poison']] : [[2, 'blunt']]), k = P.stats.damageK(kind) * this.blessK() * (move?.force ?? 1), more = struck && struck.size > targets.length;   // (more: the spin has struck another already: it's felt less, and trains no more)
     let felt = 0, kill = false;
     for (const c of targets) { const n = g.creatures.hurt(c, dmg, P.pos, { k, backstab: item?.backstab || 2, knock: item?.knock ?? 0.1, armed: item?.type === 'weapon' }); felt = Math.max(felt, n); kill ||= c.dead;
       impact(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), -Math.min(0.5, c.T.r ?? 0.4)), c.stone ? 'dull' : 'hide', clamp(felt / 40, 0.2, 1)); }
     punch(Math.min(HIT_MAX, 0.26 + (HEFT[kind] ?? 0.08) + clamp(felt / 60, 0, 0.15) + (kill ? 0.15 : 0)), { x: Math.sin(P.yaw), z: Math.cos(P.yaw) });
-    hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : STOP.blow);
+    hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : more ? STOP.more : STOP.blow);
     // (its sound: an axe's, a blade's (a dagger, a spear, the Chimera's claws), or a blunt one's (a club, a fist))
-    P.stats.train(kind, 12.5); if (!targets[0].stone) g.sound?.('hit', { at: targets[0].pos.clone().setY(targets[0].pos.y + targets[0].T.h * 0.6), kind: kind === 'axe' ? 'axe' : kind === 'dagger' || kind === 'spear' || kind === 'sword' || (!item && P.stats.has('claws')) ? 'blade' : 'blunt', type: targets[0].type });
+    if (!more) P.stats.train(kind, 12.5); if (!targets[0].stone) g.sound?.('hit', { at: targets[0].pos.clone().setY(targets[0].pos.y + targets[0].T.h * 0.6), kind: kind === 'axe' ? 'axe' : kind === 'dagger' || kind === 'spear' || kind === 'sword' || (!item && P.stats.has('claws')) ? 'blade' : 'blunt', type: targets[0].type });
     return true;
   }
   // ---- a creature's blow lands on the player (from: where it came from, if not the creature: a thorn, a rock, the slam's

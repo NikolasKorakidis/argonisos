@@ -144,6 +144,8 @@ const byGrip = (o) => {
   const mid = (a) => a.sort((p, q) => p - q)[a.length >> 1] ?? 0; o.position.x -= mid(xs); o.position.z -= mid(zs); return g;
 };
 const centred = (o, size, axis = 'y') => { const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(size / b.getSize(new THREE.Vector3())[axis]); const b2 = new THREE.Box3().setFromObject(o); o.position.sub(b2.getCenter(new THREE.Vector3())); return grp(o); };
+// how far under the hand a spear's butt is, as it's made (hero.js spear.js slides it through the hands from there)
+const BUTT = 0.35;
 const PACKED = {
   cretanBow: () => prop('cretanBow', (o) => byGrip(centred(o, 1.25))),   // (its limbs bow out along +x, its tips and string side to -x: as held, towards the archer)
   // shields: painted face out (the model's +z is the palm's side as held)
@@ -152,7 +154,7 @@ const PACKED = {
   // head): the RPG pack's tall thureos, TOWER.h tall, made over in the island's way (towerLook: weathered planks, a
   // bronze rim, spine and boss). It lies flat in its pack, the spine up: stood up, the spine to +z
   shieldTower: () => prop('all/rpgpp-ag/rpgpp-ag-shield-10', async (o) => { o.rotation.x = Math.PI / 2; const g = await towerLook(outward(centred(o, TOWER.h))); g.children[0].position.y += TOWER.grip; g.userData.strap = TOWER.strap; return g; }),
-  spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -0.35; return h; }),
+  spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -BUTT; return grp(h); }),
   // the Greek warfare pack's peltast shield, the crescent cut away at the top as carried, its bronze rim and bands lightstone
   pelta: () => prop('pelta', (o) => { o.rotation.z = -Math.PI / 2; return outward(inStone(centred(o, 0.75), bronze)); }),
   // a xiphos, its leaf blade lightstone (the steel above the hilt; the bronze guard and the grip stay); slim at the head,
@@ -163,7 +165,7 @@ const PACKED = {
   axe: () => prop('axeCrude', (o) => tool(o, 0.75, 0.09)), axeLight: () => prop('axeGood', (o) => tool(o, 0.85, 0.09)),
   club: () => prop('club', (o) => tool(o, 0.85, 0.08)), dagger: () => prop('knifeCrude', (o) => tool(o, 0.42, 0.02)), daggerLight: () => prop('knifeGood', (o) => tool(o, 0.38, 0.02, false, true)),   // (its guarded grip is wider than its blade: point the slim end out)
   hammer: () => prop('mallet', (o) => tool(o, 0.55, 0.06)), pickaxe: () => prop('pickaxe', (o) => tool(o, 0.8, 0.08)), hoe: () => prop('oldHoe', (o) => tool(o, 1.0, 0.15, true)),   // (the team's hoe: its blade wider than it is deep, so turned face on)
-  spear: () => prop('oldSpear', (o) => tool(o, 1.8, 0.35)),   // (the team's stone spear, its painted look flattened: manifest flatColors)
+  spear: () => prop('oldSpear', (o) => tool(o, 1.8, BUTT)),   // (the team's stone spear, its painted look flattened: manifest flatColors)
   torch: () => prop('torch', (o) => { const g = tool(o, 0.8, 0.05), top = new THREE.Box3().setFromObject(g).max.y;   // our flame and light on its head
     g.add(flame(top - 0.04)); const L = new THREE.Object3D(); L.name = 'torchLight'; L.position.y = top + 0.12; g.add(L); return g; }),
 };
@@ -186,7 +188,7 @@ function headAlong(h, flat) {
 // A fresh model for an item (a promise: the imported ones stream in), in texels as the world is (render/pixel.js: in the
 // tool's own frame, so they stay on it as it swings; twice as dense, as small things)
 const texels = (o) => { o?.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) { if (autoLook(mt) === 'flame') pixelateAuto(mt); else pixelate(mt, 'gear'); } }); return o; };   // (the flames their own, the rest as gear: small, so in the hero's denser texels)
-export async function heldModel(id) { return texels(await heldModel0(id)); }
+export async function heldModel(id) { const m = texels(await heldModel0(id)); if (m && /^spear/.test(LOOK[id])) m.userData.spear = { butt: BUTT }; return m; }
 async function heldModel0(id) {
   const k = LOOK[id]; if (!k) return null;
   if (PACKED[k]) { const m = await PACKED[k](); if (m) { const c = m.clone(); c.userData.light = c.getObjectByName('torchLight'); return c; } }   // (a clone loses the light's handle)
