@@ -10,6 +10,7 @@ import { smooth, hash21 } from '../util/math.js';
 import { layoutPickups } from './pickup-layout.js';
 import { waterAt } from './river.js';
 import { deadAt, roadAt, roadK, ROAD_W } from './dead-form.js';
+import { burntAt, wayAt, WAY_W } from './lair-form.js';
 
 function patch({ id, x0, z0, size, res }) {
   const n = res + 1, step = size / res, NV = n * n + 4 * res;
@@ -30,7 +31,7 @@ function patch({ id, x0, z0, size, res }) {
     const cav = Math.max(-0.05, Math.min(0.1, ((hl + hr + hd + hu) / 4 - h) * 0.25 / Math.max(step, 1)));   // hollows a touch darker, ridges a touch lighter
     const ao = (1 - Math.min(0.45, occ[k])) * (1 - cav);
     col[k * 3] = c[0] * ao; col[k * 3 + 1] = c[1] * ao; col[k * 3 + 2] = c[2] * ao;
-    uv[k * 2] = x / 3; uv[k * 2 + 1] = z / 3; rock[k] = c[3]; const dk = deadAt(x, z); bio[k * 3] = w.y * (1 - dk); bio[k * 3 + 1] = w.v; bio[k * 3 + 2] = dk * (1 - 0.85 * roadK(x, z));
+    uv[k * 2] = x / 3; uv[k * 2 + 1] = z / 3; rock[k] = c[3]; const dk = deadAt(x, z); bio[k * 3] = w.y * (1 - dk) * (1 - burntAt(x, z)); bio[k * 3 + 1] = w.v; bio[k * 3 + 2] = dk * (1 - 0.85 * roadK(x, z));
     if (h < minH) minH = h; if (h > maxH) maxH = h;
   }
   // skirt: copy of the outer ring, pushed down (deeper for coarse patches whose neighbours may differ more)
@@ -65,7 +66,7 @@ function woodsTexture({ id, N, extent }) {
   const data = new Float32Array(N * N * 4), w = { p: 0, y: 0, v: 0, r: 0 };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = ((i + 0.5) / N - 0.5) * extent, z = ((j + 0.5) / N - 0.5) * extent, k = (j * N + i) * 4, h = heightAt(x, z), dk = deadAt(x, z);
-    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - dk); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
+    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - dk) * (1 - burntAt(x, z)); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
   }
   return { id, data, N, extent };
 }
@@ -97,12 +98,13 @@ function run(msg) {
       g *= 1 - meadowPath(x, z, w) * 0.85;   // (thin on the meadows' worn paths: gen.js)
       const onPath = smooth(0.25, 0.75, routeAt(x, z).k); g *= 1 - onPath;   // (and none on the path up Olympos: its bed is trodden bare)
       const dead = deadAt(x, z), rd = roadAt(x, z); if (dead > 0) g *= smooth(0.55, 0.12, dead + (hash21(x, z) - 0.5) * 0.3); if (rd && rd.d < ROAD_W + 1.5) g *= smooth(ROAD_W - 0.6, ROAD_W + 1.5, rd.d);   // (nor in the Dead Lands, thinning out tuft by tuft at their edge, nor on the road there)
+      const burnt = burntAt(x, z), wy = wayAt(x, z); if (burnt > 0) g *= smooth(0.6, 0.3, burnt + (hash21(x, z) - 0.5) * 0.3); if (wy && wy.d < WAY_W + 1.5) g *= smooth(WAY_W - 0.8, WAY_W + 1.2, wy.d);   // (nor on the Chimera's burnt rock, nor the way up to it)
       data[k] = h; data[k + 1] = g; data[k + 2] = Math.min(0.99, Math.max(0, fbm(x * 0.03 + 9, z * 0.03 - 4, 2))) + Math.round(Math.min(1, w.y + w.v * 0.6 + occ[j * N + i] * 1.3) * 15) * 2;   // tint, plus the forest shade packed above it
       // the little flowers only in the flower patches (flora.js flowerPatch, grown a little so they fringe the big flowers
       // there: the reviewer, 30 Nov, a third of them and those gathered "like the trees"), thick in them, and the patch's
       // two kinds packed above the amount: 5 × the kind most of it is + the one among it, in the carpet's own order (grass.js
       // reads them at the texel's middle, where they aren't blended with the next texel's)
-      const fl = w.p + w.y * 0.2 > 0.01 && dead < 0.05 ? flowerPatch(x, z, 0.04) * Math.min(1, w.p + w.y * 0.2) * (1 - onPath) : 0, fk = fl > 0 ? flowerKinds(x, z) : null;
+      const fl = w.p + w.y * 0.2 > 0.01 && dead < 0.05 && burnt < 0.05 ? flowerPatch(x, z, 0.04) * Math.min(1, w.p + w.y * 0.2) * (1 - onPath) : 0, fk = fl > 0 ? flowerKinds(x, z) : null;
       data[k + 3] = fk ? Math.min(0.999, fl) + 2 * (FLOWER_CARPET[fk[0]] * 5 + FLOWER_CARPET[fk[1]]) : 0;
       // taller grass: patches here and there, 20-40 m across, where it all grows to about 0.7x the hero's height (a crisp
       // edge, the same height throughout); mostly in the meadows, some in the marsh, fewer in the forest (packed into the
@@ -150,7 +152,7 @@ function run(msg) {
       let r, g, b;
       if (h < 0) { const d = Math.min(1, -h / 25); r = 96 - d * 40; g = 146 - d * 50; b = 168 - d * 30; }
       else if (h < 1.2) { r = 214; g = 196; b = 150; }
-      else { r = 150 * w.p + 62 * w.y + 104 * w.v; g = 168 * w.p + 96 * w.y + 104 * w.v; b = 92 * w.p + 56 * w.y + 78 * w.v; const dk = deadAt(x, z); r += (122 - r) * dk; g += (112 - g) * dk; b += (98 - b) * dk; }
+      else { r = 150 * w.p + 62 * w.y + 104 * w.v; g = 168 * w.p + 96 * w.y + 104 * w.v; b = 92 * w.p + 56 * w.y + 78 * w.v; const dk = deadAt(x, z); r += (122 - r) * dk; g += (112 - g) * dk; b += (98 - b) * dk; const bk = burntAt(x, z); r += (74 - r) * bk; g += (70 - g) * bk; b += (66 - b) * bk; }
       const hx = H[j * N + Math.min(N - 1, i + 1)] - H[j * N + Math.max(0, i - 1)], hz = H[Math.min(N - 1, j + 1) * N + i] - H[Math.max(0, j - 1) * N + i];
       const wv = waterAt(x, z), river = wv > 0.05 && wv > h + 0.05;   // (the river and the lake, in the sea's ink: river.js)
       if (river) { const d = Math.min(1, (wv - h) / 6); r = 84 - d * 30; g = 138 - d * 40; b = 172 - d * 26; }

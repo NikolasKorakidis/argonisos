@@ -148,6 +148,13 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   start's distance. What lives asks `deadAt` (flora's `blight`, pickups, grass, creatures' `biomeKey`); the air and the
   sounds ask `deadAir`, a smooth ease by distance (and the weather and the light `openAir`: the biome there is still the
   forest, whose green fog would otherwise stand in the bowl and in the maze's corridors). The maze turns with its gate (`GATE0` in `maze.js`).
+- **The Chimera's lair is the southernmost place on the island, and the second Giants' cave stands in the far north** (layout 13;
+  research and design: `docs/plans/chimera-lair.md`): both moved at the very end of `sites.js`, after the Dead Lands, so nothing
+  else moves; their old places (`OLD_SHRINE`, `OLD_CAVE`) are laid out with first and then given back to the forest: don't
+  drop them, or the river and the spots move. `lair-form.js` is the land (pure; `setLairHook`, `burntAt` where the rock is
+  bare, `lairAir` its air, `WAY` the way up), and says where the fight's cover and vents are. `g.structures.lair` is the ring the
+  fight is written for (`r`, `cover`, `vents`; level, nothing solid within 14 m of the middle once the altar has gone):
+  `tests/suites/lair.mjs` holds it to that. A place moved later goes the same way, with its rule in `resettle.js` `places`.
 - Saves remember felled trees and pickups by their place in the layout: bump `WORLD_LAYOUT` in `save.js` whenever flora
   or pickup layout changes.
 - **The ground isn't just `heightAt`.** Buildings reshape the terrain (`groundcut.js`): under a floor it's always cut down
@@ -235,7 +242,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   nothing gets wet and no wind lines blow. `tests/suites/rain.mjs` holds what the rain may cost, in counts. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
 
 ## Code map
-- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `flora.js` species and
+- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `roadline.js` a road laid over the land (both roads) · `propkit.js` what both places' props are made with (the models, their looks, `Builder`, the carved stand-ins, smoke, stones with words) · `lair-form.js` and `lair.js` the Chimera's lair · `flora.js` species and
   layout (the ground cover, `groundCover`, comes last in each cell with dice of its own: flowers, bushes, stumps,
   logs, moss, pebbles, lilies… whose pack models keep their own size, `natural`; each piece goes by the biome where it
   stands, and some kinds pick their looks by land: `FLOWER_KINDS` per stretch of meadow, `BUSH`) · `reach.js` how far the mist and grass reach · `vegetation.js` near/mid/impostor bands (`impostors.js`: hemi-octahedral impostors painted at load, lit like the near trees) (`flora-pack.js` the pack's trees, rocks and shrubs in the carved species' places) · `rock.js` the shared stone material (`stony`, `ROCK_MAT`: grain, cracks, moss and lichen by biome) and `wood.js` bark (`barky`) and worked wood (`woody`: grain along each plank); one program each, patched in place, `keep()` so clones keep them · `trees.js` tree builders, wind and light uniforms · `grass.js` ·

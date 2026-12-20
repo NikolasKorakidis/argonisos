@@ -7,7 +7,10 @@ import { WorkerPool, PRIORITY } from './world/pool.js';
 import { Vegetation, SHADE_LAYER } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
 import { loadSiteProps, loadPieces } from './world/site-pack.js';
-import { loadDeadProps, warmDead } from './world/deadlands.js';
+import { loadDeadProps } from './world/deadlands.js';
+import { warmProps } from './world/propkit.js';
+import { loadLairProps } from './world/lair.js';
+import { burntAt, lairAir } from './world/lair-form.js';
 import { deadAt, deadAir, openAir } from './world/dead-form.js';
 import { windUniform } from './world/trees.js';
 import { updateGrass, GRASS, grassAround } from './world/grass.js';
@@ -66,7 +69,7 @@ farGround(terrainMat);            // the far ground lit by the land's own facing
 const terrain = new Terrain(scene, terrainMat, pool);
 terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
-await Promise.all([loadFlora(), loadSiteProps(), loadPieces(), loadDeadProps()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
+await Promise.all([loadFlora(), loadSiteProps(), loadPieces(), loadDeadProps(), loadLairProps()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
 const veg = new Vegetation(scene, pool);
 veg.prebuild();
 buildStormWall(scene);
@@ -136,6 +139,8 @@ function updateRegion() {
   const w = biomeWeights(player.pos.x, player.pos.z), b = biomeAt(player.pos.x, player.pos.z), k = [w.p, w.y, w.v][b];
   // (the country round the Labyrinth: by its own name, never by what stands in it)
   const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('The Dead Lands', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
+  // (and the burnt shoulder in the far south by its own, which says nothing of the beast either)
+  const burnt = burntAt(player.pos.x, player.pos.z); if (burnt > 0.9 && regionNow !== 'burnt') { regionNow = 'burnt'; hud.region('The Undying Fire', 'Flames that stand out of the bare rock, and never go out'); return; } if (burnt > 0.05) return;
   if (b !== regionNow && k > 0.75) { regionNow = b; hud.region(BIOME_NAMES[b], REGION_SUB[b]); }
 }
 // ---- Conditions the world puts on you: rain soaks you unless you're under a roof (cold and freezing follow in game.js
@@ -185,7 +190,7 @@ const warmUp = (ahead = false) => { if (warmed) return; if (!ahead) warmed = 2; 
   // (and the fire's shadow drawn once with them all, for its own shaders: render/lights.js)
   warmBossFx(w);   // (and the bosses' aura and the dust their bodies go to: render/bossfx.js)
   w.add(...warmPixel());   // (and the kinds of material in texels that come later: render/pixel.js)
-  w.add(...warmDead());   // (and what stands in the Dead Lands: world/deadlands.js)
+  w.add(...warmProps());   // (and what stands in the Dead Lands and at the Chimera's lair: world/propkit.js)
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
@@ -315,7 +320,7 @@ function loop() {
   const bw = openAir(biomeWeights(focus.x, focus.z), focus.x, focus.z);   // (the Dead Lands' air is open country's: dead-form.js)
   // pollen in the sunny meadows (motes in the light on the title's summit), fireflies at dusk and by night, leaves in the woods, snow blowing on the summit
   const wet = 1 - Math.min(1, WEATHER.k.rain * 1.5), snowK = PEAK.on ? Math.min(1, Math.max(0, (camera.position.y - PEAK.snow + 70) / 50)) : 0;   // (from a little under the snow line)
-  const open = (1 - LAB_DARK.k) * (1 - deadAir(camera.position.x, camera.position.z));   // (none of it under the Labyrinth's roof, nor in the Dead Lands, where ash falls instead)
+  const open = (1 - LAB_DARK.k) * (1 - deadAir(camera.position.x, camera.position.z)) * (1 - lairAir(camera.position.x, camera.position.z));   // (none of it under the Labyrinth's roof, nor in the Dead Lands, where ash falls instead, nor among the Chimera's flames, where sparks rise)
   updateAmbient(fx, camera.position, { pollen: SUMMIT.on ? SUMMIT.motes : LIGHT.day * bw.p * wet * (1 - atmo.overcast * 0.7) * open, firefly: (LIGHT.dusk * 0.6 + LIGHT.night) * (bw.p + bw.y * 0.7) * wet * open,
     leaf: (0.35 + LIGHT.day * 0.65) * Math.min(1, bw.y * 1.2 + GIANTWOOD.k) * open, snow: snowK, inside: LAB_DARK.k, roof: LAB_DARK.lab && !LAB_DARK.lab.broken ? LAB_DARK.lab.over : null }, t);
   // the player's mist: its ceiling a little over the tallest thing standing near you (trees, giants, buildings), eased so
