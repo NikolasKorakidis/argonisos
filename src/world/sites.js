@@ -4,17 +4,18 @@
 //   house:    an abandoned farmhouse in the meadows, worth searching
 //   olives:   five ancient olive trees in Pedias with marks carved in their bark (three pieced together → the Labyrinth)
 //   labyrinth: the Minotaur's great maze round his arena (maze.js), in the Dead Lands beyond the eastern hills (dead-form.js)
-//   caves:    four Giant caves in the Yleos hills, one carving in each (three together → the Chimera's shrine)
-//   chimera:  the Chimera's shrine, deep in the Yleos forest
+//   caves:    four Giant caves in the Yleos hills, one carving in each (three together → the Chimera's lair)
+//   chimera:  the Chimera's lair, on a burnt shoulder of mountain at the very south of the island (lair-form.js)
 //   peak:     Olympos, one great snowy mountain in the far hills, kept clear of all the places above
 //   town:     an abandoned little town on level meadow, its streets, square and houses from the team's packs
 //   spots:    small scenes about the island (a roadside shrine, a lost cart, a shepherd's camp, a well...)
 //   mtn:      places to stop on the way up Olympos (a ledge with a bench and a shrine, a spring, votive columns, a nest)
 // and, once they are all laid out, the river (river.js)
-import { heightAt, biomeWeights, addPad, removePad, hash2, WORLD, setPeak, routeAt, landness, setDetail, addCave, caveWorld, caveLocal, caveCut, CAVE_FORM, PEAK } from './gen.js';
+import { heightAt, biomeWeights, addPad, removePad, removeCave, hash2, WORLD, setPeak, routeAt, landness, setDetail, addCave, caveWorld, caveLocal, caveCut, CAVE_FORM, PEAK } from './gen.js';
 import { layRiver, riverWet, RIVER } from './river.js';
 import { LAB } from './maze.js';
 import { DEAD, ROAD, layDeadLands, deadWorld } from './dead-form.js';
+import { LAIR, WAY, layLair, lairWorld } from './lair-form.js';
 
 const slopeAt = (x, z) => Math.hypot(heightAt(x + 2, z) - heightAt(x - 2, z), heightAt(x, z + 2) - heightAt(x, z - 2)) / 4;
 const _w = { p: 0, y: 0, v: 0, r: 0 };
@@ -37,13 +38,28 @@ const clearLab = (x, z, d) => Math.hypot(OLD_LAB.x - x, OLD_LAB.z - z) > d + OLD
 // is still laid there while they are placed, and taken away again once they all stand, and the field is meadow.
 export const OLD_LAB = { x: -330, z: -620, r: LAB.pad[1], y: 0 };
 
+// And where the Chimera's shrine and the southern Giants' cave stood until the 20th of December (layout 12 and before):
+// the shrine in the eastern forest, the cave (the second of the four) where the Chimera's country now is. Both are laid
+// there still while everything else is placed, and taken to where they now stand at the very end, for the same reason.
+export const OLD_SHRINE = { x: 0, z: 0, y: 0, r: 36 }, OLD_CAVE = { x: 0, z: 0, y: 0, r: 13, rot: 0, form: null };
+// Where that cave is now: at the island's northern end, under Olympos's north-western foot (clear of the massif, its cliffs
+// and its path), in the last woods above the beach
+const NORTH = { x: -234, z: -1212 };
+
 export const SITES = { temple: null, house: null, olives: [], labyrinth: null, caves: [], chimera: null, peak: null, town: null, spots: [], mtn: [] };
 const clears = [];   // [x, z, r]: no trees or rocks inside
 // The temple's hill (below): how far its middle stands in front of the temple's (along the way it faces), the radius of
 // its flat top and of its foot, how much higher its top is than the temple's old pad, and how wide a strip the sacred
 // way down its front keeps clear (structures.js paves the top and the way by these)
 export const HILL = { z: 5, r0: 54, r1: 98, rise: 6, way: 5 };
-function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPad(s.x, s.z, r0, r1, y); clears.push([s.x, s.z, r1 * 0.95]); return s; }
+function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; s.pad = addPad(s.x, s.z, r0, r1, y); clears.push([s.x, s.z, r1 * 0.95]); return s; }
+// A Giant's cave dug in the hillside its site (c, the i-th) stands on: the way the land falls there, the hill over it, the den
+function digCave(c, i) {
+  let gx = 0, gz = 0; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, h = heightAt(c.x + Math.cos(a) * 24, c.z + Math.sin(a) * 24); gx -= Math.cos(a) * h; gz -= Math.sin(a) * h; }
+  c.rot = Math.atan2(gx, gz); c.form = addCave(c.x, c.z, c.y, c.rot, 11 + i * 37.1, i); const at = (u, v) => caveWorld(c.form, u, v), F = CAVE_FORM;
+  const [dx, dz] = at(0, F.VC + 2.5); c.den = { x: dx, z: dz };
+  clears.push([...at(0, F.VC), 14], [...at(0, F.MZ + 6), 13]); for (let v = F.MZ + 8; v < F.MZ + 30; v += 4) clears.push([...at(0, v), 2.8]);
+}
 
 {
   // the Ancient Temple: a gentle rise 230-320 m from where you wake, in Pedias, to be found by exploring
@@ -104,12 +120,7 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   // on (the way the land falls, measured on a ring round it) and the hill rising behind. Raised only now, like the
   // temple's, so nothing above moves (the nearest place to any of them stands well beyond its hill). Nothing grows in the
   // cave, in front of its mouth or on the path worn down from it; the hill's slopes keep the forest.
-  SITES.caves.forEach((c, i) => {
-    let gx = 0, gz = 0; for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, h = heightAt(c.x + Math.cos(a) * 24, c.z + Math.sin(a) * 24); gx -= Math.cos(a) * h; gz -= Math.sin(a) * h; }
-    c.rot = Math.atan2(gx, gz); c.form = addCave(c.x, c.z, c.y, c.rot, 11 + i * 37.1); const at = (u, v) => caveWorld(c.form, u, v), F = CAVE_FORM;
-    const [dx, dz] = at(0, F.VC + 2.5); c.den = { x: dx, z: dz };
-    clears.push([...at(0, F.VC), 14], [...at(0, F.MZ + 6), 13]); for (let v = F.MZ + 8; v < F.MZ + 30; v += 4) clears.push([...at(0, v), 2.8]);
-  });
+  SITES.caves.forEach(digCave);
   // (a small flat top for the altar and its ring of stones, the very top of the dome levelled; setPeak lays the path up
   // too, ending there: gen.js layRoute)
   if (pk) { setPeak(pk.x, pk.z); const y = heightAt(pk.x, pk.z) - 1.5; addPad(pk.x, pk.z, 8.5, 20, y); SITES.peak = { x: pk.x, z: pk.z, y, kind: 'peak', r: 12 }; clears.push([pk.x, pk.z, 22]); }
@@ -139,6 +150,17 @@ function pad(s, r0, r1, kind, y = s.y) { s.y = y; s.r = r1; s.kind = kind; addPa
   removePad(OLD_LAB.pad); layDeadLands(heightAt);
   SITES.labyrinth = { x: DEAD.x, z: DEAD.z, y: DEAD.y, r: LAB.pad[1], kind: 'labyrinth', gate: DEAD.gate }; clears.push([DEAD.x, DEAD.z, LAB.pad[1] * 0.95]);
   for (const p of ROAD.pts) clears.push([p[0], p[1], 7.5]); for (let v = 130; v < 180; v += 8) clears.push([...deadWorld(0, v), 19]);
+  // The Chimera's lair and the southern Giants' cave where they stand now (the user, 20 Dec: "the Chimera has to be on the
+  // very south … the south Giants' Cave close to Olympus on the north side of the island, far north"), after everything
+  // else again. First both old places are given back to the forest: the levelled ground, the cave's hill, and what was kept
+  // clear round them. The cave goes with all that is in it: it keeps its place among the four, by which its giants, its
+  // carving and the saves know it.
+  { const c = SITES.caves[1], s = SITES.chimera, near = (o, r) => { for (let i = clears.length; i--;) if (Math.hypot(clears[i][0] - o.x, clears[i][1] - o.z) < r) clears.splice(i, 1); };
+    Object.assign(OLD_CAVE, { x: c.x, z: c.z, y: c.y, r: c.r, rot: c.rot, form: c.form }); Object.assign(OLD_SHRINE, { x: s.x, z: s.z, y: s.y, r: s.r });
+    removePad(c.pad); removeCave(c.form); near(c, 50); removePad(s.pad); near(s, 50);
+    c.x = NORTH.x; c.z = NORTH.z; digCave(pad(c, 7, 13, 'cave', heightAt(c.x, c.z)), 1);
+    layLair(heightAt); Object.assign(s, { x: LAIR.x, z: LAIR.z, y: LAIR.y, r: 46, gate: LAIR.gate }); delete s.pad; clears.push([s.x, s.z, 48]); for (let v = 44; v < 112; v += 8) clears.push([...lairWorld(0, v), 17]);
+    for (const p of WAY.pts) clears.push([p[0], p[1], 4.2]); }
 }
 // Where a new trial wakes you (main.js; the bed's place once you have one): the reviewer, 30 Nov, "the first spawn should be
 // closer to the river". On the open grass of the meadow 34 m from the river's bank, in sight and sound of it, with its

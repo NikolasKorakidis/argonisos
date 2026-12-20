@@ -125,7 +125,7 @@ export default {
     // and a picture of him coming round a boulder after you, from above
     await t.step('he comes round a great block after you (a picture from above)', `const c = g.trial.boss, L = g.structures.lab.c; if (!c) return 'boss gone'; const b = ${BLOCKS(60)}.sort((p, q) => Math.hypot(p.x - c.pos.x, p.z - c.pos.z) - Math.hypot(q.x - c.pos.x, q.z - c.pos.z))[0];
       const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e; window._hidePin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
-      ${OVER} await sleep(2500); window._over([b.x - 6, b.y + 26, b.z + 12, b.x, b.y, b.z]); await frames(3); return true;`);
+      ${OVER} await sleep(2500); const by = AG.heightAt(b.x, b.z); window._over([b.x - 6, by + 26, b.z + 12, b.x, by, b.z]); await frames(3); return true;`);
     await t.shot('boulder-chase', { hud: false }); await t.eval('clearInterval(window._hidePin); window._over(null); return true;');
     await t.step('…and used his moves on the way (charge, throw, slam, roar)', `return window._taken() > 0 || 'no damage taken';`);
     // Zeus's storm over the fight: bolts falling about the arena (trial.js counts them) all through it, and the boss's
@@ -163,7 +163,8 @@ export default {
     // it"): each forced in turn, the effect's particles born as the blow lands, and a picture of it
     await fxTour(t, [['roar', 1.3, 'm?.done'], ['slam', 0.95, 'm?.hit0'], ['sweep', 1, 'm?.arc && m.e >= m.hit'], ['throw', 0.65, 'm?.hit0', '', 14], ['charge', 1.3, 'm?.ph === 1 && m.run > 0.7', 'dir: c.yaw,']], 30);
     await t.step('Zeus\'s bolt: the ground blasted and scorched, embers and smoke, a jolt near you', `const { EMIT } = await import('/src/render/emit.js'), { shake } = await import('/src/render/fx.js'); const b0 = EMIT.born, n0 = shake.n, A = AG.AUDIO; A.calls = [];
-      g.trial.bolt(window._Q.clone().lerp(P.pos, 0.5), { warn: 0 }); const ok = await until(() => !g.trial.bolts.length, 3000); await frames(3); g.paused = true; await frames(2);
+      g.trial.bolt(window._Q.clone().lerp(P.pos, 0.5), { warn: 0 }); const mine = g.trial.bolts.at(-1), ok = await until(() => !g.trial.bolts.includes(mine), 3000);   // (this one: the storm's own, warned of, may take longer)
+      await frames(3); g.paused = true; await frames(2);
       return (ok && EMIT.born - b0 > 100 && shake.n > n0 && (A.calls || []).some((q) => q.k === 'boltHit')) || JSON.stringify({ ok, born: EMIT.born - b0, punches: shake.n - n0 });`);
     await t.shot('fx-bolt', { hud: false }); await t.eval('g.paused = false; await new Promise((r) => setTimeout(r, 1800)); g.paused = true; await frames(2); return true;'); await t.shot('fx-bolt-after', { hud: false });
     await t.eval('g.paused = false; g.setFly(false); return true;');

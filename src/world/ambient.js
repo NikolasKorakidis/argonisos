@@ -14,6 +14,7 @@ import { WEATHER } from './weather.js';
 import { LIGHT } from './sky.js';
 import { biomeWeights } from './gen.js';
 import { deadAir } from './dead-form.js';
+import { lairAir } from './lair-form.js';
 import { grassU } from './grass.js';
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
@@ -85,6 +86,7 @@ const DRIFT = {
   marshMist: { n: 70, box: 90, size: 9, add: false },
   gas: { n: 48, box: 46, size: 0.5, add: true },
   ash: { n: 420, box: 40, size: 0.055, add: false },   // (the Dead Lands': dead-form.js)
+  ember: { n: 170, box: 46, size: 0.05, add: true },   // (sparks off the Chimera's undying flames: lair-form.js)
 };
 // where each kind is and how it moves (p: its place, h: how high over the ground, s: the size; aSeed four numbers 0..1)
 const MOVE = {
@@ -98,6 +100,8 @@ const MOVE = {
     h = 0.1 + life * 2.6; vK = smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.55, 1.0, life)); s *= 0.6 + life * 1.4;`,
   ash: `float life = fract(t / (22.0 + aSeed.y * 14.0) + aSeed.z); vec2 off = vec2(sin(t * 0.5 + ph * 3.0), cos(t * 0.4 + ph * 5.0)) * 0.9 + uWind * life * 5.0;
     h = (1.0 - life) * 13.0; vK = smoothstep(0.0, 0.08, life) * smoothstep(0.0, 0.5, h); s *= 0.5 + aSeed.y;`,
+  ember: `float life = fract(t / (3.5 + aSeed.y * 4.0) + aSeed.z); vec2 off = vec2(sin(t * 1.3 + ph * 3.0), cos(t * 1.1 + ph * 5.0)) * 0.7 * life + uWind * life * 2.2;
+    h = 0.2 + pow(life, 0.8) * (3.0 + 8.0 * aSeed.x); vK = smoothstep(0.0, 0.06, life) * (1.0 - smoothstep(0.5, 1.0, life)) * (0.6 + 0.4 * sin(t * 17.0 + ph * 9.0)); s *= 0.5 + aSeed.x * 0.8;`,
 };
 // how each looks (vK from MOVE: a butterfly's wings beating, a mote's twinkle, a wisp's life; vA how much it shows)
 const LOOK = {
@@ -108,6 +112,7 @@ const LOOK = {
   marshMist: `float r = length(gl_PointCoord - 0.5) * 2.0, a = pow(max(1.0 - r, 0.0), 1.8) * vA; if (a < 0.003) discard; gl_FragColor = vec4(vCol, a);`,
   gas: `float r = length(gl_PointCoord - 0.5) * 2.0, a = pow(max(1.0 - r, 0.0), 2.5) * vA; if (a < 0.003) discard; gl_FragColor = vec4(vCol * a, 1.0);`,
   ash: `if (vA < 0.01) discard; gl_FragColor = vec4(vCol, vA);`,
+  ember: `if (vA < 0.01) discard; gl_FragColor = vec4(vCol * vA, 1.0);`,
 };
 // each one's colour and how much it shows (the motes by the sun where it reaches them: the near shadow map)
 const SHADE = {
@@ -119,6 +124,7 @@ const SHADE = {
   gas: `vCol = mix(vec3(0.55, 0.85, 0.5), vec3(0.75, 0.95, 0.7), aSeed.w) * (0.25 + uNight * 0.9); vA = vK;`,
   // (none under the Labyrinth's roof, uRoof its middle and radius: seen from its gate the pale flakes hung in the dark like sparks)
   ash: `if (distance(p.xz, uRoof.xy) < uRoof.z) return; vCol = (aSeed.x < 0.2 ? vec3(0.16, 0.14, 0.12) : vec3(0.62, 0.57, 0.5)) * uLight; vA = vK * 0.85;`,
+  ember: `vCol = mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.62, 0.2), aSeed.w) * (0.9 + uNight * 0.9); vA = vK;`,
 };
 const ROOF_AT = new THREE.Vector3(0, 0, 0), drift = {};
 { let sd = 71; const r = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
@@ -146,7 +152,7 @@ const ROOF_AT = new THREE.Vector3(0, 0, 0), drift = {};
         }`,
       fragmentShader: `varying float vA, vK; varying vec3 vCol; void main() { ${LOOK[name]} }`,
     });
-    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; (name === 'butterfly' ? over : scene).add(pts);   // (the marsh's mist and gas lie in the air itself)
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; (name === 'butterfly' || name === 'ember' ? over : scene).add(pts);   // (the marsh's mist and gas lie in the air itself)
     drift[name] = { pts, U, k: 0 };
   }
 }
@@ -154,7 +160,7 @@ const _bw = { p: 1, y: 0, v: 0, r: 0 };
 // The biomes' kinds: how many by where the camera is, the hour and the weather, eased (at once in still pictures, dt 0)
 function updateDrift(dt, c, t, open = 1) {
   const w = biomeWeights(c.x, c.z, _bw), marsh = Math.min(1, w.v / 0.3), dry = 1 - Math.min(1, WEATHER.k.rain * 1.5), clear = 1 - WEATHER.k.overcast * 0.8, day = LIGHT.day * Math.min(1, Math.max(0, LIGHT.elev / 0.1));
-  const dead = deadAir(c.x, c.z), want = { butterfly: (1 - dead) * day * w.p * dry * clear * (1 - WEATHER.k.fog) * open, mote: (1 - dead) * day * w.y * dry * clear * open, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night), ash: dead * open * (1 - 0.6 * Math.min(1, WEATHER.k.rain * 1.5)) };
+  const dead = deadAir(c.x, c.z), want = { butterfly: (1 - dead) * day * w.p * dry * clear * (1 - WEATHER.k.fog) * open, mote: (1 - dead) * day * w.y * dry * clear * open, marshMist: marsh * (0.7 + 0.3 * LIGHT.night), gas: marsh * dry * (0.5 + 0.5 * LIGHT.night), ash: dead * open * (1 - 0.6 * Math.min(1, WEATHER.k.rain * 1.5)), ember: lairAir(c.x, c.z) * (0.35 + 0.65 * LIGHT.night) * dry };
   const ease = dt === 0 ? 1 : Math.min(1, dt * 0.5), scale = renderer.domElement.height / 2;
   for (const [name, D] of Object.entries(drift)) {
     D.k += (want[name] - D.k) * ease; D.pts.visible = D.k > 0.01; if (!D.pts.visible) continue;

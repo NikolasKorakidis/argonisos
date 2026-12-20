@@ -24,6 +24,7 @@ import { WIND } from '../world/wind.js';
 import { LIGHT, DAY_FRACTION } from '../world/sky.js';
 import { WEATHER, flashSky } from '../world/weather.js';
 import { heightAt, biomeWeights, isRock, PEAK } from '../world/gen.js';
+import { lairAir } from '../world/lair-form.js';
 import { treeDensity } from '../world/flora.js';
 import { groundAt } from '../world/groundcut.js';
 import { heldModel, isLeftHanded } from '../player/held.js';
@@ -183,20 +184,21 @@ export function installGame(g) {
   // little more, an axe or a club dearer, a spear's two-handed thrust the dearest; a tool's swing costs what it always has
   const SWING = { unarmed: 4, dagger: 4, sword: 5, axe: 6, mace: 6, spear: 7 }, swingCost = (d) => (d?.type === 'weapon' || !d ? SWING[d?.skill ?? 'unarmed'] : null) ?? 5;
   player.holding = () => g.heldSlot();
-  player.onStrike = () => {
+  player.onStrike = (kind, sweep = null) => {
     // (struck with what the swing began with: had that left the hand meanwhile (dropped, broken), the blow is lost; a
     // blow asked for outside a swing, as the tests do, is struck with what's in the hand)
     const slot = player.swing > 0 ? player.strikeSlot ?? null : g.heldSlot(); if (slot && (slot.worn !== 'hand' || !inv.slots.includes(slot))) return;
-    const item = slot ? ITEMS[slot.id] : null;
-    const hitSomething = g.combat.strike(item) || g.harvest.strike(item) || false;
+    const item = slot ? ITEMS[slot.id] : null, move = player.swing > 0 ? player.strikeMove : null, first = !sweep || !player.struck?.size; if (sweep) player.struck ||= new Set();
+    // (a spin, struck frame by frame as it comes round, meets a tree or a rock only if it met nobody, and wears the spear once)
+    const hitSomething = g.combat.strike(item, move, sweep, sweep && player.struck) || ((!sweep || (sweep.end && !player.struck.size)) && g.harvest.strike(item)) || false;
     // (a wrong tool's clink wears nothing; at naught a tool breaks but stays in the pack, put away until it's mended at a
     // workbench, Valheim's way: review, Nov, it used to be lost for good)
-    if (hitSomething && hitSomething !== 'clink' && slot?.dur !== undefined) {
+    if (hitSomething && hitSomething !== 'clink' && first && slot?.dur !== undefined) {
       const name = ITEMS[slot.id].name.toLowerCase(), was = slot.dur; slot.dur = Math.max(0, slot.dur - 1);
       if (slot.dur <= 0) { hud.toast(`Your ${name} broke: mend it at a workbench`); delete slot.worn; player.equip = { kind: 'disarm', t: 0 }; } else if (was > ITEMS[slot.id].dur * 0.1 && slot.dur <= ITEMS[slot.id].dur * 0.1) hud.toast(`Your ${name} is wearing out`);
       hud.dirtyInv = true; refreshLook();
     }
-    if (!item) player.stats.train('unarmed', 12.5);
+    if (!item && first) player.stats.train('unarmed', 12.5);
   };
 
   // ---- E: the nearest thing you can use
@@ -291,7 +293,7 @@ export function installGame(g) {
       // (under a roof you hear the rain drum on it; with walls round you as well, you're inside: the world comes muffled)
       const roof = player.stats.has('underRoof'), inside = (roof && g.amb.walled) || !!g.structures.inCave?.(player.pos);
       listen(camera.position, camera.getWorldDirection(_look)); fires(g.fires || []); waters(riverSounds(camera.position));   // (the river's water: river.js)
-      updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, ...g.amb }); }
+      updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, lair: lairAir(player.pos.x, player.pos.z), ...g.amb }); }
     if (hit('KeyC') && !g.map.open && !g.buildMenu.open) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
     if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)

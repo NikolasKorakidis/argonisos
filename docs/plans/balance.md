@@ -67,6 +67,21 @@ spear together, about 3–3½ minutes; with an axe alone it's a slog of 10 minut
 (100–120 blows): bring two, or the bow (its arrows are what's spent). Not changed here; the team may want the
 Minotaur-tier weapons sturdier, or the spent ×1.5 higher (`TYPES.minotaur.tiredK`), if the fight drags in playtests.
 
+### The spear in two hands (Patch 37)
+Its three blows (`BLOWS` in `src/player/spear.js`: `time`, `hit`, `force`, the share of the spear's damage) do together
+what the old stab did in the same time, so on one beast the damage a second is unchanged (`tests/suites/spear.mjs`):
+
+| blow | time (lands at) | share | Crude Spear (20) | Lightstone Spear (26) |
+|---|---|---|---|---|
+| the old stab, each blow | 0.70 s (0.15) | 1 | 20 | 26 |
+| thrust, one hand | 0.62 s (0.20) | 0.85 | 17 | 22.1 |
+| thrust, two hands | 0.84 s (0.33) | 1.45 | 29 | 37.7 |
+| spin | 1.06 s (0.25–0.68, as it comes round) | 1.3 | 26, to everyone within 2.8 m | 33.8 |
+| all three | 2.52 s | 3.6 | 72: **28.6 a second, as before** | 93.6: **37.1, as before** |
+
+Each swing still costs 7 stamina, so the same damage takes 8.3 stamina a second where it took 10. The spin hits a crowd
+(the old stab only ever one), holds you to 35% of your speed while it goes, and wears the spear once however many it meets.
+
 ## Noted, not changed
 - **G9, the Crude Arrow stays 22 pierce.** The bow adds the arrow's damage to its own (`combat.js` `shoot`:
   `(bow.dmg + arrow.dmg) * (0.25 + 0.75 * power)`), so a crude bow (18) with a crude arrow (22) makes 40 pierce at full

@@ -10,6 +10,7 @@ import { smooth } from '../util/math.js';
 import { siteClear, ALL_SITES, SITES } from './sites.js';
 import { RIVER, riverAt } from './river.js';
 import { deadAt } from './dead-form.js';
+import { burntAt, LAIR } from './lair-form.js';
 
 export const CELL = 64;
 // species: name for the builder, scale range, collision radius (and height) per unit of scale; 'res' marks things you can harvest (trees give logs, rocks stone)
@@ -271,6 +272,7 @@ function layoutRaw(cx, cz) {
     if (RIVER.on && x0 + CELL > RIVER.box[0] && x0 < RIVER.box[1] && z0 + CELL > RIVER.box[2] && z0 < RIVER.box[3]) riverCover(out, x0, z0, h2);
   }
   if (Math.hypot(x0 + 32 - SITES.labyrinth.x, z0 + 32 - SITES.labyrinth.z) < 700) blight(out);
+  if (Math.hypot(x0 + 32 - LAIR.x, z0 + 32 - LAIR.z) < 180) burn(out);
   return new Float32Array(out);
 }
 // The Dead Lands (dead-form.js): what would grow there laid out like anywhere else, and then killed, by dice of its own
@@ -287,6 +289,14 @@ function blight(out) {
       if (d(1) < k * 0.74) { out[o + 6] = 0; continue; } if (DRY.has(S.name) || d(2) > k * 1.6) continue;
       out[o] = d(3) < 0.4 ? SP.qdead : SP.dead; const s = SPECIES[out[o]].s; out[o + 1] = Math.floor(d(4) * 3); out[o + 6] = s[0] * 0.8 + (s[1] - s[0] * 0.8) * d(5);
     } else if (!DRY.has(S.name) && d(1) < k * 2.2) out[o + 6] = 0;
+  }
+}
+// The Chimera's burnt shoulder (lair-form.js): nothing grows on it but, along its edge, a few pines charred where they stood (the
+// rest stand green right up to it: the fire in that rock burns nothing round it); the stones stay off it too, its own lie there
+function burn(out) {
+  for (let o = 0; o < out.length; o += STRIDE) {
+    const x = out[o + 2], z = out[o + 4], k = burntAt(x, z); if (k <= 0.04) continue; const S = SPECIES[out[o]], d = (n) => hash2(Math.round(x * 10) + n * 1013, Math.round(z * 10) - n * 307);
+    if (S.res === 'tree' && S.name !== 'titan' && k < 0.8 && d(1) < 0.5) { out[o] = SP.dead; const s = SPECIES[SP.dead].s; out[o + 1] = Math.floor(d(4) * 3); out[o + 6] = s[0] * 0.8 + (s[1] - s[0] * 0.8) * d(5); } else if (k > 0.2 || d(2) < k * 4) out[o + 6] = 0;
   }
 }
 // The ground between (Patch 12, made to fit each place in Patch 13), laid out after everything else in the cell with dice

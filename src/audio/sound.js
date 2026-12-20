@@ -684,6 +684,7 @@ const SYNTH = {
   leaves: [false, [['highpass', 2500, 0.5], ['lowpass', 7000, 0.5]]], leavesLo: [false, [['bandpass', 1100, 0.6], ['lowpass', 2400, 0.5]]],   // (the wind in the leaves: their hiss, and the softer rush under it)
   rainHiss: [false, [['highpass', 1500, 0.4], ['lowpass', 9000, 0.4]]], rainBody: [true, [['lowpass', 700, 0.5]]], roof: [false, [['bandpass', 600, 0.9], ['lowpass', 1400, 0.6]]],
   howl: [false, [['bandpass', 300, 18], ['lowpass', 1400, 0.5]]], howl2: [false, [['bandpass', 520, 26], ['lowpass', 1600, 0.5]]], moan: [true, [['bandpass', 130, 5]]], depths: [true, [['lowpass', 75, 2.5]]],   // (the Labyrinth's: the wind howling in its ways, and the weight of the stone)
+  lairDeep: [true, [['lowpass', 150, 1.4]]], lairHiss: [false, [['bandpass', 5200, 1.2]]],   // (the Chimera's lair: gas roaring deep in the rock, and hissing out of it)
   sea: [true, [['lowpass', 500, 0.5]]], fire: [true, [['lowpass', 280, 0.7]]], roar: [true, [['lowpass', 120, 0.7]]],   // (roar: the storm wall's deep, endless roar, near it)
 };
 function synth(name, v, tc = 0.6, freq, dt = 1 / 60, bus = ambW) {
@@ -775,7 +776,7 @@ function sizzles(dt) {
 // ---- the world's ambience, called every frame with what's around the player
 // { wind 0..1, gust 0..1, windDir {x, z}, rain 0..1, night 0..1, dusk 0..1, fire 0..1, inside 0/1 (walls round you), roof
 //   0/1, forest 0..1 (trees round you), deep 0..1 (trees just where you stand), marsh 0..1, sea 0..1, pedias, yleos 0..1
-//   (how much each land it is where you stand) }, and PLACE (music.js: caves, halls, height, fog, the morning)
+//   (how much each land it is where you stand), lair 0..1 (how near the Chimera's flames you are) }, and PLACE (music.js: caves, halls, height, fog, the morning)
 let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, birdT = 2, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
 const MODE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0];   // D Dorian over two octaves
 // how near the storm wall you are (0..1, stormwall.js): its roar and the gale blowing into it
@@ -793,8 +794,8 @@ export function updateAmbience(dt, w = {}) {
   // and by a fifth of the way in none of it is left; what is heard there instead: labyrinth(), below. Eased over a few
   // seconds either way, so nothing is cut off at a corner; all of it gone once the roof has fallen, when there is sky again)
   labIn += ((PLACE.lab > 0 ? 1 : 0) - labIn) * Math.min(1, dt * 0.8); labK += (sstep(0.005, 0.18, PLACE.lab) - labK) * Math.min(1, dt * 0.7); if (labK < 1e-3) labK = 0; else if (labK > 0.995) labK = 1;
-  const { night = 0, dusk = 0, fire = 0, roof = 0, forest = 0, deep = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0), yleos = 0 } = w, rain = (w.rain ?? 0) * (1 - 0.93 * labK), inside = Math.max(w.inside ?? 0, labIn * 0.9), open = (1 - inside * 0.75) * (1 - labK);
-  labyrinth(dt, w.rain ?? 0, wind);
+  const burnt = w.lair ?? 0, live = 1 - burnt, { night = 0, dusk = 0, fire = 0, roof = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0) } = w, forest = (w.forest ?? 0) * live, deep = (w.deep ?? 0) * live, yleos = (w.yleos ?? 0) * live, rain = (w.rain ?? 0) * (1 - 0.93 * labK), inside = Math.max(w.inside ?? 0, labIn * 0.9), open = (1 - inside * 0.75) * (1 - labK);
+  labyrinth(dt, w.rain ?? 0, wind); undying(dt, burnt, w.rain ?? 0);
   shut = Math.max(inside, roof * 0.6);
   // the room: the world outside muffled through walls (much) or under a roof (a little), and the stone hall's ring by
   // place (a cave, the labyrinth's walls, a house's room a little)
@@ -874,6 +875,16 @@ export function updateAmbience(dt, w = {}) {
   if (LYRE.off || labK > 0.3) { if (droneOn) { droneOn = false; stopDrone(); } return; }
   musicT -= dt; if (musicT <= 0) { musicT = rnd(40, 90); phrase(night); }
   const wantDrone = dusk > 0.4; if (wantDrone !== droneOn) { droneOn = wantDrone; droneOn ? startDrone() : stopDrone(); }
+}
+// ---- at the Chimera's lair (lair-form.js lairAir): over the crackle of the flames near you (fires()) the whole mountain breathing,
+// the gas coming up through the rock: one of the team's fires slowed to under half its pace till it is a low roar, swelling
+// and sinking, louder in the rain, which feeds it; the wind over the bare crest; and now and then, deep in the chasm at the
+// back, something turning over in its sleep. No bird sings there (live, above).
+let stirT = 25;
+function undying(dt, k, rain) {
+  if (k <= 0 && !undying.on) return; undying.on = k > 0; const t = now(), q = k * (1 + 0.4 * rain), swell = 0.6 + 0.4 * Math.sin(t * 0.31) * Math.sin(t * 0.13 + 1);
+  const rec = bed('bedFire', q * 0.5 * swell, dt, { tc: 1.5, rate: 0.42, name: 'lairRoar' }); synth('lairDeep', q * (rec ? 0.07 : 0.16) * swell, 1, 130 + 50 * swell, dt, ambBus); synth('lairHiss', q * 0.012 * (1.4 - swell), 1, 5200, dt, ambBus);
+  if (k > 0.8 && (stirT -= dt) <= 0) { stirT = rnd(35, 80); play('growl', { vol: 0.16, rate: [0.36, 0.46], lp: 300, pan: rnd(-0.4, 0.4), wet: 1 }); }
 }
 // ---- inside the Labyrinth (the user, 19 Dec: "when you go deeper… I don't want to hear the birds anymore, and I want to
 // hear only some wind howling and a little bit more dark feeling in general"): the wind howling through its ways, two

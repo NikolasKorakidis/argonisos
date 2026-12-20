@@ -5,6 +5,7 @@ import { biomeWeights, hash2, heightAt, isRock } from './gen.js';
 import { siteClear } from './sites.js';
 import { solidsAround, insideSolid, pediasWood } from './flora.js';
 import { deadAt } from './dead-form.js';
+import { burntAt } from './lair-form.js';
 
 export const CELL = 64;
 export const rnd = (a, b) => hash2(a * 13.37 + b * 0.71, b * 7.13 - a * 1.9);
@@ -30,7 +31,7 @@ export function layoutPickups(cx, cz) {
       const x = x0 + rnd(cx + k * 3.1, cz - k) * CELL, z = z0 + rnd(cx - k * 1.7, cz + k * 2.3) * CELL, h = heightAt(x, z);
       if (h < 0.8 || siteClear(x, z) || insideSolid(solid, x, z, 0.35)) continue;   // never inside a rock or a trunk
       if (isRock(x, z) && kind !== 'stone' && kind !== 'lightstone') continue;   // on bare rock only stones (the shared slope rule)
-      if (LIVING.has(kind) && deadAt(x, z) > 0.15) continue;   // (and nothing living in the Dead Lands)
+      if (LIVING.has(kind) && (deadAt(x, z) > 0.15 || burntAt(x, z) > 0.3)) continue;   // (and nothing living in the Dead Lands, nor on the Chimera's burnt rock)
       out.push({ id: `${cx},${cz},${k}`, kind, x, z, y: h, rot: rnd(k, cx + cz) * 6.28 });
     }
   }

@@ -7,6 +7,8 @@
 // the road. What stands on it is deadlands.js. Laid by sites.js once everything else is placed, so nothing moves.
 import { fbm, noise, ridged, hash2, setDeadHook } from './gen.js';
 import { smooth, lerp, clamp, angDiff } from '../util/math.js';
+import { roadLine, layLine, nearLine } from './roadline.js';
+import { lairAir } from './lair-form.js';
 
 // The middle of the Labyrinth, the height of its floor, and the way its gate looks (27° north of west: at the gap in the
 // crags, which no place in the meadows lies behind, so the crags and not the gap stand between them and it)
@@ -66,37 +68,14 @@ function form(x, z, h) {
 // ---- The road: from the meadows' edge up the green hills, over the gap and down to the head of the avenue. Its line is
 // a smooth curve through these points ([x, z] outside; [u, v] inside the crags), its height the land's own along it,
 // evened out and never steeper than GRADE; cut into the slopes and banked up over the hollows (W half its width).
-const GRADE = 0.23, W = 3.3, RG = 24;
+const GRADE = 0.23, W = 3.3;
 export const ROAD_W = W;
-export const ROAD = { pts: [], s: [], grid: new Map(), len: 0, head: 0, gap: 0, box: [0, 0, 0, 0] };   // (pts [x, z, y]; s: metres from its foot; gap: the index where it crosses the crest; head: of its last point, the avenue's)
+export const ROAD = roadLine();   // (pts [x, z, y]; s: metres from its foot; gap: the index where it crosses the crest; head: of its last point, the avenue's: roadline.js)
 const VIA = [[566, -628], [604, -644], [640, -644], [676, -630], [710, -628], [740, -642], [760, -668], [776, -696], [802, -714], [834, -717]];
 const INNER = [[0, 297], [16, 290], [38, 276], [52, 256], [50, 234], [34, 218], [10, 208], [-10, 198], [-11, 184], [0, 172], [0, 160]];   // (off to the side from the brink, and down across the slope under it)
-const catmull = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-function layRoad(land) {
-  const V = [...VIA, ...INNER.map(([u, v]) => deadWorld(u, v))], P = []; let carry = 0;
-  for (let i = 0; i < V.length - 1; i++) {
-    const a = V[Math.max(0, i - 1)], b = V[i], c = V[i + 1], d = V[Math.min(V.length - 1, i + 2)], L = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    for (; carry < L; carry += 3) P.push([catmull(a[0], b[0], c[0], d[0], carry / L), catmull(a[1], b[1], c[1], d[1], carry / L), 0]); carry -= L;
-  }
-  const n = P.length, s = [0]; for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-  let y = P.map(([x, z]) => land(x, z)); const y0 = y[0], y1 = y[n - 1];
-  for (let k = 0; k < 14; k++) y = y.map((v, i) => (i === 0 ? y0 : i === n - 1 ? y1 : (y[i - 1] + v * 2 + y[i + 1]) / 4));
-  const lo = [...y], hi = [...y]; for (let i = 1; i < n; i++) { const g = (s[i] - s[i - 1]) * GRADE; lo[i] = Math.min(lo[i], lo[i - 1] + g); hi[i] = Math.max(hi[i], hi[i - 1] - g); }
-  for (let i = n - 2; i >= 0; i--) { const g = (s[i + 1] - s[i]) * GRADE; lo[i] = Math.min(lo[i], lo[i + 1] + g); hi[i] = Math.max(hi[i], hi[i + 1] - g); }
-  let top = 0; for (let i = 0; i < n; i++) { P[i][2] = (lo[i] + hi[i]) / 2; if (P[i][2] > P[top][2]) top = i; }
-  ROAD.pts = P; ROAD.s = s; ROAD.len = s[n - 1]; ROAD.gap = top; ROAD.head = n - 1; ROAD.grid.clear();
-  for (let i = 0; i < n - 1; i++) for (let a = Math.floor((P[i][0] - RG) / RG); a <= Math.floor((P[i][0] + RG) / RG); a++) for (let b = Math.floor((P[i][1] - RG) / RG); b <= Math.floor((P[i][1] + RG) / RG); b++) { const k = a * 4096 + b; (ROAD.grid.get(k) || ROAD.grid.set(k, []).get(k)).push(i); }
-  ROAD.box = [Math.min(...P.map((p) => p[0])) - RG, Math.max(...P.map((p) => p[0])) + RG, Math.min(...P.map((p) => p[1])) - RG, Math.max(...P.map((p) => p[1])) + RG];
-}
 // the nearest of the road to (x, z): d metres from its middle line, y its height there, s how far along; null beyond reach
 const _rd = { d: 0, y: 0, s: 0, side: 0 };
-export function roadAt(x, z) {
-  const b = ROAD.box; if (!ROAD.len || x < b[0] || x > b[1] || z < b[2] || z > b[3]) return null;
-  const L = ROAD.grid.get(Math.floor(x / RG) * 4096 + Math.floor(z / RG)); if (!L) return null;
-  let best = 1e9; for (const i of L) { const p = ROAD.pts[i], q = ROAD.pts[i + 1], ex = q[0] - p[0], ez = q[1] - p[1], t = clamp(((x - p[0]) * ex + (z - p[1]) * ez) / (ex * ex + ez * ez), 0, 1), ox = x - p[0] - ex * t, oz = z - p[1] - ez * t, d = ox * ox + oz * oz;
-    if (d < best) { best = d; _rd.y = p[2] + (q[2] - p[2]) * t; _rd.s = ROAD.s[i] + (ROAD.s[i + 1] - ROAD.s[i]) * t; _rd.side = ex * oz - ez * ox > 0 ? 1 : -1; } }
-  _rd.d = Math.sqrt(best); return _rd;
-}
+export const roadAt = (x, z) => nearLine(ROAD, x, z, _rd);
 let bare = false;
 function height(x, z, h) {
   if (bare) return h;
@@ -125,8 +104,8 @@ export function deadAt(x, z) {
 // (and how much of its air hangs round a place, for the sky seen from there: a broad even ease, no edge to it)
 export const deadAir = (x, z) => (DEAD.on ? smooth(410, 240, Math.hypot(x - DEAD.x, z - DEAD.z)) : 0);
 // (the air of the place itself, for the weather, the light and the mist: open country's, not the forest's it was cut from,
-// whose green-teal fog stood in the bowl and in the Labyrinth's corridors: w, a place's biome weights, changed in place)
-export const openAir = (w, x, z) => { const k = deadAir(x, z); if (k > 0) { w.p += (w.y + w.v) * k; w.y *= 1 - k; w.v *= 1 - k; } return w; };
+// whose green-teal fog stood in the bowl and in the Labyrinth's corridors; and the same on the Chimera's shoulder, lair-form.js: w, a place's biome weights, changed in place)
+export const openAir = (w, x, z) => { const k = Math.max(deadAir(x, z), lairAir(x, z)); if (k > 0) { w.p += (w.y + w.v) * k; w.y *= 1 - k; w.v *= 1 - k; } return w; };
 
 // ---- The ground's colour: ash and bone-pale clay, cracked; scorched black in places, dried blood-brown in others; the
 // road paler, trodden to dust. The crags are burnt dark.
@@ -149,4 +128,4 @@ function colour(x, z, h, out) {
 export function roadK(x, z) { const q = roadAt(x, z); return q && q.d < W + 2.4 ? smooth(W + 1.2, W - 0.6, q.d + (noise(x * 0.5, z * 0.5) - 0.5) * 1.6) * smooth(0, 26, q.s) : 0; }
 
 // Laid by sites.js when every other place is fixed. land: the height as it is now, for the road's own line.
-export function layDeadLands(land) { DEAD.on = true; layRoad((x, z) => form(x, z, land(x, z))); setDeadHook(height, colour); }
+export function layDeadLands(land) { DEAD.on = true; layLine(ROAD, [...VIA, ...INNER.map(([u, v]) => deadWorld(u, v))], (x, z) => form(x, z, land(x, z)), GRADE); setDeadHook(height, colour); }

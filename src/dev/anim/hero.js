@@ -149,7 +149,7 @@ export class HeroSubject {
     if (ix || iz) {
       const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), l = Math.hypot(ix, iz); want.set((fx * iz - fz * ix) / l, 0, (fz * iz + fx * ix) / l);
       const shift = I.down('ShiftLeft') || I.down('ShiftRight'); W.sprinting = shift && !aiming && W.swing <= 0 && !W.blocking; if (W.sprinting) W.sneaking = false;
-      want.multiplyScalar((W.sprinting ? SPRINT : W.sneaking ? SNEAK : aiming ? AIM : RUN) * (W.blocking ? BLOCK_K : 1) * held);
+      want.multiplyScalar((W.sprinting ? SPRINT : W.sneaking ? SNEAK : aiming ? AIM : RUN) * (W.blocking ? BLOCK_K : 1) * (W.swing > 0 ? W.strikeMove?.walk ?? 1 : 1) * held);
     }
     const acc = !W.onGround ? 2.5 : want.lengthSq() ? 11 : 14;
     W.hv.x += (want.x - W.hv.x) * Math.min(1, acc * dt); W.hv.z += (want.z - W.hv.z) * Math.min(1, acc * dt);

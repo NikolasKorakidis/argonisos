@@ -26,21 +26,21 @@ export const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 
 // and 14 by 100 (at half a draw twice and a half that): past some 25 m you aim above what you want to hit, and learn by how much. life: s before it's given up (over the sea).
 export const ARROW = { V: [18, 62], G: 9.8, DRAG: 0.06, life: 12 };
 // The bow is drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way). Holding LMB draws it, letting go looses
-// the arrow, with all of the bow's damage only at a full draw: less the less it was drawn (minK of it at none),
-// and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
+// the arrow, with all of the bow's damage only at a full draw, and of it just the share that was drawn (the user, 20 Dec:
+// "if you draw the bow 40%, you do 40% of the damage"; it never went under a quarter of it before), and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
 // arrow stays in the quiver (the user, 19 Dec: a click threw an arrow before the bow was even up). A full draw takes the bow's own seconds (items.js draw: the crude
-// bow 1.5, the Cretan 1.25), up to a third (skill) less with the Bowman skill at 100. Drawn and held, the bow costs stamina
-// (stam a second, less with the skill) and stamina doesn't come back meanwhile; run out and the draw is let down, the
+// bow 3.5, the Cretan 3.25: two more than before, the user's, 20 Dec), up to a third (skill) less with the Bowman skill at
+// 100. The whole draw costs pull stamina however long it takes, and held drawn the bow costs stam a second (both less with the skill), and stamina doesn't come back meanwhile; run out and the draw is let down, the
 // arrow kept, as raising the guard with RMB lets it down (Valheim's bow blocks). The first raise of the arms (raise s at most, or that share of a quicker draw) brings
 // the bow up and nocks; the rest pulls the string (the clip's pull, PULL on, stretched over it). After the loose the
 // arms follow through a moment (loose s) before they lower, or draw again at once if LMB is pressed again
-const BOW = { minK: 0.25, skill: 1 / 3, stam: 4, raise: 0.3, share: 0.2, loose: 0.22 }, PULL = 0.62;   // (raise and share: always up and nocked before DRAW_MIN)
+const BOW = { skill: 1 / 3, pull: 6, stam: 4, raise: 0.3, share: 0.2, loose: 0.22 }, PULL = 0.62;   // (raise and share: always up and nocked before DRAW_MIN)
 // How hard a blow you land feels (render/fx.js punch, the same scale as the gathering's: harvest.js): a firm kick the way
 // it went, by the weapon's heft and the damage done, more for a killing blow, never more than HIT_MAX (a pickaxe on rock
 // stays the hardest of the everyday blows). Every blow that lands holds the whole world a few frames (render/fx.js
-// hitStop, Valheim's freeze frame): STOP s, the heavy weapons' longer, a kill's longer still. A swing that meets nothing
+// hitStop, Valheim's freeze frame): STOP s, the heavy weapons' longer, a kill's longer still, a spin's second and third (more) hardly. A swing that meets nothing
 // is not felt at all. (Patch 29, the player: "a lot more shaking"; before it the kicks were a third of these.)
-const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unarmed: 0.03 }, HEAVY = new Set(['axe', 'mace']), HIT_MAX = 0.65, STOP = { blow: 0.05, heavy: 0.07, kill: 0.09 };
+const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unarmed: 0.03 }, HEAVY = new Set(['axe', 'mace']), HIT_MAX = 0.65, STOP = { blow: 0.05, heavy: 0.07, kill: 0.09, more: 0.025 };
 // A blow taken (hitPlayer): the view kicked away from whoever struck it and the camera jolted, by how much it hurt
 // (TAKEN: from base to most, a whole kick at full damage), a rumble under a big one, and a moment's hit-stop. On the guard:
 // a plain block kicks less (by how much it held) and shoves you back a step, dull, and costs the stamina the blow drew; a
@@ -107,21 +107,24 @@ export class Combat {
     this.nock = new THREE.Group(); this.nock.visible = false; scene.add(this.nock);
     this.park(makeThorn());   // (out of sight, so warmUp compiles the thorn's shaders with the rest)
   }
-  // ---- melee (called when a swing lands)
-  strike(item) {
+  // ---- melee (called when a swing lands; move: which of the weapon's moves it is, hero.js STRIKE, for its share of the
+  // damage). sweep: a spin's, called each frame of it ({ from, to } the way its point has come round since the last, against
+  // the facing, start: the first): everyone it passes is struck, each once (struck, kept by the swing)
+  strike(item, move = null, sweep = null, struck = null) {
     const g = this.g, P = g.player, kind = item?.skill || 'unarmed', reach = REACH[kind] ?? (item ? 2.1 : 1.7);
     // (the nearest in the arc first: a swing meets the beast in front of you before the one behind it)
-    const targets = g.creatures.inArc(P.pos, P.yaw, reach).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, WIDE.has(kind) ? 2 : 1);
-    g.sound?.('swing', { kind: item && !item.skill ? 'tool' : kind });   // (the whoosh of every swing, a miss too: sound.js, by the weapon's weight)
+    let targets = g.creatures.inArc(P.pos, P.yaw, reach).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos)).slice(0, WIDE.has(kind) ? 2 : 1);
+    if (sweep) targets = g.creatures.inArc(P.pos, P.yaw, reach, Math.PI).filter((c) => { if (struck.has(c)) return false; const a = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z) - P.yaw, lo = Math.min(sweep.from, sweep.to), x = a - Math.PI * 2 * Math.floor((a - lo) / (Math.PI * 2)); return x <= Math.max(sweep.from, sweep.to) && struck.add(c); });
+    if (!sweep || sweep.start) g.sound?.('swing', { kind: item && !item.skill ? 'tool' : kind });   // (the whoosh of every swing, a miss too: sound.js, by the weapon's weight)
     if (!targets.length) return false;
-    const dmg = item?.dmg || (P.stats.has('claws') ? [[30, 'slash'], [10, 'poison']] : [[2, 'blunt']]), k = P.stats.damageK(kind) * this.blessK();
+    const dmg = item?.dmg || (P.stats.has('claws') ? [[30, 'slash'], [10, 'poison']] : [[2, 'blunt']]), k = P.stats.damageK(kind) * this.blessK() * (move?.force ?? 1), more = struck && struck.size > targets.length;   // (more: the spin has struck another already: it's felt less, and trains no more)
     let felt = 0, kill = false;
     for (const c of targets) { const n = g.creatures.hurt(c, dmg, P.pos, { k, backstab: item?.backstab || 2, knock: item?.knock ?? 0.1, armed: item?.type === 'weapon' }); felt = Math.max(felt, n); kill ||= c.dead;
       impact(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), -Math.min(0.5, c.T.r ?? 0.4)), c.stone ? 'dull' : 'hide', clamp(felt / 40, 0.2, 1)); }
     punch(Math.min(HIT_MAX, 0.26 + (HEFT[kind] ?? 0.08) + clamp(felt / 60, 0, 0.15) + (kill ? 0.15 : 0)), { x: Math.sin(P.yaw), z: Math.cos(P.yaw) });
-    hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : STOP.blow);
+    hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : more ? STOP.more : STOP.blow);
     // (its sound: an axe's, a blade's (a dagger, a spear, the Chimera's claws), or a blunt one's (a club, a fist))
-    P.stats.train(kind, 12.5); if (!targets[0].stone) g.sound?.('hit', { at: targets[0].pos.clone().setY(targets[0].pos.y + targets[0].T.h * 0.6), kind: kind === 'axe' ? 'axe' : kind === 'dagger' || kind === 'spear' || kind === 'sword' || (!item && P.stats.has('claws')) ? 'blade' : 'blunt', type: targets[0].type });
+    if (!more) P.stats.train(kind, 12.5); if (!targets[0].stone) g.sound?.('hit', { at: targets[0].pos.clone().setY(targets[0].pos.y + targets[0].T.h * 0.6), kind: kind === 'axe' ? 'axe' : kind === 'dagger' || kind === 'spear' || kind === 'sword' || (!item && P.stats.has('claws')) ? 'blade' : 'blunt', type: targets[0].type });
     return true;
   }
   // ---- a creature's blow lands on the player (from: where it came from, if not the creature: a thorn, a rock, the slam's
@@ -256,7 +259,7 @@ export class Combat {
       else if (!free) this.letDown();
       else if (!input.lmb) {   // loosed: as strong as it was drawn
         const f = b.f, from = this.bowFrom(b); if (f < DRAW_MIN) this.letDown(); else { this.shoot(f); this.setBow('loose', { ...from, f, bow }); }
-      } else if (!S.use(BOW.stam * dt, 'bow')) { this.letDown('Too tired to hold the draw'); this.spent = true; }
+      } else if (!S.use((b.st === 'draw' ? BOW.pull / b.F : BOW.stam) * dt, 'bow')) { this.letDown('Too tired to hold the draw'); this.spent = true; }
       else { b.f = Math.min(1, b.f + dt / b.F); b.ph = this.drawPhase(b.f, b.F); if (b.st === 'draw' && b.f >= 1) { this.setBow('aim', { f: 1, ph: 1, F: b.F, bow, ammo: b.ammo }); } }
     } else if (want) {
       if (this.arrowsLeft() <= 0) { this.say('No arrows. Craft some at a workbench.'); this.spent = true; }
@@ -290,7 +293,7 @@ export class Combat {
     const m = arrowOf(id) ? arrowOf(id).clone() : fallbackArrow(); m.position.copy(start); scene.add(m);
     // (the bow's pierce and the arrow's added up, Valheim's way, any other kind the arrow carries (fire, poison) as it is;
     // all of it as strong as the draw)
-    const A = ITEMS[id].dmg, drawK = BOW.minK + (1 - BOW.minK) * power, dmg = [[(bow.dmg[0][0] + A[0][0]) * drawK, 'pierce'], ...A.slice(1).map(([n, kd]) => [n * drawK, kd])];
+    const A = ITEMS[id].dmg, dmg = [[(bow.dmg[0][0] + A[0][0]) * power, 'pierce'], ...A.slice(1).map(([n, kd]) => [n * power, kd])];
     // (an arrow grows with the Bowman skill as a blade does with its own, with Zeus's Blessing and with what the helmet
     // adds to bows (bowDmg); it takes the bow's own sneak-attack multiplier)
     let helm = 0; for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id]?.bowDmg) helm += ITEMS[s.id].bowDmg;

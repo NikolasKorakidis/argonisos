@@ -148,6 +148,13 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   start's distance. What lives asks `deadAt` (flora's `blight`, pickups, grass, creatures' `biomeKey`); the air and the
   sounds ask `deadAir`, a smooth ease by distance (and the weather and the light `openAir`: the biome there is still the
   forest, whose green fog would otherwise stand in the bowl and in the maze's corridors). The maze turns with its gate (`GATE0` in `maze.js`).
+- **The Chimera's lair is the southernmost place on the island, and the second Giants' cave stands in the far north** (layout 13;
+  research and design: `docs/plans/chimera-lair.md`): both moved at the very end of `sites.js`, after the Dead Lands, so nothing
+  else moves; their old places (`OLD_SHRINE`, `OLD_CAVE`) are laid out with first and then given back to the forest: don't
+  drop them, or the river and the spots move. `lair-form.js` is the land (pure; `setLairHook`, `burntAt` where the rock is
+  bare, `lairAir` its air, `WAY` the way up), and says where the fight's cover and vents are. `g.structures.lair` is the ring the
+  fight is written for (`r`, `cover`, `vents`; level, nothing solid within 14 m of the middle once the altar has gone):
+  `tests/suites/lair.mjs` holds it to that. A place moved later goes the same way, with its rule in `resettle.js` `places`.
 - Saves remember felled trees and pickups by their place in the layout: bump `WORLD_LAYOUT` in `save.js` whenever flora
   or pickup layout changes.
 - **The ground isn't just `heightAt`.** Buildings reshape the terrain (`groundcut.js`): under a floor it's always cut down
@@ -184,6 +191,12 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   Running from a fight doesn't end it (`FLEE`: past 105 m it walks back to its arena and heals 5%/s until you return);
   only falling or leaving the game does. Its aura is `render/bossfx.js`,
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
+- **The Giants find their way by a map of their own** (`nav.heavy` in `nav.js`, `OVER` in creatures.js: what's lower than
+  1.6 m they step over), in the open and in an arena; a thin tree in the way comes down under the club (`fells`). They fall
+  by the hero's death clips or to their knees and on their face (`falls`, `lies`; `RigBody.die` in models.js), and so do the
+  dryads. `tests/suites/giants.mjs` (a ring of boulders and the caves are what used to hold one fast).
+- **Zeus's bolts for you** (`STORM` in trial.js) gather where you stand, 5.6 m round, for 3.25 s (`stormGatherFx`), and kill
+  his dead too: a test that calls `T.bolt` gives its own `warn`.
 - **The Minotaur turns to stone at half his health** (`game/stone.js`: `c.floor` keeps any blow from taking him lower first,
   `c.stone` while it lasts, his dead in `WAVES`), and **a boss's end is staged** (`game/bossend.js`, `TIMES`: the fall, the boom,
   the bolts, the gold, the light). A test or a tool that means to kill him outright passes `{ sure: true }` to
@@ -235,7 +248,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   nothing gets wet and no wind lines blow. `tests/suites/rain.mjs` holds what the rain may cost, in counts. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
 
 ## Code map
-- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `flora.js` species and
+- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `roadline.js` a road laid over the land (both roads) · `propkit.js` what both places' props are made with (the models, their looks, `Builder`, the carved stand-ins, smoke, stones with words) · `lair-form.js` and `lair.js` the Chimera's lair · `flora.js` species and
   layout (the ground cover, `groundCover`, comes last in each cell with dice of its own: flowers, bushes, stumps,
   logs, moss, pebbles, lilies… whose pack models keep their own size, `natural`; each piece goes by the biome where it
   stands, and some kinds pick their looks by land: `FLOWER_KINDS` per stretch of meadow, `BUSH`) · `reach.js` how far the mist and grass reach · `vegetation.js` near/mid/impostor bands (`impostors.js`: hemi-octahedral impostors painted at load, lit like the near trees) (`flora-pack.js` the pack's trees, rocks and shrubs in the carved species' places) · `rock.js` the shared stone material (`stony`, `ROCK_MAT`: grain, cracks, moss and lichen by biome) and `wood.js` bark (`barky`) and worked wood (`woody`: grain along each plank); one program each, patched in place, `keep()` so clones keep them · `trees.js` tree builders, wind and light uniforms · `grass.js` ·
@@ -254,7 +267,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   through the far shadow map) and the flecks of sun on the forest floor. None of it may depend on where the player stands
   (`tests/suites/light.mjs` walks out of a wood and back and fails on any jump; notes in `docs/plans/light-study.md`) ·
   `occlusion.js` the camera's collision (`castCamera`: a sphere swept from the head against colliders, built pieces, site roofs and floors, cave rock and the ground pulls the camera in, Valheim's way; trunks stop it, leaves don't, and crowns still fade) · `pixel.js` the Pixel texture setting (`pixelSnap`/`pixelTex`: surface detail snapped to texels, the light never; `pixelate(mat, look)` puts any other material in texels, one program for all, the look in its uniforms: a material made later needs it, and a copy `pixelLike`; stone, bark, planks and the hero have their own, `ownTexels`) · `fx.js`, `bossfx.js` (the bosses' aura and the body blowing away: GPU points), `bossblows.js` (what follows each boss blow and the fight's bolts: scorch, glowing cracks, arcs, the goat's runes) on `emit.js` (a GPU particle pool, each particle written once as it's born), `lights.js` (the pool of fire lights), `flame.js` (one burning for a flame and its light alike: brightness, colour, sway and gutters by a seed each) · `indoor.js` the Labyrinth's light (a map of its plan for every lit shader: the sky and the sun only under what is open above, no light through a wall; gone with its roof) · `quality.js` the preset the game started with (Ultra's reach is built in at load) · `lensdirt.js` the lens dirt and the glow in the fog, folded into the bloom.
-- `src/player`: `player.js` controller and camera (`speeds.js` its speeds, and how tall each body stands, `HEIGHT`: lengths on the body are written for one `BODY_REF` tall and go by `hero.k`, heights up it by `P.up(h)`) · `grace.js` the woman's own way of moving, worked out over the clips · `hero.js` rig and clips: the old FBX clips plus the
+- `src/player`: `player.js` controller and camera (`speeds.js` its speeds, and how tall each body stands, `HEIGHT`: lengths on the body are written for one `BODY_REF` tall and go by `hero.k`, heights up it by `P.up(h)`) · `grace.js` the woman's own way of moving, worked out over the clips · `spear.js` the spear in two hands: its carry, blows (`BLOWS`) and guard as poses over the clips, the arms solved to the shaft; measured by `tests/suites/spear.mjs` · `hero.js` rig and clips: the old FBX clips plus the
   Mixamo library `moves.glb`/`acts.glb` (made by `tools/assets/moves.mjs` from `incoming assets/mixamo/`, retargeted onto
   our rig's rest pose); a base layer blending walk/run/sprint, backwards, strafes and sneak by speed and direction; the
   action API `hero.action(name, {...})` for one-shots and loops (strikes, hits, deaths, actions); footsteps from the clips'
