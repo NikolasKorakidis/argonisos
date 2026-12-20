@@ -10,6 +10,7 @@ import { askLight } from '../render/lights.js';
 import { lift } from '../render/over.js';
 import { beacon, moveBeacon } from '../render/beacon.js';
 import { burnLight, burnShape, fireSeed } from '../render/flame.js';
+import { fireCard, fireBundle } from '../render/pixfx.js';
 import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
@@ -74,20 +75,6 @@ const friezeTex = canvasTex((g, n) => {   // triglyphs and painted metopes
     g.fillStyle = '#a8401f'; g.beginPath(); g.arc(x + n / 10 + (n / 4 - n / 10) / 2, n / 4, n / 14, 0, 7); g.fill(); g.strokeStyle = '#211610'; g.lineWidth = 3; g.stroke(); }
 }, 512);
 friezeTex.repeat.set(1, 2);
-// A flame: a teardrop, white-hot at its heart, orange at its edges, fading out at the tip and the sides, drawn on three
-// crossed cards (fire() turns and stretches them as it flickers): reads as fire from any side, at six triangles a fire
-function flameTex() {
-  const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = Math.abs(x / (W - 1) - 0.5) * 2, v = 1 - y / (H - 1), w = 0.92 * Math.pow(v < 0.28 ? Math.sqrt(v / 0.28) : (1 - v) / 0.72, 0.85), d = w > 0 ? u / w : 9;
-    const a = Math.pow(Math.max(0, 1 - d), 1.4) * Math.min(1, (1 - v) * 3), h = Math.min(1, d * 1.1 + v * 0.7), i = (y * W + x) * 4;
-    im.data.set([255, Math.round(245 - 125 * h), Math.round(205 - 180 * h), Math.round(a * 255)], i);
-  }
-  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const FLAME_GEO = (() => { const parts = [0, 1, 2].map((k) => new THREE.PlaneGeometry(0.62, 0.95).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3)), out = new THREE.BufferGeometry();
-  for (const a of ['position', 'normal', 'uv']) { const n = parts[0].attributes[a].itemSize, arr = new Float32Array(parts.length * parts[0].attributes[a].count * n); parts.forEach((q, j) => arr.set(q.attributes[a].array, j * q.attributes[a].array.length)); out.setAttribute(a, new THREE.BufferAttribute(arr, n)); }
-  const idx = []; parts.forEach((q, j) => q.index.array.forEach((i) => idx.push(i + j * q.attributes.position.count))); out.setIndex(idx); return out; })();
 // An Italian cypress, the tree of the Greek sanctuaries (the packs have none: their "cypress" is a spreading pine): a dark
 // spire of foliage, widest a quarter of the way up and a little lumpy, on a short trunk, about 11 m tall; vertex-coloured
 // (dark: our light brightens vertex colours a lot), cut into facets like the packs' trees, drawn instanced (cypresses())
@@ -113,7 +100,6 @@ export const SMAT = {
   rock: new THREE.MeshStandardMaterial({ color: 0x7a7164, roughness: 0.95, flatShading: true, envMapIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x6e5238, roughness: 0.9 }),
   plaster: new THREE.MeshStandardMaterial({ color: 0xd8cbb0, roughness: 0.95, map: mossTex }),
-  flame: new THREE.MeshBasicMaterial({ map: flameTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (on fire()'s crossed cards; one pass, as light added up needs no back-then-front order: three draws a see-through two-sided mesh twice, and looked its program up again for each)
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
@@ -137,7 +123,7 @@ for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], 
 for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
 stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
-for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flame: 'flame', flags: 'stone', bone: 'grain',
+for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
 // the water of Olympos's spring (mtnSpot): clear, dark and glossy over the basin's stone
 const SPRING = new THREE.MeshStandardMaterial({ color: 0x2c4a52, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82, envMapIntensity: 0.9 });
@@ -390,7 +376,7 @@ export class Structures {
     if (foot.r) clearGrass(key, { x: ctx.s.x, z: ctx.s.z, r: foot.r });
     else { const c = this.w(ctx, foot.x || 0, foot.z || 0); clearGrass(key, { x: c.x, z: c.z, hw: foot.w / 2, hd: foot.d / 2, rot: ctx.rot }); }
   }
-  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = new THREE.Mesh(FLAME_GEO, SMAT.flame); c1.scale.setScalar(big); f.add(lift(c1)); ctx.grp.add(f); const p = this.w(ctx, x, z, y + 0.6); p.reach = 0.06 + 0.14 * big; p.seed = fireSeed(p.x, p.z); f.userData.light = p; this.flames.push(f); this.lights.push(p); }
+  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = fireBundle({ seed: fireSeed(x * 7.1, z * 3.3), w: 0.75 * big, h: 1.0 * big, tongues: 2 }, lift); c1.position.y = -0.06 * big; f.add(c1); /* (in texels, as the lair's: render/pixfx.js) */ ctx.grp.add(f); const p = this.w(ctx, x, z, y + 0.6); p.reach = 0.06 + 0.14 * big; p.seed = fireSeed(p.x, p.z); f.userData.light = p; this.flames.push(f); this.lights.push(p); }
   // ---- ruins (see above)
   ruinOf(key, ctx) { return ((this.ruins ||= {})[key] = { key, ctx, whole: [], falls: [], debris: [], fallen: [], walls: [], rubble: [], broken: false, t: -1 }); }
   // a part that falls: its pieces (site-local), the foot it goes over (pivot) and which way (yaw); o: { t0: when it goes
@@ -1518,9 +1504,8 @@ function offeringFire(grp, x, y, z, seed, tint = 0xd6d1c8) {
     tex: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');   // (a few soft blobs together: a puff, not a ball)
       for (const [bx, by, br] of [[32, 34, 26], [22, 28, 16], [42, 26, 15], [30, 20, 14]]) { const gr = g.createRadialGradient(bx, by, 0, bx, by, br); gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
       return new THREE.CanvasTexture(c); })(),
-    core: pixelate(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame'),
   };
-  const core = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 7, 1, true).translate(0, 0.13, 0), SMOKE.core); core.position.set(x, y, z); grp.add(lift(core));
+  const core = new THREE.Group(), heart = fireCard({ seed: seed * 13.7 + 1, k: 1.25 }); core.position.set(x, y, z); heart.scale.set(0.26, 0.42, 0.26); core.add(heart); grp.add(core); lift(heart);   // (a hotter little flame in texels in the middle of it: render/pixfx.js)
   const N = 18, RISE = 9, H = 6, drift = seed * 2.4;   // (a puff takes RISE seconds to climb H metres)
   for (let k = 0; k < N; k++) {
     const sp = new THREE.Sprite(pixelSprite(new THREE.SpriteMaterial({ map: SMOKE.tex, color: tint, transparent: true, opacity: 0, depthWrite: false, rotation: k * 2.3 })));   // (in texels: render/pixel.js)

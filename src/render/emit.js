@@ -10,6 +10,7 @@ import { scene, over, renderer } from './core.js';
 import { AIR_GLSL, AIR_U } from './over.js';
 import { ATMO } from './atmosphere.js';
 import { WIND } from '../world/wind.js';
+import { FX_TEXEL } from './pixfx.js';
 
 const N = 24000;
 export const EMIT = { n: 0, now: 0, born: 0 };   // (born: how many so far, for the tests)
@@ -22,10 +23,10 @@ const U = { uNow: { value: 0 }, uWind: { value: new THREE.Vector3() }, uScale: {
 const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
   vertexShader: `${AIR_GLSL}
     uniform float uNow, uScale, drain; uniform vec3 uWind; uniform vec2 uFogR;
-    attribute vec3 aV; attribute vec4 aA, aC, aB, aD; varying vec4 vC; varying float vSoft, vCover, vS;
+    attribute vec3 aV; attribute vec4 aA, aC, aB, aD; varying vec4 vC; varying float vSoft, vCover, vS, vCells;
     // aA: born, life, size, gravity · aC: colour, cover · aB: drag, growth, cooling, eddies · aD: soft, wind, flicker, fade-in
     void main() {
-      vC = vec4(0.0); vSoft = 0.0; vCover = 0.0; vS = 0.0; gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+      vC = vec4(0.0); vSoft = 0.0; vCover = 0.0; vS = 0.0; vCells = 1.0; gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
       float age = uNow - aA.x; if (age < 0.0 || age > aA.y) return;
       float u = age / aA.y, s = fract(sin(dot(position.xz + position.y, vec2(12.9898, 78.233))) * 43758.5453), k = aB.x;
       vec3 p = position + (k > 0.001 ? aV * (1.0 - exp(-k * age)) / k : aV * age) + vec3(0.0, -0.5 * aA.w * age * age, 0.0) + uWind * aD.y * age;
@@ -42,14 +43,16 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
       // is drained, having missed the pass that does it, where what glows keeps its colour)
       vC.rgb *= 1.0 + (s - 0.5) * 0.36 * vCover; vC.rgb = mix(vC.rgb, vec3(dot(vC.rgb, vec3(0.2126, 0.7152, 0.0722))), drain * 0.9 * vCover);
       gl_PointSize = clamp(aA.z * (1.0 + aB.y * u) * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); gl_Position = projectionMatrix * mv;
+      // (in the effects' texels, render/pixfx.js: as many across as it is metres wide, none under a few pixels on the screen, and a big one no finer than twelve across)
+      vCells = max(1.0, min(min(floor(aA.z * (1.0 + aB.y * u) * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0)));   // (a big puff no finer than twelve across: chunky)
     }`,
-  fragmentShader: `varying vec4 vC; varying float vSoft, vCover, vS;
-    void main() { vec2 q = (gl_PointCoord - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;
+  fragmentShader: `varying vec4 vC; varying float vSoft, vCover, vS, vCells;
+    void main() { vec2 q = vCells < 1.5 ? vec2(0.0) : ((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;   // (each texel one colour; one alone, a square)
       // (a puff of smoke or dust: lumpy, each its own way, and lit from above, so a cloud of them has a shape to it)
       // (and a chip of stone is angular, one side of it in the light)
       vec3 c = vC.rgb; if (vCover > 0.9 && vSoft < 0.01) { float t = vS * 31.0; vec2 e = q * mat2(cos(t), sin(t), -sin(t), cos(t)) * (1.0 + 0.25 * vec2(sin(vS * 7.0), cos(vS * 5.0))); r = max(abs(e.x) * 0.95 + abs(e.y) * 0.5, abs(e.y) * 1.05 + e.x * 0.2); if (r > 0.92) discard; r = 0.0; c *= e.x * 0.8 + e.y > 0.1 ? 0.72 : 1.12; }
       if (puff > 0.01) { float t = vS * 31.0; vec2 e = q * mat2(cos(t), sin(t), -sin(t), cos(t)); float n = sin(e.x * 4.1 + t) * sin(e.y * 3.7 - t) + 0.5 * sin(e.x * 8.3 - t * 2.0) * sin(e.y * 7.9 + t); r = clamp(r + n * 0.16 * puff, 0.0, 1.0); c *= 1.0 + puff * (-0.3 * q.y + 0.16 * n); }
-      float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft) * vC.a * (1.0 - 0.85 * puff * smoothstep(0.05, 0.75, q.y)); if (a < 0.003) discard;   // (thinning away at its foot, where the ground would cut it off in a straight line)
+      float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft) * (1.0 - 0.85 * puff * smoothstep(0.05, 0.75, q.y)); a = (a > 0.62 ? 1.0 : a > 0.3 ? 0.6 : a > 0.08 ? 0.28 : 0.0) * vC.a; if (a < 0.003) discard;   // (its edge in hard steps, faded as a whole)   // (thinning away at its foot, where the ground would cut it off in a straight line)
       gl_FragColor = vec4(c * a, a * vCover); }`,
 });
 const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; over.add(pts);   // (drawn over the air and the storm: render/over.js)

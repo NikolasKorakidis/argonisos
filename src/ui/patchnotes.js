@@ -5,7 +5,7 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '20 December 2026',
-    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each.',
+    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair.',
     sections: [
       { t: 'The lion', icon: 'fire', items: [
         '<b>The first phase is the lion\'s.</b> It is fast and fights up close: bite, claws, pounce and charge. The goat sleeps, and the serpent only guards its back.',
@@ -24,6 +24,13 @@ export const PATCHES = [
         '<b>It strikes from above</b> where its mark shows on the ground, spits venom that stays burning on the ground, and sweeps its whole length round low: jump it.',
         '<b>Hide behind a rock</b> and it loses you. It searches, and its head comes slowly round the stone.',
         '<b>Its weakness:</b> blows on the body do little. Stand right by the body and roll away at the last moment: its fangs go into its own body. Three bites end it.',
+      ] },
+      { t: 'Fire in pixels', icon: 'fire', items: [
+        '<b>Every fire burns like the flames of the Chimera\'s lair:</b> campfires, braziers, torches on the wall and in your hand, the temples\' offering fires. Each is a few tongues of square, flickering pixels.',
+        '<b>Sparks, embers, dust and smoke</b> fly as little squares, and their edges fade in steps instead of blurring.',
+        '<b>Lightning</b> comes down as a jagged line of blocks with a white-hot core.',
+        '<b>Marks on the ground</b> are pixelated too: scorch, glowing cracks, the warning glows of a boss\'s blows and the goat\'s runes. So are the sweeps of a boss\'s blows, its aura, and the gold it turns to when it falls.',
+        '<b>Fireflies</b> are tiny glowing squares.',
       ] },
       { t: 'The fight', icon: 'fire', items: [
         '<b>A longer fight.</b> The Chimera has more health (4600), and a full fight takes about five to seven minutes.',

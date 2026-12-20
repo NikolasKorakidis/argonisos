@@ -20,6 +20,7 @@ import { grassU } from '../world/grass.js';
 import { LIGHTNING } from '../world/lightning.js';
 import { WIND } from '../world/wind.js';
 import { spawn, rr, updateEmit } from './emit.js';
+import { FX_TEXEL } from './pixfx.js';
 import { updateBlows, blowsWarm } from './bossblows.js';
 import { askLight } from './lights.js';
 import { smooth, seeded } from '../util/math.js';
@@ -27,15 +28,16 @@ import { smooth, seeded } from '../util/math.js';
 export const BOSSFX = { aura: null, dissolves: 0, bits: 0, t: 0 };   // (for the tests: who the aura is on, how many bodies went and into how many bits, how long the last has been going)
 const BLEND = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation };
 const COMMON = `${AIR_GLSL}
-  uniform float uScale; uniform vec2 uFogR;
+  uniform float uScale; uniform vec2 uFogR; varying float vCells;
   // (a point size in pixels for s metres at view depth d)
   float px(float s, float d) { return clamp(s * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); }
   float fog(float d) { return 1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d); }`;
 // (vC.rgb the colour, vC.a how opaque; soft: a puff fading to its edge (smoke, dust), else a disc with a soft rim (embers,
 // ash, the body's bits); cover: how much it hides what's behind it, the rest of it adding light)
-const FRAG = `varying vec4 vC; varying float vSoft, vCover;
-  void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-    float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft) * vC.a; if (a < 0.003) discard;
+// (in the effects' texels, render/pixfx.js, as the particles of the pool are: emit.js)
+const FRAG = `varying vec4 vC; varying float vSoft, vCover, vCells;
+  void main() { float r = vCells < 1.5 ? 0.0 : length((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; if (r > 1.0) discard;
+    float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft); a = (a > 0.62 ? 1.0 : a > 0.3 ? 0.6 : a > 0.08 ? 0.28 : 0.0) * vC.a; if (a < 0.003) discard;
     gl_FragColor = vec4(vC.rgb * a, a * vCover); }`;
 
 // ---- the aura
@@ -101,7 +103,7 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
       // (gone before they reach the lens: the boss camera is close, and a glowing fleck a metre or two away blooms into a disc)
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 4.5, d)); vSoft = soft; vCover = cover;
-      gl_PointSize = px(size, d); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0))); gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });
@@ -166,7 +168,7 @@ const disMat = new THREE.ShaderMaterial({ uniforms: DIS_U, ...BLEND,
       col *= mix(0.42 + 0.7 * heat, 2.2 + 3.6 * heat, step(0.89, fract(aSeed.w * 91.3 + aSeed.y))) * tw * uSoft;
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.2) return;
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 5.0, d)); vSoft = soft;   // (gone right by the lens, where a bit would fill the view; nothing of it covers: it is light)
-      gl_PointSize = px(size, d); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0))); gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });

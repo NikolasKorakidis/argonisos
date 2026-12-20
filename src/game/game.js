@@ -32,7 +32,8 @@ import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
 import { askLight, updateLights, FIRE_SHADOW } from '../render/lights.js';
 import { FIRE_T, HAND_SEED, burnLight } from '../render/flame.js';
-import { camera } from '../render/core.js';
+import { camera, renderer } from '../render/core.js';
+import { setPixFx } from '../render/pixfx.js';
 import { input, hit, act } from '../input.js';
 import { extraOf } from './inventory.js';
 import { CONDITIONS, CORPSE_RUN } from '../player/stats.js';
@@ -266,6 +267,7 @@ export function installGame(g) {
   g.update = (dt) => {
     g.altUsed = null; g.acts.update(dt);
     if (g.S.still) FIRE_T.t = 100; else FIRE_T.t += dt;   // (the fires' clock: render/flame.js)
+    setPixFx(FIRE_T.t, renderer.domElement.height);   // (and the effects' texels: render/pixfx.js)
     if (g.torchLight?.parent) {   // (before a menu or the owl's cards can end the frame: the torch went out while you looked in your pack)
       // (its light doesn't bounce with the hand: it is carried where the hand is on average, seen from the hero, eased over
       // a second or so on the move, and its wandering held in as he runs. It shook at every step, and every shadow in the

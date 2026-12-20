@@ -4,6 +4,7 @@
 // the team's own delivery for the stone spear and the hoe),
 // with the carved ones below standing in while they load or if a pack file is missing.
 import { burn, HAND_SEED } from '../render/flame.js';
+import { fireCard } from '../render/pixfx.js';
 import * as THREE from 'three';
 import { loadFBX, loadPack, loadTex, fixMaterials, normalizeHandle } from '../assets.js';
 import { pixelate, pixelateAuto, autoLook } from '../render/pixel.js';
@@ -49,12 +50,12 @@ const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vect
 class Flame extends THREE.Mesh {
   onBeforeRender() {
     const b = burn(HAND_SEED, BURN); this.matrixWorld.decompose(_p, _q, _s); const k = _s.x * (0.75 + 0.25 * b.h);
-    this.matrixWorld.compose(_p, _q.setFromEuler(_e.set(b.z * 0.3, 0, -b.x * 0.3)), _s.set(k, _s.x * (0.35 + 0.65 * b.h) * 1.05, k));
+    this.matrixWorld.compose(_p, _q.setFromEuler(_e.set(b.z * 0.3, 0, -b.x * 0.3)), _s.set(k, _s.y * (0.35 + 0.65 * b.h) * 1.05, k));
   }
 }
 function flame(y) {
   const g = new THREE.Group(); g.position.y = y;
-  for (const [r, h, c] of [[0.065, 0.24, 0xff9a30], [0.035, 0.15, 0xffe08a]]) g.add(new Flame(new THREE.ConeGeometry(r, h, 7).translate(0, h / 2 - 0.02, 0), new THREE.MeshBasicMaterial({ color: c })));
+  const c = fireCard({ seed: HAND_SEED, k: 1.1 }), f = new Flame(c.geometry, c.material); f.scale.set(0.17, 0.3, 0.17); f.position.y = -0.03; f.renderOrder = c.renderOrder; g.add(f);   // (in texels, as every fire: render/pixfx.js)
   return g;
 }
 const CARVED = {

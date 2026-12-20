@@ -19,6 +19,7 @@ import { LIGHT } from './sky.js';
 import { fireSeed } from '../render/flame.js';
 import { over, SHADOW } from '../render/core.js';
 import { AIR_U, AIR_GLSL } from '../render/over.js';
+import { PIXFIRE_GLSL } from '../render/pixfx.js';
 
 // ---- The models, besides those the Dead Lands load (the spears, shields, helmets, bones, crags)
 const A = 'all/pnb-arid-desert/sm-env-rock-', LOOKS = {
@@ -240,16 +241,10 @@ const FLAME_MAT = new THREE.ShaderMaterial({ uniforms: { ...FLAME_U, ...AIR_U },
       else { vec3 f = to / far, r = normalize(vec3(f.z, 0.0, -f.x) + 1e-4), u = cross(f, r); p += (r * position.x + u * (position.y - 0.5)) * 2.0 * s * 3.4 + f * s * 0.6 + vec3(0.0, s, 0.0); }
       vA = air(p); if (kind > 0.5) vA *= 0.1 + 0.9 * uNight; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
-  fragmentShader: `uniform float uTime, uRain; varying vec2 vP; varying vec3 vK; varying float vA;
-    float H(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    float N(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(H(i), H(i + vec2(1, 0)), f.x), mix(H(i + vec2(0, 1)), H(i + vec2(1, 1)), f.x), f.y); }
+  fragmentShader: `uniform float uTime, uRain; varying vec2 vP; varying vec3 vK; varying float vA; ${PIXFIRE_GLSL}
     void main() {
       if (vK.z > 0.5) { float r = length(vec2(vP.x, vP.y - 0.5)) * 2.0, a = pow(max(1.0 - r, 0.0), vK.z < 1.5 ? 2.2 : 2.8) * (0.86 + 0.14 * sin(uTime * 5.0 + vK.y * 9.0) * sin(uTime * 2.3 + vK.y)); if (a * vA < 0.004) discard; gl_FragColor = vec4(vec3(1.0, 0.36, 0.09) * a * (vK.z < 1.5 ? 0.62 : 0.3), vA); return; }
-      float n = clamp(vK.x * 15.0, 9.0, 40.0); vec2 q = vec2((floor(vP.x * n) + 0.5) / n, (floor(vP.y * n * 1.8) + 0.5) / (n * 1.8)); float t = uTime * 1.5, sd = vK.y * 31.0, y = q.y;
-      float a = N(vec2(q.x * 4.0 + sd, y * 2.6 - t * 1.6)), b = N(vec2(q.x * 9.0 - sd, y * 5.5 - t * 2.9)), m = a * 0.65 + b * 0.35, x = abs(q.x + (a - 0.5) * 0.55 * y);
-      float w = 0.4 * pow(max(1.0 - y, 0.0), 0.75) * smoothstep(-0.12, 0.2, y), e = smoothstep(w, w * 0.2, x + (m - 0.45) * 0.34 * smoothstep(0.05, 0.5, y)), k = e * (1.12 - y * 0.75) * (0.62 + 0.62 * m); if (k < 0.13) discard;
-      vec3 c = k < 0.32 ? vec3(0.75, 0.1, 0.015) : k < 0.55 ? vec3(1.0, 0.3, 0.04) : k < 0.8 ? vec3(1.0, 0.58, 0.14) : vec3(1.0, 0.86, 0.5);
-      float foot = smoothstep(0.13, 0.02, y) * 0.85; c = mix(c, vec3(0.1, 0.22, 0.95), foot); gl_FragColor = vec4(c * 1.5, vA * (1.0 - 0.35 * foot)); }` });
+      vec4 f = pixFire(vP, clamp(vK.x * 15.0, 9.0, 40.0), 1.8, vK.y, uTime, 1.0); if (f.a <= 0.0) discard; gl_FragColor = vec4(f.rgb, vA * f.a); }` });
 function flames(list) {
   const pos = [], at = [], f = [], ix = []; let n = 0; const quad = (x, y, z, s, seed, kind) => { for (const [a, c] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(a, c, 0); at.push(x, y, z); f.push(s, seed, kind); } const o = n++ * 4; ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   for (const { x, y, z, s, level, tongues } of list) {

@@ -46,9 +46,9 @@ const mat = new THREE.ShaderMaterial({
       gl_PointSize = clamp(0.5 * uScale / max(d, 0.1), 3.0, 22.0);
       gl_Position = projectionMatrix * mv;
     }`,
-  // a hot core in a soft halo (the bloom spreads it further)
+  // a hot core in a halo, in four texels across as the effects are (render/pixfx.js; the bloom spreads it further)
   fragmentShader: `uniform float uAmount; varying float vA;
-    void main() { float r = length(gl_PointCoord - 0.5) * 2.0, core = smoothstep(0.3, 0.0, r), halo = pow(max(1.0 - r, 0.0), 2.5) * 0.45;
+    void main() { float r = length((floor(gl_PointCoord * 4.0) + 0.5) / 4.0 - 0.5) * 2.0, core = r < 0.4 ? 1.0 : 0.0, halo = r < 0.8 ? 0.14 : 0.0;
       float a = (core + halo) * vA; if (a < 0.004) discard;
       gl_FragColor = vec4(vec3(0.82, 1.0, 0.32) * (core * 4.0 + halo) * vA, 1.0); }`,
 });

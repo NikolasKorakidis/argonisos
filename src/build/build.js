@@ -23,8 +23,9 @@ import { Inventory, COLS } from '../game/inventory.js';
 import { askLight, FIRE_SHADOW } from '../render/lights.js';
 import { lift } from '../render/over.js';
 import { burnLight, burnShape, fireSeed } from '../render/flame.js';
+import { fireBundle } from '../render/pixfx.js';
 import { wetLike } from '../world/wetness.js';
-import { pixelate, pixelLike } from '../render/pixel.js';
+import { pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
 import { SITES } from '../world/sites.js';
 import { LAB_R } from '../world/maze.js';
@@ -219,8 +220,6 @@ export class Build {
       // so can they; a copy of the game without the packs goes on with our own pieces, crafting.js list)
       this.packOn = !!PIECE.wallWindow?.meshes; if (this.packOn) this.g.crafting?.discover(true); });   // (the kit's models replace the carved look)
     this.packOn = false; this.rings = new Map();
-    this.flameMat = pixelate(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');   // (in squares of brighter and duller flame, render/pixel.js)
-    this.flameMat2 = pixelate(new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');
     this.tint = false; this.chest = null;
     this.buildChestPanel();
     // (a vegetation cell streaming in loses what grows under your buildings before its colliders are made: bareCell)
@@ -1056,9 +1055,7 @@ export class Build {
   }
   addFlame(p) {
     const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
-    const f1 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.32 : 0.09, big ? 0.9 : 0.28, 8, 1, true).translate(0, big ? 0.45 : 0.14, 0), this.flameMat);
-    const f2 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.18 : 0.05, big ? 0.6 : 0.18, 8, 1, true).translate(0, big ? 0.3 : 0.09, 0), this.flameMat2);
-    g.add(lift(f1), lift(f2)); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
+    const f1 = fireBundle({ seed: fireSeed(p.pos.x, p.pos.z), w: big ? 1.1 : 0.26, h: big ? 1.3 : 0.4, tongues: big ? 4 : 1 }, lift); f1.position.y = big ? -0.04 : -0.02; g.add(f1); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;   // (in texels, as the lair's: render/pixfx.js)
   }
   interactable(pos, fwd) {
     let best = null, bd = 2.6;

@@ -7,6 +7,7 @@ import { airy } from './over.js';
 import { loadPack, bake } from '../assets.js';
 import { pixelate } from './pixel.js';
 import { spawn } from './emit.js';
+import { pixFlat } from './pixfx.js';
 import { askLight } from './lights.js';
 import { lerp } from '../util/math.js';
 import { LIGHT } from '../world/sky.js';
@@ -193,7 +194,7 @@ const crackTex = (() => { const N = 256, c = document.createElement('canvas'); c
   const arm = (px, py, a, len, w) => { for (let i = 0; i < 7 && len > 4; i++) { const nx = px + Math.cos(a) * len / 7 * 1.6, ny = py + Math.sin(a) * len / 7 * 1.6; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (Math.random() - 0.5) * 0.7; w *= 0.85; if (Math.random() < 0.25) arm(px, py, a + (Math.random() < 0.5 ? -0.8 : 0.8), len * 0.4, w * 0.7); } };
   for (let i = 0; i < 9; i++) arm(N / 2, N / 2, (i / 9) * Math.PI * 2 + Math.random() * 0.4, N * (0.32 + Math.random() * 0.14), 5); return new THREE.CanvasTexture(c); })();
 const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, ...o });
-const pool = (n, geo, mat, air = false) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, air ? airy(mat.clone()) : mat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; (air ? over : scene).add(m); return m; });   // (the marks lie on the ground, and take its air; what stands over it is drawn over the air)
+const pool = (n, geo, mat, air = false) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, pixFlat(air ? airy(mat.clone()) : mat.clone())); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; (air ? over : scene).add(m); return m; });   // (the marks lie on the ground, and take its air; what stands over it is drawn over the air)
 const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)), true);
 const GLOWS = pool(8, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, blending: THREE.AdditiveBlending, toneMapped: false }));
 const SHADOWS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, color: 0x000000 }));

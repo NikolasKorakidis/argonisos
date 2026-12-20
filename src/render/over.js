@@ -41,7 +41,7 @@ export function lift(o) {
   const c = o.isSprite ? new THREE.Sprite(o.material) : new THREE.Mesh(o.geometry, o.material); c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; c.frustumCulled = o.frustumCulled; c.renderOrder = o.renderOrder; c.visible = false;
   if (o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) c.onBeforeRender = () => { o.onBeforeRender(); c.matrixWorld.copy(o.matrixWorld); };   // (a puff of smoke places itself as it is drawn)
   if (o.isSprite) c.center = o.center;
-  o.layers.set(LIFT_LAYER); LIFTS.add({ o, c }); over.add(c); return o;
+  o.layers.set(LIFT_LAYER); o.userData.lifted = true; LIFTS.add({ o, c }); over.add(c); return o;   // (lifted: a light, never cover from the rain, world/wetness.js)
 }
 const shown = (o) => { let top = o; for (let p = o; p; p = p.parent) { if (!p.visible) return 0; top = p; } return top === scene ? 1 : -1; };   // (1 shown, 0 hidden, -1 not in the world: taken away)
 function follow() {

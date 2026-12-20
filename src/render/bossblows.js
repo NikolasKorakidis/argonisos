@@ -12,6 +12,7 @@ import { scene, over } from './core.js';
 import { spawn, rr, dir } from './emit.js';
 import { askLight } from './lights.js';
 import { LIGHTNING } from '../world/lightning.js';
+import { pixFlat, PX_UV_GLSL, FX_TEXEL } from './pixfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const soft = () => (LIGHTNING.soft ? 0.45 : 1);
@@ -29,15 +30,17 @@ const runeTex = canvasTex(256, (x, n) => { x.strokeStyle = '#fff'; x.fillStyle =
   for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283; x.save(); x.translate(c + Math.cos(a) * n * 0.435, c + Math.sin(a) * n * 0.435); x.rotate(a + Math.PI / 2); x.fillText(signs[(i * 7) % signs.length], 0, 0); x.restore(); } });
 // ---- the marks: a pool of each, unseen until used
 const flat = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, toneMapped: false, ...o });
-const pool = (n, geo, mat) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, mat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; });
+const pool = (n, geo, mat) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, mat.isShaderMaterial ? mat.clone() : pixFlat(mat.clone()));   // (in the effects' texels on the ground: render/pixfx.js)
+  m.visible = false; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; });
 const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 // (a scorch darkens the ground to at most a dark brown char, never more: drawn with the min blend, each pixel the darker of
 // the ground and the char's level, so marks laid over one another are no darker than one; uA fades it, the level rising
 // out of reach as it goes)
-const charMat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: scorchTex }, uA: { value: 0 }, uChar: { value: new THREE.Color(0.075, 0.05, 0.034) } }, transparent: true, depthWrite: false, toneMapped: false, fog: false,
+const charMat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: scorchTex }, uA: { value: 0 }, uChar: { value: new THREE.Color(0.075, 0.05, 0.034) }, uFxT: { value: FX_TEXEL } }, transparent: true, depthWrite: false, toneMapped: false, fog: false,
   blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -3,
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D uMap; uniform float uA; uniform vec3 uChar; varying vec2 vUv; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * uA; if (a < 0.02) discard; gl_FragColor = vec4(uChar * (0.6 + 0.4 * t.r) / a, 1.0); }' });
+  vertexShader: 'varying vec2 vUv; varying vec3 vW; void main() { vUv = uv; vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
+  fragmentShader: `uniform sampler2D uMap; uniform float uA; uniform vec3 uChar; varying vec2 vUv; varying vec3 vW; ${PX_UV_GLSL}
+    void main() { vec4 t = textureGrad(uMap, pxUv(vUv, vW), dFdx(vUv), dFdy(vUv)); float a = pxBand(t.a) * uA; if (a < 0.02) discard; gl_FragColor = vec4(uChar * (0.6 + 0.4 * t.r) / a, 1.0); }` });   // (in the effects' texels: render/pixfx.js)
 const SCORCH = pool(14, plane, charMat), EMBER = pool(10, plane, flat({ map: scorchTex, alphaMap: crackTex, blending: THREE.AdditiveBlending, color: 0xff5a14 }));
 const GLOW = pool(6, plane, flat({ alphaMap: crackTex, blending: THREE.AdditiveBlending, color: 0xff6a20 })), RUNES = pool(2, plane, flat({ alphaMap: runeTex, blending: THREE.AdditiveBlending, color: 0x9a6cff }));
 // an arc: a band round an axis, uv.x along the sweep and uv.y across it, drawn out (uReveal) and faded (uFade)
@@ -47,12 +50,12 @@ const arcGeo = (() => { const g = new THREE.BufferGeometry(), S = 40, pos = [], 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; })();
 const arcMat = new THREE.ShaderMaterial({ uniforms: { uR0: { value: 3 }, uR1: { value: 9 }, uA0: { value: -1 }, uA1: { value: 1 }, uReveal: { value: 0 }, uFade: { value: 0 }, uCol: { value: new THREE.Color() } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
-  vertexShader: `uniform float uR0, uR1, uA0, uA1; varying vec2 vUv;
-    void main() { vUv = uv; float a = mix(uA0, uA1, position.x), r = mix(uR0, uR1, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0.0, cos(a) * r, 1.0); }`,
-  fragmentShader: `uniform float uReveal, uFade; uniform vec3 uCol; varying vec2 vUv;
-    void main() { float y = clamp(vUv.y, 0.0, 1.0), lead = uReveal - vUv.x; if (lead < 0.0) discard;   // (clamped: a sample just off the band must not go below 0, or pow() gives NaN, drawn black)
+  vertexShader: `uniform float uR0, uR1, uA0, uA1; varying vec2 vUv; varying vec2 vT;
+    void main() { vUv = uv; vT = max(vec2(abs(uA1 - uA0) * (uR0 + uR1) * 0.5, abs(uR1 - uR0)) * ${FX_TEXEL.toFixed(1)}, vec2(2.0)); float a = mix(uA0, uA1, position.x), r = mix(uR0, uR1, position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(sin(a) * r, 0.0, cos(a) * r, 1.0); }`,
+  fragmentShader: `uniform float uReveal, uFade; uniform vec3 uCol; varying vec2 vUv; varying vec2 vT;
+    void main() { vec2 u = (floor(vUv * vT) + 0.5) / vT; float y = clamp(u.y, 0.0, 1.0), lead = uReveal - u.x; if (lead < 0.0) discard;   // (in the effects' texels along and across it: render/pixfx.js)   // (clamped: a sample just off the band must not go below 0, or pow() gives NaN, drawn black)
       float tail = exp(-lead * 1.6), edge = (0.25 + 0.75 * y * y) * smoothstep(0.0, 0.3, y) * (1.0 - smoothstep(0.88, 1.0, y));   // (brightest at the blade's edge and its leading end)
-      float a = tail * edge * uFade; if (a < 0.003) discard; gl_FragColor = vec4(uCol * a, 1.0); }` });
+      float a = tail * edge; a = (a > 0.55 ? 1.0 : a > 0.25 ? 0.55 : a > 0.06 ? 0.22 : 0.0) * uFade; if (a < 0.003) discard; gl_FragColor = vec4(uCol * a, 1.0); }` });
 const ARCS = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(arcGeo, arcMat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 6; over.add(m); return m; });   // (over the air: render/over.js)
 const live = [];   // { m, t, life, f(m, t) }
 const take = (list) => { const m = list.find((x) => !x.visible) || list.reduce((a, b) => ((a.userData.t0 ?? 0) < (b.userData.t0 ?? 0) ? a : b)); for (let i = live.length - 1; i >= 0; i--) if (live[i].m === m) live.splice(i, 1); m.visible = true; m.userData.t0 = performance.now(); return m; };

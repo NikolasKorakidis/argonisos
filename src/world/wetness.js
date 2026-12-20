@@ -54,7 +54,7 @@ const mix = (n) => { sum = (Math.imul(sum, 31) + Math.round(n)) | 0; };
 // big one is turned too: a door; not a small one: a flame flickers)
 function gather(o) {
   if (!o.visible) return;
-  if (o.isMesh) {
+  if (o.isMesh && !o.userData.lifted) {   // (a flame or a glow lifted over the air, render/over.js: no cover, and its flicker no change)
     (o.isInstancedMesh ? inst : plain).push(o); const e = o.matrixWorld.elements; mix(o.id); mix(e[12] * 10); mix(e[13] * 10); mix(e[14] * 10); if (o.isInstancedMesh) mix(o.count);
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 1) { mix(e[0] * 40); mix(e[2] * 40); mix(e[5] * 40); }
   }

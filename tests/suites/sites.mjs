@@ -19,9 +19,10 @@
 // eastern hills, its whole plan turned with its gate, and the Dead Lands round it (world/deadlands.js): their solids, their
 // stone to read and their groups added, the Labyrinth's own moved: again all but the plants; and on 20 December for the
 // Chimera's lair on the southern end (world/lair.js: its altar new, its stones to read added) and the Giants' cave moved to
-// the far north: again all but the plants)
+// the far north: again all but the plants; and later on 20 December for every fire drawn in texels, a few cards to a fire
+// (render/pixfx.js): the groups alone)
 const FINGERPRINT = {
-  solids: '2f26acff', tops: '367381a9', uses: 'f242dae0', colliders: 'b2536eb7', plants: 'a0d2be97', groups: 'a93ba8fd',
+  solids: '2f26acff', tops: '367381a9', uses: 'f242dae0', colliders: 'b2536eb7', plants: 'a0d2be97', groups: 'cc832418',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
