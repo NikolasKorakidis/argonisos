@@ -38,5 +38,5 @@ at the very end of `sites.js`. Nothing else moves. Older saves: `src/game/resett
 
 `game.structures.lair` (also `SITES.chimera.lair`): `{ r: 34, cover: [{ x, z, r, h }], vents: [{ x, z }] }`, in metres in the
 world. The floor is level for 34 m round the middle. Six great stones stand 21 to 27 m out, two of them corners of an older
-hall, 4.4 to 5 m across and over 4 m tall, with room between any two for a beast 23 m long. Nothing solid stands within 14 m of the middle but the altar,
+hall, 4.4 to 5 m across and over 4 m tall, 13.6 m or more between any two. Nothing solid stands within 14 m of the middle but the altar,
 which breaks when the beast comes. The scarp is the edge; the cleft it was entered by stays open.
