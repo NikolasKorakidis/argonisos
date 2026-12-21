@@ -2,17 +2,22 @@
 // fall (rock shards from the team's particle pack, tools/assets), dust that floats (soft puffs), and sparks, unlit and
 // bright enough for the bloom to catch; little cubes until the pack's shapes load.
 import * as THREE from 'three';
-import { scene } from './core.js';
+import { scene, over } from './core.js';
+import { airy } from './over.js';
 import { loadPack, bake } from '../assets.js';
+import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { pixelate } from './pixel.js';
 import { spawn } from './emit.js';
+import { pixFlat } from './pixfx.js';
 import { askLight } from './lights.js';
 import { lerp } from '../util/math.js';
 import { LIGHT } from '../world/sky.js';
 
 const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips and the dust in texels, render/pixel.js)
 const make = (mt = mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mt, N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; };
-const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), MESHES = [chips, puffs, glints];
+const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), bones = make(), cubes = make(), MESHES = [chips, puffs, glints, bones, cubes], SHAPE = { bone: 3, cube: 4 };
+// (a bone a unit long, a shaft with a pair of knobs at each end; the drops of blood and sap plain cubes: killfx.js)
+bones.geometry.dispose(); bones.geometry = mergeGeometries([[0.18, 0.72, 0.18, 0, 0], ...[-1, 1].flatMap((e) => [[0.2, 0.2, 0.22, -0.11, e * 0.4], [0.2, 0.2, 0.22, 0.11, e * 0.4]])].map(([w, h, d, x, y]) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0)));
 // (a model's shape, a unit across, in place of the cube)
 for (const [m, f] of [[chips, 'fxShard'], [puffs, 'fxPuff']]) loadPack(f).then((gl) => { const g = bake(gl.scene); g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z).scale(s, s, s); m.geometry.dispose(); m.geometry = g; }).catch(() => {});
 const P = [], SPARE = [];   // { p, v, s, life, t, c, rot, grav, glow }: the bits flying, and those spent, kept to be used again (nothing made per bit)
@@ -30,8 +35,11 @@ export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, l
 function bit(x, y, z, vx, vy, vz, s, life, c, grav, glow = false) {
   if (P.length >= N) SPARE.push(P.shift());
   const b = SPARE.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3() }; b.p.set(x, y, z); b.v.set(vx, vy, vz);
-  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.grav = grav; b.glow = glow; P.push(b);
+  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.spin = 6; b.grav = grav; b.glow = glow; b.shape = 0; b.floor = -1e9; b.trail = 0; b.drip = 0; P.push(b); return b;
 }
+// a piece thrown from p at v, that bounces on the ground (floor) and lies there till it has shrunk away (killfx.js). grav:
+// less for what is light (a tuft of hair); trail: a colour it drips as it flies, in the GPU pool (0 none)
+export function fling(p, v, { size = 0.1, life = 1.2, color = 0xffffff, floor = -1e9, shape, grav = 15, trail = 0 } = {}) { const b = bit(p.x, p.y, p.z, v.x, v.y, v.z, size, life, color, grav); b.floor = floor + size * 0.3; b.shape = SHAPE[shape] || 0; b.spin = 5 + Math.random() * 9; b.trail = trail; }
 // ---- The dust the feet kick up (game.js, from the footfalls and landings, Valheim's way: by what's underfoot, its colour
 // col), soft puffs in the GPU pool (emit.js: drawn and compiled with the rest, nothing made per puff), a little lighter
 // than the ground and dimmed with the daylight (they are unlit). step: a running stride's puff, a couple of soft bits low
@@ -157,10 +165,10 @@ function updateLit(dt) { for (let i = lit.length - 1; i >= 0; i--) { const L = l
 // ---- A boss's arrival (trial.js): a pillar of light rising where it will come down, then the blast as it lands, a white
 // flash and a shockwave racing out along the ground, the dust it raises following it out. One of each, made at load and kept
 // in the scene unseen (so their shaders are compiled with the rest: main.js warmUp), moved and faded here.
-const glowMat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false });   // (one pass: added light needs no back-then-front order)
+const glowMat = (c) => airy(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false }));   // (one pass: added light needs no back-then-front order)
 const flashM = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat(new THREE.Color(2, 1.8, 1.5))), waveM = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 72).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.8, 1.45, 1)));
 const pillarM = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.8, 1, 28, 1, true).translate(0, 0.5, 0), glowMat(new THREE.Color(2.4, 2, 1.4)));
-for (const m of [flashM, waveM, pillarM]) { m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); }
+for (const m of [flashM, waveM, pillarM]) { m.visible = false; m.frustumCulled = false; m.renderOrder = 6; over.add(m); }   // (over the air: render/over.js)
 const ARRIVE = { pillar: null, blast: null };
 // the pillar over at (a Vector3 on the ground): it gathers for rise seconds, then shoots up as high as high, stands, and
 // fades as the blast comes (blast() ends it)
@@ -192,8 +200,8 @@ const crackTex = (() => { const N = 256, c = document.createElement('canvas'); c
   const arm = (px, py, a, len, w) => { for (let i = 0; i < 7 && len > 4; i++) { const nx = px + Math.cos(a) * len / 7 * 1.6, ny = py + Math.sin(a) * len / 7 * 1.6; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (Math.random() - 0.5) * 0.7; w *= 0.85; if (Math.random() < 0.25) arm(px, py, a + (Math.random() < 0.5 ? -0.8 : 0.8), len * 0.4, w * 0.7); } };
   for (let i = 0; i < 9; i++) arm(N / 2, N / 2, (i / 9) * Math.PI * 2 + Math.random() * 0.4, N * (0.32 + Math.random() * 0.14), 5); return new THREE.CanvasTexture(c); })();
 const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, ...o });
-const pool = (n, geo, mat) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, mat.clone()); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; });
-const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)));
+const pool = (n, geo, mat, air = false) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, pixFlat(air ? airy(mat.clone()) : mat.clone())); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; (air ? over : scene).add(m); return m; });   // (the marks lie on the ground, and take its air; what stands over it is drawn over the air)
+const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)), true);
 const GLOWS = pool(8, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, blending: THREE.AdditiveBlending, toneMapped: false }));
 const SHADOWS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, color: 0x000000 }));
 const CRACKS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ alphaMap: crackTex, color: 0x140f0a }));
@@ -241,15 +249,16 @@ export function timeK(raw) {
 }
 export function updateFx(dt, camera) {
   updateArrival(dt); updateMarks(dt); updateLit(TIME.raw || dt);
-  const n = [0, 0, 0];
+  const n = [0, 0, 0, 0, 0];
   for (let i = P.length - 1; i >= 0; i--) {
     const b = P[i]; b.t += dt; if (b.t >= b.life) { P[i] = P[P.length - 1]; P.pop(); SPARE.push(b); continue; }   // (the last, already moved this frame, in its place)
-    b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * 6;
+    b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * b.spin; if (b.p.y < b.floor) { b.p.y = b.floor; b.v.y = b.v.y < -1.5 ? b.v.y * -0.35 : 0; b.v.x *= 0.55; b.v.z *= 0.55; b.spin *= 0.35; }
     const k = 1 - Math.max(0, (b.t - b.life * 0.6) / (b.life * 0.4));
+    if (b.trail && b.p.y > b.floor + 0.02 && (b.drip -= dt) <= 0) { b.drip = 0.022; spawn(b.p, _dv.copy(b.v).multiplyScalar(0.12), { life: 0.35 + Math.random() * 0.3, size: b.s * (0.35 + Math.random() * 0.35), grav: 9, col: _dc.set(b.trail).multiplyScalar(0.35 + 0.65 * LIGHT.day), near: true }); }   // (dripping as it goes)
     _e.set(b.rot, b.rot * 0.7, 0); _q.setFromEuler(_e); _s.setScalar(b.s * k);
-    const k2 = b.glow ? 2 : b.grav < 0 ? 1 : 0, mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
+    const k2 = b.shape || (b.glow ? 2 : b.grav < 0 ? 1 : 0), mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
   }
   // (only the bits alive are sent to the card, and nothing when there are none: the buffers hold room for 600 each)
-  for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }
+  for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; mesh.geometry.userData.bits = true; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }
   applyShake(TIME.raw || dt, camera);
 }

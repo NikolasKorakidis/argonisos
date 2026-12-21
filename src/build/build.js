@@ -20,9 +20,12 @@ import { burst, dust, addShake } from '../render/fx.js';
 import { ITEMS } from '../game/items.js';
 import { icon } from '../ui/icons.js';
 import { Inventory, COLS } from '../game/inventory.js';
-import { askLight } from '../render/lights.js';
+import { askLight, FIRE_SHADOW } from '../render/lights.js';
+import { lift } from '../render/over.js';
+import { burnLight, burnShape, fireSeed } from '../render/flame.js';
+import { fireBundle } from '../render/pixfx.js';
 import { wetLike } from '../world/wetness.js';
-import { pixelate, pixelLike } from '../render/pixel.js';
+import { pixelLike } from '../render/pixel.js';
 import { SPECIES, STRIDE, CELL } from '../world/flora.js';
 import { SITES } from '../world/sites.js';
 import { LAB_R } from '../world/maze.js';
@@ -36,7 +39,7 @@ const LINE_NEAR = 6, LINE_FAR = 0.25;
 // (how far proud of a panel's thatch a roof piece stacked on it lies: lift; and what a sloped piece hanging by its top
 // loses against one resting on its eave, in snapping: placeGhost)
 const STACK = 0.05, HANG = 0.6;
-const _v = new THREE.Vector3(), _ray = new THREE.Raycaster();
+const _v = new THREE.Vector3(), _fs = new THREE.Vector3(), _ray = new THREE.Raycaster();
 _ray.layers.enableAll();   // (a batched piece's own meshes are on a layer of their own, which no camera draws: batch.js)
 const proxyMat = new THREE.MeshBasicMaterial();   // (the invisible aiming shape's: never drawn)
 const ghostMat = (color, emissive) => new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, emissive, emissiveIntensity: 0.6 });
@@ -208,14 +211,15 @@ export class Build {
     this.dirty = new Set(); this.moved = []; this.spilt = new Map(); this.version = 0;   // (support to settle again round these, recompute; what fell, to drop)
     this.home = new Home(g, this);   // (comfort, rest, smoke, weathering)
     this.pieces = [{ id: 'repair', name: 'Repair', cat: 'Tools', icon: 'repair', mats: {}, desc: 'Hit a damaged piece with the hammer to mend it.' }, ...PIECES.filter((p) => !p.variant)];   // (a roof top's other widths are its own: pieces.js PEAKS)
-    this.meshes = []; this.lights = []; this.batches = new Batches(g.scene);
+    this.meshes = []; this.lights = []; this.batches = new Batches(g.scene); FIRE_SHADOW.built = (at, R) => this.batches.casters(at, R);
+    // (where the pieces drawn by their batches stand: their own meshes are only aimed at, and walking them all, thousands of
+    // them in a big base, to work out places that never change took milliseconds of every frame; dress sets each one's)
+    this.still = new THREE.Group(); this.still.name = 'built, still'; this.still.visible = false; this.still.updateMatrixWorld = () => {}; g.scene.add(this.still);
     loadKit(PIECES).then(() => { for (const p of this.placed) this.dress(p); if (this.ghost) { const keep = this.ghost.visible; this.g.scene.remove(this.ghost); this.makeGhost(this.ghostDef); this.ghost.visible = keep; }
       // (the RPGPP pieces are offered only where its models are: the kit's window wall is one of them, so if that came,
       // so can they; a copy of the game without the packs goes on with our own pieces, crafting.js list)
       this.packOn = !!PIECE.wallWindow?.meshes; if (this.packOn) this.g.crafting?.discover(true); });   // (the kit's models replace the carved look)
     this.packOn = false; this.rings = new Map();
-    this.flameMat = pixelate(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');   // (in squares of brighter and duller flame, render/pixel.js)
-    this.flameMat2 = pixelate(new THREE.MeshBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame');
     this.tint = false; this.chest = null;
     this.buildChestPanel();
     // (a vegetation cell streaming in loses what grows under your buildings before its colliders are made: bareCell)
@@ -266,6 +270,12 @@ export class Build {
   // structures.js), which is what a bed, a workbench and a fire in the rain need (tester, 20 Nov: a workbench in the
   // abandoned house wouldn't work, as only roofs you'd built counted). An old roof's hole doesn't shelter until patched.
   sheltered(pos, above = 1.0) { return this.underRoof(pos, above) || !!this.g.structures?.underRoof(pos, above); }
+  // whether a fire has a roof over it: asked again when something is built or falls, and once a second besides (an old
+  // roof may be patched or broken), not every frame for each of a camp's fires while it rains
+  roofed(p) {
+    const now = performance.now(); if (p.roofV !== this.version || !(now - p.roofT < 1000)) { p.roofV = this.version; p.roofT = now; p.roof = this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8); }
+    return p.roof;
+  }
   nearStation(type, pos, r) { let best = null, bd = r; for (const p of this.near(pos.x, pos.z, r)) if (p.def.station === type) { const d = p.pos.distanceTo(pos); if (d < bd) { bd = d; best = p; } } return best; }
   // Whether a piece may be built, taken down or mended at pos: a workbench within BENCH_R of it, for the pieces that need
   // one (pieces.js needs; the distance in three dimensions, as Valheim measures it), or Free build on
@@ -586,7 +596,7 @@ export class Build {
   // Giants' caves, each within so many metres of its middle. Free build may build there
   sacred(pos) {
     if (this.g.S.freeBuild) return false;
-    const Z = (this.holy ||= [[SITES.labyrinth, LAB_R + 8], [SITES.chimera, 45], [SITES.temple, 32], [SITES.peak, 20], ...SITES.caves.map((c) => [c, 16])].filter(([s]) => s));
+    const Z = (this.holy ||= [[SITES.labyrinth, LAB_R + 8], [SITES.chimera, 118], [SITES.temple, 32], [SITES.peak, 20], ...SITES.caves.map((c) => [c, 16])].filter(([s]) => s));
     return Z.some(([s, r]) => (pos.x - s.x) ** 2 + (pos.z - s.z) ** 2 < r * r);
   }
   // furniture's footing, aimed at a piece: a level top facing up (a floor, a rug, a table), not a roof's slope nor the
@@ -601,7 +611,7 @@ export class Build {
   bodyIn(def, pos, rot) {
     const A = rects(def.solids, pos, rot, 0.15, 'solid'); if (!A.length) return null;
     const hit = (q, r, h) => A.some((b) => b.y1 > q.y && b.y0 < q.y + h && rectOut(b, q.x, q.z) < r);
-    const P = this.g.player; if (!P.dead && hit(P.pos, HERO_R, 1.8)) return 'You are standing in the way';
+    const P = this.g.player; if (!P.dead && hit(P.pos, HERO_R, P.tall)) return 'You are standing in the way';
     for (const c of this.g.creatures?.list || []) if (!c.dead && !c.gone && Math.abs(c.pos.x - pos.x) < 16 && Math.abs(c.pos.z - pos.z) < 16 && hit(c.pos, c.T.r, c.T.h)) return `A ${c.T.name.toLowerCase()} is in the way`;
     return null;
   }
@@ -838,6 +848,8 @@ export class Build {
     if (p.def.door && p.def.pack) { const fr = this.doorFrameAt(p.pos, p.rot, p.def), f = fr && frameOf(fr.def), w = fill(p.def, f); if (w) { p.inner.scale.x = w / p.def.door.w; const ky = f.oh / p.def.door.h; if (ky > 0.75 && ky < 1.35) p.inner.scale.y = ky; } }
     this.lift(p);
     if (batched) { this.batches.add(p, p.def.build(), depth, -depth.polygonOffsetUnits, pieceMatrix(p)); this.glow(p, this.tint ? supportColor(p.support, p.grounded) : 0, this.tint ? 0.2 : 0); } else this.batches.remove(p);
+    // (one with something of its own that shows, a flame or meat on a stand, stays in the world itself, as a door does)
+    const home = batched && !p.def.fire && !p.def.torch && !p.def.cook ? this.still : this.g.scene; if (p.obj.parent !== home) home.add(p.obj); p.obj.updateMatrixWorld(true);
   }
   // Drawn in its cell's batches (batch.js): what stands still, not a door or a gate (they swing) nor a bed (lying in it
   // goes by its drawn shape: acts.js bedTop)
@@ -855,7 +867,7 @@ export class Build {
       for (const s of d.snaps) if (s[1] === top && low.some((m) => m.distanceTo(toWorld(q.pos, q.rot, s, _v)) < 0.05)) return true; }
     return false;
   }
-  lift(p) { if (p.def.roofPitch) { p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; if (p.slots) this.batches.move(p, pieceMatrix(p)); } }
+  lift(p) { if (p.def.roofPitch) { p.inner.position.y = this.stackedOn(p.def, p.pos, p.rot) ? STACK / Math.cos(p.def.roofPitch) : 0; if (p.slots) this.batches.move(p, pieceMatrix(p)); p.obj.updateMatrixWorld(true); } }
   place(id, pos, rot, opts = {}) {
     const def = PIECE[id]; if (!def) { console.warn('unknown piece', id); return null; }   // (a kind no longer built, in an old save)
     this.preview(null);
@@ -863,7 +875,6 @@ export class Build {
     const inner = new THREE.Group(); obj.add(inner);
     const p = { uid: opts.uid ?? 'pc' + this.seq++, id, def, obj, inner, pos: pos.clone(), rot, hp: opts.hp ?? def.hp, state: opts.state || {}, support: 1, grounded: false, mats: [], nb: [] };
     this.dress(p); this.look(def);
-    this.g.scene.add(obj);
     p.snaps = this.snapsOf(def, pos, rot); p.boxes = this.boxes(def, pos, rot); p.mid = midOf(def, pos, rot);
     this.index(p, true); this.placed.push(p);
     this.addColliders(p);
@@ -898,7 +909,7 @@ export class Build {
   // else it fell or was broken, and what it was made of drops where it stood (spill). A chest's things drop either way.
   // Its neighbours lose it and their support is settled again at the next recompute
   remove(p, refund) {
-    this.g.scene.remove(p.obj); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
+    p.obj.removeFromParent(); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
     this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
     const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
     for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
@@ -1044,9 +1055,7 @@ export class Build {
   }
   addFlame(p) {
     const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
-    const f1 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.32 : 0.09, big ? 0.9 : 0.28, 8, 1, true).translate(0, big ? 0.45 : 0.14, 0), this.flameMat);
-    const f2 = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.18 : 0.05, big ? 0.6 : 0.18, 8, 1, true).translate(0, big ? 0.3 : 0.09, 0), this.flameMat2);
-    g.add(f1, f2); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;
+    const f1 = fireBundle({ seed: fireSeed(p.pos.x, p.pos.z), w: big ? 1.1 : 0.26, h: big ? 1.3 : 0.4, tongues: big ? 4 : 1 }, lift); f1.position.y = big ? -0.04 : -0.02; g.add(f1); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;   // (in texels, as the lair's: render/pixfx.js)
   }
   interactable(pos, fwd) {
     let best = null, bd = 2.6;
@@ -1220,11 +1229,12 @@ export class Build {
         // (a fire standing in water, as an old save may have one, goes out: the water's level doesn't change, so asked once)
         if (p.def.fire && (p.inWater ??= waterAt(p.pos.x, p.pos.z) > p.pos.y + WET)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); g.nearMsg?.(p.pos, 'The water put the fire out'); g.sound?.('douse', { at: p.pos }); continue; }
         p.state.fuel -= dt / (p.def.hearth ? 360 : p.def.fire ? 240 : 600);   // (a hearth's banked fire burns each log a half longer, and the rain doesn't reach it)
-        const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.sheltered(p.pos.clone().setY(p.pos.y + 0.5), 0.8);
+        const wet = !p.def.hearth && g.weatherRain?.() > 0.3 && !this.roofed(p);
         p.state.rainT = wet ? (p.state.rainT || 0) + dt : 0;
         if (p.state.fuel <= 0 || p.state.rainT > 8 + (p.uid.length % 5)) { p.state.lit = false; p.flame.visible = false; dust(p.pos.clone().setY(p.pos.y + 0.5), 10, 0x777777, 0.4); if (p.state.rainT > 8) { g.nearMsg?.(p.pos, 'The rain put the fire out'); g.sound?.('douse', { at: p.pos }); } }
-        const t = performance.now() * 0.001, k = 1 + Math.sin(t * 13 + p.pos.x) * 0.08 + Math.sin(t * 7.3) * 0.06;
-        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; p.flame.scale.set(fs, fs * k * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs); p.flame.rotation.y = t * 0.7; }
+        // (its flame and its light burning as one, render/flame.js, gently: a camp's fire, not a brazier in a draught)
+        p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)); const b = burnLight(p.lightPos, p.seed ??= fireSeed(p.pos.x, p.pos.z), p.def.fire ? 0.08 : 0.03, 0.75);
+        if (p.flame) { const fs = p.def.flame?.[1] ?? 1; burnShape(p.flame, b); p.flame.scale.multiply(_fs.set(fs, fs * (0.6 + Math.min(1, p.state.fuel / 3) * 0.4), fs)); p.flame.rotation.y = performance.now() * 0.0007; }
         if (p.def.fire && Math.random() < dt * 3) dust(p.pos.clone().setY(p.pos.y + 0.9), 1, 0x8a8a8a, 0.25);
         lights.push(p);
         // standing in the fire burns
@@ -1242,7 +1252,7 @@ export class Build {
     for (const q of new Set([...heated, ...ringed, ...(this.ringed || [])])) this.tintCook(q, ringed.has(q)); this.ringed = ringed;
     // light from the shared pool (the nearest fires get it, the nearest of all casting shadows: render/lights.js); a fire
     // bright close by and falling off fast (decay 2), so the camp round it is lit warm and the night beyond stays night
-    for (const p of lights) { const fl = 1 + Math.sin(performance.now() * 0.013 + p.pos.x) * 0.1 + Math.random() * 0.06; askLight(p.lightPos ||= p.pos.clone().setY(p.pos.y + (p.def.fire ? 1 : (p.def.flame?.[0] ?? 1.62) + 0.2)), (p.def.fire ? 80 : 9) * fl * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, undefined, p.def.fire ? 2 : 1.6); }
+    for (const p of lights) { const b = p.lightPos.burn; askLight(p.lightPos, (p.def.fire ? 82 : 9.2) * b.k * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, b.col, p.def.fire ? 2 : 1.6, true, undefined, b.at); }
     if (this.chest && !input.uiOpen) this.closeChest();
     this.home.update(dt);
   }

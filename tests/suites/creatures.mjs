@@ -22,7 +22,7 @@ async function fxTour(t, moves, D) {
   for (const [k, w, ready, extra = '', n = 4] of moves) {
     await t.step(`effect ${k}: particles born as the blow lands`, `const c0 = g.trial.boss; if (!c0) return 'no boss'; await until(() => (!c0.move || c0.move.k === 'tired') && c0.state !== 'attack', 8000); ${STAGE(D)} const { EMIT } = await import('/src/render/emit.js'); await frames(3);
       c.move = null; c.fatigue = 0; c.rest = 0; c.hitT = 0; c.intro = 0; c.state = 'chase'; c.atkCd = 99; for (const q in c.cd || {}) c.cd[q] = 99;   // (free of whatever it was at, and nothing else of its own to start while this one plays)
-      const b0 = EMIT.born; c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
+      const b0 = EMIT.born; if (c.type === 'chimera') { c.ch.rest = 99; g.trial.cancelMove(c); (await import('/src/game/chimera-fight.js')).chimeraMove(g.trial, c, '${k}'); } else c.move = { k: '${k}', ph: 0, ${extra} ...g.trial.timed(c, '${k}', ${w}) };
       const ok = await until(() => { const m = c.move; return ${ready}; }, 8000); await frames(${n}); g.paused = true; await frames(2); return (ok && EMIT.born > b0) || JSON.stringify({ ok, born: EMIT.born - b0, move: c.move?.k, ph: c.move?.ph });`);
     await t.shot(`fx-${k}`, { hud: false }); await t.eval('g.paused = false; return true;');
   }
@@ -125,7 +125,7 @@ export default {
     // and a picture of him coming round a boulder after you, from above
     await t.step('he comes round a great block after you (a picture from above)', `const c = g.trial.boss, L = g.structures.lab.c; if (!c) return 'boss gone'; const b = ${BLOCKS(60)}.sort((p, q) => Math.hypot(p.x - c.pos.x, p.z - c.pos.z) - Math.hypot(q.x - c.pos.x, q.z - c.pos.z))[0];
       const ax = b.x - c.pos.x, az = b.z - c.pos.z, l = Math.hypot(ax, az), e = window._edge(b, ax, az) + 1, x = b.x + (ax / l) * e, z = b.z + (az / l) * e; window._hidePin = setInterval(() => { P.pos.set(x, P.pos.y, z); P.hv.set(0, 0, 0); P.stats.health = 99; }, 50); P.spawn(x, z);
-      ${OVER} await sleep(2500); window._over([b.x - 6, b.y + 26, b.z + 12, b.x, b.y, b.z]); await frames(3); return true;`);
+      ${OVER} await sleep(2500); const by = AG.heightAt(b.x, b.z); window._over([b.x - 6, by + 26, b.z + 12, b.x, by, b.z]); await frames(3); return true;`);
     await t.shot('boulder-chase', { hud: false }); await t.eval('clearInterval(window._hidePin); window._over(null); return true;');
     await t.step('…and used his moves on the way (charge, throw, slam, roar)', `return window._taken() > 0 || 'no damage taken';`);
     // Zeus's storm over the fight: bolts falling about the arena (trial.js counts them) all through it, and the boss's
@@ -163,22 +163,23 @@ export default {
     // it"): each forced in turn, the effect's particles born as the blow lands, and a picture of it
     await fxTour(t, [['roar', 1.3, 'm?.done'], ['slam', 0.95, 'm?.hit0'], ['sweep', 1, 'm?.arc && m.e >= m.hit'], ['throw', 0.65, 'm?.hit0', '', 14], ['charge', 1.3, 'm?.ph === 1 && m.run > 0.7', 'dir: c.yaw,']], 30);
     await t.step('Zeus\'s bolt: the ground blasted and scorched, embers and smoke, a jolt near you', `const { EMIT } = await import('/src/render/emit.js'), { shake } = await import('/src/render/fx.js'); const b0 = EMIT.born, n0 = shake.n, A = AG.AUDIO; A.calls = [];
-      g.trial.bolt(window._Q.clone().lerp(P.pos, 0.5), { warn: 0 }); const ok = await until(() => !g.trial.bolts.length, 3000); await frames(3); g.paused = true; await frames(2);
+      g.trial.bolt(window._Q.clone().lerp(P.pos, 0.5), { warn: 0 }); const mine = g.trial.bolts.at(-1), ok = await until(() => !g.trial.bolts.includes(mine), 3000);   // (this one: the storm's own, warned of, may take longer)
+      await frames(3); g.paused = true; await frames(2);
       return (ok && EMIT.born - b0 > 100 && shake.n > n0 && (A.calls || []).some((q) => q.k === 'boltHit')) || JSON.stringify({ ok, born: EMIT.born - b0, punches: shake.n - n0 });`);
     await t.shot('fx-bolt', { hud: false }); await t.eval('g.paused = false; await new Promise((r) => setTimeout(r, 1800)); g.paused = true; await frames(2); return true;'); await t.shot('fx-bolt-after', { hud: false });
     await t.eval('g.paused = false; g.setFly(false); return true;');
-    // his end (the reviewer, 24 Nov): the killing blow shakes the view; once he has lain a moment Zeus's bolt strikes him,
-    // a great boom and thunder, the view shaken hard, and his body breaks into embers and ash that blow away; what he
-    // leaves drops where he lay
+    // his end (bossend.js; the reviewer, 24 Nov, and the player, 19 Dec): the killing blow shakes the view; he falls, and
+    // the air breaks; Zeus's bolts strike him with a great boom and thunder, the view shaken hard; he turns to gold, and
+    // his body goes up in light and embers (tests/suites/minotaur.mjs has its order and its times)
     await t.step('the Minotaur falls: a jolt; then Zeus\'s bolt, a boom and thunder, a hard shake, and his body blows away in embers', `const c = g.trial.boss; if (!c) return 'no boss'; AG.AUDIO.calls = []; const { shake } = await import('/src/render/fx.js'), { LIGHTNING } = await import('/src/world/lightning.js'), { BOSSFX } = await import('/src/render/bossfx.js');
       const n0 = shake.n, s0 = LIGHTNING.strikes, d0 = BOSSFX.dissolves; let most = 0; const iv = setInterval(() => { most = Math.max(most, shake.k); }, 30);
       ${FLY(36)}   // (the free camera off to his side, looking down over the walls at where he'll lie)
-      g.creatures.hurt(c, [[99999, 'force']], P); const jolt = shake.n - n0; const went = await until(() => BOSSFX.dissolves > d0, 9000); await frames(20); window._end = { c, jolt, n0, s0, d0, iv, most: () => most }; return !!went || 'no dissolve';`);
+      g.creatures.hurt(c, [[99999, 'force']], P, { sure: true }); const jolt = shake.n - n0; const went = await until(() => BOSSFX.dissolves > d0, 40000); await frames(20); window._end = { c, jolt, n0, s0, d0, iv, most: () => most }; return !!went || 'no dissolve';`);
     await t.shot('minotaur-death', { hud: false });
-    // (the dissolve goes on some eight seconds, glowing through six and fading out to nine: the user, 25 Nov)
+    // (the dissolve: the body gone in three and a half seconds, its light up by six, the embers on the ground out by fourteen)
     // (each picture taken at its moment in the game's time, the game held still for it: a picture takes a while to grab)
     for (const k of [2, 4, 6, 8]) { await t.eval(`const { BOSSFX } = await import('/src/render/bossfx.js'); await until(() => BOSSFX.t >= ${k}, 15000); g.paused = true; await frames(2); return true;`); await t.shot(`minotaur-death-${k}s`, { hud: false }); await t.eval('g.paused = false; return true;'); }
-    await t.step('…the body still blowing away eight seconds on (the owl still waiting), its ashes gone by about eleven', `const { dissolving } = await import('/src/render/bossfx.js'); const on = dissolving(), owl = g.owl.state !== 'escort'; const gone = await until(() => !dissolving(), 6000); return (on && owl && gone) || JSON.stringify({ on, owl, gone });`);
+    await t.step('…the body still blowing away eight seconds on (the owl still waiting), its last embers out by about fourteen', `const { dissolving } = await import('/src/render/bossfx.js'); const on = dissolving(), owl = g.owl.state !== 'escort'; const gone = await until(() => !dissolving(), 20000); return (on && owl && gone) || JSON.stringify({ on, owl, gone });`);
     await t.step('…(the bolt struck, the sounds played, the shake was hard, the body went into thousands of bits and is gone)', `const E = window._end, { shake } = await import('/src/render/fx.js'), { LIGHTNING } = await import('/src/world/lightning.js'), { BOSSFX } = await import('/src/render/bossfx.js');
       await until(() => E.c.gone, 3000); clearInterval(E.iv); g.setFly(false); const calls = (AG.AUDIO.calls || []).map((q) => q.k);
       const r = { jolt: E.jolt, punches: shake.n - E.n0, most: +E.most().toFixed(2), strikes: LIGHTNING.strikes - E.s0, bits: BOSSFX.bits, gone: E.c.gone, kill: calls.includes('kill'), end: calls.includes('bossEnd') };
@@ -197,12 +198,12 @@ export default {
     await t.step('…and its fight still draws the camera back to take it in (the Chimera keeps the boss camera)', `return (P.bossCam && P.bossK > 0.3) || JSON.stringify({ bossCam: P.bossCam, bossK: P.bossK });`);
     await t.step('its aura is on it (smoke, fiery flecks, sparks at its jaws)', aim('g.trial.boss', 34));
     await t.shot('chimera');
-    await fxTour(t, [['claw', 0.7, 'm?.hit0'], ['sting', 0.8, 'm?.hit0'], ['breath', 0.8, 'm?.ph === 1 && m.t < 0.9'], ['pounce', 0.75, 'm?.ph === 2']], 42);
+    await fxTour(t, [['claws', 0, 'm?.did0'], ['sting', 0, 'm?.did'], ['breath', 0, 'm?.lit && m.e > 2.6'], ['pounce', 0, 'm?.landed']], 42);
     await t.step('effect goat-spell: the goat head calls the forest, its signs on the ground and its light streaming to where they rise', `const c = g.trial.boss; if (!c) return 'no chimera'; const { EMIT } = await import('/src/render/emit.js'); const b0 = EMIT.born; AG.AUDIO.calls = []; g.trial.help(c); await frames(25); g.paused = true; await frames(2);
       return (EMIT.born - b0 > 100 && (AG.AUDIO.calls || []).some((q) => q.k === 'goatSpell')) || JSON.stringify({ born: EMIT.born - b0 });`);
     await t.shot('fx-goat-spell', { hud: false }); await t.eval('g.paused = false; g.setFly(false); return true;');
     await t.step('the Chimera falls, and Zeus\'s bolt turns it to embers and ash on the wind', `const c = g.trial.boss; if (!c) return 'no chimera'; AG.AUDIO.calls = []; ${FLY(48)} const { BOSSFX } = await import('/src/render/bossfx.js'); const d0 = BOSSFX.dissolves;
-      g.creatures.hurt(c, [[99999, 'force']], P); const went = await until(() => BOSSFX.dissolves > d0, 9000); await frames(20); return (went && (AG.AUDIO.calls || []).some((q) => q.k === 'bossEnd')) || 'no dissolve';`);
+      g.creatures.hurt(c, [[99999, 'force']], P, { sure: true }); const went = await until(() => BOSSFX.dissolves > d0, 30000); await frames(20); return (went && (AG.AUDIO.calls || []).some((q) => q.k === 'bossEnd')) || 'no dissolve';`);
     await t.shot('chimera-death', { hud: false });
     for (const k of [2, 4, 6, 8]) { await t.eval(`const { BOSSFX } = await import('/src/render/bossfx.js'); await until(() => BOSSFX.t >= ${k}, 15000); g.paused = true; await frames(2); return true;`); await t.shot(`chimera-death-${k}s`, { hud: false }); await t.eval('g.paused = false; return true;'); }
     await t.step('…(its body gone, its head dropped, the trial on to its next step)', `const { dissolving } = await import('/src/render/bossfx.js'); await until(() => !dissolving(), 16000); clearInterval(window._pin); g.setFly(false);

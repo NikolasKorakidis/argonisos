@@ -111,29 +111,21 @@ const VERT = `#include <project_vertex>
 // (the woods texture, atmosphere.js: how wooded each place is (r), for the moss)
 export const STONE_GLSL = `uniform sampler2D uStoneTex, uWoods; uniform float uWoodsExt;
   ${PIXEL_GLSL}
-  // the texture projected along a face's own normal (w: how much each way, from it); and the same in texels, k to one
-  // unit of p (render/pixel.js), for the colour
-  vec4 stoneTri(vec3 p, vec3 w) { return texture2D(uStoneTex, p.zy) * w.x + texture2D(uStoneTex, p.xz + 0.31) * w.y + texture2D(uStoneTex, p.xy + 0.67) * w.z; }
-  vec4 stoneTriP(vec3 p, vec3 w, float k) { return pixelTex(uStoneTex, p.zy, k) * w.x + pixelTex(uStoneTex, p.xz + 0.31, k) * w.y + pixelTex(uStoneTex, p.xy + 0.67, k) * w.z; }
-  // The texels' own tones on stone (the reviewer, 26 Nov: no texels seen on the boulders): the stone's own texture is
-  // smooth over a texel, its slabs a metre and more across, its grain faint, so snapped to texels it barely stepped; each
-  // texel is given a tone of its own as the bark's and the gear's are (render/pixel.js pxSurface), over patches of three
-  // tones with darker texels along their edges, like chips and cracks, on the face of the box the facet turns to most
-  // (fN, the facet's own normal), the mean kept. 1 with the Pixel texture off, and where a texel would come under a pixel
-  // or two.
-  float stH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-  float stV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(stH(i), stH(i + vec2(1.0, 0.0)), f.x), mix(stH(i + vec2(0.0, 1.0)), stH(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float stoneTexelsK(vec3 p, vec3 fN, float tx) {
-    if (tx <= 0.0) return 1.0;
-    vec3 a = abs(fN); vec2 q = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71;
-    float s = pixelK(q, vec2(tx)); if (s <= 0.0) return 1.0;
-    vec2 cell = mod(floor(q * tx), 4096.0);
-    float L = floor(stV((cell + 0.5) / 4.0) * 3.0), e = L != floor(stV((cell + vec2(1.5, 0.5)) / 4.0) * 3.0) || L != floor(stV((cell + vec2(0.5, 1.5)) / 4.0) * 3.0) ? 1.0 : 0.0;
-    return mix(1.0, (1.0 + 0.5 * (stH(cell + 7.7) - 0.5) + 0.44 * (L - 1.0) * 0.5) * (1.0 - 0.4 * e) / (1.0 - 0.4 * 0.25), s);
+  // The rock's painted surface (render/paint.js) on the face of the box the facet turns to most (fN, the facet's own normal),
+  // k texels to the metre, l how far a pixel reaches along the face, in metres (PX_REACH): paint in texels, for the
+  // colour; rough the same smooth, for the relief; mid the texel's middle, in metres on that face, for whatever else is
+  // looked up there; to the way there on the screen, in pixels; cell its side in metres
+  struct Stone { vec4 paint, rough; vec2 mid, to; float cell; };
+  Stone stoneAt(vec3 p, vec3 fN, float k, vec2 l) {
+    vec3 a = pxFace(fN); vec2 q = (a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71) * k, w = fwidth(q);
+    float g = pxGrowL(q, l.x * k, l.y * k); Stone s; s.rough = pxPaintS(q, 0.0); s.paint = pxPaint(q * g, w * g, g, 0.0); s.cell = 1.0 / (k * g); s.mid = (floor(q * g) + 0.5) * s.cell; s.to = pxaTo(q * g);
+    if (uTexel <= 0.0) { s.paint = s.rough; s.mid = q / k; }
+    return s;
   }
-  float stoneTexels(vec3 p, vec3 fN) { return stoneTexelsK(p, fN, uTexel); }
+  float stoneK() { return (uTexel > 0.0 ? uTexel : 16.0) * 2.0; }   // (twice the world's texels to the metre: a drawing needs them)
 `;
-const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH; uniform float uStoneD;
+const FRAG_PARS = `#define SUN_FACES
+varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH; uniform float uStoneD;
   #ifdef STONE_EDGES
   varying vec4 vStoneE; varying vec3 vStoneR;
   #endif
@@ -141,42 +133,52 @@ const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH
 const FRAG = `#include <color_fragment>
   float stoneRelief = 0.0;
   {
-    vec3 fN = normalize(cross(dFdx(vStoneP), dFdy(vStoneP))), bw = pow(abs(fN), vec3(8.0)); bw /= bw.x + bw.y + bw.z;   // (the facet's own face, flat)
+    vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix));   // (the facet's own face, flat)
     float sd = vStoneS, dist = length(vViewPosition), near = 1.0 - smoothstep(30.0, 90.0, dist);
     vec3 p = vStoneP + vec3(sd * 31.0, sd * 7.0, sd * 17.0);
-    // (s, f: the slabs and the grain as they are, for the relief; sc, fc: in texels, for the colour)
-    float tx = uTexel * uStoneD;   // (texels to the metre: the rock's own density, finer on what's seen up close: stony's fine)
-    vec4 s = stoneTri(p / 4.2, bw), f = stoneTri(p / 0.9 + 0.5, bw), sc = stoneTriP(p / 4.2, bw, tx * 4.2), fc = stoneTriP(p / 0.9 + 0.5, bw, tx * 0.9);
-    vec3 ps = pixelSnap(vStoneP, tx); float broad = pixelTex(uStoneTex, vStoneP.xz / 17.0 + sd, tx * 17.0).a;
-    // bedding: thin dark seams a hand or two apart, dipping each rock its own way, wandering with the slabs
-    vec3 dip = normalize(vec3(sin(sd * 6.283) * 0.3, 1.0, cos(sd * 6.283) * 0.3));
-    float lay = dot(vStoneP, dip) / (0.45 + sd * 0.4) + (s.a - 0.5) * 3.0, bed = abs(fract(lay) - 0.5), seam = (1.0 - smoothstep(0.0, 0.04, bed)) * near;
-    float layC = dot(ps, dip) / (0.45 + sd * 0.4) + (sc.a - 0.5) * 3.0, seamC = (1.0 - smoothstep(0.0, 0.04, abs(fract(layC) - 0.5))) * near;
-    float tone = mix(1.0, (0.7 + sc.r * 0.5) * (0.84 + fc.r * 0.32) * mix(0.95, 1.04, step(0.5, fract(layC * 0.5))) * (1.0 - 0.2 * seamC), near) * (0.84 + broad * 0.32);
+    float tx = stoneK() * uStoneD;   // (texels to the metre: the rock's own density, finer on what's seen up close: stony's fine)
+    Stone st = stoneAt(p, fN, tx, PX_REACH); vec2 sg = vec2(st.cell * 0.4, 0.0);
+    vec4 sc = textureGrad(uStoneTex, st.mid / 4.2, sg / 4.2, sg.yx / 4.2);   // (where lichen grows, at the texel's middle)
+    float broad = pixelTexL(uStoneTex, vStoneP.xz / 17.0 + sd, tx * 17.0, PX_REACH * tx).a, tone = st.paint.r * (0.84 + broad * 0.32);
     // each rock its own hue and shade: a little warmer or cooler, lighter or darker; and greyed a touch towards limestone
     float l0 = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    vec3 c = diffuseColor.rgb * tone * mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 0.99, 1.06), fract(sd * 3.7)) * (0.86 + 0.26 * fract(sd * 7.3));
+    vec3 c = diffuseColor.rgb * tone * pxPaintHue(st.paint.b) * mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 0.99, 1.06), fract(sd * 3.7)) * (0.86 + 0.26 * fract(sd * 7.3));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 0.68) * 0.95;
     #ifdef STONE_EDGES
-      // the ridges caught pale and the creases dark, a few centimetres either side (at least a pixel and a half, and gone
-      // with distance, where they'd only outline the rock); its knuckles lighter than its hollows
-      vec3 ed = vStoneE.xyz, fw = fwidth(ed), w1 = clamp(fw * 1.5, 0.04, 0.1), w2 = clamp(fw * 2.5, 0.1, 0.22);   // (and no wider: where a face turns away at the outline, the distance changes fast)
-      float fine = 1.0 - smoothstep(0.012, 0.04, max(fw.x, max(fw.y, fw.z)));   // (gone once a pixel spans a few centimetres: a small rock a few metres off was all outline)
-      vec3 at1 = 1.0 - smoothstep(vec3(0.0), w1, ed), at2 = 1.0 - smoothstep(vec3(0.0), w2, ed);
-      float ridge = dot(at1, max(vStoneR, 0.0)), crease = dot(at2, max(-vStoneR, 0.0)), knuckle = vStoneE.w - 1.0;
-      c *= (1.0 + 0.32 * min(ridge, 1.0) * fine * (0.6 + 0.4 * s.g)) * (1.0 - 0.35 * min(crease, 1.0) * (0.4 + 0.6 * fine)) * (1.0 + 0.4 * knuckle);
+      // the ridges caught pale and the creases dark, a texel wide and drawn in the same squares (they were soft lines a hand
+      // across, and a boulder looked cast in wax), broken here and there as a worn edge is; its knuckles lighter than its hollows
+      vec3 ed = vStoneE.xyz, em = ed + dFdx(ed) * st.to.x + dFdy(ed) * st.to.y, at1 = 1.0 - step(vec3(st.cell), em), at2 = 1.0 - step(vec3(st.cell * 2.0), em);   // (where the texel's middle lies)
+      float ridge = min(dot(at1, max(vStoneR, 0.0)), 1.0), crease = min(dot(at2, max(-vStoneR, 0.0)), 1.0), knuckle = vStoneE.w - 1.0, fine = 1.0 - smoothstep(0.1, 0.4, st.cell);
+      c *= (1.0 + 0.3 * ridge * fine * step(0.42, st.paint.g + (st.paint.r - 1.0) * 0.5)) * (1.0 - 0.3 * crease * (0.4 + 0.6 * fine)) * (1.0 + 0.4 * knuckle);
     #endif
     // lichen and moss on what faces up: as much as the place is wooded, green and thick there, a pale crust bleached by
     // the sun out in the open; thinner high up the mountain and none where the sea washes over
     float wood = smoothstep(0.1, 0.55, texture2D(uWoods, vStoneP.xz / uWoodsExt + 0.5).r), up = vStoneN.y;
     float cover = (0.3 + 0.18 * wood) * smoothstep(1.5, 5.0, vStoneP.y) * (1.0 - 0.75 * smoothstep(220.0, 420.0, vStoneP.y));
-    float m = smoothstep(1.0 - cover, 1.16 - cover, sc.b * 0.6 + fc.b * 0.25 + broad * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (fc.b - 0.5) * 0.5);
-    vec3 lich = vec3(l0 * (0.82 + 0.3 * fc.g)) * mix(vec3(1.2, 1.17, 0.96), vec3(0.52, 0.86, 0.28), wood);   // (over the cracks: it grows across them)
+    float m = smoothstep(1.0 - cover, 1.16 - cover, sc.b * 0.6 + st.paint.g * 0.3 + broad * 0.12 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (st.paint.g - 0.5) * 0.5);   // (it gathers in the hollows and along the crevices)
+    vec3 lich = vec3(l0 * (0.4 + 0.6 * st.paint.r)) * mix(vec3(1.2, 1.17, 0.96), vec3(0.52, 0.86, 0.28), wood);   // (over the cracks: it grows across them)
     c = mix(c, lich, m * mix(0.75, 1.0, wood));
-    c *= stoneTexelsK(p, fN, tx);   // (the moss and lichen in texels with the rest)
-    float mr = smoothstep(1.0 - cover, 1.16 - cover, s.b * 0.6 + f.b * 0.25 + texture2D(uStoneTex, vStoneP.xz / 17.0 + sd).a * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (f.b - 0.5) * 0.5);   // (the lichen from the smooth look, for the relief: from the texels it would step, and the light with it)
+    stoneRelief = st.rough.a * 0.9 * near * (1.0 - m * 0.4);   // (from the smooth drawing: from the texels it would step, and the light with it)
+    // Pixel art (render/pixel.js): none of the texture above, the stone painted texel by texel as a pixel artist would
+    // (pxaStone: slabs of a few tones of one ramp, lit on their upper left, a crack a dark line with a lit lip); the facets'
+    // ridges a tone lighter and the creases a tone darker, texel by texel; the moss and lichen in clusters over it; no
+    // relief (the light is the facets' own, at the texels' middles). Each rock its own shade and hue, as above.
+    #ifdef PXA_ON
+    {
+      vec3 fa = pxFace(fN); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * tx;
+      q *= pxGrowD(q, dFdx(q), dFdy(q)); float ks = 1.0; pxaSet(q, ks);
+      vec3 b0 = diffuseColor.rgb * mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 0.99, 1.06), fract(sd * 3.7)) * (0.86 + 0.26 * fract(sd * 7.3)); b0 = mix(vec3(dot(b0, PXA_LUM)), b0, 0.68) * 0.95;
+      float t = pxaStone(floor(q) + 0.5, 9.0);
+      #ifdef STONE_EDGES
+        vec3 em = vStoneE.xyz + dFdx(vStoneE.xyz) * pxaD.x + dFdy(vStoneE.xyz) * pxaD.y, near1 = step(em, vec3(1.0 / max(tx, 1e-3)));   // (the texel's middle within a texel of an edge)
+        t = clamp(t + (dot(near1, max(vStoneR, 0.0)) > 0.5 ? 1.0 : 0.0) - (dot(near1, max(-vStoneR, 0.0)) > 0.5 ? 1.0 : 0.0) + (vStoneE.w > 1.15 ? 1.0 : vStoneE.w < 0.85 ? -1.0 : 0.0), 0.0, 4.0);
+      #endif
+      vec2 cl = floor(q); float mz = m + (pxaV(cl / 3.0) - 0.5) * 0.5 + (pxaH(cl) - 0.5) * 0.15;
+      vec3 pc = mz > 0.62 ? pxaRamp(pxaPal(lich, 0.0), clamp(t, 1.0, 3.0) + (pxaV(cl / 2.0 + 7.0) > 0.6 ? 1.0 : 0.0)) : pxaRamp(pxaPal(b0, 0.0), t);
+      c = mix(b0, pc, ks); stoneRelief = 0.0;
+    }
+    #endif
     diffuseColor.rgb = c;
-    stoneRelief = (s.g * 0.6 + f.g * 0.5 + seam * 0.4) * near * (1.0 - mr * 0.5);
   }`;
 // the relief tilts the normal (bump mapping from screen-space derivatives, as the terrain's rock does)
 const BUMP = `#include <normal_fragment_maps>

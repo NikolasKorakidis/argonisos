@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { loadPack, bake } from '../assets.js';
 import { ITEMS } from './items.js';
 import { regrid, extraOf, graveOf, regain } from './inventory.js';
+import { resettle } from './resettle.js';
 import { SKILLS, BASE, CONDITIONS } from '../player/stats.js';
+import { SITES } from '../world/sites.js';
 
 // KEY the save; BAK a save that couldn't be read whole, kept; PREV the previous good save, a quarter of an hour or more
 // older than the save (ROTATE), which the title screen offers to go back to (PREV_AT: when it was made, ms)
@@ -49,9 +51,11 @@ const fogData = (g, wait) => { if (FOG.url && (FOG.v === fogV(g) || !wait)) retu
 // and high ground, Patch 24; 8: the meadows' flowers, a third of them, in patches, which moves the places of everything
 // laid out after them in a cell, the tomato bushes and the river's plane trees among them; 9: the Labyrinth's great maze
 // on its broad flat ground, the meadow and its woods cleared round it; 10: the Labyrinth moved across the river, its old
-// field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground) an older save keeps
+// field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground; 12: the
+// Labyrinth moved to the Dead Lands in the far eastern hills, its old field meadow again: resettle.js; 13: the Chimera's shrine become a lair on the
+// island's southern end, the southern Giants' cave in the far north, the old places of both forest again) an older save keeps
 // everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 11;
+const WORLD_LAYOUT = 13;
 // Save now. auto: the minute's save, which takes the map's fog as last made (freshenFog) rather than making it here
 export function save(g, { auto = false } = {}) {
   const P = g.player, S = g.S;
@@ -120,9 +124,12 @@ const wearable = (s) => { const d = ITEMS[s.id]; if (d.type === 'ammo') return s
 function loadSave(g, d) {
   const P = g.player, S = g.S, failed = [];
   const part = (name, fn) => { try { fn(); } catch (e) { console.warn(`the save's ${name} could not be read`, e); failed.push(name); } };
+  let came = null; if ((d.world || 1) < WORLD_LAYOUT) part('the places that moved', () => { came = resettle(d, (id) => g.build.piece(id)); });   // (before anything is loaded: what stood where the ground has changed)
+  if (came) setTimeout(() => g.hud.toast('The ground has shifted under something you had built, and it is gone. All it was made of and held lies under a <b>stone with a light over it</b>'), 9000);
   part('the day and the hour', () => { Object.assign(S, { time: d.S.time, day: d.S.day, tier: d.S.tier, bed: d.S.bed }); });
   part('the trial', () => {
     if (d.S.trial) Object.assign(g.trial.st, d.S.trial);
+    { const T = g.trial.st; if (!T.power && (T.down?.chimera || T.down?.minotaur)) T.power = T.down.chimera ? 'claw' : 'roar'; }   // (a save from when a boss's power came only with its head on the offering stand)
     if (S.trial?.fight) { (S.trial.paid ||= {})[S.trial.fight] = true; delete S.trial.fight; }   // (saved mid-fight: the beast is gone, its tribute still on the altar, trial.js)
   });
   part('the map', () => { if (d.S.map) Object.assign(g.map.st, d.S.map); });
@@ -161,7 +168,7 @@ function loadSave(g, d) {
   });
   part('the map you explored', () => {
     if (!d.fog) return; FOG.url = d.fog; FOG.v = fogV(g);   // (the fog as saved is the fog until more is uncovered)
-    const im = new Image(); im.onload = () => { const c = g.map.fctx, W = g.map.fog.width, H = g.map.fog.height; c.clearRect(0, 0, W, H); c.drawImage(im, 0, 0, W, H); }; im.src = d.fog;   // (stretched to the mask's size: older saves kept a smaller one)
+    const im = new Image(); im.onload = () => { const c = g.map.fctx, W = g.map.fog.width, H = g.map.fog.height; c.clearRect(0, 0, W, H); c.drawImage(im, 0, 0, W, H); for (const s of [SITES.labyrinth, SITES.chimera, SITES.caves[1]]) if (g.map.isKnown(s)) g.map.reveal(s); }; im.src = d.fog;   // (the places that have moved, if they're known, uncovered where they stand: the marks may be from before) (stretched to the mask's size: older saves kept a smaller one)
   });
   part('your grave', () => { g.graves?.load((d.graves || []).map((gr) => ({ ...gr, slots: (gr.slots || []).filter(known) })).filter((gr) => gr.slots.length)); });
   part('the recipes you know', () => { g.crafting.discover(true); });

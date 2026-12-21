@@ -19,10 +19,18 @@ const QUAD = new Set(['deer', 'fox', 'rabbit', 'hog', 'chimera']);   // bodies t
 import { makeBody, preloadBodies } from './models.js';
 import { Nav } from './nav.js';
 import { burst, dust, addShake } from '../render/fx.js';
-import { stepFx, clawFx } from '../render/bossblows.js';
+import { killFx, killCloud } from '../render/killfx.js';
+import { spawn } from '../render/emit.js';
+import { stepFx, clawFx, fallFx } from '../render/bossblows.js';
 import { camera } from '../render/core.js';
 import { stormWallDepth } from '../world/stormwall.js';
+import { SPECIES } from '../world/flora.js';
 import { waterAt } from '../world/river.js';
+import { glance } from '../game/stone.js';
+import { chimeraHurt, chimeraTake, chimeraWard } from '../game/chimera-fight.js';
+import { deadAt, DEAD } from '../world/dead-form.js';
+import { burntAt } from '../world/lair-form.js';
+import { LAB_R } from '../world/maze.js';
 import { icon } from '../ui/icons.js';
 import { rr, angDiff, clamp } from '../util/math.js';
 
@@ -32,6 +40,7 @@ const FT = 0.3048, ri = (a, b) => Math.floor(rr(a, b + 1));
 const COMMIT = 0.3;
 // A blow parried (combat.js hitPlayer), Valheim's way: the one that struck is thrown back push metres and reels for secs,
 // open, unable to strike, and every blow it takes meanwhile does k times the damage (heavy: a giant, thrown back less)
+const _dz = new THREE.Vector3(), _dv = new THREE.Vector3();   // (dazed)
 export const STAGGER = { secs: 1.8, push: 0.8, heavyPush: 0.4, k: 2 };
 // flee: how far an animal notices you and bolts, in metres (a deer from 18 m, as in Valheim, so that the bow and
 // sneaking are how you get one: senseK). drops: [item, min, max, chance]. fearFire: keeps out of the firelight (a lit fire within 7 m, or your lit torch);
@@ -96,8 +105,10 @@ const GIANT = { turn: [0.7, 0.9], acc: [2.2, 6], poise: 0.12 };
 const TABLE = {
   pedias: { day: [['rabbit', 32], ['deer', 30], ['fox', 18], ['hog', 16], ['dryadling', 4]], night: [['hog', 30], ['fox', 20], ['deer', 15], ['dryadling', 25], ['rabbit', 10]] },
   yleos: { day: [['deer', 18], ['fox', 12], ['hog', 16], ['dryadling', 26], ['dryad', 22], ['giant', 4]], night: [['dryadling', 26], ['dryad', 30], ['hog', 14], ['giant', 12], ['deer', 6]] },
+  // (the Dead Lands round the Labyrinth: no beast goes there, and by night a few of the fallen get up again)
+  dead: { day: [], night: [['skeleton', 1]] },
 };
-const CAP = { pedias: 9, yleos: 11 };
+const CAP = { pedias: 9, yleos: 11, dead: 4 };
 // A mother with her young: how often a spawn of that kind is one, and how many young she has
 const FAMILY = { hog: { p: 0.25, young: [1, 3] }, deer: { p: 0.3, young: [1, 1] } };
 // The young (a body made small, by family or by chance): their own name, a smaller body to hit and be hit by, a little
@@ -110,10 +121,14 @@ const BIG = (k) => !k.low && k.ref?.sp === undefined;
 // ...and when going round would take it far out of its way, the stub of a broken wall no higher than its knee, which it
 // strides over (steer)
 const STRIDE = (k) => BIG(k) && !(k.h !== undefined && k.h < 3.6);
+// ...and a Giant: all but what's lower than its knee, which it steps over
+const OVER = (k) => !(k.h !== undefined && k.h < 1.6);
+// (a tree a Giant's club goes through: no thicker than this, metres of trunk from its middle)
+const FELL_GIRTH = 0.5;
 const alive = (c) => c && !c.dead && !c.gone;
 
 export class Creatures {
-  constructor(g) { this.g = g; this.list = []; this.t = 0; this.plates = new Map(); preloadBodies(); this.nav = new Nav(g.colliders, BIG, (c) => g.trial?.clearLine(c, c.pos.distanceTo(g.player.pos))); this.unsticks = 0; this.unjams = 0; this.calls = 0; this.noise = 0; this.clashT = 0; this.pv = new THREE.Vector3(); this.pp0 = null; this.box = document.createElement('div'); this.box.id = 'plates'; document.getElementById('hud').appendChild(this.box); }
+  constructor(g) { this.g = g; this.list = []; this.t = 0; this.plates = new Map(); preloadBodies(); this.nav = new Nav(g.colliders, BIG, (c) => g.trial?.clearLine(c, c.pos.distanceTo(g.player.pos)), OVER); this.unsticks = 0; this.unjams = 0; this.calls = 0; this.noise = 0; this.clashT = 0; this.pv = new THREE.Vector3(); this.pp0 = null; this.box = document.createElement('div'); this.box.id = 'plates'; document.getElementById('hud').appendChild(this.box); }
   spawn(type, x, z, o = {}) {
     const T = TYPES[type], level = o.level ?? (Math.random() < 0.12 ? (Math.random() < 0.25 ? 2 : 1) : 0), k = 1 + 0.25 * level;
     const body = makeBody(type, level, x, z, o.young, T.size, T.pace, o), y = Math.max(heightAt(x, z), -0.3), young = !!body.young, yk = young ? YOUNG_K : 1;
@@ -128,7 +143,8 @@ export class Creatures {
     c.max = c.hp; this.list.push(c); return c;
   }
   // ---- the spawner
-  biomeKey(x, z) { const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
+  biomeKey(x, z) { if (burntAt(x, z) > 0.25) return null;   // (nothing lives on the burnt rock of the Chimera's lair)
+    if (deadAt(x, z) > 0.25) return Math.hypot(x - DEAD.x, z - DEAD.z) < LAB_R + 12 ? null : 'dead'; const w = biomeWeights(x, z); return w.v > 0.4 ? null : w.y > w.p ? 'yleos' : 'pedias'; }
   trySpawn() {
     const P = this.g.player.pos, key = this.biomeKey(P.x, P.z); if (!key) return;
     const near = this.list.filter((c) => !c.dead && !c.boss && c.pos.distanceTo(P) < 90).length; if (near >= CAP[key]) return;
@@ -141,11 +157,11 @@ export class Creatures {
       // out of sight: behind the camera, or far enough
       const toC = new THREE.Vector3(x - camera.position.x, 0, z - camera.position.z).normalize(), f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
       if (toC.dot(f) > 0.55 && d < 60) continue;
-      const tbl = TABLE[bk][night ? 'night' : 'day'], tot = tbl.reduce((s, [, w]) => s + w, 0); let pick = Math.random() * tot, type = tbl[0][0];
+      const tbl = TABLE[bk][night ? 'night' : 'day']; if (!tbl.length || (bk === 'dead' && this.g.trial?.fighting)) continue; const tot = tbl.reduce((s, [, w]) => s + w, 0); let pick = Math.random() * tot, type = tbl[0][0];
       for (const [t, w] of tbl) { pick -= w; if (pick <= 0) { type = t; break; } }
       const [m0, m1] = TYPES[type].mob, n = ri(m0, m1), F = FAMILY[type], lone = F ? false : undefined;   // (hogs and deer are young only with their mothers)
       if (F && Math.random() < F.p) { this.spawnFamily(type, x, z, night, Math.max(1, CAP[key] - near - 1)); return; }
-      for (let i = 0; i < n; i++) { const xx = x + rr(-4, 4), zz = z + rr(-4, 4); if (heightAt(xx, zz) > 1 && waterAt(xx, zz) < heightAt(xx, zz) - 0.3) this.spawn(type, xx, zz, { level: night && Math.random() < 0.3 ? ri(1, 2) : undefined, young: lone }); }
+      for (let i = 0; i < n; i++) { const xx = x + rr(-4, 4), zz = z + rr(-4, 4); if (bk !== 'dead' && deadAt(xx, zz) > 0.25) continue; if (heightAt(xx, zz) > 1 && waterAt(xx, zz) < heightAt(xx, zz) - 0.3) this.spawn(type, xx, zz, { level: night && Math.random() < 0.3 ? ri(1, 2) : undefined, young: lone }); }
       return;
     }
   }
@@ -184,14 +200,14 @@ export class Creatures {
   }
   // ---- damage dealt to a creature. Returns the damage done
   hurt(c, dmgList, from, opts = {}) {
-    if (c.dead) return 0;
+    if (c.dead) return 0; if (c.stone && !opts.sure) { glance(this.g, c, opts.by ? null : from); return 0; } if (c.ward && !opts.sure) { chimeraWard(this.g, c, opts.by ? null : from); return 0; }   // (stone: nothing hurts him, game/stone.js; sure: the dev tools' own, which nothing stops)
     let total = 0;
     for (const [n0, kind] of dmgList) { let n = n0; if (!opts.by && c.T.weak?.includes(kind)) n *= 1.5; if (!opts.by && c.T.resist?.includes?.(kind)) n *= 0.5; total += n; }   // (a boss's blow, by: whole, as to you unarmoured)
     total *= opts.k ?? 1;
     if (c.tired > 0) total *= c.T.tiredK ?? 1.5;   // (a boss spent and heaving for breath takes blows harder: trial.js)
     if (!c.aware && opts.backstab) { total *= opts.backstab; this.g.hud.toast('<b>Sneak attack!</b>'); }
     // (by: another creature's blow, a boss's (caught): not yours, so no din of yours in it, and no guard or resistance holds it)
-    const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && !opts.by && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling) total *= STAGGER.k;   // (staggered: open to the counter, double damage)
+    const reeling = c.staggerT > 0, was = c.state, P = this.g.player.pos, byYou = !!from && !opts.by && (opts.ranged || Math.hypot(from.x - P.x, from.z - P.z) < 3); if (reeling && !(c.stunT > 0)) total *= STAGGER.k;   // (staggered: open to the counter, double damage; not for all of a roar's long stun, stun)
     let broke = false;
     if (c.T.smart && c.T.block && !reeling && !opts.ranged && !opts.by && from) {
       // one that thinks takes a blow from in front on its shield while it holds it up (guarding, between its own blows,
@@ -206,11 +222,14 @@ export class Creatures {
       }
     // (the others with a guard of their own, a dryad's, take one blow in four on it; not a boss: its guard is its moves)
     } else if (c.T.block && !c.boss && c.state === 'chase' && !reeling && Math.random() < 0.25 && !opts.ranged && !opts.by) { total = Math.max(0, total - c.T.block); burst(c.pos.clone().setY(c.pos.y + c.T.h * 0.6), { color: 0xd8d0c0, n: 6, speed: 2 }); }
+    if (c.ch) total = chimeraTake(this.g.trial, c, total, from, opts);   // (in its last phase the Chimera's body takes little: game/chimera-fight.js)
+    if (c.floor && !opts.sure) total = Math.min(total, Math.max(0, c.hp - c.floor));   // (never past the health at which he turns to stone, however great the blow: trial.js begin)
     c.hp -= total; c.flash = 1; c.aware = true; if (byYou) this.clashT = 1;   // (the din of it carries: NOISE.fight)
+    if (c.ch) chimeraHurt(this.g.trial, c, total, from, opts);   // (which of the Chimera's heads took it: game/chimera-fight.js)
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
     if (!c.boss) c.hitT = Math.max(c.hitT, 0.25); else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
-    const at = c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
+    const at = c.low ? new THREE.Vector3(c.low.x, c.low.y + 0.6, c.low.z) : c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
     burst(at, { color: c.T.blood ?? 0x8a1a10, n: 8 + Math.min(12, total), speed: 2.6, size: 0.06 });
     this.g.hud.damageNumber?.(at, total, { stagger: reeling });
     // (knocked back by the blow, by the weapon's chance of it: thrown back over a moment, not snapped there)
@@ -223,7 +242,7 @@ export class Creatures {
     // falling tree's, which sends no sow's piglets at you)
     if (byYou) { if (c.T.fury) for (const k of [c, ...this.kin(c)]) k.angered = true; this.rouse(c); }
     if (broke && c.hp > 0) this.stagger(c, from, 1.2);
-    if (c.hp <= 0) this.kill(c);
+    if (c.hp <= 0) this.kill(c, from);
     return total;
   }
   // A boss's blow falls on every other creature it catches as it would on you (the user, 2 Dec: "if any of the bosses'
@@ -240,15 +259,40 @@ export class Creatures {
       const raw = rr(d[0], d[1]) * c.dmgK; this.hurt(k, [[k.T.heavy ? raw : Math.max(raw, k.hp + 1), d[2]]], from || c.pos, { by: c }); n++; }
     return n;
   }
-  kill(c) {
-    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton');
+  // Which way a body on the rig falls: away from the blow (from), the way there's room to lie: struck from in front, on its
+  // back, or over on its side; from behind, or now and then anyway, a Giant goes down on its knees and then on its face
+  falls(c, from) {
+    const ahead = !from || Math.abs(angDiff(Math.atan2(from.x - c.pos.x, from.z - c.pos.z), c.yaw)) < 1.9, H = c.T.heavy, L = c.T.h * 0.95;
+    const ways = [['back', Math.PI, ahead ? 2 : 0.4], ['left', Math.PI / 2, ahead ? 1.7 : 1], ...(H ? [['knees', 0, ahead ? 1.3 : 3]] : [])].map(([how, a, k]) => ({ how, a: c.yaw + a, k: k * rr(0.3, 1) + (H ? 4 * Math.min(1, this.clearTo(c, c.yaw + a, L, OVER) / L) : 0) })).sort((p, q) => q.k - p.k);
+    const down = c.body.die?.(ways[0].how); if (down) c.down = { t: down, a: ways[0].a, how: ways[0].how };
+  }
+  // ...and as it falls it comes to lie along the ground there (its slope under the length of it), and a Giant shakes it
+  lies(c, dt) {
+    const D = c.down, T = c.T, u = Math.min(1, c.deadT / D.t), half = T.h * 0.45, g = (x, z) => this.groundAt(x, z, c.pos.y), fx = Math.sin(D.a), fz = Math.cos(D.a), x = c.pos.x + fx * half, z = c.pos.z + fz * half, e = T.h * 0.3, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
+    if (c.speed > 0.05) { c.speed *= Math.exp(-dt * 4); c.pos.x += sy * c.speed * dt; c.pos.z += cy * c.speed * dt; this.g.colliders.resolve(c.pos, T.r * 0.8, c.pos.y, T.heavy ? OVER : undefined); }   // (its last step carrying it on)
+    const sf = clamp((g(x + sy * e, z + cy * e) - g(x - sy * e, z - cy * e)) / (2 * e), -0.6, 0.6), ss = clamp((g(x + cy * e, z - sy * e) - g(x - cy * e, z + sy * e)) / (2 * e), -0.6, 0.6), k = u * u;
+    const along = sf * (fx * sy + fz * cy) + ss * (fx * cy - fz * sy), y = g(c.pos.x, c.pos.z) * (1 - k) + (g(x, z) - along * half) * k;
+    c.pos.y += (y - c.pos.y) * Math.min(1, dt * 12); c.body.obj.rotation.x = -Math.atan(sf) * k; c.body.obj.rotation.z = Math.atan(ss) * k;
+    if (!T.heavy) return; const near = Math.max(0, 1 - c.pos.distanceTo(this.g.player.pos) / 40);
+    if (D.how === 'knees' && !D.knee && c.deadT > 0.7) { D.knee = true; this.g.sound?.('giantStep', { at: c.pos, k: 0.8 }); addShake(0.25 * near); stepFx(c.pos.clone().addScaledVector(new THREE.Vector3(sy, 0, cy), 1), 1.2); }
+    if (!D.hit && u >= 1) { D.hit = true; const at = new THREE.Vector3(x, g(x, z) + 0.2, z); this.g.sound?.('slam', { at, big: true }); addShake(0.8 * near); fallFx(at, D.a, T.h * 0.9); }
+  }
+  kill(c, from) {
+    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton'); if (!c.boss && !c.crumble) this.falls(c, from);   // (nothing flies out of it yet: all of it at once, as the body goes, vanish and crumble; twice over looked like a mistake, the user, 21 Dec)
     this.g.onKill?.(c);
+  }
+  // what flies out of it (render/killfx.js), once, with the cloud it goes in: blood, sap or dark, its bones, its stain on the
+  // ground; from the middle of the body as it stands or lies
+  splash(c) {
+    const h = c.T.h * (c.young ? 0.6 : 1), D = c.down, x = c.pos.x + (D ? Math.sin(D.a) * h * 0.45 : 0), z = c.pos.z + (D ? Math.cos(D.a) * h * 0.45 : 0), y = this.groundAt(x, z, c.pos.y + 1);
+    killFx(c.type, new THREE.Vector3(x, y + (D ? Math.max(0.3, h * 0.12) : h * 0.55), z), y, { wide: D ? Math.max(c.T.r, h * 0.3) : c.T.r, tall: h, young: c.young, ground: (gx, gz) => this.groundAt(gx, gz, y + 0.6), wet: waterAt(x, z) > y + 0.05 });
   }
   // when a body has lain long enough: a small thunderclap, and it's gone, leaving its drops (a boss's has had Zeus's
   // bolt already, and its ashes are blowing away: trial.js presence)
   vanish(c) {
     const at = c.pos.clone().setY(c.pos.y + 0.5);
-    if (!c.ashen) { dust(at, c.T.thunder === 'big' ? 30 : 14, 0xe8e8ff, c.T.thunder === 'big' ? 0.8 : 0.4); burst(at, { color: 0xbfd0ff, n: 16, speed: 4, size: 0.05, grav: -2 });
+    if (!c.boss) this.splash(c);
+    if (!c.ashen) { killCloud(at, c.T.thunder === 'big' ? 2 : c.young ? 0.6 : Math.min(1.2, 0.5 + c.T.h * 0.4)); burst(at, { color: 0xbfd0ff, n: 16, speed: 4, size: 0.05, grav: -2 });
       if (c.pos.distanceTo(this.g.player.pos) < 25) { addShake(c.T.thunder === 'big' ? 0.5 : 0.15); this.g.flashSky?.(c.T.thunder === 'big' ? 0.5 : 0.18); }
       this.g.sound?.('thunder', c.T.thunder === 'big' ? 1.2 : 0.6, { at }); }
     // (what it leaves; the young less of each, but never none; not what fell already, c.dropped: a boss's head, at the kill, trial.js)
@@ -266,15 +310,16 @@ export class Creatures {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i], T = c.T;
       if (c.dead && c.crumble) {   // a skeleton falls apart where it stands: its bones clatter down and it's gone (crumble)
-        c.deadT += dt; if (!c.fell && c.deadT > 0.1) { c.fell = true; this.crumble(c); } if (c.deadT > 1.3) { if (c.summoned) this.remove(c); else this.vanish(c); } continue; }
+        c.deadT += dt; if (c.deadT > 0.12) this.crumble(c); continue; }
       // (a boss lies until Zeus's bolt has turned it to ash, trial.js presence: glow, ashen; or a while, should nothing come)
-      if (c.dead) { c.deadT += dt; c.body.animate('dead', 0, dt); c.flash = Math.max(0, c.flash - dt * 3); c.body.flash(c.flash, c.glow || 0); if (c.boss ? c.ashen || c.deadT > 15 : c.deadT > (T.heavy ? 3 : 2)) this.vanish(c); continue; }
+      // (staged: the Minotaur's fall is the end's own, his clips and his bones moved by it: game/bossend.js)
+      if (c.dead) { c.deadT += dt; c.body.animate('dead', 0, dt); if (c.down) this.lies(c, dt); if (c.staged) c.body.feet(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, false); c.flash = Math.max(0, c.flash - dt * 3); c.body.flash(c.flash, c.glow || 0); if (c.boss ? c.ashen || c.deadT > 40 : c.deadT > (c.down ? c.down.t + (T.heavy ? 3 : 1.2) : T.heavy ? 3 : 2)) this.vanish(c); continue; }
       // (the fight arena's peaceful AI, src/dev/arena.js: all that lives stands where it is, flinching at a blow, until it's
       // let go; a boss coming down out of the sky still lands)
       if (this.hold && !(c.boss && (c.fall !== undefined || c.intro > 0))) { c.hitT -= dt; c.staggerT = (c.staggerT || 0) - dt; c.speed = 0; c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow); c.body.animate(c.staggerT > 0 ? 'stagger' : c.hitT > 0 ? 'hit' : 'idle', 0, dt); continue; }
       const d = c.pos.distanceTo(pp);
       if (d > 140 && !c.boss) { this.remove(c); continue; }
-      c.t -= dt; c.atkCd -= dt; c.rangedCd -= dt; c.hitT -= dt; if (c.staggerT > 0) c.staggerT -= dt; if (c.poise) c.poise = Math.max(0, c.poise - dt * c.max * 0.03); c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow);
+      c.t -= dt; c.atkCd -= dt; c.rangedCd -= dt; c.hitT -= dt; if (c.staggerT > 0) c.staggerT -= dt; if (c.stunT > 0) this.dazed(c, dt); if (c.poise) c.poise = Math.max(0, c.poise - dt * c.max * 0.03); c.flash = Math.max(0, c.flash - dt * 4); c.body.flash(c.flash, c.glow);
       // decide
       if (P.dead && c.state === 'chase') { c.state = T.smart && !c.summoned ? 'return' : 'idle'; c.aware = false; c.route = null; }   // (a fight over, it is caught unawares again: a sneak attack works on it; one that thinks goes back to its post)
       if (P.dead || calm(c)) c.angered = c.torchSeen = false;   // (the fight is over: it calmed down or lost you)
@@ -300,7 +345,7 @@ export class Creatures {
       // a dryadling's first sight of your torch in a fight: it backs off a moment (torchShy), then comes on regardless
       if (T.torchShy && lit && !c.torchSeen && (c.state === 'chase' || c.state === 'alert') && d < (T.sight || 8)) { c.torchSeen = true; c.state = 'flee'; c.t = T.torchShy; c.retreat = true; }
       let want = 0, face = c.yaw, special = null;
-      if (c.boss && !P.dead) special = g.trial?.bossThink(c, dt, d);
+      if (c.boss && (!P.dead || c.stone)) special = g.trial?.bossThink(c, dt, d);   // (stone stands as it is, whoever has fallen)
       else if (c.boss && c.ctl) { g.trial?.cancelMove(c); c.ctl = null; }   // (you fell: what it was doing stops, a charge run out, a leap come down, and it stands)
       const M = alive(c.mother) ? c.mother : null, brood = c.brood?.some(alive);
       if ((c.summoned || T.smart) && c.state === 'chase' && !(c.rise > 0) && c.speed > 0.6 && (c.rattleT = (c.rattleT ?? rr(1, 3)) - dt) <= 0) { c.rattleT = rr(1.8, 4); g.sound?.('boneRattle', { at: c.pos }); }   // (its bones clacking as it comes)
@@ -316,6 +361,7 @@ export class Creatures {
         // its rings; else straight at you, a boss steering round what's in its way
         const way = this.nav.toward(c, pp), wp = way || g.structures?.navTarget?.(c.pos, pp) || pp;
         face = Math.atan2(wp.x - c.pos.x, wp.z - c.pos.z); want = T.speed[1] * (T.heavy ? 0.75 : 0.85) * (c.pace ?? 1);
+        if (T.heavy && !c.boss && !way) face = this.avoid(c, face, Math.min(d - T.reach, 5), dt);   // (a Giant with no way to be had: round what's in front of it)
         if (c.boss) { if (way) c.stride = false; else face = this.steer(c, face, d, dt); }   // (round what still stands between it and you)
         const wait = c.summoned && !c.engaged && (!way || c.navDirect) ? this.circle(c, pp, dt) : null; if (wait) { face = wait.face; want = wait.want; }   // (not its turn: round you at a distance, once it has found its way to you)
         // won't come into the firelight (backing out of it, and striking nothing on the way)
@@ -336,7 +382,7 @@ export class Creatures {
         c.home.copy(c.pos);   // (should she fall, it stays about where it lost her)
       } else {   // idle / wander / graze near home
         if (c.t <= 0) { const r = Math.random(); c.state = r < 0.4 ? 'idle' : r < 0.7 && T.passive ? 'graze' : 'wander'; c.t = rr(3, 8); c.wanderYaw = Math.random() * 6.28; if (c.pos.distanceTo(c.home) > 25) c.wanderYaw = Math.atan2(c.home.x - c.pos.x, c.home.z - c.pos.z); }
-        if (c.state === 'wander') { face = c.wanderYaw; want = T.speed[0];
+        if (c.state === 'wander') { face = T.heavy ? this.avoid(c, c.wanderYaw, 5, dt) : c.wanderYaw; want = T.speed[0];
           // a hare goes by fits and starts: a few hops, a pause to sit up and look about, a few more a little to one side
           if (T.hops) { c.hopT = (c.hopT ?? 0) - dt; if (c.hopT < -(c.rest ?? 0)) { c.hopT = rr(0.5, 1.1); c.rest = rr(0.6, 1.8); c.wanderYaw += rr(-0.9, 0.9); } want = c.hopT > 0 ? T.speed[0] * 1.6 : 0; } }
       }
@@ -389,21 +435,21 @@ export class Creatures {
         const dx = c.pos.x - pp.x, dz = c.pos.z - pp.z, need = 0.4 + T.r * 0.7, dd = dx * dx + dz * dz;
         if (!P.dead && dd < need * need && dd > 1e-6 && Math.abs(c.pos.y - pp.y) < 1.5) { const q = need / Math.sqrt(dd) - 1; c.pos.x += dx * q; c.pos.z += dz * q; }
       }
-      g.colliders.resolve(c.pos, T.r * 0.8, c.pos.y, c.boss ? (c.stride ? STRIDE : BIG) : undefined);   // (a giant boss steps over rubble and through the undergrowth)
+      g.colliders.resolve(c.pos, T.r * 0.8, c.pos.y, c.boss ? (c.stride ? STRIDE : BIG) : T.heavy ? OVER : undefined);   // (a giant boss steps over rubble and through the undergrowth)
       if (c.boss && !P.dead) this.shoulder(c, pp);
       const fl = Math.max(this.groundAt(c.pos.x, c.pos.z, c.pos.y), -0.4); if (ctl?.air !== undefined) c.pos.y = fl + ctl.air; else c.pos.y += (fl - c.pos.y) * Math.min(1, dt * 12);
       // stuck against a wall while chasing: hit it (a boss works its way free instead: unstick)
-      if (c.boss) this.unstick(c, want, dt); else if (T.smart) this.unjam(c, want, dt, face);   // (one that thinks finds another way: unjam)
+      if (c.boss) this.unstick(c, want, dt); else if (T.smart || T.heavy) this.unjam(c, want, dt, face);   // (one that thinks finds another way: unjam)
       c.stuck = c.pos.distanceTo(c.lastP) < 0.05 * dt * 60 && want > 0.5 ? c.stuck + dt : 0; c.lastP.copy(c.pos);
-      if (c.stuck > 1.2 && (c.state === 'chase') && c.atkCd <= 0 && !c.boss && !T.smart && (!c.summoned || c.engaged)) { this.strike(c); c.stuck = 0; }
+      if (c.stuck > 1.2 && (c.state === 'chase') && c.atkCd <= 0 && !c.boss && !T.smart && !T.heavy && (!c.summoned || c.engaged)) { this.strike(c); c.stuck = 0; }
       c.body.obj.rotation.y = c.yaw;
       // four-footed creatures lie along the slope they stand on: nose up a hill, down it going down
       if (QUAD.has(c.type)) { const e = T.r * 1.3 + 0.3, fx = Math.sin(c.yaw) * e, fz = Math.cos(c.yaw) * e, rise = this.groundAt(c.pos.x + fx, c.pos.z + fz, c.pos.y) - this.groundAt(c.pos.x - fx, c.pos.z - fz, c.pos.y);
         c.pitch = (c.pitch || 0) + (-Math.atan2(rise, 2 * e) * (ctl?.air !== undefined ? 0 : 1) - (c.pitch || 0)) * Math.min(1, dt * 8); c.body.obj.rotation.x = c.pitch; }
       c.body.guard = c.guarding && c.state === 'chase' && !(c.staggerT > 0) ? 1 : 0;   // (its shield up: models.js raise)
-      c.body.animate(special && special !== 'run' ? special : c.staggerT > 0 ? 'stagger' : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
+      c.body.animate(special && special !== 'run' ? special : c.stunT > 0 ? c.reel ? 'stagger' : 'idle' : c.staggerT > 0 ? 'stagger' : c.state === 'attack' || c.state === 'throw' ? c.state : c.hitT > 0 ? 'hit' : c.state, c.speed, dt);
       c.body.feet?.(dt, this.groundFn ||= (x, z, y) => this.groundAt(x, z, y), c.pos.y, ctl?.air === undefined && c.hitT <= 0);
-      if (c.boss && ctl?.air === undefined) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
+      if ((c.boss || T.heavy) && ctl?.air === undefined && !c.stone) for (const p of c.body.footfalls?.(dt) || []) this.stomp(c, p);
     }
     this.flyArrows(dt); this.updatePlates();
   }
@@ -613,7 +659,7 @@ export class Creatures {
   // metres, going round the same side for a moment after (sideT), so it doesn't dither
   avoid(c, face, look, dt) {
     c.sideT = Math.max(0, (c.sideT || 0) - dt); if (!c.sideT) c.side = 0; if (look < 0.8) return face;
-    const open = (a) => this.clearTo(c, a, look, null) >= look - 0.3; if (open(face)) return face;
+    const open = (a) => this.clearTo(c, a, look, c.T.heavy ? OVER : null) >= look - 0.3; if (open(face)) return face;
     const sides = c.side ? [c.side, -c.side] : [c.spin || 1, -(c.spin || 1)];
     for (const off of [0.5, 1, 1.5, 2.1]) for (const s of sides) if (open(face + s * off)) { c.side = s; c.sideT = 1.5; return face + s * off; }
     return face;
@@ -636,10 +682,10 @@ export class Creatures {
     // in its way for good, it goes round after all)
     if (this.crowded(c, c.pos.x + Math.sin(face) * 0.9, c.pos.z + Math.cos(face) * 0.9) && (c.heldT = (c.heldT || 0) + dt) < 2) { c.jam = 0.3; return; }
     c.heldT = 0;
-    const wall = this.g.colliders.pick(c.pos.x, c.pos.z, Math.sin(c.yaw), Math.cos(c.yaw), c.T.r + 1.2, (k) => k.ref?.piece);
+    const wall = this.g.colliders.pick(c.pos.x, c.pos.z, Math.sin(c.yaw), Math.cos(c.yaw), c.T.r + 1.2, (k) => k.ref?.piece || (c.T.heavy && this.fells(k)));   // (or, a Giant, the tree it can knock down)
     if (wall && c.atkCd <= 0 && c.state === 'chase') { this.strike(c); c.jam = 0; return; }
     if (c.route) c.route.at = 0; if (c.nav) c.nav.at = 0;
-    let best = face, bs = -1e9; for (let i = 0; i < 12; i++) { const a = face + (i / 12) * Math.PI * 2, sc = this.clearTo(c, a, 3, null) + 1.5 * Math.cos(angDiff(a, face)) - (this.crowded(c, c.pos.x + Math.sin(a), c.pos.z + Math.cos(a)) ? 3 : 0); if (sc > bs) { bs = sc; best = a; } }
+    let best = face, bs = -1e9; for (let i = 0; i < 12; i++) { const a = face + (i / 12) * Math.PI * 2, sc = this.clearTo(c, a, c.T.heavy ? 5 : 3, c.T.heavy ? OVER : null) + 1.5 * Math.cos(angDiff(a, face)) - (this.crowded(c, c.pos.x + Math.sin(a), c.pos.z + Math.cos(a)) ? 3 : 0); if (sc > bs) { bs = sc; best = a; } }
     if (!(c.free?.t > 0)) { c.free = { dir: best, t: 0.6 }; this.unjams++; }
     if (c.jam > 1.3) { c.shove = { x: Math.sin(best), z: Math.cos(best), t: 0.3, d: 0.3 }; c.jam = 0.5; }
   }
@@ -675,12 +721,11 @@ export class Creatures {
     if (d < HOLD[0] - 1) return { face: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z), want: c.T.speed[1] * 0.5 * (c.pace ?? 1) };   // (too close: backing off first)
     return l > 0.8 ? { face: Math.atan2(dx, dz), want: Math.min(c.T.speed[1] * 0.8 * (c.pace ?? 1), l * 1.2) } : { face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), want: 0 };
   }
-  // A skeleton's end: it falls apart, its bones and skull clattering down round where it stood, a puff of grave-dust
+  // A skeleton's end: it falls apart where it stands, its bones and skull flung out and clattering down in the cloud it goes
+  // in, all in the one moment (a summoned one without the thunder, or a boss's dozen dead would drown him out)
   crumble(c) {
-    const at = c.pos.clone(); c.body.obj.visible = false;
-    for (const [y, n, s] of [[1.5, 6, 0.13], [1.1, 10, 0.1], [0.6, 12, 0.09], [0.2, 8, 0.12]]) burst(at.clone().setY(at.y + y), { color: 0xd9cdb0, n, speed: 2.2, size: s, life: 1.6, grav: 16, up: 1.5, spread: 0.6 });
-    burst(at.clone().setY(at.y + 1.7), { color: 0xe6dcc4, n: 1, speed: 1, size: 0.26, life: 1.8, grav: 14, up: 2 });   // (the skull)
-    dust(at.clone().setY(at.y + 0.6), 10, 0xb8ab90, 0.4); this.g.sound?.('boneCrumble', { at });
+    const at = c.pos.clone(); c.fell = true; this.g.sound?.('boneCrumble', { at }); dust(at.clone().setY(at.y + 0.6), 10, 0xb8ab90, 0.4);
+    if (c.summoned) { this.splash(c); this.remove(c); } else this.vanish(c);
   }
   // ---- a giant boss finding its way. Its body is a capsule along its heading (T.body: from how far behind its middle to
   // how far in front) as thick as T.r; gap() is how far a point is from the line down its middle, and the nearest point on it.
@@ -729,7 +774,7 @@ export class Creatures {
   }
   // A boss's foot coming down: a deep thud from where it lands, a puff of dust, and the ground trembling under you near it
   stomp(c, p) {
-    const near = Math.max(0, 1 - c.pos.distanceTo(this.g.player.pos) / 50), k = c.T.size / 3.3;
+    const near = Math.max(0, 1 - c.pos.distanceTo(this.g.player.pos) / 50), k = (c.T.size ?? 1.3) / 3.3;
     this.g.sound?.('giantStep', { at: p, k }); if (near > 0) addShake(0.42 * near * near * k);
     dust(p.setY(Math.max(p.y, c.pos.y) + 0.1), 2, 0x7a6c5c, 0.35 * k); stepFx(p, k);   // (a puff of dust round the foot and grit thrown up: bossblows.js)
   }
@@ -748,8 +793,13 @@ export class Creatures {
     }
     return false;
   }
+  // a tree a Giant's blow would bring down: none of the great ones
+  fells(k) { const r = k.ref; return r?.cx !== undefined && r.s > 0 && SPECIES[r.sp]?.res === 'tree' && this.g.harvest.treeSize(r).girth < FELL_GIRTH; }
   hitBuildings(c) {
-    const B = this.g.build; if (!B) return; const f = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    const B = this.g.build, f = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    // (a Giant's club goes through a tree in its way, Valheim's trolls' way: it comes down the way the blow went)
+    if (c.T.heavy && !c.boss) { const k = this.g.colliders.pick(c.pos.x, c.pos.z, f.x, f.z, c.T.reach + c.T.r * 0.5, (q) => this.fells(q)); if (k) this.g.harvest.fell(k, SPECIES[k.ref.sp], f, { chain: true, w: 0.5 }); }
+    if (!B) return;
     const hit = this.g.colliders.pick(c.pos.x, c.pos.z, f.x, f.z, c.T.reach + c.T.r, (k) => k.ref?.piece); if (hit) B.damage(hit.ref.piece, rr(c.T.dmg[0], c.T.dmg[1]) * c.dmgK * (c.T.heavy ? 2 : 1));
   }
   // Cover from a boss's blow: something standing between where it comes from and where it would land (a wall, a column,
@@ -805,12 +855,22 @@ export class Creatures {
     this.g.sound?.('stagger', { at: c.pos.clone?.() ?? c.pos, type: c.type, young: c.young });
     return true;
   }
+  // Stunned by the hero's roar (trial.js ROAR) for secs, far longer than a parry's reel: it stands where it is, swaying, now
+  // and then reeling again, lights going round its head, and neither comes on nor strikes nor runs. Blows do it no more harm
+  // than they would (hurt). Never a boss
+  stun(c, secs) { if (!c || c.dead || c.boss) return false; this.stagger(c, this.g.player.pos, secs); c.stunT = secs; c.stun0 = secs; return true; }
+  dazed(c, dt) {
+    c.stunT -= dt; const e = c.stun0 - c.stunT; c.reel = e % 4.2 < 1.7; if (c.stunT <= 0 || c.staggerT <= 0) { c.stunT = 0; c.reel = false; return; }
+    if ((c.dazeT = (c.dazeT || 0) - dt) > 0 || c.pos.distanceTo(this.g.player.pos) > 60) return; c.dazeT = 0.09;
+    const h = c.T.h * (c.young ? 0.6 : 1), r = 0.28 + h * 0.12, y = c.pos.y + h * 1.08 + 0.15; for (const k of [0, 1, 2]) { const a = e * 3.4 + k * 2.094; spawn(_dz.set(c.pos.x + Math.cos(a) * r, y + Math.sin(e * 2 + k) * 0.06, c.pos.z + Math.sin(a) * r), _dv.set(0, 0.05, 0), { life: 0.42, size: 0.05 + h * 0.022, col: 0xffd060, k: 2.6, cover: 0.3, near: true, fade: 0.01 }); }
+  }
   // how loud something a creature does is where you stand (full within 6 m, gone by 40)
   near(c) { return Math.max(0, Math.min(1, 1 - (c.pos.distanceTo(this.g.player.pos) - 6) / 34)); }
   // creatures in an arc in front of a point (for melee)
   inArc(from, yaw, reach, arc = 1.1) {
     const out = [];
-    for (const c of this.list) { if (c.dead) continue; const q = c.T.body ? this.gap(c, from.x, from.z) : c.pos, dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) - c.T.r; if (d > reach) continue; if (Math.abs(angDiff(Math.atan2(dx, dz), yaw)) > arc && d > 0.5) continue; if (Math.abs(c.pos.y - from.y) > c.T.h + 1.5) continue; out.push(c); }
+    // (the Chimera's serpent, its head on the ground, is met there: c.low, game/chimera-fight.js)
+    for (const c of this.list) { if (c.dead) continue; if (c.low) { const dx = c.low.x - from.x, dz = c.low.z - from.z, d = Math.hypot(dx, dz) - c.low.r; if (d <= reach && (d <= 0.5 || Math.abs(angDiff(Math.atan2(dx, dz), yaw)) <= arc)) { out.push(c); continue; } } const q = c.T.body ? this.gap(c, from.x, from.z) : c.pos, dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) - c.T.r; if (d > reach) continue; if (Math.abs(angDiff(Math.atan2(dx, dz), yaw)) > arc && d > 0.5) continue; if (Math.abs(c.pos.y - from.y) > c.T.h + 1.5) continue; out.push(c); }
     return out;
   }
   // ---- health bars over creatures that are hurt or hunting you

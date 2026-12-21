@@ -196,7 +196,7 @@ export class Harvest {
     const c = this.g.colliders.pick(P.pos.x, P.pos.z, dir.x, dir.z, 2.3, (c) => c.ref && ((c.ref.sp !== undefined && !WOODY_SP[c.ref.sp] && c.ref.s > 0) || c.ref.log || c.ref.stump)), w = this.woodyAhead(P.pos, dir, 2.3);
     if (w && (!c || w.t <= (along(c.x - P.pos.x, c.z - P.pos.z, c.r, dir.x, dir.z) ?? Infinity))) return this.hitWoody(w, item, dir);   // (whichever the blow meets first)
     if (!c) return false;
-    const at = new THREE.Vector3(c.x - dir.x * c.r * 0.9, P.pos.y + 1.1, c.z - dir.z * c.r * 0.9);
+    const at = new THREE.Vector3(c.x - dir.x * c.r * 0.9, P.up(1.1), c.z - dir.z * c.r * 0.9);
     if (c.ref.log) return this.hitLog(c, item, at);
     if (c.ref.stump) return this.hitStump(c.ref.stump, item, at, dir);
     const sp = SPECIES[c.ref.sp];
@@ -332,7 +332,7 @@ export class Harvest {
       const s = SS[0] * L; _q.lerpVectors(_B, _T, SS[0]); _t.lerpVectors(_F, _U, SS[1]);
       return _q.distanceTo(_t) < this.clear(f, Math.max(0, s - slide), CRUSH.crown) + CRUSH.reach + r && f.w * s >= CRUSH.v ? _q.clone() : null;
     };
-    if (!player.stats.dead && !done.has(player)) { const at = meet(player.pos, 0.38, 1.8); if (at) { done.add(player); this.crushPlayer(f, at); } }
+    if (!player.stats.dead && !done.has(player)) { const at = meet(player.pos, 0.38, player.tall); if (at) { done.add(player); this.crushPlayer(f, at); } }
     for (const c of creatures?.list || []) {
       if (c.dead || done.has(c) || Math.hypot(c.pos.x - f.x, c.pos.z - f.z) > f.tall + c.T.r + 2) continue;
       const at = meet(c.pos, c.T.r, c.T.h); if (!at) continue; done.add(c);
@@ -577,7 +577,7 @@ export class Harvest {
     const dmg = (v) => clamp((v - ROLL.hurt) * (1 + 1.5 * mass), 0, ROLL.most);   // (a 5 m log at a run's pace: a few points; a great trunk coming fast: most of a fresh hero's health, ROLL.most of his 25, and so never all of it at once, as a falling tree's can be)
     const P = player.pos;
     if (!player.stats.dead && !under(player) && Math.hypot(P.x - mx, P.z - mz) < reach) {
-      const m = meet(P, 0.38, 1.8);
+      const m = meet(P, 0.38, player.tall);
       if (m) {
         P.x += m.mx * m.push; P.z += m.mz * m.push;
         if (m.v > ROLL.hurt && ready(player)) {

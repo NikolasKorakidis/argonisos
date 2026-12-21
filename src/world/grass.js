@@ -16,7 +16,7 @@ import { wettable } from './wetness.js';
 import { ULTRA } from '../render/quality.js';
 import { loadPack, loadTex, bake } from '../assets.js';
 import { seeded } from '../util/math.js';
-import { PIXEL_GLSL, PIXEL_U, pxMapChunk } from '../render/pixel.js';
+import { PIXEL_GLSL, PIXEL_U, pxMapChunk, pxaMat } from '../render/pixel.js';
 import { CAPS } from '../render/caps.js';
 
 const rand = seeded(4242), rr = (a, b) => a + rand() * (b - a);
@@ -40,7 +40,8 @@ const FAR_THIN = ULTRA ? [110, 140, 0.5] : null;
 // Wet, the blades darken to about two thirds (reviewer 20 Nov: in heavy rain the meadow stayed sunny lime), glossy but not
 // mirror-like: they face mostly up in the shader, and any more gloss mirrored the sky white
 const WET = { dark: 0.65, gloss: 0.7, shine: 0 };
-export const grassU = { ...LIGHT_U, ...WIND_U, uWind: windUniform, uCenter: { value: new THREE.Vector2() }, uTile: { value: NEAR_TILE }, uHeight: { value: null },
+export const grassU = { ...LIGHT_U, ...WIND_U, uWind: windUniform, uCenter: { value: new THREE.Vector2() }, uShock: { value: new THREE.Vector4() }, uTile: { value: NEAR_TILE }, uHeight: { value: null },
+  uBlood: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uBloodC: { value: Array.from({ length: 6 }, () => new THREE.Color()) }, uBloodN: { value: 0 },   // (the stains nearest you, x, z, radius, how strong, and their colours: render/stain.js)
   uMeadow: { value: null }, uClumps: { value: 0 },   // (how much of Pedias each place is, and whether its clumps are in: the blades give way to them there)
   uOrigin: { value: new THREE.Vector2(-1e6, -1e6) }, uSize: { value: TEX_SIZE },
   uBaseA: { value: new THREE.Color(0x1d3a24) }, uBaseB: { value: new THREE.Color(0x3a4a1e) },
@@ -63,11 +64,16 @@ const carpetGeo = (shape, at) => { const g = new THREE.InstancedBufferGeometry()
 const BLADE_PX = `varying vec2 vPxB;
   float bladeGH(out float tone) {
     tone = 1.0; if (uTexel <= 0.0) return vGH;
-    float n = max(2.0, uTexel * vPxB.y), s = 1.0 - smoothstep(0.3, 0.65, fwidth(vGH) * n), row = floor(vGH * n);
+    float n = max(2.0, uTexel * vPxB.y); n = max(1.0, floor(n * min(1.0, 1.0 / max(fwidth(vGH) * n * 2.0, 1e-4)) + 0.5)); float s = 1.0, row = floor(vGH * n);   // (fewer steps further off, down to the blade one colour)
     tone = 1.0 + 0.4 * (fract(sin(dot(vec2(vPxB.x * 97.7, row), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * s;
     return mix(vGH, (row + 0.5) / n, s);
   }`;
 const BLADE_N = 0.3, UNFLIP = { from: '#include <normal_fragment_begin>', to: '#include <normal_fragment_begin>\n  normal *= faceDirection; nonPerturbedNormal = normal;   // (the normal was made to face the camera already)' };
+// The grass in a stain takes its colour, and lies low in the middle of it, so the ground's own stain shows (render/stain.js).
+// Nothing is asked where there is none near you; sc is the blade's height
+const BLOOD = { pars: 'uniform vec4 uBlood[6]; uniform vec3 uBloodC[6]; uniform float uBloodN; varying vec4 vBl;\n',
+  at: `vBl = vec4(0.0); if (uBloodN > 0.5) for (int i = 0; i < 6; i++) { float bd = distance(wp, uBlood[i].xy) / max(uBlood[i].z, 0.01); if (float(i) < uBloodN && bd < 1.5) { float bk = uBlood[i].w * step(bd * 0.62, 0.35 + 0.75 * fract(rnd * 17.13)); if (bk > vBl.a) vBl = vec4(uBloodC[i], bk); sc *= 1.0 - 0.6 * uBlood[i].w * (1.0 - smoothstep(0.35, 1.0, bd)); } }`,
+  tint: 'diffuseColor.rgb = mix(diffuseColor.rgb, vBl.rgb * (0.7 + 0.5 * vGH), vBl.a * 0.85);' };
 // Before anything else is worked out for a blade (two looks into the ground textures, its wind, its light), one that isn't
 // drawn here is put out of sight and left: most blades of each carpet aren't, somewhere in its tile (the near one's past
 // its hand-over and thinned further out, the far one's inside it and past the grass's edge, both under the meadow's clumps)
@@ -85,7 +91,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 }); mat.defines = { SUN_SHADOW_CHEAP: '' };   // (one bilinear look into the sun's shadow: the blades are most of the pixels on screen)
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, PIXEL_U);
-      sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uGustT, uClumps; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
+      sh.vertexShader = `${BLOOD.pars}uniform float uWind, uTile, uSize, uWindStr, uGustT, uClumps; uniform vec4 uShock; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
         .replace('#include <beginnormal_vertex>', `
           vec3 ip = vec3(aOff.x, 0.0, aOff.y);
           vec2 wp = ip.xz + uTile * floor((uCenter - ip.xz) / uTile + 0.5);
@@ -109,6 +115,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
           // amount only says whether a blade grows, not how tall, and the blades barely differ)
           float gg = max(hm.g, 0.0), tl = floor(gg * 0.5) / 7.0, amt = gg - floor(gg * 0.5) * 2.0;
           float sc = fade * mix(amt * (0.55 + rnd * 0.62), step(0.3, amt) * (0.94 + rnd * 0.12) * 2.35, smoothstep(0.0, 0.15, tl));
+          ${BLOOD.at}
           sc *= mix(1.0, smoothstep(1.5, 4.0, length(wp - cameraPosition.xz)), smoothstep(0.1, 0.4, tl));   // (tall grass shrinks away round the camera, so you look over it, not into it)
           // (in the woods and the marsh, where the grass is short and thin, a short blade is narrower too and a little lower:
           // shortened alone, it kept its width and read as a fat green cone, row on row of them, reviewer 20 Nov)
@@ -127,6 +134,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         float lean = gh * gh * min(sc, 1.6) * uWindStr * (0.3 + gust * 0.25 + wave * 0.45) * 0.42; p.xz += uWindDir * lean; p.y -= lean * 0.35;
           vec2 away = wp - uCenter; float pd = length(away), push = (1.0 - smoothstep(0.12, 0.75, pd)) * gh * sc;   // blades part around your legs (in a ring half as wide as it was: reviewer, 16 Nov)
           p.xz += away / max(pd, 0.001) * push * 0.55; p.y *= 1.0 - push * 0.35;
+          if (uShock.w > 0.0) { vec2 sh = wp - uShock.xy; float sd = length(sh), sk = uShock.w * exp(-pow((sd - uShock.z) / 3.5, 2.0)) * gh * sc; p.xz += sh / max(sd, 0.001) * sk * 0.8; p.y *= 1.0 - 0.5 * sk; }   // (laid flat for a moment as a shockwave goes over: render/bossfx.js boom)
           vec3 transformed = p + vec3(wp.x, hm.r - 0.03, wp.y);
           vGH = gh; vVar = hm.b - fk * 2.0; vShade = wood;
           vVar = clamp(vVar + (fract(sin(dot(floor(wp / 2.7), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.3, 0.0, 1.0);   // colour in clumps
@@ -136,7 +144,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
       sh.vertexShader = heightLooks(sh.vertexShader.replace('#include <shadowmap_vertex>', `{ vec4 wSaved = worldPosition; worldPosition.y = hm.r + (worldPosition.y - hm.r) * 0.25;
           #include <shadowmap_vertex>
           worldPosition = wSaved; }`));
-      sh.fragmentShader = `uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uTexel; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${BLADE_PX}\n` + sh.fragmentShader
+      sh.fragmentShader = `varying vec4 vBl; uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uTexel; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${BLADE_PX}\n` + sh.fragmentShader
         .replace(UNFLIP.from, UNFLIP.to)
         .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb *= 1.0 + vGust * 0.2 * vGH;   // the gust's lighter band
           float shine = pow(max(dot(normalize(vWorld - cameraPosition), uSunDir), 0.0), 4.0) * vGH * vGH;   // sun through the blade tips
@@ -145,13 +153,15 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         .replace('#include <color_fragment>', `#include <color_fragment>
           float v = smoothstep(0.35, 0.7, vVar), bt, bgh = bladeGH(bt);
           diffuseColor.rgb = mix(mix(uBaseA, uBaseB, v), mix(uTipA, uTipB, min(1.0, v * 0.8 + vTall * 0.25)), smoothstep(0.0, 1.0, bgh)) * bt;   // (tall grass ripens golden at the tips)
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);   // deep forest and marsh: darker, bluer grass`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);   // deep forest and marsh: darker, bluer grass
+          ${BLOOD.tint}
+          diffuseColor.rgb = pxaPal(diffuseColor.rgb, fract(vPxB.x * 7.31) - 0.5);   // (pixel art: on the palette, each blade its own step's edge; render/pixel.js)`);
     };
-    mat.customProgramCacheKey = () => 'grass' + far;
+    mat.customProgramCacheKey = () => 'grass' + far; pxaMat(mat);   // (pixel art: render/pixel.js)
     wettable(mat, WET);   // (wetness.js)
     const at = new Float32Array(COUNT * 2); for (let i = 0; i < COUNT * 2; i++) at[i] = rr(0, T);
     const grass = new Carpet(carpetGeo(bladeGeo(far ? 1 : 2), at), mat); grass.userData.max = COUNT;
-    grass.frustumCulled = false; grass.receiveShadow = true; scene.add(grass); return grass;
+    grass.name = 'grass'; grass.frustumCulled = false; grass.receiveShadow = true; scene.add(grass); return grass;
   };
   GRASS.mesh = carpet(false); GRASS.far = carpet(true);
   const T = NEAR_TILE;
@@ -159,7 +169,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
   // patches (terrain-worker.js grassTex), each patch thick with its own kind, its second kind among it at two thirds of
   // that and the others a quarter (kind: this carpet's place in the order the patches' kinds are packed by)
   const flowerCarpet = (geo, count, colors, size, kind) => {
-    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' };   // (the kind a uniform of each, so the five share one program)
+    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' }; pxaMat(fm);   // (the kind a uniform of each, so the five share one program)
     fm.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, grassU, PIXEL_U); sh.uniforms.uKind = { value: kind };
       sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uKind; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight; attribute vec3 aPet; varying vec3 vPet, vFlP;\n` + sh.vertexShader.replace('#include <begin_vertex>', `
@@ -188,8 +198,8 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
       sh.fragmentShader = `varying vec3 vPet, vFlP;\n${PIXEL_GLSL}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec3 pv = vPet; float flS = 0.0; vec2 flC = vec2(0.0);
         if (uTexel > 0.0) {
-          if (vPet.z > 0.5) { vec2 k = max(vec2(2.0, 3.0), vec2(uTexel * 0.14, uTexel * 0.26)); flS = pixelK(vPet.xy, k); flC = floor(vPet.xy * k) + floor(vFlP.xz * 3.0) * 7.0; pv.xy = mix(vPet.xy, (floor(vPet.xy * k) + 0.5) / k, flS); }
-          else { vec3 a = abs(cross(dFdx(vFlP), dFdy(vFlP))); vec2 q = a.x > a.y && a.x > a.z ? vFlP.zy : a.y > a.z ? vFlP.xz : vFlP.xy; flS = pixelK(q, vec2(uTexel * 3.0)); flC = floor(q * uTexel * 3.0); }
+          if (vPet.z > 0.5) { vec2 k = max(vec2(2.0, 3.0), vec2(uTexel * 0.14, uTexel * 0.26)); k *= pxGrowD(vPet.xy * k, dFdx(vPet.xy) * k, dFdy(vPet.xy) * k); flS = 1.0; flC = floor(vPet.xy * k) + floor(vFlP.xz * 3.0) * 7.0; pv.xy = mix(vPet.xy, (floor(vPet.xy * k) + 0.5) / k, flS); }
+          else { vec3 a = abs(cross(dFdx(vFlP), dFdy(vFlP))); vec2 q = a.x > a.y && a.x > a.z ? vFlP.zy : a.y > a.z ? vFlP.xz : vFlP.xy; q *= uTexel * 3.0; q *= pxGrowD(q, dFdx(q), dFdy(q)); flS = 1.0; flC = floor(q); }
         }
         if (vPet.z > 0.5) { float fa = (pv.x - 0.5) / (0.18 + pv.y), vw = abs(fract(fa * 3.0 + 0.5) - 0.5), fw = fwidth((vPet.x - 0.5) / (0.18 + vPet.y) * 3.0);
           float vein = (1.0 - smoothstep(0.0, 0.08 + fw, vw)) * (1.0 - smoothstep(0.15, 0.4, fw)) * smoothstep(0.05, 0.25, pv.y) * (1.0 - smoothstep(0.75, 1.0, pv.y));
@@ -199,11 +209,12 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         // so taken down it still shows white, as the game's dark palettes do in its light, vertex-coloured models)
         if (uTexel > 0.0 && vPet.z > 0.5) diffuseColor.rgb *= 1.0 - 0.78 * smoothstep(0.5, 0.95, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
         if (flS > 0.0) { vec3 h3 = fract(sin(vec3(dot(flC, vec2(12.9898, 78.233)), dot(flC, vec2(39.35, 11.13)), dot(flC, vec2(73.1, 51.7)))) * 43758.5453) - 0.5;
-          diffuseColor.rgb *= mix(vec3(1.0), (1.0 + (vPet.z > 0.5 ? 0.6 : 0.44) * h3.x) * (1.0 + 0.2 * h3.y * vec3(1.0, 0.25, -1.0)), flS); }`);
+          diffuseColor.rgb *= mix(vec3(1.0), (1.0 + (vPet.z > 0.5 ? 0.6 : 0.44) * h3.x) * (1.0 + 0.2 * h3.y * vec3(1.0, 0.25, -1.0)), flS); }
+        diffuseColor.rgb = pxaPal(diffuseColor.rgb, 0.0);`);
     };
     const im = new THREE.InstancedMesh(geo, fm, count), mm = new THREE.Matrix4(), cc = new THREE.Color();
     for (let i = 0; i < count; i++) { im.setMatrixAt(i, mm.makeTranslation(rr(0, T), 0, rr(0, T))); im.setColorAt(i, cc.setHex(colors[Math.floor(rand() * colors.length)])); }
-    im.frustumCulled = false; im.receiveShadow = true; im.userData.max = count; GRASS.flowers.push(im); scene.add(im); return im;
+    im.name = 'grass'; im.frustumCulled = false; im.receiveShadow = true; im.userData.max = count; GRASS.flowers.push(im); scene.add(im); return im;
   };
   const merge = (parts) => {           // tiny manual merge of non-indexed geometries with vertex colours (and where a petal's corners lie on it: aPet)
     const pos = [], nor = [], col = [], pet = [];
@@ -252,7 +263,7 @@ const clumpCarpet = (geo, map, tall) => {
   const mat = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.9, alphaTest: 0.5 }); mat.defines = { SUN_SHADOW_CHEAP: '' };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, PIXEL_U, { uPxMap: { value: 1 } });
-    sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uGustT, uCount; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
+    sh.vertexShader = `${BLOOD.pars}uniform float uWind, uTile, uSize, uWindStr, uGustT, uCount; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight, uMeadow; attribute vec2 aOff; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld; varying vec2 vPxB;\n` + sh.vertexShader
       .replace('#include <beginnormal_vertex>', `
         vec3 ip = vec3(aOff.x, 0.0, aOff.y);
         vec2 wp = ip.xz + uTile * floor((uCenter - ip.xz) / uTile + 0.5);
@@ -273,6 +284,7 @@ const clumpCarpet = (geo, map, tall) => {
         float gg = max(hm.g, 0.0), tl = floor(gg * 0.5) / 7.0, amt = gg - floor(gg * 0.5) * 2.0;
         ${tall ? `float sc = fade * step(0.3, amt) * step(0.5, tl) * (1.06 + rnd * 0.14) * smoothstep(1.5, 4.0, length(wp - cameraPosition.xz));   // (only in the tall patches, all about as tall as the tall blades; shrinking away round the camera as they do)`
                : `float sc = fade * smoothstep(0.0, 0.3, amt) * (0.75 + rnd * 0.45) * (0.7 + amt * 0.3) * (1.0 + step(0.5, tl) * 0.3);   // (a little taller under the tall clumps, filling in below them)`}
+        ${BLOOD.at}
         vec3 p = position * sc; p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz * ${f(WIDE)} / sqrt(keep);
         vec2 vp = wp + p.xz; vec4 hv = texture2D(uHeight, (vp - uOrigin) / uSize);   // this corner's own ground
         float gv = max(hv.g, 0.0), gh = clamp(position.y / ${f(HM)}, 0.0, 1.0), se = min(sc * ${f(HM / 0.5)}, 1.6);   // (se: its height against a blade's)
@@ -295,7 +307,7 @@ const clumpCarpet = (geo, map, tall) => {
     // and shade of its blades; and its cut-out kept as solid in the distance as near (the picture's smaller copies blur
     // the edges into half-seen, which a cut-out drops: the clumps would thin away with distance)
     // (the picture looked up in texels on the card, and the colour up it in steps as the blades' are: render/pixel.js)
-    sh.fragmentShader = `uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uPxMap; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${PIXEL_GLSL}\nvec2 pxMapK = vec2(0.0); float pxMapS = 0.0;\n#define PX_DENSE 1.0\n${BLADE_PX}\n` + sh.fragmentShader
+    sh.fragmentShader = `varying vec4 vBl; uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uPxMap; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${PIXEL_GLSL}\nvec2 pxMapK = vec2(0.0); float pxMapS = 0.0, pxMapG = 1.0;\n#define PX_DENSE 1.0\n${BLADE_PX}\n` + sh.fragmentShader
       .replace(UNFLIP.from, UNFLIP.to)
       .replace('#include <map_fragment>', pxMapChunk('vWorld'))
       .replace('#include <alphatest_fragment>', `{ vec2 ts = vec2(textureSize(map, 0)), du = dFdx(vMapUv) * ts, dv = dFdy(vMapUv) * ts; diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(du, du), dot(dv, dv)))) * 0.25; }
@@ -303,7 +315,8 @@ const clumpCarpet = (geo, map, tall) => {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.14, v = smoothstep(0.35, 0.7, vVar), bt, bgh = bladeGH(bt);   // (0.14: the picture's own average)
         diffuseColor.rgb = mix(mix(uBaseA, uBaseB, v), mix(uTipA, uTipB, min(1.0, v * 0.8 + vTall * 0.25)), smoothstep(0.0, 0.7, bgh)) * mix(1.0, lum, 0.4) * bt;   // (seen from above, most of a clump is its upper half)
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);
+        ${BLOOD.tint}`)
       .replace('#include <tonemapping_fragment>', `gl_FragColor.rgb *= 1.0 + vGust * 0.2 * vGH;
         float shine = pow(max(dot(normalize(vWorld - cameraPosition), uSunDir), 0.0), 4.0) * vGH * vGH;
         gl_FragColor.rgb += diffuseColor.rgb * uSunCol * shine * 0.32 / (1.0 + vTall * 2.0);
@@ -335,12 +348,15 @@ const clumpCarpet = (geo, map, tall) => {
 // ever missing. And where the meadow comes in only partly (at most a share of it within reach), only that share of the
 // clumps is sent: a clump grows where the meadow is more than its place in the (shuffled) list, so the ones past that
 // share would grow nowhere here. The graphics preset draws a share of them all, as of the near blades (settings.js).
-const SPAN_R = [HAND[1] + 40]; let meadowSpan = null, share = 1;
+const SPAN_R = [HAND[1] + 40]; let meadowSpan = null, grows = [1, 1, 1], share = 1;   // (grows: whether any grass grows in the near carpet's reach, anywhere on the ground map, and any little flowers)
 export function clumpShare(q) { share = q; showCarpets(); }
 function showCarpets() {
   const s = meadowSpan; if (!s || !GRASS.mesh) return;
-  GRASS.mesh.material.visible = !grassU.uClumps.value || s[0] < 255;   // (the material: the carpet itself stays, holding its clumps)
-  for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0; }
+  GRASS.mesh.material.visible = !!grows[0] && (!grassU.uClumps.value || s[0] < 255);   // (the material: the carpet itself stays, holding its clumps)
+  for (const c of GRASS.clumps) { const n = c.userData.max * share; c.userData.U.uCount.value = n; c.count = Math.min(c.userData.max, Math.ceil(n * s[1] / 255) + 1); c.visible = s[1] > 0 && !!grows[0]; }
+  // (and none of it where nothing grows: the Dead Lands and the maze in them drew 1.3 million triangles of blades that
+  // weren't there. By the material, as the near one's: their own visibility is the settings' and the tests')
+  GRASS.far.material.visible = !!grows[1]; for (const f of GRASS.flowers) f.material.visible = !!grows[2];
 }
 let pending = false, lastX = 1e9, lastZ = 1e9, cur = null, retryAt = 0;
 // the grass's ground texture baked round (x, z) and nothing on its way (after a jump: the title's start waits for it, main.js)
@@ -361,6 +377,9 @@ const dirty = [], MANY = 48;
 onCutsChanged.add((was, now) => { for (const c of [was, now]) if (c) mark({ x: c.x, z: c.z, r: cutReach(c) }); });
 export function clearGrass(key, shape) { const old = clears.get(key); if (old) for (const s of old) mark(s); if (shape) { const list = [].concat(shape); clears.set(key, list); for (const s of list) mark(s); } else clears.delete(key); }
 // the texels a clearing reaches, in the current texture (as stamp works them out), clipped to it; null if none
+// (bare: the tallness packed in with the grass cleared too. Kept, as everywhere else, where a tall patch's edge runs under
+// a wide paved floor the blend from its 2 to the next texel's 0 read as a full 1 between them, and grass grew in lines
+// across the Labyrinth's arena; a clearing so marked has that blend round its rim instead, out among the grass)
 const edgeOf = (s, k) => (s.whole ? k : 0.1);   // (how far past its edge a clearing has no grass at all, then fades back over 0.5 m)
 function span(c, s, x0r = 0, z0r = 0, x1r = Infinity, z1r = Infinity) {
   const { N, x0, z0 } = c, k = TEX_SIZE / N, r = (s.r ?? Math.hypot(s.hw, s.hd)) + edgeOf(s, k) + 0.9;
@@ -385,7 +404,7 @@ function stamp(c, R = [0, 0, c.N - 1, c.N - 1]) {
       if (s.r !== undefined) d = Math.hypot(dx, dz) - s.r;
       else { const u = Math.abs(dx * cs - dz * sn) - s.hw, v = Math.abs(dx * sn + dz * cs) - s.hd; d = Math.max(u, v); }
       const f = Math.min(1, Math.max(0, (d - e) / 0.5)), o = (j * N + i) * 4 + 1;   // none at all inside, fading back in just outside the edge
-      const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
+      const tl = Math.max(0, Math.floor(data[o] / 2) * 2), fk = Math.floor(data[o + 2] / 2) * 2; data[o] = data[o] > 0 ? tl + (data[o] - tl) * f : data[o]; data[o + 2] = fk + (data[o + 2] - fk) * f; if (s.bare && !f) data[o] = 0;   // grass and flowers both (keeping the tallness packed in with the grass, the kinds with the flowers)
     }
   }
   // under and around buildings the blades stand on the reshaped ground (the same rule as the terrain shader)
@@ -420,7 +439,7 @@ export function updateGrass(pool, pos) {
     // and how much of Pedias each place is, where the clumps grow instead of the blades (one byte a texel, the same texture refilled)
     const om = grassU.uMeadow.value; if (om?.image.width === m.N) { om.image.data = m.meadow; om.needsUpdate = true; }
     else { om?.dispose(); const mt = new THREE.DataTexture(m.meadow, m.N, m.N, THREE.RedFormat, THREE.UnsignedByteType); mt.magFilter = mt.minFilter = THREE.LinearFilter; mt.unpackAlignment = 1; mt.needsUpdate = true; grassU.uMeadow.value = mt; }
-    meadowSpan = m.span; showCarpets();
+    meadowSpan = m.span; grows = m.grows; showCarpets();
     lastX = m.x0 + TEX_SIZE / 2; lastZ = m.z0 + TEX_SIZE / 2; pending = false;
   }, () => { pending = false; retryAt = performance.now() + 2000; });   // (its job failed in the pool, pool.js: asked for again in a moment; before, the grass waited for it for good)
 }

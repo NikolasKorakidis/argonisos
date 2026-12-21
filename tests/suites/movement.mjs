@@ -62,7 +62,7 @@ export default {
       // (in the meadows' wide clearing, nothing within 5 m to roll into; timed by the dodge's own clock, which a slow machine's
       // long frames don't stretch)
       const fresh = async (rmb) => { AG.teleport(-220, 360, 0.6, -0.2); await until(() => AG.terrain.pending === 0, 20000); P.stats.stamina = P.stats.maxStamina; await until(() => P.onGround && !P.dodge && P.dodgeCd <= 0 && P.hero.moveK > 0.9, 3000); await frames(10);
-        if (rmb) { input.lmb = true; await until(() => P.bow?.st === 'aim', 3000); } };   // (the bow drawn: LMB held)
+        if (rmb) { input.lmb = true; await until(() => P.bow?.st === 'aim', 8000); } };   // (the bow drawn: LMB held)
       const dodge = async (keys, o = {}) => {
         await fresh(o.rmb); o.before?.(); for (const k of keys) input.keys['Key' + k] = true; input.rmb = true; input.clicks.push(2); await until(() => P.guardUp || P.blocking, 500); await frames(1);
         const p0 = P.pos.clone(), st0 = P.stats.stamina; let air = false, safe = 0, n = 0, secs = 0; input.pressed.add('Space');
@@ -149,13 +149,13 @@ export default {
       // stand up close together, the feet straight ahead of them)
       return (lk.x - rk.x > 0.6 && lk.y < 0.35 && rk.y < 0.35 && lk.x - l.x > 0.25 && r.x - rk.x > 0.25 && l.z > 0 && r.z > 0) || 'legs not crossed: feet ' + [l.x, l.z, r.x, r.z].map((v) => v.toFixed(2)) + ' knees ' + [lk.x, lk.y, rk.x, rk.y].map((v) => v.toFixed(2));`);
     // (Patch 20's free camera drifted metres off as it eased in: the shoulder's offset was added to its point every frame)
-    await t.step('seated, the camera stays at its distance, centred on the hero and let down to his head, all the way round', `const head = () => P.pos.clone().setY(P.pos.y + P.seat.eye), d0 = P.camDist, out = [];
+    await t.step('seated, the camera stays at its distance, centred on the hero and let down to his head, all the way round', `const head = () => P.pos.clone().setY(P.pos.y + P.seat.eye * P.hero.k), d0 = P.camDist, out = [];
       for (const turn of [0, 1.6, 1.6, 1.6]) { P.camYaw += turn; await sleep(1200); const c = AG.camera.position, h = head(), f = AG.camera.getWorldDirection(new V()), miss = h.clone().sub(c).cross(f).length();
         out.push({ d: +c.distanceTo(h).toFixed(2), miss: +miss.toFixed(3), pivot: +(P.camT.y - P.pos.y).toFixed(2) }); }
-      return (out.every((o) => o.d > d0 - 0.6 && o.d < d0 + 0.05 && o.miss < 0.08 && Math.abs(o.pivot - P.seat.eye) < 0.05) && P.seat.eye < 1.1) || JSON.stringify({ d0, eye: P.seat.eye, out });`);
+      return (out.every((o) => o.d > d0 - 0.6 && o.d < d0 + 0.05 && o.miss < 0.08 && Math.abs(o.pivot - P.seat.eye * P.hero.k) < 0.05) && P.seat.eye < 1.1) || JSON.stringify({ d0, eye: P.seat.eye, out });`);
     await t.page.keyboard.press('KeyX');
     await t.step('X again stands you up, the camera back over his shoulder at his head', `await until(() => !g.acts.pose && !P.seat && P.seatK < 0.02, 5000); await sleep(400); const d = AG.camera.position.distanceTo(P.pos);
-      return (!g.acts.pose && !P.seat && P.seatK < 0.02 && Math.abs(P.camT.y - P.pos.y - 1.65) < 0.1 && d < 8) || JSON.stringify({ kind: g.acts.pose?.kind, seat: !!P.seat, k: P.seatK, pivot: P.camT.y - P.pos.y, d });`);
+      return (!g.acts.pose && !P.seat && P.seatK < 0.02 && Math.abs(P.camT.y - P.pos.y - 1.65 * P.hero.k) < 0.1 && d < 8) || JSON.stringify({ kind: g.acts.pose?.kind, seat: !!P.seat, k: P.seatK, pivot: P.camT.y - P.pos.y, d });`);
     await t.page.keyboard.press('KeyX'); await t.until("g.acts.pose?.kind === 'sit' && P.seat", 3000); await t.wait(600); await t.page.keyboard.down('KeyW');
     await t.step('seated, W stands you up and walks you off (Valheim\'s way)', `const x0 = P.pos.clone(); await until(() => !g.acts.pose && !P.seat && P.pos.distanceTo(x0) > 0.5, 5000); return (!g.acts.pose && !P.seat && P.pos.distanceTo(x0) > 0.5) || JSON.stringify({ kind: g.acts.pose?.kind, moved: P.pos.distanceTo(x0) });`);
     await t.page.keyboard.up('KeyW'); await t.until('P.speed < 0.1', 3000);

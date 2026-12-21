@@ -196,18 +196,19 @@ const AWAKE = new Set(['chase', 'attack', 'throw', 'alert', 'search', 'return'])
 const REBUILD = 0.5, FLOW = 0.25, MAN = 0.7, RECENTRE = 20, REBUILD_ROAM = 1, ROAM_R = 70, REPLAN = 2.5;
 export class Nav {
   // (clear(c): nothing solid on the straight line from c to you)
-  constructor(colliders, bigFilter, clear) {
-    this.C = colliders; this.clear = clear; this.big = new NavGrid(1.9, bigFilter, 1.2); this.man = new NavGrid(0.4, null, 0.5);
-    this.on = false; this.roam = false; this.t = 0; this.buildT = 0; this.flowT = 0; this.turn = 0; this.cells = new Int32Array(32);
+  constructor(colliders, bigFilter, clear, heavyFilter) {
+    this.C = colliders; this.clear = clear; this.heavy = new NavGrid(1.05, heavyFilter, 0.9);   // (a Giant's own map, as big as it is: it steps over what's low)
+    this.big = new NavGrid(1.9, bigFilter, 1.2); this.man = new NavGrid(0.4, null, 0.5);
+    this.roamGs = []; this.on = false; this.roam = false; this.t = 0; this.buildT = 0; this.flowT = 0; this.turn = 0; this.cells = new Int32Array(32);
     this.stats = { flows: 0, flowMs: 0, flowMax: 0, builds: 0, buildMs: 0, buildMax: 0, ways: 0, wayMs: 0, paths: 0, pathMs: 0, pathMax: 0 };
   }
   // the grid a creature finds its way by (null: none for it). In an arena every body that fits a man's; roaming, only
-  // the kinds that think about their way (smart)
-  grid(c) { return this.roam ? (c.T.smart && !c.boss ? this.man : null) : c.boss ? this.big : c.T.r <= MAN ? this.man : null; }
+  // the kinds that think about their way (smart), and the Giants by theirs (heavy)
+  grid(c) { return c.boss ? (this.roam ? null : this.big) : c.T.heavy ? this.heavy : this.roam ? (c.T.smart ? this.man : null) : c.T.r <= MAN ? this.man : null; }
   // each frame: arena (a Vector3: the middle of a boss's arena while it fights) or null; list: the creatures; pp: you
   update(dt, arena, list, pp) {
     this.t += dt; if (!arena) return this.roaming(dt, list, pp);
-    if (this.roam) { this.roam = false; this.man.ok = false; }   // (the arena's own grids from here)
+    if (this.roam) { this.roam = false; this.man.ok = this.heavy.ok = false; }   // (the arena's own grids from here)
     // (as big as the arena asks, arena.navR: its radius in metres, the grids reaching a little past it; 128 m across at least)
     const n = Math.min(256, Math.max(N0, Math.ceil(((arena.navR || 0) * 2 + 16) / CELL))); if (this.big.n !== n) { this.big.resize(n); this.man.resize(n); }
     const S = this.stats; let boss = null; for (const c of list) if (c.boss && !c.dead) boss = c;
@@ -230,15 +231,15 @@ export class Nav {
   // you (hunting, looking for you, going back to its post or walking its round: not one standing calm at its post, nor
   // one idly wandering, which only steers round what's in front of it)
   roaming(dt, list, pp) {
-    this.big.ok = false; let need = false;
-    for (const c of list) if (!c.dead && c.T.smart && !c.boss && (AWAKE.has(c.state) || (c.state === 'wander' && c.post?.patrol)) && Math.abs(c.pos.x - pp.x) < ROAM_R && Math.abs(c.pos.z - pp.z) < ROAM_R) { need = true; break; }
-    if (!need) { if (this.roam && (this.idleT = (this.idleT || 0) + dt) > 5) { this.on = false; this.man.ok = false; } return; }
-    this.idleT = 0; const G = this.man, S = this.stats; this.buildT -= dt; G.resize(N0);
-    if (!this.roam || !G.ok || Math.hypot(pp.x - this.rx, pp.z - this.rz) > RECENTRE || (this.C.v !== this.v && this.buildT <= 0)) {
+    this.big.ok = false; let man = false, heavy = false;
+    for (const c of list) if (!c.dead && (c.T.smart || c.T.heavy) && !c.boss && (c.T.heavy ? !heavy : !man) && (AWAKE.has(c.state) || (c.state === 'wander' && c.post?.patrol)) && Math.abs(c.pos.x - pp.x) < ROAM_R && Math.abs(c.pos.z - pp.z) < ROAM_R) { if (c.T.heavy) heavy = true; else man = true; }
+    if (!man && !heavy) { if (this.roam && (this.idleT = (this.idleT || 0) + dt) > 5) { this.on = false; this.man.ok = this.heavy.ok = false; } return; }
+    this.idleT = 0; const Gs = this.roamGs; Gs.length = 0; if (man) Gs.push(this.man); if (heavy) Gs.push(this.heavy); const S = this.stats; this.buildT -= dt; for (const G of Gs) G.resize(N0);
+    if (!this.roam || Gs.some((G) => !G.ok) || Math.hypot(pp.x - this.rx, pp.z - this.rz) > RECENTRE || (this.C.v !== this.v && this.buildT <= 0)) {
       this.roam = true; this.on = true; this.v = this.C.v; this.buildT = REBUILD_ROAM; this.rx = pp.x; this.rz = pp.z;
-      const t0 = performance.now(); G.build(this.C, pp.x, pp.z); const ms = performance.now() - t0; S.builds++; S.buildMs += ms; S.buildMax = Math.max(S.buildMax, ms); this.flowT = 0;
+      this.man.ok = this.heavy.ok = false; for (const G of Gs) { const t0 = performance.now(); G.build(this.C, pp.x, pp.z); const ms = performance.now() - t0; S.builds++; S.buildMs += ms; S.buildMax = Math.max(S.buildMax, ms); } this.flowT = 0;
     }
-    if ((this.flowT -= dt) > 0) return; this.flowT = FLOW; this.flowFor(G, list, pp);
+    if ((this.flowT -= dt) > 0) return; this.flowT = FLOW / Gs.length; this.turn = (this.turn + 1) % Gs.length; this.flowFor(Gs[this.turn], list, pp);
   }
   // whether c's body fits at (x, z) by its grid (true where there's none to say)
   fits(c, x, z) { const G = this.on && this.grid(c); if (!G?.ok) return true; const k = G.cell(x, z); return k < 0 || G.block[k] < 2; }

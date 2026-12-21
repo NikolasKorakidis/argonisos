@@ -7,6 +7,10 @@ import { clearGrass } from './grass.js';
 import { loadFBX } from '../assets.js';
 import { CLIPS } from '../player/hero.js';
 import { askLight } from '../render/lights.js';
+import { lift } from '../render/over.js';
+import { beacon, moveBeacon } from '../render/beacon.js';
+import { burnLight, burnShape, fireSeed } from '../render/flame.js';
+import { fireCard, fireBundle } from '../render/pixfx.js';
 import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
@@ -15,16 +19,19 @@ import { groundDetail, SHADOW, renderer } from '../render/core.js';
 import { dust, burst, addShake } from '../render/fx.js';
 import { clamp, seeded } from '../util/math.js';
 import { propGeo, propMat, leafMat } from './trees.js';
-import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, mist, dice } from './greek.js';
+import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, dice } from './greek.js';
 import { wettable } from './wetness.js';
 import { stony } from './rock.js';
 import { pixelate, pixelateAuto, pxPlain, pixelSprite } from '../render/pixel.js';
 import { siteProp, sitePropAt, piece, pieceAt, hasPiece, chestParts } from './site-pack.js';
 import { buildTown, buildSpot } from './town.js';
-import { buildLabyrinth, labNav } from './labyrinth.js';
+import { DeadLands } from './deadlands.js';
+import { Lair } from './lair.js';
+import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
+import { topOf } from './colliders.js';
 
 const rnd = (() => { let s = 77; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })(), rr = (a, b) => a + rnd() * (b - a);
 function canvasTex(draw, n = 512, rep = 1) { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -55,10 +62,10 @@ const pavingTex = canvasTex((g, n) => {
     x += w; } }
 });
 const stoneTex = canvasTex((g, n) => {
-  g.fillStyle = '#6e665a'; g.fillRect(0, 0, n, n);
-  const rows = 8; for (let r = 0; r < rows; r++) { const h = n / rows; let x = (r % 2) * rr(20, 50) - 40; while (x < n) { const w = rr(60, 130), v = 105 + rnd() * 55; g.fillStyle = `rgb(${v},${v - 8},${v - 22})`; g.fillRect(x + 2, r * h + 2, w - 4, h - 4);
+  g.fillStyle = '#554d42'; g.fillRect(0, 0, n, n);   // (joints wide enough to be a texel, and the stones near one another in tone: in texels, thin joints and many greys made a chequerboard)
+  const rows = 8; for (let r = 0; r < rows; r++) { const h = n / rows; let x = (r % 2) * rr(20, 50) - 40; while (x < n) { const w = rr(60, 130), v = 122 + rnd() * 26; g.fillStyle = `rgb(${v},${v - 8},${v - 22})`; g.beginPath(); g.roundRect(x + 4, r * h + 4, w - 8, h - 8, 7); g.fill();
     for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(80,70,55,${rnd() * 0.15})`; g.fillRect(x + rnd() * w, r * h + rnd() * h, 2, 2); } x += w; } }
-  g.strokeStyle = 'rgba(60,52,40,.55)'; g.lineWidth = 2; for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(0, (r * n) / rows); g.lineTo(n, (r * n) / rows); g.stroke(); }
+  g.strokeStyle = 'rgba(60,52,40,.55)'; g.lineWidth = 6; for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(0, (r * n) / rows); g.lineTo(n, (r * n) / rows); g.stroke(); }
 });
 const mossTex = canvasTex((g, n) => { g.fillStyle = '#5e6052'; g.fillRect(0, 0, n, n); for (let i = 0; i < 500; i++) { const gr = rnd() < 0.35; g.fillStyle = gr ? `rgba(${70 + rnd() * 20},${92 + rnd() * 25},${48},.22)` : `rgba(${80 + rnd() * 25},${78 + rnd() * 20},${66},.2)`; g.beginPath(); g.arc(rnd() * n, rnd() * n, 6 + rnd() * 26, 0, 7); g.fill(); } for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(30,28,22,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(rnd() * n, rnd() * n); g.lineTo(rnd() * n, rnd() * n); g.stroke(); } });
 const tileTex = canvasTex((g, n) => { g.fillStyle = '#9a4a2a'; g.fillRect(0, 0, n, n); const rows = 10, cols = 8; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const v = 0.85 + rnd() * 0.3, x = c * n / cols + (r % 2) * n / cols / 2, y = r * n / rows; g.fillStyle = `rgb(${170 * v},${84 * v},${48 * v})`; g.beginPath(); g.ellipse(x, y + n / rows * 0.55, n / cols * 0.48, n / rows * 0.62, 0, 0, Math.PI); g.fill(); g.strokeStyle = 'rgba(60,25,12,.45)'; g.stroke(); } });
@@ -68,20 +75,6 @@ const friezeTex = canvasTex((g, n) => {   // triglyphs and painted metopes
     g.fillStyle = '#a8401f'; g.beginPath(); g.arc(x + n / 10 + (n / 4 - n / 10) / 2, n / 4, n / 14, 0, 7); g.fill(); g.strokeStyle = '#211610'; g.lineWidth = 3; g.stroke(); }
 }, 512);
 friezeTex.repeat.set(1, 2);
-// A flame: a teardrop, white-hot at its heart, orange at its edges, fading out at the tip and the sides, drawn on three
-// crossed cards (fire() turns and stretches them as it flickers): reads as fire from any side, at six triangles a fire
-function flameTex() {
-  const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = Math.abs(x / (W - 1) - 0.5) * 2, v = 1 - y / (H - 1), w = 0.92 * Math.pow(v < 0.28 ? Math.sqrt(v / 0.28) : (1 - v) / 0.72, 0.85), d = w > 0 ? u / w : 9;
-    const a = Math.pow(Math.max(0, 1 - d), 1.4) * Math.min(1, (1 - v) * 3), h = Math.min(1, d * 1.1 + v * 0.7), i = (y * W + x) * 4;
-    im.data.set([255, Math.round(245 - 125 * h), Math.round(205 - 180 * h), Math.round(a * 255)], i);
-  }
-  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const FLAME_GEO = (() => { const parts = [0, 1, 2].map((k) => new THREE.PlaneGeometry(0.62, 0.95).translate(0, 0.42, 0).rotateY((k * Math.PI) / 3)), out = new THREE.BufferGeometry();
-  for (const a of ['position', 'normal', 'uv']) { const n = parts[0].attributes[a].itemSize, arr = new Float32Array(parts.length * parts[0].attributes[a].count * n); parts.forEach((q, j) => arr.set(q.attributes[a].array, j * q.attributes[a].array.length)); out.setAttribute(a, new THREE.BufferAttribute(arr, n)); }
-  const idx = []; parts.forEach((q, j) => q.index.array.forEach((i) => idx.push(i + j * q.attributes.position.count))); out.setIndex(idx); return out; })();
 // An Italian cypress, the tree of the Greek sanctuaries (the packs have none: their "cypress" is a spreading pine): a dark
 // spire of foliage, widest a quarter of the way up and a little lumpy, on a short trunk, about 11 m tall; vertex-coloured
 // (dark: our light brightens vertex colours a lot), cut into facets like the packs' trees, drawn instanced (cypresses())
@@ -107,7 +100,6 @@ export const SMAT = {
   rock: new THREE.MeshStandardMaterial({ color: 0x7a7164, roughness: 0.95, flatShading: true, envMapIntensity: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x6e5238, roughness: 0.9 }),
   plaster: new THREE.MeshStandardMaterial({ color: 0xd8cbb0, roughness: 0.95, map: mossTex }),
-  flame: new THREE.MeshBasicMaterial({ map: flameTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (on fire()'s crossed cards; one pass, as light added up needs no back-then-front order: three draws a see-through two-sided mesh twice, and looked its program up again for each)
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
@@ -129,9 +121,9 @@ export const SMAT = {
 };
 for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], crag: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
 for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
-stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
+stony(SMAT.crag, { wet: false, fine: 1.25 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
-for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flame: 'flame', flags: 'stone', bone: 'grain',
+for (const [k, look] of Object.entries({ marble: 'marble', ivory: 'marble', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'plaster', bronze: 'metal', wood: 'wood', plaster: 'plaster', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
 // the water of Olympos's spring (mtnSpot): clear, dark and glossy over the basin's stone
 const SPRING = new THREE.MeshStandardMaterial({ color: 0x2c4a52, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82, envMapIntensity: 0.9 });
@@ -152,7 +144,7 @@ const BAY = 2.5, STOREY = 3, PITCH = 0.75;
 // far behind it the ridge of rock stands, and how far in front of it the character creator puts the hero (metres)
 const RUIN = { r: 10, w: 9, d: 5, back: 8.5, view: 4.5 };
 const LEDGE = { rise: 1.2, out: 1.6, size: 0.55, turn: 0, side: 3.2, size2: 0.5, turn2: 1.9 };
-const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 1400, chimera: 1200, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
+const VIEW_R = Object.fromEntries(Object.entries({ temple: 1700, labyrinth: 760, chimera: 620, house: 220, peak: 600, olive: 220, cave: 220, town: 650, spot: 260, mtn: 300 })
   .map(([k, r]) => [k, ULTRA ? Math.round(r * (r < 700 ? 1.8 : 1.25)) : r]));
 // The pack's temple is converted at half the demo scene's size (tools/assets/manifest.json plTemple) and stood here TK
 // times as big; its plan (templeHall) is written at the converted size and grown by this. At 2.25 it is near the real
@@ -284,32 +276,6 @@ async function statue(group, x, y, z, s, rot, o = {}) {
   if (hand && o.bolt !== false) { const bolt = new THREE.Mesh(new THREE.CylinderGeometry(3, 1, 60, 5).translate(0, 30, 0), new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xffa020, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.3 })); bolt.rotation.z = -1.2; bolt.position.set(0, 8, 3); hand.add(bolt); }
 }
 
-// ---- the light over an offering stand while its boss's head is carried (trial.js shows it, update() moves it): a soft
-// column of gold rising from the tray, high enough to stand over the temple's roof from across the meadow (a strip turned
-// to face the camera), a ring pulsing out over the ground round the stand, and sparks drifting up. Kept out of the site's
-// group (it would count in the mist's ceiling, tallestNear), at p, the stand's foot in the world, turned rot.
-const beamTex = (() => { const W = 32, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const up = 1 - y / H, a = Math.exp(-((x / (W - 1) - 0.5) ** 2) / 0.045) * (up < 0.14 ? 0.35 + 0.65 * (up / 0.14) : Math.pow((1 - up) / 0.86, 1.3)) * Math.min(1, up / 0.02), i = (y * W + x) * 4; im.data.set([255, 236, 170, Math.round(a * 255)], i); }   // (gentler at its foot, brightest a few metres up)
-  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const glow = (o) => ({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false, ...o });   // (one pass: added light needs no order)
-const sparkMat = new THREE.PointsMaterial(glow({ color: 0xffe9a0, size: 0.16, side: THREE.FrontSide }));
-const SPARKS = 40;
-function beacon(scene, p, rot) {
-  const b = new THREE.Group(); b.position.copy(p); b.rotation.y = rot; b.visible = false; scene.add(b);
-  const col = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 34).translate(0, 17 + 1.6, 0), new THREE.MeshBasicMaterial(glow({ map: beamTex, color: 0xfff0b8 })));
-  col.add(new THREE.Mesh(new THREE.PlaneGeometry(10, 34).translate(0, 17 + 1.6, -0.05), new THREE.MeshBasicMaterial(glow({ map: beamTex, color: 0xffd860, opacity: 0.22 }))));   // (and a wide, faint halo)
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.0, 48).rotateX(-Math.PI / 2).translate(0, 0.06, 0), new THREE.MeshBasicMaterial(glow({ color: 0xffc860 })));
-  const sp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3)), sparkMat);
-  for (const o of [col, ring, sp]) { o.frustumCulled = false; o.renderOrder = 5; b.add(o); }
-  b.userData = { col, ring, sp }; return b;
-}
-function moveBeacon(b, t, cam) {
-  const { col, ring, sp } = b.userData, k = (t * 0.55) % 1; ring.scale.setScalar(1 + k * 1.8); ring.material.opacity = (1 - k) * 0.85;
-  if (cam) col.rotation.y = Math.atan2(cam.x - b.position.x, cam.z - b.position.z) - b.rotation.y; col.material.opacity = 0.75 + 0.2 * Math.sin(t * 2.4);
-  const p = sp.geometry.attributes.position; for (let i = 0; i < SPARKS; i++) { const f = (t * 0.22 + i / SPARKS) % 1, a = i * 2.4 + t * (0.6 + (i % 3) * 0.2), r = 0.25 + 0.45 * Math.sin(i * 1.7 + f * 3); p.setXYZ(i, Math.cos(a) * r, 1.8 + f * 6, Math.sin(a) * r); }
-  p.needsUpdate = true;
-}
-
 // ---- Ruins (Patch 21): what a boss's coming breaks (trial.js stage). A breakable site keeps its parts in sets, all built
 // with it: what stands through it all (merged with the rest of the site), what falls (whole: merged too while it stands),
 // and the ruin (debris: rubble heaps at the walls' feet, blocks thrown across the floor, the crater where the boss came
@@ -362,7 +328,7 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.upload(); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
+    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
     for (const g of this.groups) { const d = g.position.distanceTo(cam); g.visible = d < g.userData.viewR * (1 + Math.max(0, cam.y - 60) / 200);
       if (!g.userData.texAhead && d < (g.userData.far === null ? g.userData.viewR * 1.25 + 60 : FAR_SITE + 200)) this.texAhead(g);
       const F = g.userData.far; if (F === null || !g.visible) continue;   // (null: too small a site for one)
@@ -398,11 +364,11 @@ export class Structures {
     return top;
   }
   w(ctx, x, z, y = 0) { const c = Math.cos(ctx.rot), sn = Math.sin(ctx.rot); return new THREE.Vector3(ctx.s.x + x * c + z * sn, ctx.s.y + y, ctx.s.z - x * sn + z * c); }
-  solid(ctx, x, z, r, h = 99, y = 0) { const p = this.w(ctx, x, z, y); this.solids.push({ x: p.x, z: p.z, r, y: p.y, h }); }
+  solid(ctx, x, z, r, h = 99, y = 0, top) { const p = this.w(ctx, x, z, y); this.solids.push({ x: p.x, z: p.z, r, y: p.y, h, ...(top ? { top } : null) }); }
   // (a wall's posts are marked so: nothing is searched through one, game/loot.js)
   wall(ctx, x0, z0, x1, z1, h, t = 0.45) { const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / (t * 1.4))); for (let i = 0; i <= n; i++) { this.solid(ctx, x0 + (x1 - x0) * (i / n), z0 + (z1 - z0) * (i / n), t, h); this.solids[this.solids.length - 1].wall = true; } }
   stepTops(ctx, w, d, n, sh) { for (let i = 0; i < n; i++) { const k = (n - i) * 0.6; this.top(ctx, -w / 2 - k, w / 2 + k, -d / 2 - k, d / 2 + k, (i + 1) * sh); } }
-  top(ctx, x0, x1, z0, z1, y, roof) { const t = { ctx, x0, x1, z0, z1, y }; (roof ? this.roofs : this.tops).push(t); }
+  top(ctx, x0, x1, z0, z1, y, roof, o) { const t = { ctx, x0, x1, z0, z1, y, ...o }; (roof ? this.roofs : this.tops).push(t); }
   // merge the site's parts, and keep grass off its footprint (a circle of radius r, or a w × d rectangle)
   finish(ctx, foot) {
     for (const m of mergeByMat(ctx.P, this.stores.filter((st) => st.ctx === ctx))) ctx.grp.add(m);
@@ -410,7 +376,7 @@ export class Structures {
     if (foot.r) clearGrass(key, { x: ctx.s.x, z: ctx.s.z, r: foot.r });
     else { const c = this.w(ctx, foot.x || 0, foot.z || 0); clearGrass(key, { x: c.x, z: c.z, hw: foot.w / 2, hd: foot.d / 2, rot: ctx.rot }); }
   }
-  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = new THREE.Mesh(FLAME_GEO, SMAT.flame); c1.scale.setScalar(big); f.add(c1); ctx.grp.add(f); this.flames.push(f); this.lights.push(this.w(ctx, x, z, y + 0.6)); }
+  fire(ctx, x, y, z, big = 1) { const f = new THREE.Group(); f.position.set(x, y, z); const c1 = fireBundle({ seed: fireSeed(x * 7.1, z * 3.3), w: 0.75 * big, h: 1.0 * big, tongues: 2 }, lift); c1.position.y = -0.06 * big; f.add(c1); /* (in texels, as the lair's: render/pixfx.js) */ ctx.grp.add(f); const p = this.w(ctx, x, z, y + 0.6); p.reach = 0.06 + 0.14 * big; p.seed = fireSeed(p.x, p.z); f.userData.light = p; this.flames.push(f); this.lights.push(p); }
   // ---- ruins (see above)
   ruinOf(key, ctx) { return ((this.ruins ||= {})[key] = { key, ctx, whole: [], falls: [], debris: [], fallen: [], walls: [], rubble: [], broken: false, t: -1 }); }
   // a part that falls: its pieces (site-local), the foot it goes over (pivot) and which way (yaw); o: { t0: when it goes
@@ -500,6 +466,8 @@ export class Structures {
     for (const sp of S.spots) buildSpot(this, sp);
     for (const m of S.mtn) this.mtnSpot(m);
     if (RIVER.bridge) this.bridge(RIVER.bridge);
+    this.dead = new DeadLands(this, this.g.scene);   // (what stands in the country round the Labyrinth: deadlands.js, dice of its own)
+    this.chimera = new Lair(this, this.g.scene); this.lair = SITES.chimera.lair = this.chimera.ground;   // (and about the Chimera's altar, lair.js; its fighting ground, for the fight: { r, cover, vents })
     const col = this.solids.map((c) => ({ ...c, ref: { site: true } })); this.g.colliders.addGroup('sites', col);
     for (const [k, R] of Object.entries(this.ruins || {})) this.g.colliders.addGroup('ruin:' + k, R.walls.map((c) => ({ ...c, ref: { site: true } })));   // (the walls that will fall, on their own)
   }
@@ -555,7 +523,7 @@ export class Structures {
       const sym = piece(k === 'minotaur' ? 'plSymMinotaur' : 'plSymChimera', 0, 0, 0, 0, 0.82); if (sym.length) P.push(...sym.map(([g]) => [S(g.translate(0, 0.42, 0.505)), GMAT.gold]));
       this.solid(ctx, x, z, 0.8, 1.75, y); const mount = new THREE.Group(); mount.position.set(x, y + 1.71, z); ctx.grp.add(mount);
       for (const dx of [-1.45, 1.45]) fireBowl(x + dx, z);
-      this.uses.push({ kind: 'offering', boss: k, at: this.w(ctx, x, z, y), r: 2.4, mount, beacon: beacon(this.g.scene, this.w(ctx, x, z, y), ctx.rot) });
+      this.uses.push({ kind: 'offering', boss: k, at: this.w(ctx, x, z, y), r: 2.4, mount, beacon: beacon(this.w(ctx, x, z, y), ctx.rot) });
     }
     // the sacred way down the hill: slabs laid along the ground in 2 m lengths, each tilted to the slope (and lifted to its
     // highest point across the way, so the land never shows through), between kerbs
@@ -657,7 +625,7 @@ export class Structures {
   // the pack's robed and wreathed elder, h metres tall, its marble tinted ivory (the hero's figure without the pack)
   zeus(ctx, x, y, z, h) {
     const pk = siteProp('zeus', h);
-    if (pk) ctx.P.push([pk[0].translate(x, y, z), new THREE.MeshStandardMaterial({ map: pk[1].map, color: 0xd9c49a, roughness: 0.45 })]); else statue(ctx.grp, x, y, z, 2.3 * h / 4.4, 0, { mat: SMAT.ivory });
+    if (pk) ctx.P.push([pk[0].translate(x, y, z), pixelate(new THREE.MeshStandardMaterial({ map: pk[1].map, color: 0xd9c49a, roughness: 0.45 }), 'marble', { soft: 0.75 })]); else statue(ctx.grp, x, y, z, 2.3 * h / 4.4, 0, { mat: SMAT.ivory });
   }
   // the carved hall (without the pack): a Doric peripteros on its stepped platform. Outside: painted pediments with the gods
   // on a blue field, gilded acroteria, antefixes along the eaves. Inside the cella: painted walls under a ceiling of gold
@@ -969,40 +937,19 @@ export class Structures {
   // own ways (labyrinth.js labNav). Null when the way is open, and always once a boss has broken it open (ruin): it
   // comes straight for you, round what still stands (creatures.js steer).
   navTarget(from, to) { return labNav(this.lab, from, to); }
-  // ---- the Chimera's shrine: a sunken court of dark, mossy flagstones deep in the forest, ringed by columns lost to ivy,
-  // some fallen. On the altar the beast itself in black stone (the lion crouched to spring, the goat rising from its back,
-  // the serpent coiled over) with ember eyes. Tripods burn round the court and a low mist lies over the stones.
+  // ---- the Chimera's lair: the middle of it, the altar on its burnt shoulder of mountain (lair-form.js the land, lair.js all that
+  // stands about it). Bare rock, and on three black steps the beast itself in black stone (the lion crouched to spring, the
+  // goat rising from its back, the serpent coiled over) with ember eyes, four great claws of basalt closing over it.
+  // Whatever stands here goes when it comes, so that it is fought over a clear floor: nothing else is within 14 m.
   shrine(s) {
-    const ctx = this.site(s, 0.8), P = ctx.P, lr = dice(4242), pack = hasPiece('plSteps'), moss = (list) => list.map(([g, m]) => [g, mossy(m)]);   // (with the pack: its columns, beams, drums and steps, grown over)
-    const floor = new THREE.CylinderGeometry(19, 19, 0.08, 64, 1).translate(0, 0.04, 0), fu = floor.attributes.uv, fp = floor.attributes.position;
-    for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / 2.6, fp.getZ(i) / 2.6); P.push([floor, GMAT.darkFlags]);
-    for (const [r0, r1] of [[9.4, 10], [12.6, 12.9]]) P.push([new THREE.RingGeometry(r0, r1, 64).rotateX(-Math.PI / 2).translate(0, 0.085, 0), GMAT.basalt]);
-    // What the Chimera's coming breaks (ruinOf, ruin): half the standing columns topple out of the court into the forest,
-    // the beams they held come down, the beast in stone on the altar bursts apart, and the court's floor splits in glowing
-    // fissures round the crater where it lands (its own dice: ruinDice)
-    const RU = this.ruinOf('chimera', ctx), into = (list, fn) => { const keep = this.solids; this.solids = list; fn(); this.solids = keep; }, lump = (x, z, r, h = 1) => { const p = this.w(ctx, x, z); RU.rubble.push({ x: p.x, z: p.z, r, y: p.y, h }); };
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * 17, z = Math.sin(a) * 17, br = i % 4 === 2 ? rr(0.3, 0.6) : 0, topple = !br && [0, 3, 4, 7, 8, 11].includes(i), cp = topple ? [] : P, t0 = 0.3 + ruinDice(i * 41 + 7) * 1.6;
-      if (topple) into(RU.walls, () => this.solid(ctx, x, z, 0.6)); else this.solid(ctx, x, z, 0.6);
-      if (!pack) column(cp, x, 0, z, 6, 0.55, SMAT.moss, br); else cp.push(...moss(br ? piece('plColumnHalf', x, 0, z, a, [0.5, br * 1.3, 0.5]) : piece('plColumn', x, 0, z, a, [1.15, 1, 1.15])));
-      if (!br && i % 2 === 0) { const a2 = ((i + 2) / 12) * Math.PI * 2, len = Math.hypot(Math.cos(a2) * 17 - x, Math.sin(a2) * 17 - z) + 1.2, ang = -Math.atan2(Math.sin(a2) * 17 - z, Math.cos(a2) * 17 - x), mx = (x + Math.cos(a2) * 17) / 2, mz = (z + Math.sin(a2) * 17) / 2;
-        const bp = pack ? moss(piece('plBeam', mx, 5.95, mz, ang, [len / 10, 1, 1.1])) : [[uvBox(len, 0.7, 1.1).rotateY(ang).translate(mx, 6.0, mz), SMAT.moss]];
-        // (its beam comes down with it, rolling a little as it lands across the court's edge)
-        this.fallPart(RU, bp, new THREE.Vector3(mx, 0, mz), 0, { t0: t0 + 0.25, dur: 1.05, tilt: 0.06, roll: 0.25 * (i % 4 ? 1 : -1), stay: true, drop: 5.45, w: len, reach: 0, k: 1.3 });
-        for (let k = -2; k <= 2; k++) lump(mx + Math.cos(-ang) * k * len * 0.2, mz + Math.sin(-ang) * k * len * 0.2, 0.7); }
-      if (br) for (let k = 0; k < 3; k++) { const t = a + Math.PI / 2 + (lr() - 0.5) * 0.5, d = 1.5 + k * 1.1, dx = x + Math.cos(a + 0.5) * d, dz = z + Math.sin(a + 0.5) * d;   // its drums, fallen in a line
-        if (pack) P.push(...moss(piece('twDrum', dx, 0, dz, -t, [1.3, 1.3, 0.4]))); else P.push([new THREE.CylinderGeometry(0.5, 0.53, 0.95, 18).rotateZ(Math.PI / 2).rotateY(-t).translate(dx, 0.5, dz), SMAT.moss]); this.solid(ctx, dx, dz, 0.55, 1); }
-      if (i % 3 === 0) for (let k = 0; k < 9; k++) { const q = k * 0.85 + i; cp.push([new THREE.IcosahedronGeometry(1, 0).scale(0.32, 0.45, 0.3).translate(x + Math.cos(q) * 0.55, 0.3 + k * 0.55, z + Math.sin(q) * 0.55), GMAT.ivy]); }   // ivy climbing
-      if (topple) {   // (it goes over with its ivy)
-        const yaw = Math.atan2(Math.cos(a), Math.sin(a)) + (ruinDice(i * 13) - 0.5) * 0.5;   // (outward, into the trees)
-        this.fallPart(RU, cp, new THREE.Vector3(x + Math.sin(yaw) * 0.65, 0, z + Math.cos(yaw) * 0.65), yaw, { t0, dur: 1.6, tilt: Math.PI / 2 - 0.04, stay: true, drop: 0.05, w: 1.2, reach: 4, k: 1.2 });
-        for (let k = 1; k <= 4; k++) lump(x + Math.sin(yaw) * k * 1.3, z + Math.cos(yaw) * k * 1.3, 0.6); }
-    }
-    const top = pack ? 1.4 : steps(P, 7, 7, 4, 0.4, 0, SMAT.moss); if (pack) P.push(...moss(pieceAt('plSteps', 0, 0, 0, 0, 4 / 3)));
-    P.push([uvBox(3.2, 1.2, 2.4).translate(0, top + 0.6, 0), GMAT.basalt], [uvBox(3.4, 0.16, 2.6).translate(0, top + 1.28, 0), GMAT.basalt]);
-    if (pack) P.push(...piece('plSymChimera', 0, top + 0.12, 1.21, 0, 1.25).map(([g]) => [g, GMAT.oldBronze]));   // the beast in bronze relief on the altar's face
+    const ctx = this.site(s, Math.atan2(Math.cos(s.gate), Math.sin(s.gate))), B = GMAT.basalt;   // (its +z looks out through the cleft)
+    for (let k = 0; k < 57; k++) rnd();   // (as many draws on the shared dice as the shrine in the forest before it made, so every site after it comes out as it did)
+    const RU = this.ruinOf('chimera', ctx), into = (list, fn) => { const keep = this.solids; this.solids = list; fn(); this.solids = keep; }, top = 0.9;
+    for (let i = 0; i < 3; i++) { const w = 7.6 - i * 1.5, g = uvBox(w, 0.34, w).translate(0, 0.13 + i * 0.3, 0), q = g.attributes.position; for (let k = 0; k < q.count; k++) q.setX(k, q.getX(k) * (1 + 0.02 * Math.sin(q.getZ(k) * 3 + i))); RU.whole.push([g, SMAT.dark]); this.top(ctx, -w / 2, w / 2, -w / 2, w / 2, (i + 1) * 0.3, false, { gone: RU }); }
+    RU.whole.push([uvBox(3.2, 1.2, 2.4).translate(0, top + 0.6, 0), B], [uvBox(3.4, 0.16, 2.6).translate(0, top + 1.28, 0), B]);
+    if (hasPiece('plSymChimera')) RU.whole.push(...piece('plSymChimera', 0, top + 0.12, 1.21, 0, 1.25).map(([g]) => [g, GMAT.oldBronze]));   // the beast in bronze relief on the altar's face
     // the Chimera in black stone, larger than life and turned three-quarters to whoever comes to the altar
-    const y0 = top + 1.36, B = GMAT.basalt, Q = [];
+    const y0 = top + 1.36, Q = [];
     Q.push([new THREE.SphereGeometry(1, 16, 12).scale(0.62, 0.55, 1.05).translate(0, y0 + 0.75, -0.1), B]);
     for (const [x, z] of [[-0.42, 0.6], [0.42, 0.6], [-0.45, -0.75], [0.45, -0.75]]) Q.push([new THREE.CylinderGeometry(0.15, 0.18, 0.75, 8).translate(x, y0 + 0.37, z), B], [new THREE.SphereGeometry(0.2, 8, 6).scale(1, 0.6, 1.3).translate(x, y0 + 0.08, z + 0.08), B]);
     Q.push([new THREE.IcosahedronGeometry(0.62, 1).scale(1.1, 1.05, 0.85).translate(0, y0 + 1.25, 0.85), B]);
@@ -1016,24 +963,19 @@ export class Structures {
     for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2; Q.push([new THREE.ConeGeometry(0.13, 0.55, 5).rotateX(-Math.PI / 2 - 0.5).rotateZ(q).translate(Math.cos(q) * 0.42, y0 + 1.25 + Math.sin(q) * 0.42, 0.7), B]); }   // the mane
     for (const [g, m] of Q) RU.whole.push([g.translate(0, -y0, 0).scale(1.35, 1.35, 1.35).rotateY(0.5).translate(0, y0, 0), m]);   // (it bursts apart as the beast itself comes: onBreak)
     RU.onBreak = () => { const p = this.w(ctx, 0, 0, y0 + 1.2); burst(p, { color: 0x2c2a28, n: 50, speed: 7, size: 0.3, life: 2, grav: 14, up: 6 }); dust(p, 10, 0x5a554e, 0.8); this.g.sound?.('collapse', { at: p, k: 1.2 }); };
-    // tripods round the court, roots through the stones, the bones of the beast's meals, broken offerings
-    for (const [x, z] of [[-7.2, 7.2], [7.2, 7.2], [-7.2, -7.2], [7.2, -7.2]]) { tripod(P, x, 0, z, 1.3, GMAT.oldBronze); this.fire(ctx, x, 1.45, z, 1.0); this.solid(ctx, x, z, 0.45); }
-    for (let i = 0; i < 9; i++) { const a = rr(0, 6.28), r0 = rr(4, 12); P.push([new THREE.TorusGeometry(rr(1, 2.2), rr(0.12, 0.22), 5, 9, Math.PI * rr(0.5, 0.9)).rotateX(Math.PI / 2 + rr(-0.3, 0.3)).rotateY(a).translate(Math.cos(a) * r0, 0, Math.sin(a) * r0), SMAT.wood]); }
-    for (let k = 0; k < 16; k++) { const a = lr() * 6.28, r0 = 6.4 + lr() * 2.5, len = 0.4 + lr() * 0.5, rot = lr() * 3, bone = BONES[k % 4];
-      if (hasPiece(bone)) { if (k % 2 === 0) P.push(...piece(bone, Math.cos(a) * r0, 0.08, Math.sin(a) * r0, rot * 2, 1.1)); continue; }
-      P.push([new THREE.CylinderGeometry(0.04, 0.035, len, 5).rotateZ(Math.PI / 2).rotateY(rot).translate(Math.cos(a) * r0, 0.12, Math.sin(a) * r0), SMAT.bone]); if (k % 5 === 0) P.push([new THREE.IcosahedronGeometry(0.15, 1).scale(1, 0.9, 1.2).translate(Math.cos(a) * r0 + 0.3, 0.2, Math.sin(a) * r0), SMAT.bone]); }
-    for (let k = 0; k < 4; k++) { const a = 0.6 + k * 1.6, x = Math.cos(a) * 5.4, z = Math.sin(a) * 5.4; amphora(P, x, 0.25, z, 0.8, 1.4 + lr() * 0.3, a); bowl(P, x + 0.5, 0.09, z + 0.3, 1.1); }
-    // a statue of some hero who came for the beast, broken and fallen among the drums (fixed places: the dice above keep theirs)
-    for (const [k, R, a, rot, r] of [['broken1', 15.0, 4.25, 1.0, 0.45], ['broken3', 14.2, 1.45, 2.4], ['broken5', 13.4, 3.45, 0.6], ['broken8', 14.6, 5.65, 1.9], ['broken7', 13.0, 1.75, 0.3]]) {
-      const x = Math.cos(a) * R, z = Math.sin(a) * R, pk = sitePropAt(k, 1.15); if (!pk) break;
-      P.push([pk[0].rotateY(rot).translate(x, 0.08, z), pk[1]]); if (r) this.solid(ctx, x, z, r, 2);
+    // the claws: each rising at a corner of the steps and bending in over it, toppling outward as the beast comes
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2, R = 6.1, H = [6.4, 5.7, 6.9, 5.3][i], g = new THREE.CylinderGeometry(0.07, 0.62, H, 6, 7).translate(0, H / 2, 0).toNonIndexed(), q = g.attributes.position;
+      for (let k = 0; k < q.count; k++) { const t = Math.max(0, q.getY(k) / H), b = 1 + 0.12 * Math.sin(t * 19 + i * 2); q.setXYZ(k, q.getX(k) * b, q.getY(k) - t * t * 0.5, q.getZ(k) * b * 1.25 - 2.3 * t ** 2.2 + 0.5 * t); } g.computeVertexNormals();
+      const x = Math.cos(a) * R, z = Math.sin(a) * R, yaw = Math.atan2(Math.cos(a), Math.sin(a)); g.rotateY(yaw).translate(x, -0.15, z); into(RU.walls, () => this.solid(ctx, x, z, 0.7, 6));
+      this.fallPart(RU, [[g, B], [new THREE.CylinderGeometry(0.95, 1.1, 0.4, 7).translate(x, 0.12, z), SMAT.dark]], new THREE.Vector3(x + Math.sin(yaw) * 0.6, 0, z + Math.cos(yaw) * 0.6), yaw, { t0: 0.15 + ruinDice(i * 41 + 7) * 0.7, dur: 1.15, tilt: Math.PI / 2 - 0.1, w: 1.2, reach: 4, k: 1.3 });
     }
-    mist(ctx.grp, 14, 15, 0x9fb0a6, 5);
-    this.solid(ctx, 0, 0, 1.7, top + 1.2);
-    if (pack) for (let i = 0; i < 3; i++) { const k = 3.5 - i * 0.778; this.top(ctx, -k, k, -k, k, (i + 1) * 0.467); } else this.stepTops(ctx, 7, 7, 4, 0.4);
+    into(RU.walls, () => this.solid(ctx, 0, 0, 1.9, 4.6));
+    // what is left of the altar, low in the cracked rock: nothing a man or the beast can be caught on
+    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? SMAT.dark : B, 1.5, 0.6, 1.2); }
     this.uses.push({ kind: 'summon', boss: 'chimera', at: this.w(ctx, 0, 1.6), r: 3.4, center: this.w(ctx, 0, 0), land: this.w(ctx, 0, -9) });
     this.crater(RU, [0, -9], 19, 4243, true); this.finishRuin(RU);
-    this.finish(ctx, { r: 18.5 });
+    this.finish(ctx, { r: 36 });
   }
   // ---- an ancient olive with marks cut into a little stele before it, offerings left at its foot and a small fire kept
   // burning beside them, its smoke rising over the meadow so you see from afar that something waits there
@@ -1058,7 +1000,7 @@ export class Structures {
     if (hasPiece('plFireBowl')) P.push(...piece('plFireBowl', fx, bowlY, fz, 0, 0.6));
     else P.push([new THREE.CylinderGeometry(0.34, 0.2, 0.2, 12).translate(fx, bowlY + 0.1, fz), SMAT.bronze]);
     for (let k = 0; k < 3; k++) P.push([new THREE.CylinderGeometry(0.035, 0.045, 0.42, 5).rotateZ(Math.PI / 2).rotateY(k * 1.05).translate(fx, bowlY + 0.2, fz), GMAT.ember]);
-    this.fire(ctx, fx, bowlY + 0.18, fz, 0.55); this.flames.push(offeringFire(ctx.grp, fx, bowlY + 0.18, fz, i));
+    this.fire(ctx, fx, bowlY + 0.18, fz, 0.55); { const c = offeringFire(ctx.grp, fx, bowlY + 0.18, fz, i); c.userData.light = this.lights.at(-1); this.flames.push(c); }
     this.solid(ctx, fx, fz, 0.42, 0.9);
     // at every other one a water-bearer in marble, left by those who tended it (on the stele's other side, clear of the trunk)
     const kore = i % 2 ? null : siteProp('bearer', 1.75), ka = -0.75, kx = Math.sin(ka) * (R + 1.0), kz = Math.cos(ka) * (R + 1.0), ky = gy(kx, kz);
@@ -1117,7 +1059,7 @@ export class Structures {
     if (hasPiece(CAVE_PK.fire)) P.push(...piece(CAVE_PK.fire, hx, hy - 0.05, hz, 0.4, 1.8));
     else for (let k = 0; k < 10; k++) { const q = (k / 10) * Math.PI * 2; boulder(P, hx + Math.cos(q) * 1.0, hy + 0.12, hz + Math.sin(q) * 1.0, 0.24, SMAT.rock); }
     for (let k = 0; k < 4; k++) P.push([new THREE.CylinderGeometry(0.09, 0.11, 1.2, 6).rotateZ(Math.PI / 2).rotateY(k * 0.8).translate(hx, hy + 0.14, hz), GMAT.ember]);
-    this.fire(ctx, hx, hy + 0.25, hz, 1.5); this.flames.push(offeringFire(ctx.grp, hx, hy + 0.3, hz, i, 0x3a3734));
+    this.fire(ctx, hx, hy + 0.25, hz, 1.5); { const c = offeringFire(ctx.grp, hx, hy + 0.3, hz, i, 0x3a3734); c.userData.light = this.lights.at(-1); this.flames.push(c); }
     this.stash(ctx, 'woodpile', () => firewood(P, hx + 2.4, hy, hz + 1.4, 1.3, 1.6, 4), hx + 2.4, hz + 1.4, hy, { sub: 'Giant cave' });   // (his firewood worth taking: game/loot.js)
     // his supper on the spit, turning over the fire on two forked posts
     for (const sx of [-1, 1]) P.push([new THREE.CylinderGeometry(0.07, 0.09, 1.75, 6).translate(hx + sx * 1.3, hy + 0.87, hz), W], [new THREE.ConeGeometry(0.1, 0.3, 5).rotateZ(sx * 0.6).translate(hx + sx * 1.36, hy + 1.8, hz), W]);
@@ -1518,11 +1460,15 @@ export class Structures {
     g.position.set(x, y, z); g.scale.setScalar(sc); g.rotation.y = (v * 2.1 + x) % 6.28; ctx.grp.add(g); return g;
   }
   local(t, x, z) { const dx = x - t.ctx.s.x, dz = z - t.ctx.s.z, c = Math.cos(-t.ctx.rot), s = Math.sin(-t.ctx.rot); return [dx * c + dz * s, -dx * s + dz * c]; }
-  floorAt(x, z, y, step = 0.6) { let best = -Infinity; for (const t of this.tops) { if (Math.abs(x - t.ctx.s.x) > 75 || Math.abs(z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, x, z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1) { const ty = t.ctx.s.y + t.y; if (ty <= y + step && ty > best) best = ty; } }
+  // (gone: a ruin the top goes with, sz: how steeply it rises along its z, a metre for a metre)
+  floorAt(x, z, y, step = 0.6) { let best = -Infinity; for (const t of this.tops) { if (t.gone?.broken || Math.abs(x - t.ctx.s.x) > 75 || Math.abs(z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, x, z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1) { const ty = t.ctx.s.y + t.y + (t.sz ? lz * t.sz : 0); if (ty <= y + step && ty > best) best = ty; } }
+    // (and whatever stands on a site, its collider's top: you land on a block, a plinth or a basket you have jumped on, where
+    // you used to drop through its top into the middle of it. As high as the feet pass it: Colliders.resolve)
+    for (const c of this.g.colliders?.near(x, z, 0) || []) if (c.h < 60 && c.ref?.site && Math.hypot(x - c.x, z - c.z) < c.r) { const ty = topOf(c, x, z); if (ty <= y + 0.3 && ty > best) best = ty; }
     for (const k of this.caveRocks || []) { if (Math.abs(x - k.ctx.s.x) > 70 || Math.abs(z - k.ctx.s.z) > 70) continue; const [u, v] = this.local(k, x, z), ty = k.ctx.s.y + roofAt(k.R, u, v); if (ty <= y + step && ty > best) best = ty; }   // (the hill's rock over a cave)
     return best; }
   // (above: how far over p a roof must be; the old houses' roofs are registered bay by bay, less the holes in them)
-  underRoof(p, above = 1) { if (this.inCave(p)) return true; for (const t of this.roofs) { if (Math.abs(p.x - t.ctx.s.x) > 75 || Math.abs(p.z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, p.x, p.z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1 && t.ctx.s.y + t.y > p.y + above) return true; } return false; }
+  underRoof(p, above = 1) { if (this.inCave(p) || underLab(this.lab, p)) return true; for (const t of this.roofs) { if (Math.abs(p.x - t.ctx.s.x) > 75 || Math.abs(p.z - t.ctx.s.z) > 75) continue; const [lx, lz] = this.local(t, p.x, p.z); if (lx >= t.x0 && lx <= t.x1 && lz >= t.z0 && lz <= t.z1 && t.ctx.s.y + t.y > p.y + above) return true; } return false; }
   anchorsNear(x, z, r) { return this.anchors.filter((a) => Math.abs(a.x - x) < r && Math.abs(a.z - z) < r); }
   // in a cave, under its rock (out of the rain, the wind and the sky)
   inCave(p) { for (const k of this.caveRocks || []) { if (Math.abs(p.x - k.ctx.s.x) > 40 || Math.abs(p.z - k.ctx.s.z) > 40) continue; const [u, v] = this.local(k, p.x, p.z), y = p.y - k.ctx.s.y; if (densityAt(k.R, u, y + 1, v) <= 0 && surfaceFrom(k.R, [u, y + 1, v], [0, 1, 0], 16)) return true; } return false; }
@@ -1537,9 +1483,12 @@ export class Structures {
     const t = performance.now() * 0.001, P = this.g.player.pos;
     if (this.falling?.length) this.falls(dt);
     for (const f of this.ticks) f(dt);
-    for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { R.glow.m.emissiveIntensity = 1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3); askLight(R.glow.p, 22, 26, 0xff7a30); }   // (the Chimera's fissures, glowing)
-    this.flames.forEach((f, i) => { f.scale.set(1, 1 + Math.sin(t * 11 + i) * 0.12 + Math.sin(t * 5.3 + i * 2) * 0.08, 1); f.rotation.y = t * 0.6; });
-    this.lights.forEach((p, i) => { if (p.distanceToSquared(P) < 80 * 80) askLight(p, 18 * (1 + Math.sin(t * 13 + i) * 0.08), 18); });
+    for (const R of Object.values(this.ruins || {})) if (R.broken && R.glow && R.glow.p.distanceToSquared(P) < 60 * 60) { const low = this.g.trial?.boss && !this.g.trial.arrival && !this.g.trial.boss.dead, q = (R.glow.k = (R.glow.k ?? 1) + ((low ? 0.3 : 1) - (R.glow.k ?? 1)) * Math.min(1, dt * 0.35)); R.glow.m.emissiveIntensity = (1.9 + 0.5 * Math.sin(t * 1.7) + 0.25 * Math.sin(t * 5.3)) * q; askLight(R.glow.p, 22 * q, 26, 0xff7a30); }   // (the Chimera's fissures, glowing: cooled while it is fought, so the marks of its blows show on them)
+    // (each flame and its light burning as one, render/flame.js: the light leaning, sinking and reddening as the flame does.
+    // k, d: a fire's own strength and reach, the Labyrinth's dimmer; and in there a fire counts as far as the way to it
+    // goes, not as near as it lies behind a wall: labNear)
+    for (const p of this.lights) if (p.distanceToSquared(P) < 80 * 80) { const b = burnLight(p, p.seed, p.reach), d = labNear(this.lab, p, this.cam || P); if (d < Infinity) askLight(p, (p.k ?? 18) * b.k, p.d ?? 18, b.col, undefined, true, d, b.at); }
+    for (const f of this.flames) { const p = f.userData.light; if (p?.burn) burnShape(f, p.burn); f.rotation.y = t * 0.6; }
     for (const q of this.glows || []) if (q.p.distanceToSquared(P) < 40 * 40) askLight(q.p, q.k, q.d, q.c);   // (the caves' steles, lit cold)
     for (const u of this.uses) if (u.glyphs) u.glyphs.material.emissiveIntensity = u.taken ? 0.15 : 1.2 + Math.sin(t * 2 + u.at.x) * 0.4;
     for (const u of this.uses) if (u.beacon?.visible) { moveBeacon(u.beacon, t, this.cam); askLight(u.at.clone().setY(u.at.y + 2.4), 14, 12, 0xffc860); }   // (the stand lit gold too)
@@ -1555,18 +1504,18 @@ function offeringFire(grp, x, y, z, seed, tint = 0xd6d1c8) {
     tex: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');   // (a few soft blobs together: a puff, not a ball)
       for (const [bx, by, br] of [[32, 34, 26], [22, 28, 16], [42, 26, 15], [30, 20, 14]]) { const gr = g.createRadialGradient(bx, by, 0, bx, by, br); gr.addColorStop(0, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
       return new THREE.CanvasTexture(c); })(),
-    core: pixelate(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), 'flame'),
   };
-  const core = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 7, 1, true).translate(0, 0.13, 0), SMOKE.core); core.position.set(x, y, z); grp.add(core);
+  const core = new THREE.Group(), heart = fireCard({ seed: seed * 13.7 + 1, k: 1.25 }); core.position.set(x, y, z); heart.scale.set(0.26, 0.42, 0.26); core.add(heart); grp.add(core); lift(heart);   // (a hotter little flame in texels in the middle of it: render/pixfx.js)
   const N = 18, RISE = 9, H = 6, drift = seed * 2.4;   // (a puff takes RISE seconds to climb H metres)
   for (let k = 0; k < N; k++) {
     const sp = new THREE.Sprite(pixelSprite(new THREE.SpriteMaterial({ map: SMOKE.tex, color: tint, transparent: true, opacity: 0, depthWrite: false, rotation: k * 2.3 })));   // (in texels: render/pixel.js)
-    sp.frustumCulled = false; sp.renderOrder = 3; grp.add(sp);
+    sp.frustumCulled = false; sp.renderOrder = 3;
     sp.onBeforeRender = () => {
       const t = performance.now() / 1000, u = (t / RISE + k / N) % 1, lean = u * u * 1.1;
       sp.position.set(x + Math.cos(drift) * lean + Math.sin(t * 0.9 + k * 1.7) * 0.07 * u, y + 0.35 + u * H, z + Math.sin(drift) * lean + Math.cos(t * 0.7 + k) * 0.07 * u);
       sp.scale.setScalar(0.35 + u * 1.9); sp.material.rotation = k * 2.3 + u * 1.5; sp.material.opacity = Math.min(1, u * 5) * Math.pow(1 - u, 1.6); sp.updateMatrixWorld();
     };
+    grp.add(lift(sp));   // (over the air, with its fire: render/over.js)
   }
   return core;
 }

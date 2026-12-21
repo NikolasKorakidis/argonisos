@@ -83,9 +83,9 @@ const ROOF = `const click = () => { const before = new Set(B.placed); I.clicks.p
 // stand (house space x, z), the mouse turned until the crosshair is on target, as near as the camera lets it (how near:
 // look's answer); and the user's house, 9 m along x and 3 m deep, three walls along each long side, one at each end, a
 // Thatch Roof 6×3 up from each end wall, leaving 3 m open along the top
-const LOOK = `const look = (stand, target, dist = 5.5) => { const s = W(stand[0], 0, stand[1]), T = W(...target), f = new V(), yawOf = (v) => Math.atan2(-v.x, -v.z), settle = () => { P.updateCamera(1); P.updateCamera(1); AG.camera.updateMatrixWorld(); };
+const LOOK = `const { PITCH } = await import('/src/player/player.js'); const look = (stand, target, dist = 5.5) => { const s = W(stand[0], 0, stand[1]), T = W(...target), f = new V(), yawOf = (v) => Math.atan2(-v.x, -v.z), settle = () => { P.updateCamera(1); P.updateCamera(1); AG.camera.updateMatrixWorld(); };
     P.spawn(s.x, s.z); P.camDist = dist; P.camYaw = yawOf(T.clone().sub(P.pos)); P.camPitch = 0.3;
-    for (let i = 0; i < 40; i++) { settle(); AG.camera.getWorldDirection(f); const d = T.clone().sub(AG.camera.position).normalize(); P.camYaw += Math.atan2(Math.sin(yawOf(d) - yawOf(f)), Math.cos(yawOf(d) - yawOf(f))); P.camPitch = Math.max(-1.25, Math.min(1, P.camPitch + Math.asin(d.y) - Math.asin(f.y))); }
+    for (let i = 0; i < 40; i++) { settle(); AG.camera.getWorldDirection(f); const d = T.clone().sub(AG.camera.position).normalize(); P.camYaw += Math.atan2(Math.sin(yawOf(d) - yawOf(f)), Math.cos(yawOf(d) - yawOf(f))); P.camPitch = Math.max(PITCH[0], Math.min(PITCH[1], P.camPitch + Math.asin(d.y) - Math.asin(f.y))); }
     settle(); AG.scene.updateMatrixWorld(true); AG.camera.getWorldDirection(f); return T.clone().sub(AG.camera.position).cross(f).length(); };
   const ghostAt = (id, stand, target) => { B.select(id); B.rot = R + Math.PI / 2; B.lastSnap = null; B.freeShown = false; const miss = look(stand, target), r = B.placeGhost(); return r && { id: r.def?.id || id, at: local(r.pos), why: r.why, miss, offered: r.offered, shown: B.ghost.visible }; };
   const user = () => { put('workbench', 0, 0, -9); for (const x of [-3, 0, 3]) { put('wall', x, 0, -1.5); put('wall', x, 0, 1.5); } put('wall', -4.5, 0, 0, Math.PI / 2); put('wall', 4.5, 0, 0, Math.PI / 2); };`;

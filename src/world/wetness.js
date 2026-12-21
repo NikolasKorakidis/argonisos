@@ -1,8 +1,8 @@
 // The wet world (graphics plan 1.1 and 1.2): one wetness for everything, rising while it rains and drying slowly in
 // the sun. Wet surfaces turn darker and glossier and reflect more of the sky; up-facing ones get wettest, undersides stay
 // dry. On flat open ground puddles gather, growing as the rain goes on, rippled by the drops.
-// Shelter (plan 1.3): two small top-down depth maps of what stands over the ground round the player, re-drawn as you
-// move: solid cover (roofs, buildings, the sites) and tree crowns. Below either the ground stays dry; no rain falls
+// Shelter (plan 1.3): two small top-down depth maps of what stands over the ground round the player, drawn again as you
+// move on and as what stands there changes: solid cover (roofs, buildings, the sites) and tree crowns. Below either the ground stays dry; no rain falls
 // under a roof, and only a little gets through the leaves.
 import * as THREE from 'three';
 
@@ -25,34 +25,77 @@ export function updateWetness(dt, rain, sun) {
 }
 
 // ---- Shelter
-const SIZE = 112, RES = 512, LIFT = 120, LAYER = 3, LIT = 9;   // (layers 3 and 4: what the two shelter maps draw; 9: the lights, for them)
+// The maps hold SIZE metres round a middle that stays put until you are STEP metres from it (or have climbed as far), and
+// each is drawn again only when what it holds has changed: something built, taken down or fallen, a door swung, a site
+// broken, a tree felled or come in. (They were drawn again every half second of rain and every three metres walked,
+// every placed piece a draw or two of its own: with a base of a thousand pieces a frame of 1,400 draws more, twice a
+// second, for as long as it rained: the user's stutter in the rain, Patch 36.) What stands there is asked after every
+// CHECK seconds in the wet, a little later when it's dry (only the wind lines look then), and at once when a piece is
+// built, so a roof you've just put up shelters within half a second as before.
+const T = 112 / 512, RES = 640, SIZE = RES * T, STEP = 14, LIFT = 120, CHECK = 0.4, DRY = 2, SOON = 0.2;
 const depthTarget = () => { const t = new THREE.WebGLRenderTarget(RES, RES, { depthBuffer: true, depthTexture: new THREE.DepthTexture(RES, RES) }); t.texture.generateMipmaps = false; return t; };
-const solid = depthTarget(), canopy = depthTarget(), CANOPY = LAYER + 1;
-const cam = new THREE.OrthographicCamera(-SIZE / 2, SIZE / 2, SIZE / 2, -SIZE / 2, 1, 400); cam.up.set(0, 0, -1);
-const depthMat = new THREE.MeshDepthMaterial();
-WET_U.uShelter.value = solid.depthTexture; WET_U.uCanopy.value = canopy.depthTexture; WET_U.uShelterNF.value.set(cam.near, cam.far);
-let lastX = 1e9, lastZ = 1e9, timer = 0;
-// roots(): { solid: placed buildings and site groups, canopy: the near trees }; drawn depth only, no shadows. Re-drawn
-// every half second (so a roof you've just built shelters at once) or when you've moved a few metres.
-export function updateShelter(renderer, scene, pos, roots, dt, raining = true, force = false) {
-  timer -= dt;
-  if (!force && timer > 0 && Math.hypot(pos.x - lastX, pos.z - lastZ) < 3) return;
-  timer = raining ? 0.5 : 2; lastX = pos.x; lastZ = pos.z;
-  const r = roots();
-  for (const o of r.solid) o?.traverse((m) => { if (m.isMesh) m.layers.enable(LAYER); });
-  for (const o of r.canopy) o?.traverse((m) => { if (m.isMesh) m.layers.enable(CANOPY); });
-  // (centred on the texel grid, so what it holds never shifts by part of a texel as it follows you)
-  const T = SIZE / RES, cx = Math.round(pos.x / T) * T, cz = Math.round(pos.z / T) * T;
-  cam.position.set(cx, pos.y + LIFT, cz); cam.lookAt(cx, pos.y, cz); cam.updateMatrixWorld();
-  const prev = { rt: renderer.getRenderTarget(), auto: renderer.shadowMap.autoUpdate, over: scene.overrideMaterial, bg: scene.background };
-  renderer.shadowMap.autoUpdate = false; scene.overrideMaterial = depthMat; scene.background = null;
-  // (the lights are made visible to this camera too, on a layer of their own: three keeps one set of lights per scene, and
-  // a draw of the scene that saw none of them changed it, so every lit material in the world looked its shader up
-  // again on the next frame, twice for each redraw of these maps. The depth they draw takes no light either way.)
-  for (const o of scene.children) if (o.isLight) o.layers.enable(LIT);
-  for (const [t, layer] of [[solid, LAYER], [canopy, CANOPY]]) { cam.layers.set(layer); cam.layers.enable(LIT); renderer.setRenderTarget(t); renderer.clear(); renderer.render(scene, cam); }
-  renderer.setRenderTarget(prev.rt); renderer.shadowMap.autoUpdate = prev.auto; scene.overrideMaterial = prev.over; scene.background = prev.bg;
-  WET_U.uShelterBox.value.set(cx - SIZE / 2, cz - SIZE / 2, SIZE, cam.position.y);
+// (each map twice: the one the shaders read, and the one a new middle is drawn into, a map a frame, before the two swap)
+const solid = [depthTarget(), depthTarget()], canopy = [depthTarget(), depthTarget()];
+const cam = new THREE.OrthographicCamera(-SIZE / 2, SIZE / 2, SIZE / 2, -SIZE / 2, 1, 400); cam.up.set(0, 0, -1); cam.layers.enableAll();
+// What the maps draw goes through a scene of their own that only borrows it (its list of children is filled for the draw;
+// nothing's parent changes), so a redraw walks no more of the world than it draws, and leaves the world's lights alone.
+// Plain and instanced things each have a depth material: one shared by both had its program looked up at every change
+// from the one kind to the other.
+const stage = new THREE.Scene(); stage.matrixAutoUpdate = stage.matrixWorldAutoUpdate = false;
+const depthMat = new THREE.MeshDepthMaterial(), depthMatI = new THREE.MeshDepthMaterial();
+WET_U.uShelterNF.value.set(cam.near, cam.far);
+const show = () => { WET_U.uShelter.value = solid[0].depthTexture; WET_U.uCanopy.value = canopy[0].depthTexture; WET_U.uShelterBox.value.set(mid.x - SIZE / 2, mid.z - SIZE / 2, SIZE, mid.y + LIFT); };
+// (redraws: how many times a map has been drawn, for the performance overlay and the tests)
+export const SHELTER_MAPS = { redraws: 0 };
+const mid = new THREE.Vector3(1e9, 0, 0), next = new THREE.Vector3(), plain = [], inst = [], _seen = { solid: NaN, canopy: NaN, built: -1, trees: -1 }; let half = false, timer = 0, ago = 9, sum = 0;
+WET_U.uShelter.value = solid[0].depthTexture; WET_U.uCanopy.value = canopy[0].depthTexture;
+const mix = (n) => { sum = (Math.imul(sum, 31) + Math.round(n)) | 0; };
+// a thing's shown meshes into the lists, and where each stands into the sum that tells whether anything changed (how a
+// big one is turned too: a door; not a small one: a flame flickers)
+function gather(o) {
+  if (!o.visible) return;
+  if (o.isMesh && !o.userData.lifted) {   // (a flame or a glow lifted over the air, render/over.js: no cover, and its flicker no change)
+    (o.isInstancedMesh ? inst : plain).push(o); const e = o.matrixWorld.elements; mix(o.id); mix(e[12] * 10); mix(e[13] * 10); mix(e[14] * 10); if (o.isInstancedMesh) mix(o.count);
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 1) { mix(e[0] * 40); mix(e[2] * 40); mix(e[5] * 40); }
+  }
+  for (const c of o.children) gather(c);
+}
+// what keeps the rain off within reach of at: the pieces you built (their batches, and what moves, doors and gates and
+// beds, by its own meshes) and the sites
+function gatherSolid(at, { build, structures }) {
+  plain.length = inst.length = 0; sum = 0; const R = SIZE * 0.71;
+  if (build) {
+    for (const b of build.batches.map.values()) inst.push(b.mesh); mix(build.batches.v);
+    for (const p of build.placed) if (!p.slots && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < R + 6) { p.obj.updateMatrixWorld(); gather(p.inner); }
+  }
+  for (const g of structures?.groups || []) if (g.visible && Math.hypot(g.position.x - at.x, g.position.z - at.z) < R + (g.userData.reach ?? 200) + 30) gather(g);   // (reach: how far its parts lie from its middle, less 30: structures.js tallestNear)
+  return sum;
+}
+function draw(renderer, t, at) {
+  cam.position.set(at.x, at.y + LIFT, at.z); cam.lookAt(at.x, at.y, at.z); cam.updateMatrixWorld();
+  const rt = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, clear = renderer.autoClear;
+  renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(t); renderer.autoClear = true;
+  stage.overrideMaterial = depthMat; stage.children = plain; renderer.render(stage, cam); renderer.autoClear = false;
+  if (inst.length) { stage.overrideMaterial = depthMatI; stage.children = inst; renderer.render(stage, cam); }
+  stage.children = []; renderer.autoClear = clear; renderer.setRenderTarget(rt); renderer.shadowMap.autoUpdate = auto; SHELTER_MAPS.redraws++;
+}
+const drawTrees = (renderer, t, at, veg) => { plain.length = inst.length = 0; _seen.trees = veg.nearV; _seen.canopy = veg.crowns(at.x, at.z, SIZE / 2, inst); draw(renderer, t, at); };
+// src: { build, structures, veg }; called once a frame, after the trees are packed. A new middle is drawn over two
+// frames, the buildings and then the trees, and shown once both are in; the first time, and after a leap (a teleport,
+// waking at your bed), at once.
+export function updateShelter(renderer, pos, src, dt, raining = true) {
+  timer -= dt; ago += dt;
+  if (half) { half = false; drawTrees(renderer, canopy[1], next, src.veg); solid.reverse(); canopy.reverse(); mid.copy(next); show(); return; }
+  const d = Math.max(Math.hypot(pos.x - mid.x, pos.z - mid.z), Math.abs(pos.y - mid.y));
+  if (d > STEP) {
+    next.set(Math.round(pos.x / T) * T, pos.y, Math.round(pos.z / T) * T);   // (on the texel grid, so what the map holds never shifts by part of a texel)
+    _seen.built = src.build?.batches.v; _seen.solid = gatherSolid(next, src); timer = raining ? CHECK : DRY; ago = 0;
+    draw(renderer, solid[1], next); half = true; if (d > SIZE / 2 - STEP) updateShelter(renderer, pos, src, 0, raining); return;
+  }
+  const built = src.build && src.build.batches.v !== _seen.built && ago > SOON; if (timer > 0 && !built) return;
+  timer = raining ? CHECK : DRY; _seen.built = src.build?.batches.v;
+  const s = gatherSolid(mid, src); if (s !== _seen.solid) { _seen.solid = s; ago = 0; draw(renderer, solid[0], mid); }
+  if (src.veg.nearV !== _seen.trees) { _seen.trees = src.veg.nearV; plain.length = inst.length = 0; const c = src.veg.crowns(mid.x, mid.z, SIZE / 2, inst); if (c !== _seen.canopy) { _seen.canopy = c; draw(renderer, canopy[0], mid); } }
 }
 
 // ---- Shader code
@@ -69,12 +112,13 @@ vec2 wetRipples(vec2 p, float t) {
   return s * 0.5;
 }
 `;
-// the top of the cover over a point (from a shelter map), or -1e6 where nothing stands over it
+// the top of the cover over a point (from a shelter map), or -1e6 where nothing stands over it (its only level, named: a
+// plain look inside a branch makes Direct3D work out both sides of the branch for every pixel)
 export const SHELTER = `uniform sampler2D uShelter, uCanopy; uniform vec4 uShelterBox; uniform vec2 uShelterNF;
 float coverTop(sampler2D map, vec2 xz) {
   vec2 uv = (xz - uShelterBox.xy) / uShelterBox.z; uv.y = 1.0 - uv.y;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return -1e6;
-  float d = texture2D(map, uv).x; return d >= 0.9999 ? -1e6 : uShelterBox.w - (uShelterNF.x + d * (uShelterNF.y - uShelterNF.x));
+  float d = textureLod(map, uv, 0.0).x; return d >= 0.9999 ? -1e6 : uShelterBox.w - (uShelterNF.x + d * (uShelterNF.y - uShelterNF.x));
 }
 `;
 export const WET_PARS = RIPPLES + SHELTER + `uniform float uWet, uRainK, uRainT;
@@ -97,15 +141,18 @@ const WET_VERT = `#include <project_vertex>
 const wetFrag = (dark, gloss, puddles) => `float wetK = 0.0, wetPud = 0.0;
   if (uWet > 0.001) {
     vec3 wn = inverseTransformDirection(normal, viewMatrix);
-    wetK = uWet * mix(0.3, 1.0, smoothstep(-0.2, 0.7, wn.y)) * wetOpen(vWetP);   // tops wettest, sides less, undersides and shelter dry
+    float wetO = wetOpen(vWetP);
+    wetK = uWet * mix(0.3, 1.0, smoothstep(-0.2, 0.7, wn.y)) * wetO;   // tops wettest, sides less, undersides and shelter dry
     diffuseColor.rgb *= mix(1.0, ${dark.toFixed(3)}, wetK);
     roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${gloss.toFixed(3)}), wetK);
     ${puddles ? `// puddles on flat open ground, spreading as the rain goes on; mirror-smooth and rippled while it falls
-    float pn = wetNoise(vWetP.xz * 0.11) * 0.65 + wetNoise(vWetP.xz * 0.37 + 5.3) * 0.35, th = mix(1.08, 0.6, uWet);
-    wetPud = smoothstep(th, th + 0.05, pn) * smoothstep(0.965, 0.995, wn.y) * wetOpen(vWetP) * (1.0 - smoothstep(22.0, 45.0, distance(vWetP, cameraPosition)));   // (far off, a puddle at a low angle mirrors the hazy sky white, like snow)
+    vec2 wq = pxReflSnap(vWetP.xz);   // (in the reflections' squares, render/pxrefl.js: its edge and its rings)
+    float pn = wetNoise(wq * 0.11) * 0.65 + wetNoise(wq * 0.37 + 5.3) * 0.35, th = mix(1.08, 0.6, uWet);
+    wetPud = smoothstep(th, th + 0.05, pn) * smoothstep(0.965, 0.995, wn.y) * wetO * (1.0 - smoothstep(22.0, 45.0, distance(vWetP, cameraPosition)));   // (far off, a puddle at a low angle mirrors the hazy sky white, like snow)
+    if (wetPud > 0.0) {   // (the rings only where water stands)
     diffuseColor.rgb *= mix(1.0, 0.38, wetPud); roughnessFactor = mix(roughnessFactor, 0.16, wetPud);
-    vec2 sl = wetRipples(vWetP.xz, uRainT) * uRainK; vec3 pw = normalize(vec3(-sl.x, 1.0, -sl.y));
-    normal = normalize(mix(normal, normalize((viewMatrix * vec4(pw, 0.0)).xyz), wetPud));` : ''}
+    vec2 sl = wetRipples(wq, uRainT) * uRainK; vec3 pw = normalize(vec3(-sl.x, 1.0, -sl.y));
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(pw, 0.0)).xyz), wetPud)); }` : ''}
   }
   #include <lights_physical_fragment>`;
 const wetRad = (shine) => `#include <lights_fragment_maps>

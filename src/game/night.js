@@ -35,7 +35,7 @@ const look = (from, at, out) => out.setFromRotationMatrix(_m.lookAt(from, at, _u
 // A shot laid over the follow camera: player.js updateCamera still runs under it every frame (so the camera hands back
 // to it without a jump, wherever the mouse has turned it meanwhile), then lay(followPos, followQuat) puts the camera
 // where the shot wants it. end() gives the camera back
-function overCamera(P, lay) {
+export function overCamera(P, lay) {
   const base = Object.getPrototypeOf(P).updateCamera;
   P.updateCamera = (dt) => { base.call(P, dt); _fp.copy(camera.position); _fq.copy(camera.quaternion); lay(dt, _fp, _fq); camera.updateMatrixWorld(); };
   return () => { if (Object.hasOwn(P, 'updateCamera')) delete P.updateCamera; };

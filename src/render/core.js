@@ -10,6 +10,9 @@ import { fitLens } from './lensdirt.js';
 import { tileNoise, hash21, seeded } from '../util/math.js';
 import { ULTRA } from './quality.js';
 import { CAPS } from './caps.js';
+import { patchIndoor } from './indoor.js';
+import { PXA_GLSL, PX_ART } from './pixel.js';
+import { REFL_GLSL, PX_REFL, pxReflSize } from './pxrefl.js';
 
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
@@ -35,6 +38,9 @@ if (ULTRA) { const top = renderer.capabilities.getMaxAnisotropy(); Object.define
 
 export const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x9cc8e8, 380, 3200);
+// what glows or drifts without writing depth (embers, beams, flames, smoke), drawn after the air and the storm rather than
+// under them, against the scene's own depth: render/over.js
+export const over = new THREE.Scene(); over.fog = scene.fog;
 // The near plane: 0.15 m in play, where the camera can be pulled in against a wall or a trunk; 1 m on the title's summit
 // (main.js), where nothing comes nearer than the hero, metres off, and the view runs out to the horizon. The depth buffer's
 // steps far off grow with the square of the distance over the near plane's: at 3 km 3.6 m at 0.15 and half a metre at 1,
@@ -94,6 +100,18 @@ const patchShadows = () => { const drawShadows = renderer.shadowMap.render; rend
   cam.layers.mask = mask; SHADOW.onPass?.(null);
 }; };
 patchShadows();
+// Three draws every caster with one depth material, whose program it looks up again, some tens of microseconds and a
+// string of a kilobyte, each time an instanced caster follows a plain or a skinned one. In a base every door stands between
+// two batches: 45 look-ups a frame. And which program it gets hangs on whichever caster came just before (its side and
+// whether it has a picture are in the program's name but not in what three checks), so one nobody had drawn yet was
+// linked mid-walk, 100 ms. So each kind of mesh has a depth material of its own, for each side three draws casters from,
+// looked up once. (A see-through leaf's goes on having its own, three's, with its picture.)
+const CASTS_BY = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+for (const [name, Mat] of [['customDepthMaterial', () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })], ['customDistanceMaterial', () => new THREE.MeshDistanceMaterial()]]) {
+  const set = function (v) { Object.defineProperty(this, name, { value: v, writable: true, configurable: true, enumerable: true }); };
+  for (const Kind of [THREE.Mesh, THREE.InstancedMesh, THREE.SkinnedMesh]) { const still = {}, morph = {};
+    Object.defineProperty(Kind.prototype, name, { configurable: true, set, get() { const m = this.material; if (!m || Array.isArray(m) || m.alphaTest > 0 || m.displacementMap) return undefined; return (this.geometry.morphAttributes.position ? morph : still)[m.shadowSide ?? CASTS_BY[m.side]] ||= Mat(); } }); }
+}
 // The sun's shadow in every lit material: the near map where it reaches (eased into the far one over its outer tenth),
 // the far one beyond (eased out to full light at its own edge). Each look is five bilinear looks (twenty texels) round
 // the point, spread wider where the caster stands high above it (the gap measured at the centre: up to three times as
@@ -101,15 +119,26 @@ patchShadows();
 // bilinear look: it is most of the pixels on screen. The far light itself adds nothing.
 const SUN_SHADOW = `
   #if NUM_DIR_LIGHT_SHADOWS > 1
-    float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
+    float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(textureLod(m, uv, 0.0))); }   // (the map's own level named, here and below: so Direct3D may go round what isn't needed, render/indoor.js)
     float sunBil(sampler2D m, vec2 size, vec2 uv, float z) { vec2 p = uv * size - 0.5, f = fract(p), t = 1.0 / size, b = (floor(p) + 0.5) * t;
       return mix(mix(sunTap(m, b, z), sunTap(m, b + vec2(t.x, 0.0), z), f.x), mix(sunTap(m, b + vec2(0.0, t.y), z), sunTap(m, b + t, z), f.x), f.y); }
-    float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c) {
+    // (how squarely the face meets the sun. A map is drawn from each thing's far side, so a face turned from the sun was
+    // weighed against itself, and one it grazed against its neighbours a texel away: both came out in stripes. The more the
+    // sun grazes, the more a look is let off, by how far the ground drops under its spread; and a face turned away is in
+    // its own shade, sunShadow. Not the land, which casts into neither map, nor leaves, whose normals are the crown's)
+    #if defined( SUN_FACES ) || ( !defined( SUN_SHADOW_CHEAP ) && !defined( LAB_NONE ) && !defined( USE_ALPHATEST ) )
+      #define SUN_SELF   // (SUN_FACES: the plants' stone and bark, which are LAB_NONE like the leaves, world/vegetation.js)
+    #endif
+    float sunNdl = 1.0;
+    float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c, float R) {
       c.z += s.shadowBias;
+      #ifdef SUN_SELF
+        { float k = clamp(sunNdl, 0.12, 1.0); c.z -= sqrt(1.0 - k * k) / k * (s.shadowRadius + 1.0) / s.shadowMapSize.x * 2.0 * R / ${(SHADOW.depth - 1).toFixed(1)}; }
+      #endif
       #ifdef SUN_SHADOW_CHEAP
         return sunBil(m, s.shadowMapSize, c.xy, c.z);
       #else
-        float gap = c.z - unpackRGBAToDepth(texture2D(m, c.xy)); vec2 o = s.shadowRadius * (1.0 + 2.0 * smoothstep(0.0, ${(8 / SHADOW.depth).toFixed(5)}, gap)) / s.shadowMapSize;
+        float gap = c.z - unpackRGBAToDepth(textureLod(m, c.xy, 0.0)); vec2 o = s.shadowRadius * (1.0 + 2.0 * smoothstep(0.0, ${(8 / SHADOW.depth).toFixed(5)}, gap)) / s.shadowMapSize;
         return (2.0 * sunBil(m, s.shadowMapSize, c.xy, c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.8, 0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.3, 0.8), c.z)
           + sunBil(m, s.shadowMapSize, c.xy + o * vec2(-0.8, -0.3), c.z) + sunBil(m, s.shadowMapSize, c.xy + o * vec2(0.3, -0.8), c.z)) / 6.0;
       #endif
@@ -117,14 +146,36 @@ const SUN_SHADOW = `
     float sunLitK = 1.0;   // (how much sun reached this point: the sky's light is cut by a share of the same)
     float sunEdge(vec3 c, float w) { return smoothstep(0.0, w, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))) * step(c.z, 1.0); }
     float sunCascades() {
-      vec3 n = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w; float kn = sunEdge(n, 0.1);
-      if (kn > 0.999) return sunMap(directionalShadowMap[0], directionalLightShadows[0], n);
-      vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float kf = sunEdge(f, 0.08);
-      float s = kf > 0.0 ? mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f), kf) : 1.0;
-      return kn > 0.0 ? mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n), kn) : s;
+      vec4 c0 = vDirectionalShadowCoord[0], c1 = vDirectionalShadowCoord[1];
+      #ifdef PXA_ON
+        c0 += pxaSh0; c1 += pxaSh1;   // (pixel art: at the texel's middle, render/pixel.js)
+      #endif
+      vec3 n = c0.xyz / c0.w; float kn = sunEdge(n, 0.1);
+      vec3 f = c1.xyz / c1.w; float kf = kn > 0.999 ? 0.0 : sunEdge(f, 0.08);
+      float s = 1.0; if (kf > 0.0) s = mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f, ${SHADOW.farR.toFixed(1)}), kf);
+      if (kn > 0.0) s = mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n, ${SHADOW.nearR.toFixed(1)}), kn > 0.999 ? 1.0 : kn);
+      return s;
+    }
+    // The land's own shadow (world/farlight.js, docs/plans/far-view.md): the height below which the sun can't reach each
+    // place for the hills, and the woods' crowns, between it and the sun; the land never casts into the maps above, so a
+    // mountain shades what lies behind it only through this, at any distance. Two bakes blended as the sun moves on
+    // (uTerrSunP: how far from the older to the newer, the map's width in metres, whether there is one). Past the far
+    // map's reach the woods' crowns count as casters too (its own trees cast in it nearer). vp: the point in view space.
+    uniform sampler2D uTerrSun[1]; uniform float uTerrSunP[4];
+    float terrSun(vec3 vp) {
+      if (uTerrSunP[2] < 0.5) return 1.0;
+      vec3 w = (vec4(vp - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz; vec2 uv = w.xz / uTerrSunP[1] + 0.5;
+      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
+      vec4 s = textureLod(uTerrSun[0], uv, 0.0); vec3 f = vDirectionalShadowCoord[1].xyz / vDirectionalShadowCoord[1].w; float wood = 1.0 - sunEdge(f, 0.08);
+      float h = mix(mix(s.r, s.g, wood), mix(s.b, s.a, wood), uTerrSunP[0]);
+      return smoothstep(h - 1.5, h + 1.5, w.y);
     }
     // (fade: how far from the camera the shadows fade out, by moonlight; 0 by day)
-    float sunShadow(float dist, float fade) { if (fade > 0.0 && dist > fade) return 1.0; float s = sunCascades(); return fade > 0.0 ? mix(s, 1.0, smoothstep(fade * 0.6, fade, dist)) : s; }
+    float sunShadow(float dist, float fade) { if (fade > 0.0 && dist > fade) return 1.0; float s = sunCascades();
+      #ifdef SUN_SELF
+        s *= smoothstep(0.0, 0.14, sunNdl);
+      #endif
+      return fade > 0.0 ? mix(s, 1.0, smoothstep(fade * 0.6, fade, dist)) : s; }
   #endif
 `;
 // The sky lights our world far more than the sun does (its light from every side, scene.environment), so a shadow that
@@ -144,12 +195,49 @@ THREE.ShaderChunk.lights_fragment_end = `
   #endif
 ` + THREE.ShaderChunk.lights_fragment_end;
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('\tvec2 cubeToUV(', SUN_SHADOW + '\tvec2 cubeToUV(');
+// Pixel art (render/pixel.js, the Pixel texture setting's fourth choice): its declarations in every shader, its switch in
+// every lit material's uniforms (the array shared, never copied), and in the light: the position, the normal and the sun's
+// shadow coordinates moved to the middle of the texel the fragment lies in (where its surface has said where its texels
+// lie: pxaSet), then the sun's share in steps, cooler in the shade and warmer in the light, and the sky's light a little
+// cooler. Only in the programs of materials given PXA_ON (pixel.js pxaMat): none with the setting on any other choice.
+THREE.ShaderChunk.dithering_pars_fragment = PXA_GLSL + REFL_GLSL + THREE.ShaderChunk.dithering_pars_fragment;   // (early in every fragment shader three builds, and only there: common is in the vertex shaders too, which have no derivatives)
+for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) THREE.ShaderLib[k].uniforms.uPxA = { value: PX_ART };
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('vec3 geometryNormal = normal;', `vec3 geometryNormal = normal;
+  #ifdef PXA_ON
+  {
+    vec2 pd = pxaD * pxaK;
+    geometryPosition += dFdx( geometryPosition ) * pd.x + dFdy( geometryPosition ) * pd.y;
+    geometryNormal = normalize( geometryNormal + dFdx( normal ) * pd.x + dFdy( normal ) * pd.y );
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+      pxaSh0 = dFdx( vDirectionalShadowCoord[ 0 ] ) * pd.x + dFdy( vDirectionalShadowCoord[ 0 ] ) * pd.y; pxaSh1 = dFdx( vDirectionalShadowCoord[ 1 ] ) * pd.x + dFdy( vDirectionalShadowCoord[ 1 ] ) * pd.y;
+    #endif
+  }
+  #endif`);
+THREE.ShaderChunk.lights_fragment_end = `
+  #if NUM_DIR_LIGHTS > 0 && defined( PXA_ON )
+    {
+      vec3 alb = max( material.diffuseColor, vec3( 0.02 ) ) * RECIPROCAL_PI;
+      float f = dot( reflectedLight.directDiffuse / alb, PXA_LUM ) / max( dot( directionalLights[ 0 ].color, PXA_LUM ), 1e-4 ), fq = floor( f * 3.0 + 0.5 ) / 3.0, r = f > 1e-3 ? fq / f : 0.0;
+      reflectedLight.directDiffuse *= r * mix( vec3( 0.88, 0.94, 1.12 ), vec3( 1.06, 1.01, 0.9 ), clamp( fq, 0.0, 1.0 ) ); reflectedLight.directSpecular *= r;
+      #if defined( RE_IndirectDiffuse )
+        irradiance *= vec3( 0.92, 0.97, 1.08 );
+      #endif
+      #if defined( RE_IndirectSpecular )
+        iblIrradiance *= vec3( 0.92, 0.97, 1.08 );
+      #endif
+    }
+  #endif
+` + THREE.ShaderChunk.lights_fragment_end;
 {
   const line = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
   if (!THREE.ShaderChunk.lights_fragment_begin.includes(line)) throw new Error('lights_fragment_begin has changed: the sun\'s cascades need patching anew');
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(line, `
     #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
-      sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK;
+      sunNdl = dot( nonPerturbedNormal, directLight.direction );
+      #ifndef USE_SKINNING
+        { vec3 fn = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); sunNdl = min( sunNdl, dot( fn, directLight.direction ) / max( length( fn ), 1e-9 ) + 0.02 ); }   // (and as the face itself lies, which casts, whatever its softened normals say)
+      #endif
+      sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK * ( receiveShadow ? terrSun( geometryPosition ) : 1.0 );   // (the land's shade takes the sun only: the sky stays open over it, so it is blue, not black)
     #elif NUM_DIR_LIGHT_SHADOWS > 1
       directLight.color = vec3( 0.0 );
     #else
@@ -157,7 +245,41 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
     #endif`);
 }
 
-export const GFX = { level: 'high', post: true, scale: Math.min(devicePixelRatio, 2), samples: 4 };
+patchIndoor();   // (under the Labyrinth's roof: no light through its walls, and the sky's only by its holes, render/indoor.js)
+// (after indoor.js's, which looks for three's own lines: reflections in squares, render/pxrefl.js REFL_GLSL: a fire's light and every glint worked out at the middle of the square
+// the point lies in on its face's plane, the sky's mirror (lights_fragment_maps) the same; not on a moving body, where the
+// squares would crawl, nor in pixel art's own texels, which do it already)
+{
+  const a = 'vec3 geometryViewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );';
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(a)) throw new Error('lights_fragment_begin has changed: the reflections in squares need patching anew');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(a, `${a}
+  vec3 pxRefP = geometryPosition, pxRefV = geometryViewDir;
+  #if !defined( USE_SKINNING ) && !defined( PXA_ON )
+  {
+    mat3 pvr = mat3( viewMatrix ); vec3 pw = ( geometryPosition - viewMatrix[ 3 ].xyz ) * pvr, pn = geometryNormal * pvr, pa = abs( pn );
+    int ax = pa.y >= max( pa.x, pa.z ) ? 1 : pa.x >= pa.z ? 0 : 2;
+    vec2 q = ax == 1 ? pw.xz : ax == 0 ? pw.zy : pw.xy, d = pxReflSnap( q ) - q;
+    vec3 e = ax == 1 ? vec3( 0.0, 1.0, 0.0 ) : ax == 0 ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ), dw = ax == 1 ? vec3( d.x, 0.0, d.y ) : ax == 0 ? vec3( 0.0, d.y, d.x ) : vec3( d.x, d.y, 0.0 );
+    dw -= e * dot( pn, dw ) / dot( pn, e );
+    pxRefP = geometryPosition + pvr * dw; pxRefV = isOrthographic ? geometryViewDir : normalize( -pxRefP );
+  }
+  #endif`);
+}
+for (const [a, b] of [['getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, pxRefP, directLight );'], ['getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, pxRefP, directLight );'], ['RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir,', 'RE_Direct( directLight, pxRefP, geometryNormal, pxRefV,']]) {
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(a)) throw new Error('lights_fragment_begin has changed: the reflections in squares need patching anew');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll(a, b);
+}
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replaceAll('geometryViewDir, geometryNormal, material.roughness', 'pxRefV, geometryNormal, material.roughness');
+
+// The land's shadow map (above, terrSun; baked by world/farlight.js): r, g the older bake's heights (the hills alone, and
+// with the woods' crowns), b, a the newer's. Every lit material shares it by reference: three's built-in materials copy
+// their uniforms from these sets, and copy an array (unlike a texture) as a new array of the same things.
+export const TERRAIN_SUN = { rt: new THREE.WebGLRenderTarget(1024, 1024, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), p: new Float32Array([1, 3584, 0, 0]) };
+for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) Object.assign(THREE.ShaderLib[k].uniforms, { uTerrSun: { value: [TERRAIN_SUN.rt.texture] }, uTerrSunP: { value: TERRAIN_SUN.p }, uPxRefl: PX_REFL });
+
+// (art: pixel art's picture, render/pixel.js: drawn this many lines tall or a little more, each of its pixels a square
+// a whole number of the screen's wide, put on the screen square by square with no smoothing and no antialiasing; 0 off)
+export const GFX = { level: 'high', post: true, scale: Math.min(devicePixelRatio, 2), samples: 4, art: 0 };
 
 // (the scene's depth is kept with its colour, for the atmosphere pass)
 const sceneRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 }); sceneRT.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight);
@@ -167,7 +289,7 @@ export const composer = new EffectComposer(renderer, sceneRT);
 // first (render): before, the two swapped every frame, so both had to be multisampled with a depth of their own, and the
 // atmosphere's and the bloom's pictures were each resolved from 4 (on Ultra 8) samples a pixel for nothing.
 const postRT = composer.renderTarget2; postRT.samples = 0; postRT.depthBuffer = false; postRT.depthTexture?.dispose(); postRT.depthTexture = null;
-composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight);
+composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * GFX.scale, GFX.art);
 composer.addPass(new RenderPass(scene, camera));
 export const atmosphere = new AtmospherePass(); atmosphere.light = sun; atmosphere.far = sunFar; composer.addPass(atmosphere);   // (it marches the woods' haze through the sun's far shadow map)
 export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 0.92); composer.addPass(bloom);
@@ -193,7 +315,7 @@ export const WARM = { again: null };
 export const rewarm = () => WARM.again?.();
 export function setSamples(n) { GFX.samples = n; fitSamples(); }
 function fitSamples() {
-  const n = Math.min(ADAPT.k > 1 ? Math.min(GFX.samples, 4) : GFX.samples, MAX_SAMPLES); if (sceneRT.samples === n) return;
+  const n = GFX.art ? 0 : Math.min(ADAPT.k > 1 ? Math.min(GFX.samples, 4) : GFX.samples, MAX_SAMPLES); if (sceneRT.samples === n) return;
   sceneRT.samples = n; sceneRT.dispose();   // (the scene's buffer only: the other has none, see above)
 }
 
@@ -222,13 +344,13 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   let k = ADAPT.k; while (k > 1 && !bigEnough(k)) k = Math.max(1, +(k - 0.1).toFixed(1));
-  if (k !== ADAPT.k) { ADAPT.k = k; setScale(); } else { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); }
+  if (k !== ADAPT.k || GFX.art) { ADAPT.k = k; setScale(); } else { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * GFX.scale * k, false); }   // (pixel art's squares from the window's height)
 });
 
 // Render one frame, timing it on the GPU where the browser allows (EXT_disjoint_timer_query_webgl2): GPU.ms, smoothed.
 // renderer.info counts the whole frame (all passes), reset here each frame.
 const gl = renderer.getContext(), queries = []; let timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-export const GPU = { ms: 0, ok: !!timer, on: false };   // (on: timed only while the performance overlay shows it, main.js)
+export const GPU = { ms: 0, ok: !!timer, on: false, log: null };   // (log: each frame's own time, kept while ui/cost.js asks; on: timed only while the performance overlay shows it, main.js)
 renderer.info.autoReset = false;
 // (the first frame, under the loading screen, is drawn once more before it with the sun's shafts and the shade (AO) both
 // called for, so their passes' shaders are made then: made the first time the light called for them, mid-play, each
@@ -238,11 +360,11 @@ export function render() {
   if (!postWarm && GFX.post) { postWarm = true; const k = [ATMO.shaftK.value, ATMO.ao.value]; ATMO.shaftK.value = 0.01; ATMO.ao.value = 1; composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); [ATMO.shaftK.value, ATMO.ao.value] = k; }
   renderer.info.reset();
   let q = null; if (timer && GPU.on && queries.length < 4) { q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); }
-  if (GFX.post) { composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); } else renderer.render(scene, camera);
+  if (GFX.post) { composer.readBuffer = sceneRT; composer.writeBuffer = postRT; composer.render(); } else { renderer.render(scene, camera); renderer.autoClear = false; renderer.render(over, camera); renderer.autoClear = true; }   // (on Low, with no passes: what glows straight over the scene, render/over.js)
   if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); queries.push(q); }
   while (queries.length && gl.getQueryParameter(queries[0], gl.QUERY_RESULT_AVAILABLE)) {
     const done = queries.shift(), ns = gl.getQueryParameter(done, gl.QUERY_RESULT); gl.deleteQuery(done);
-    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) GPU.ms += (ns / 1e6 - GPU.ms) * 0.1;
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) { GPU.ms += (ns / 1e6 - GPU.ms) * 0.1; GPU.log?.push(ns / 1e6); }
   }
 }
 // Resolution that follows the frame time: when frames run long the picture is drawn a little smaller (down to 70%), and
@@ -278,7 +400,8 @@ export function adaptResolution(dt, loading) {
 // that drew 14 million pixels, every buffer of the frame made over at each step, a gigabyte and a half of them)
 const bigEnough = (k) => innerWidth * innerHeight * (GFX.scale * k) ** 2 <= 3840 * 2160 * 1.001;
 // (each change of size makes every buffer of the frame again: counted for the performance overlay, ui/perf.js)
-export function setScale() { const s = GFX.scale * ADAPT.k; ADAPT.changes++; renderer.setPixelRatio(s); composer.setPixelRatio(s); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); fitSamples(); }
+export function setScale() {
+  const s = GFX.art ? 1 / Math.max(1, Math.round(innerHeight / GFX.art)) : GFX.scale * ADAPT.k; ADAPT.changes++; renderer.domElement.style.imageRendering = GFX.art ? 'pixelated' : ''; renderer.setPixelRatio(s); composer.setPixelRatio(s); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * s, GFX.art); fitSamples(); }
 
 // Keep the sun's shadow boxes round the player, snapped to shadow-map texels so edges don't shimmer as you move: the near
 // one a little ahead along the view (what lies behind the camera needs less of its detail), drawn every frame; the far

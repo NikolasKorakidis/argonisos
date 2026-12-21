@@ -1,7 +1,8 @@
 // Every item in milestone 1.0: materials, food, tools, weapons, armour and ammunition, with their stats.
 // type: material | food | tool | weapon | shield | armor | ammo (arrows: the bow looses the kind chosen, game.js ammo)
 // Weapons: dmg [[amount, kind]], block, parry, backstab, knock (knockback chance), hands (1|2), skill.
-// Tools/weapons/armour have durability; speed is the movement-speed change while equipped (-0.05 = 5% slower).
+// Tools/weapons/armour have durability; speed is the movement-speed change while equipped (-0.05 = 5% slower): an armour
+// piece's as it stands, what's in your hands by its weight besides (heldSpeed).
 const M = (name, o = {}) => ({ name, type: 'material', stack: 50, weight: 1, ...o });
 const F = (name, health, stamina, regen, duration, o = {}) => ({ name, type: 'food', stack: 50, weight: 0.3, food: { health, stamina, regen, duration }, ...o });
 
@@ -58,16 +59,16 @@ export const ITEMS = {
   pickaxe: { name: 'Stone Pickaxe', type: 'tool', tool: 'mine', tier: 1, stack: 1, weight: 2, dur: 300, dmg: [[4, 'pierce']], block: 4, speed: -0.1, icon: 'pickaxe' },
   // ---- weapons (the crude axe also fells trees; the club and the spear double as tools for nothing)
   crudeAxe: { name: 'Crude Axe', type: 'weapon', skill: 'axe', chop: 1, hands: 1, stack: 1, weight: 1.5, dur: 100, dmg: [[15, 'slash']], block: 10, parry: 2, backstab: 3, knock: 0.15, speed: -0.05, icon: 'axe' },
-  crudeDagger: { name: 'Crude Dagger', type: 'weapon', skill: 'dagger', hands: 1, stack: 1, weight: 0.3, dur: 75, dmg: [[4, 'slash'], [4, 'pierce']], block: 2, parry: 4, backstab: 8, knock: 0.1, speed: 0.05, icon: 'dagger' },
+  crudeDagger: { name: 'Crude Dagger', type: 'weapon', skill: 'dagger', hands: 1, stack: 1, weight: 0.3, dur: 75, dmg: [[4, 'slash'], [4, 'pierce']], block: 2, parry: 4, backstab: 8, knock: 0.1, icon: 'dagger' },
   crudeClub: { name: 'Crude Club', type: 'weapon', skill: 'mace', hands: 1, stack: 1, weight: 2, dur: 100, dmg: [[12, 'blunt']], block: 10, parry: 2, backstab: 3, knock: 0.2, speed: -0.05, icon: 'club' },
-  crudeBow: { name: 'Crude Bow', type: 'weapon', skill: 'bow', bow: true, draw: 1.5, hands: 2, stack: 1, weight: 1.5, dur: 100, dmg: [[18, 'pierce']], block: 5, parry: 1.5, backstab: 3, speed: -0.05, icon: 'bow' },
+  crudeBow: { name: 'Crude Bow', type: 'weapon', skill: 'bow', bow: true, draw: 3.5, hands: 2, stack: 1, weight: 1.5, dur: 100, dmg: [[18, 'pierce']], block: 5, parry: 1.5, backstab: 3, speed: -0.05, icon: 'bow' },
   crudeSpear: { name: 'Crude Spear', type: 'weapon', skill: 'spear', hands: 2, stack: 1, weight: 1.5, dur: 100, dmg: [[20, 'pierce']], block: 6, parry: 2, backstab: 3, knock: 0.1, speed: -0.05, icon: 'spear', throwable: true },
   crudeShield: { name: 'Crude Shield', type: 'shield', skill: 'blocking', hands: 1, stack: 1, weight: 4, dur: 200, block: 20, parry: 1.5, speed: -0.05, icon: 'shield' },
   crudeTowerShield: { name: 'Crude Tower Shield', type: 'shield', skill: 'blocking', hands: 1, stack: 1, weight: 4, dur: 250, block: 35, parry: 0, speed: -0.2, icon: 'towerShield' },
   lightstoneSpear: { name: 'Lightstone Spear', type: 'weapon', skill: 'spear', hands: 2, stack: 1, weight: 1.5, dur: 150, dmg: [[26, 'pierce']], block: 10, parry: 2, backstab: 3, knock: 0.2, speed: -0.05, icon: 'spearLight', throwable: true },
   lightstoneAxe: { name: 'Lightstone Axe', type: 'weapon', skill: 'axe', chop: 2, hands: 1, stack: 1, weight: 1.5, dur: 100, dmg: [[20, 'slash']], block: 10, parry: 2, backstab: 3, knock: 0.15, speed: -0.05, icon: 'axeLight' },
-  lightstoneDagger: { name: 'Lightstone Dagger', type: 'weapon', skill: 'dagger', hands: 1, stack: 1, weight: 0.3, dur: 100, dmg: [[6, 'slash'], [6, 'pierce']], block: 5, parry: 4, backstab: 10, knock: 0.1, speed: 0.05, icon: 'daggerLight' },
-  cretanBow: { name: 'Cretan Bow', type: 'weapon', skill: 'bow', bow: true, draw: 1.25, hands: 2, stack: 1, weight: 1, dur: 150, dmg: [[26, 'pierce']], block: 9, parry: 1.5, backstab: 4, knock: 0.1, speed: 0, sneak: 0.1, icon: 'cretanBow' },
+  lightstoneDagger: { name: 'Lightstone Dagger', type: 'weapon', skill: 'dagger', hands: 1, stack: 1, weight: 0.3, dur: 100, dmg: [[6, 'slash'], [6, 'pierce']], block: 5, parry: 4, backstab: 10, knock: 0.1, icon: 'daggerLight' },
+  cretanBow: { name: 'Cretan Bow', type: 'weapon', skill: 'bow', bow: true, draw: 3.25, hands: 2, stack: 1, weight: 1, dur: 150, dmg: [[26, 'pierce']], block: 9, parry: 1.5, backstab: 4, knock: 0.1, speed: 0, sneak: 0.1, icon: 'cretanBow' },
   crudeArrow: { name: 'Crude Arrow', type: 'ammo', stack: 100, weight: 0.05, dmg: [[22, 'pierce']], knock: 0.1, icon: 'arrow' },
   // ---- armour (armor value, slot, effects)
   throwerHelmet: { name: 'Thrower Helmet', type: 'armor', slot: 'head', set: 'thrower', armor: 2, stack: 1, weight: 1, dur: 100, icon: 'throwerHelmet' },
@@ -91,6 +92,16 @@ export const ITEMS = {
 };
 for (const [id, it] of Object.entries(ITEMS)) it.id = id;
 export const SET_BONUS = 1.05;    // full set: armour ×1.05
+// What's in your hands slows you by its weight (the user, 19 Dec: "300 grams… not too much… 3-4 kilos, a little bit more…
+// not crazy, but noticeable", so that putting it away, R, is worth it when you want to go faster): HEFT.perKg of your
+// speed for each kilo, weapons, tools and shields alike, all of it together never more than HEFT.most. A dagger (0.3) 1%,
+// an axe (1.5) 6%, a club (2) 8%, a shield (4) 16%, the two together 22%. What says it quickens you (the pelta) does
+// so less its weight; one that says it slows you more than it weighs (the tower shield, so broad) still does.
+export const HEFT = { perKg: 0.04, most: 0.25 };
+export const heldSpeed = (d) => { const w = -HEFT.perKg * d.weight, s = d.speed || 0; return s > 0 ? s + w : Math.min(s, w); };
+// How much of a bow's draw it takes to loose at all (combat.js updateBow; the crosshair's ring is faint until then: hud.js)
+export const DRAW_MIN = 0.25;
+export const isHeld = (d) => d.type === 'weapon' || d.type === 'tool' || d.type === 'shield';
 
 // Where each material comes from, for the crafting panel (what you're short of, and where to find it)
 export const SOURCES = {

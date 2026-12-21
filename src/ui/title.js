@@ -6,7 +6,7 @@ import { characterCreator } from './creator.js';
 import { summitScene } from './summit.js';
 import { introsPanel } from './intros.js';
 import { backToTitle } from './film.js';
-import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setColour, PIXELS, setPixel, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
+import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setSubtitles, setColour, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
 // which build this is (the commit and date the deploy stamps into index.html), so we can tell what GitHub Pages is serving
 const BUILD = document.querySelector('meta[name=build]')?.content || '';
 
@@ -102,8 +102,8 @@ export function pauseMenu(g) {
     <p class="hint gfxNote hidden">${ULTRA_NOTE}</p>
     <div class="set"><span>Resolution</span><div class="seg" id="sRes">${RES.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="set"><span>Focus blur</span><button class="btn small" id="sFocus"></button></div>
+    <div class="set"><span>Subtitles <small>(intro film)</small></span><button class="btn small" id="sSubs"></button></div>
     <div class="set"><span>Colour</span><input type="range" id="sCol" min="0" max="100"></div>
-    <div class="set"><span>Pixel texture</span><div class="seg" id="sPix">${PIXELS.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="set"><span>Volume</span><input type="range" id="sVol" min="0" max="100"></div>
     <div class="set"><span>Effects</span><input type="range" id="sSfx" min="0" max="100"></div>
     <div class="set"><span>Ambience</span><input type="range" id="sAmb" min="0" max="100"></div>
@@ -118,8 +118,8 @@ export function pauseMenu(g) {
     pm.querySelector('#sFs').textContent = isFullscreen() ? 'On' : 'Off'; const tf = document.querySelector('#tFs b'); if (tf) tf.textContent = isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen';
     pm.querySelectorAll('#sGfx button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.graphics)); pm.querySelector('.gfxNote').classList.toggle('hidden', SETTINGS.graphics !== 'ultra');
     pm.querySelectorAll('#sRes button').forEach((b) => b.classList.toggle('on', +b.dataset.v === SETTINGS.res));
-    pm.querySelector('#sCalm').textContent = SETTINGS.calmFlash ? 'On' : 'Off'; pm.querySelector('#sFocus').textContent = SETTINGS.focusBlur ? 'On' : 'Off'; pm.querySelector('#sPerf').textContent = SETTINGS.perf ? 'On' : 'Off'; pm.querySelectorAll('#sShake button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.shake));
-    pm.querySelector('#sVol').value = Math.round(SETTINGS.volume * 100); pm.querySelector('#sMus').value = Math.round(SETTINGS.music * 100); pm.querySelector('#sSfx').value = Math.round(SETTINGS.sfx * 100); pm.querySelector('#sAmb').value = Math.round(SETTINGS.ambience * 100); pm.querySelector('#sSens').value = Math.round(SETTINGS.sens * 100); pm.querySelector('#sCol').value = Math.round(SETTINGS.colour * 100); pm.querySelectorAll('#sPix button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.pixel));
+    pm.querySelector('#sCalm').textContent = SETTINGS.calmFlash ? 'On' : 'Off'; pm.querySelector('#sFocus').textContent = SETTINGS.focusBlur ? 'On' : 'Off'; pm.querySelector('#sSubs').textContent = SETTINGS.subtitles ? 'On' : 'Off'; pm.querySelector('#sPerf').textContent = SETTINGS.perf ? 'On' : 'Off'; pm.querySelectorAll('#sShake button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.shake));
+    pm.querySelector('#sVol').value = Math.round(SETTINGS.volume * 100); pm.querySelector('#sMus').value = Math.round(SETTINGS.music * 100); pm.querySelector('#sSfx').value = Math.round(SETTINGS.sfx * 100); pm.querySelector('#sAmb').value = Math.round(SETTINGS.ambience * 100); pm.querySelector('#sSens').value = Math.round(SETTINGS.sens * 100); pm.querySelector('#sCol').value = Math.round(SETTINGS.colour * 100);
   };
   pm.querySelector('#sFs').onclick = async () => { await toggleFullscreen((m) => g.hud.toast(m)); sync(); };
   // (to or from Ultra, its view distances come only with a reload: settings.js)
@@ -131,8 +131,8 @@ export function pauseMenu(g) {
   pm.querySelector('#sAmb').oninput = (e) => setAmbience(e.target.value / 100);
   pm.querySelector('#sSens').oninput = (e) => setSens(e.target.value / 100);
   pm.querySelector('#sCol').oninput = (e) => setColour(e.target.value / 100);
-  pm.querySelector('#sPix').onclick = (e) => { const b = e.target.closest('button'); if (b) { setPixel(b.dataset.v); sync(); } };
   pm.querySelector('#sCalm').onclick = () => { setCalmFlash(!SETTINGS.calmFlash); sync(); };
+  pm.querySelector('#sSubs').onclick = () => { setSubtitles(!SETTINGS.subtitles); sync(); };
   pm.querySelector('#sFocus').onclick = () => { setFocusBlur(!SETTINGS.focusBlur); sync(); };
   pm.querySelector('#sPerf').onclick = () => { setPerfOverlay(!SETTINGS.perf); sync(); };
   pm.querySelector('#sShake').onclick = (e) => { const b = e.target.closest('button'); if (b) { setShake(b.dataset.v); sync(); } };

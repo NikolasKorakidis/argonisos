@@ -188,3 +188,41 @@ contexts (also kept in `localStorage`, `argonisos.gpu-log`), the graphics card's
 what to ask a player for. `tests/suites/perf-steady.mjs` holds the counts this round fixed: no program linked by a
 fire or by swimming, the fire's shadow at most every other frame, no texture or render buffer made over and over, and a
 second round of the same walk leaving programs, memory and the scene where the first left them.
+
+## The rain (19 December 2026)
+
+The same player: "I have some lags when it's raining." Measured in a base of 985 pieces (30 houses, fires and torches) on
+Ultra at 640×360, the machine quiet, the code before and after one after the other; counts first, as they hold on any card.
+
+| In heavy rain | before | after |
+|---|---|---|
+| the shelter maps, ms of each second | 53 (39 at once, twice a second) | 0.4 |
+| draws in the fullest frames | 2,441 | 1,033 |
+| shader look-ups a second | 1,770 | 123 |
+| slowest 1% of frames (this Mac, no frame cap) | 68 ms | 44 ms |
+
+- **The shelter maps** (`wetness.js`) were drawn whole every half second of rain and every 3 m walked, and for them every
+  placed piece was drawn by its own meshes, one by one. Now they are drawn from the batches, and only when what they hold has
+  changed (a sum over what stands there) or every 14 m, a map a frame. All the near trees are in them, not only those in view.
+- **The fire's shadow** drew each batch of pieces within its light into six faces, every other frame: 1,200-1,400 draws, rain
+  or not. The pieces round the fire are now one mesh for it (`batch.js` `casters`).
+- **The sky was baked again** some thirty times at every change of weather, though what is baked doesn't change with it.
+- **In the rain only:** each fire asked after its roof every frame, and after any change to a building every piece of wood
+  was asked after its cover in one frame (13-31 ms). Both are spread out.
+- **Shadow materials** changed program between an instanced and a plain caster, 45 times a frame in a base (`core.js`).
+- **First draws:** a graphics card finishes a shader at its first draw, so compiling alone left a stall for the first rain
+  and the first tree of a kind. The warm-up draws one thing with each shader (`main.js` `oneOfEach`, `hiddenEffects`).
+- **The woods' slow frames** (25 and 40 ms of our own code in one frame as you walk): a far block of trees coming into the
+  mid band had each tree's place worked out there and then, three looks at the land's height for each. The workers send the
+  land's slope with the layout now, far blocks are taken in a few milliseconds a frame (`takeBlocks`, `vegetation.js`), and
+  the two bands are never rebuilt in the same frame.
+- **A run through the woods on Ultra** (75 s, the save in it): the slowest frame 226 ms before, 62 ms after; frames over
+  60 ms, 9 before and 3 after.
+- **The minute's save** stopped the game for 100-155 ms, every minute, on the old code and in any weather: the map's
+  explored ground was a canvas on the graphics card, and making its picture waited for every frame under way. It is kept in
+  memory now (`willReadFrequently`, `map.js`): nothing measurable.
+- **Still seen now and then:** the browser's own long garbage collections, 13 ms at most over a 75 s walk on Ultra.
+- **No leak:** 22 minutes of simulated walking, storms and lightning; from the third round on the page's memory (99-100 MB),
+  the card's, the programs, textures, geometries, listeners and objects all stay where they are.
+
+`tests/suites/rain.mjs` holds these in counts.

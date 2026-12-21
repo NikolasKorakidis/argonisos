@@ -25,7 +25,7 @@
 //   the music and level with the blows, and dips less under thunder; the world's ambience goes down under it; the giants'
 //   roars, steps, slams and fire are layered with a deep synthesised boom (sub) you feel more than hear.
 import { smooth } from '../util/math.js';
-let ctx = null, out = null, mix = null, sfxSend = null, ambSend = null, level = null, comp = null, compT = null, lim = null, limT = null, stunF = null, sfxBus = null, ambBus = null, ambW = null, musicBus = null, recBus = null, duckG = null, fightG = null, verb = null, airOut = null, hallOut = null, noiseBuf = null, brownBuf = null;
+let ctx = null, out = null, mix = null, sfxSend = null, ambSend = null, level = null, comp = null, compT = null, lim = null, limT = null, stunF = null, sfxBus = null, ambBus = null, ambW = null, deepBus = null, musicBus = null, recBus = null, duckG = null, fightG = null, verb = null, airOut = null, hallOut = null, noiseBuf = null, brownBuf = null;
 let volume = 0.8, musicVol = 0.5, sfxVol = 1, ambVol = 1, fightK = 0;
 // (one gain for the whole mix before the limiter: what the old shared compressors' hidden makeup gain gave everything,
 // about +6.8 dB, now in sight, so the world, the effects and the music are as loud as they were outside a fight)
@@ -51,7 +51,7 @@ export function setFight(k) {
 // Where the listener is, from music.js each frame (it watches the world for the music): in a cave (0..1), in a stone hall
 // (the labyrinth's walls round you), indoors in a house, how high (m), how thick the fog, the morning or the evening, on
 // Olympos's snow, in the marsh, the player's place, and the cooking stands sizzling near ([{ id, x, y, z, k }])
-export const PLACE = { cave: 0, hall: 0, house: 0, alt: 0, fog: 0, morning: true, snow: false, marsh: 0, x: 0, z: 0, cook: [] };
+export const PLACE = { cave: 0, hall: 0, house: 0, lab: 0,   /* (how far into the Labyrinth: 0 outside, 1 at its heart, labyrinth.js labDepth) */ alt: 0, fog: 0, morning: true, snow: false, marsh: 0, x: 0, z: 0, cook: [] };
 // how the hero moves, from player.js: the footsteps' loudness by gait (sneaking, walking, sprinting), how fast the last
 // fall came down (m/s, for the landing)
 export const GAIT = { k: 1, fall: 8 };
@@ -116,7 +116,7 @@ function init() {
     comp = ctx.createDynamicsCompressor(); glue(comp); compT = ctx.createGain(); compT.gain.value = 0.6; makeupOf(glue).then((m) => { compT.gain.value = 1 / m; });
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9 * sfxVol; sfxBus.connect(comp).connect(compT).connect(mix);
     // (the ambience: the world's beds through ambW, muffled indoors, then the slider; the fires near you straight in)
-    ambBus = ctx.createGain(); ambBus.gain.value = ambVol; ambBus.connect(mix); ambW = ctx.createBiquadFilter(); ambW.type = 'lowpass'; ambW.frequency.value = 20000; ambW.Q.value = 0.5; ambW.connect(ambBus);
+    ambBus = ctx.createGain(); ambBus.gain.value = ambVol; ambBus.connect(mix); deepBus = ctx.createGain(); deepBus.connect(ambBus); ambW = ctx.createBiquadFilter(); ambW.type = 'lowpass'; ambW.frequency.value = 20000; ambW.Q.value = 0.5; ambW.connect(ambBus);
     musicBus = ctx.createGain(); musicBus.gain.value = 0.55 * musicVol; musicBus.connect(mix); const mv = ctx.createGain(); mv.gain.value = 0.7; musicBus.connect(mv).connect(verb);
     // (the recorded music, dry, under the slider and the duck that lowers it under loud thunder)
     recBus = ctx.createGain(); recBus.gain.value = REC_MUSIC * musicVol; duckG = ctx.createGain(); fightG = ctx.createGain(); fightG.gain.value = 1 + (FIGHT.music - 1) * fightK; recBus.connect(duckG).connect(fightG).connect(mix);
@@ -186,7 +186,7 @@ function spatial(at, near = 3, far = 50) {
 }
 // the room's ring (0 out of doors, 1 in a cave): every send a little wetter, and even the dry ones (the steps) a little
 let roomK = 0;
-const wetOf = (wet, bus) => (bus === ambBus || bus === ambW ? wet : wet * (1 + roomK) + roomK * 0.12), sendOf = (bus) => (bus === ambBus || bus === ambW ? ambSend : bus === sfxBus ? sfxSend : verb);
+const worldly = (bus) => bus === ambBus || bus === ambW || bus === deepBus, wetOf = (wet, bus) => (worldly(bus) ? wet : wet * (1 + roomK) + roomK * 0.12), sendOf = (bus) => (worldly(bus) ? ambSend : bus === sfxBus ? sfxSend : verb);
 // the long sounds playing from a place: they follow it (at may be a moving creature's position) and your turning
 const LIVE = new Set();
 function follow() {
@@ -220,7 +220,7 @@ function play(k, o = {}) {
   else if (dur && dur < len) { g.gain.setValueAtTime(g.gain.value, t + dur - 0.12); g.gain.linearRampToValueAtTime(0, t + dur); }
   if (dur && dur < len) s.stop(t + dur + 0.02);
   if (at && len > 2) LIVE.add({ at, near, far, v, g, p, f, cut: lp || 22000, fade, end: t + Math.min(len, dur || 1e9) });
-  AUDIO.log?.push({ k, i, t, vol: +(v * (sp ? sp.k : 1)).toFixed(3), bus: bus === ambBus ? 'amb' : bus === musicBus ? 'music' : 'sfx' });
+  AUDIO.log?.push({ k, i, t, vol: +(v * (sp ? sp.k : 1)).toFixed(3), bus: bus === ambBus || bus === deepBus ? 'amb' : bus === musicBus ? 'music' : 'sfx' });
   return true;
 }
 // the old helpers (the first packs' sounds), now through play()
@@ -440,12 +440,42 @@ const SFX = {
   kill: ({ at, type, boss } = {}) => { if (boss) { SFX.bossDeath({ at }); return; } const V = VOICE[type] || {}; if (V.mat === 'bone') return; note('kill');
     const big = V.big ? 1.6 : V.small ? 0.5 : 1; if (play('landGrass', { vol: 0.45 * Math.min(1.2, big), at, near: 5, far: 60, rate: [0.62 / Math.sqrt(big), 0.72 / Math.sqrt(big)], wet: 0.1, delay: 0.25, gap: 0 })) { if (big > 1) sub(0.6, { f0: 60, f1: 30, k: 0.5, at, near: 10, far: 90, delay: 0.25 }); return; }
     const s = place(at, 5, 60); noise(0.3, { type: 'lowpass', freq: 300, vol: 0.3 * s.k * big, brown: true, delay: 0.25, pan: s.pan }); },
-  // a boss dying: its long roar slowed and dying away, then the great body coming down, the ground shaking under it, the
-  // music hushed for it
+  // a boss dying: its long roar slowed and dying away, the music hushed for it (its body coming down: bossFall, when it does)
   bossDeath: ({ at } = {}) => { note('bossDeath'); duck(1, 0, { hold: 3, warn: true });
     if (!play('bossRoarLong', { vol: 0.8, at, near: 30, far: 260, wet: 0.5, rate: [0.66, 0.72], fade: true, dur: 6 })) SFX.roar({ at, boss: true });
-    sub(3, { f0: 50, f1: 24, k: 0.7, at, near: 30, far: 260, attack: 0.4 });
-    setTimeout(() => { if (!ctx) return; SFX.collapse({ at, k: 1.4 }); sub(2.4, { f0: 62, f1: 22, k: 1, at, near: 30, far: 300, attack: 0.005, rumble: 1 }); rattle(14, 2.2, { at, near: 30, far: 220, delay: 0.3 }); }, 2400); },
+    sub(3, { f0: 50, f1: 24, k: 0.7, at, near: 30, far: 260, attack: 0.4 }); },
+  // the great body coming down (k: a knee's weight is less than the whole of him): the ground shaking under it, stones rattling
+  bossFall: ({ at, k = 1 } = {}) => { note('bossFall'); SFX.collapse({ at, k: 1.4 * k }); sub(2.4 * k, { f0: 62, f1: 22, k, at, near: 30, far: 300, attack: 0.005, rumble: 1 }); if (k > 0.6) rattle(14, 2.2, { at, near: 30, far: 220, delay: 0.3 }); },
+  // the sonic boom a breath after it: a crack like the sky splitting, everything else ducked under it, then the deepest boom of
+  // all rolling out and away, the air it pushed rushing past, stones pattering down long after
+  sonicBoom: ({ at } = {}) => { note('sonicBoom'); duck(1, 0, { hold: 5, warn: true }); const s = place(at, 40, 420), pan = s.pan * 0.4;
+    noise(0.12, { type: 'highpass', freq: 1800, q: 0.5, vol: 0.5 * s.k, attack: 0.001, wet: 0.7, pan }); play('slamHit', { vol: 1, at, near: 40, far: 420, rate: [0.36, 0.4], wet: 0.7, gap: 0 }); play('thunderClap', { vol: 0.8, at, near: 40, far: 420, rate: [0.46, 0.5], wet: 0.6, delay: 0.04 });
+    sub(6, { f0: 84, f1: 15, k: 1.35, at, near: 40, far: 420, attack: 0.003, rumble: 1.2 }); sub(3.5, { f0: 40, f1: 22, k: 0.8, at, near: 40, far: 420, attack: 0.5, delay: 0.5, rumble: 0.8 });
+    noise(2.6, { freq: 420, q: 0.6, vol: 0.34 * s.k, attack: 0.25, slide: -340, wet: 0.5, delay: 0.1, pan, brown: true }); rattle(26, 3.8, { at, near: 40, far: 300, delay: 0.7 }); },
+  // after it, for secs, the world heard as through cotton while it is drained of its colour: less than a stun's muffling, so
+  // that the bolts still carry (trial.js)
+  hush: ({ secs = 3 } = {}) => { if (!stunF) return; note('hush'); const t = now(), f = stunF.frequency; f.cancelScheduledValues(t); f.setValueAtTime(f.value, t); f.exponentialRampToValueAtTime(620, t + 0.35); f.setValueAtTime(620, t + secs * 0.75); f.exponentialRampToValueAtTime(22000, t + secs + 0.8);
+    tone(2637, secs + 0.8, { type: 'sine', vol: 0.014, attack: 0.5, wet: 0.4, release: secs + 0.8 }); },
+  // his body turned to gold and held: a low, open chord that swells with the light and hangs, voices over strings (synthesised: a
+  // fifth and an octave under a third, each a little out with itself so it shimmers), for dur seconds
+  goldRise: ({ at, dur = 3 } = {}) => { note('goldRise'); const s = place(at, 40, 320), v = Math.max(0.25, s.k) * 0.05;
+    for (const [f, k] of [[73.4, 1.5], [110, 1.3], [146.8, 1], [220, 0.8], [293.7, 0.55], [370, 0.42], [440, 0.3], [587.3, 0.2]]) for (const d of [-1, 1]) tone(f * (1 + d * 0.0022), dur + 2, { type: 'triangle', vol: v * k * 0.5, attack: dur * 0.7, wet: 0.8, pan: s.pan * 0.4 + d * 0.25, release: dur + 2 }); },
+  // and then going to light: the chord let go upward in a long breath of air, with little bells in it, over dur seconds
+  lightGo: ({ at, dur = 5 } = {}) => { note('lightGo'); const s = place(at, 40, 320), v = Math.max(0.2, s.k), pan = s.pan * 0.4;
+    noise(dur, { freq: 900, q: 0.4, vol: 0.14 * v, attack: dur * 0.35, slide: 2600, wet: 0.8, pan }); noise(dur * 0.8, { type: 'highpass', freq: 5200, q: 0.4, vol: 0.035 * v, attack: dur * 0.4, wet: 0.8, pan });
+    const scale = [587.3, 740, 880, 1174.7, 1480, 1760, 2349.3]; for (let i = 0; i < 26; i++) tone(scale[Math.floor(Math.random() * scale.length)] * (Math.random() < 0.3 ? 2 : 1), rnd(0.9, 2.2), { type: 'sine', vol: rnd(0.006, 0.02) * v, attack: 0.01, delay: 0.2 + Math.random() * dur * 0.85, wet: 0.9, pan: pan + rnd(-0.5, 0.5) });
+    sub(dur, { f0: 46, f1: 62, k: 0.35, at, near: 40, far: 320, attack: dur * 0.5, rumble: 0.5 }); },
+  // ---- turned to stone (game/stone.js): power drawn in and stone creeping up him over dur seconds, a low sound rising under the
+  // ground and the stone's own grinding; then set, with a crack that runs through him
+  stoneRise: ({ at, dur = 3 } = {}) => { note('stoneRise'); const s = place(at, 25, 260), pan = s.pan * 0.5; duck(0.8, 0, { hold: dur, warn: true });
+    tone(34, dur, { type: 'sine', vol: 0.36 * s.k, attack: dur * 0.85, slide: 32, wet: 0.3, pan }); tone(51, dur, { type: 'triangle', vol: 0.12 * s.k, attack: dur * 0.9, slide: 51, wet: 0.5, pan }); noise(dur, { type: 'lowpass', freq: 130, q: 0.8, vol: 0.5 * s.k, attack: dur * 0.85, slide: 260, brown: true, wet: 0.4, pan });
+    noise(dur * 0.9, { freq: 600, q: 0.7, vol: 0.09 * s.k, attack: dur * 0.8, slide: 1400, wet: 0.5, pan }); rattle(30, dur * 0.95, { k: 1.1, at, near: 25, far: 220, delay: 0.2 }); for (let i = 0; i < 4; i++) play('boulder', { vol: 0.2 + i * 0.06, at, near: 20, far: 200, rate: [0.34, 0.42], wet: 0.4, delay: dur * (0.3 + i * 0.17), dur: 1, fade: true, gap: 0 }); },
+  stoneSet: ({ at } = {}) => { note('stoneSet'); play('slamHit', { vol: 0.75, at, near: 25, far: 240, rate: [0.5, 0.56], wet: 0.6, gap: 0 }); play('stoneHit', { vol: 0.9, at, near: 25, far: 240, rate: [0.42, 0.48], wet: 0.6 }); sub(1.8, { f0: 58, f1: 26, k: 0.8, at, near: 25, far: 240, attack: 0.004 }); rattle(10, 1.2, { at, near: 25, far: 200 }); },
+  // a blow that rings off him while he is stone: a hard clack and a thin ring of the blade, nothing giving
+  stoneClang: ({ at } = {}) => { const s = place(at, 8, 90); note('stoneClang', s.k); play('stoneHit', { vol: 0.75, at, near: 8, far: 90, rate: [1.05, 1.2], wet: 0.3 }); for (const f of [1870, 2790, 4310]) tone(f * rnd(0.98, 1.02), 0.5, { type: 'sine', vol: 0.03 * s.k, attack: 0.001, wet: 0.4, pan: s.pan }); },
+  // about to break out: the stone cracking, faster and faster over dur seconds; then bursting off him
+  stoneCrack: ({ at, dur = 1.6 } = {}) => { note('stoneCrack'); for (let i = 0; i < 9; i++) play('stoneHit', { vol: 0.3 + i * 0.05, at, near: 20, far: 220, rate: [0.5 + i * 0.03, 0.62 + i * 0.04], wet: 0.5, delay: dur * (1 - (1 - i / 9) ** 1.8), gap: 0 }); tone(40, dur, { type: 'sine', vol: 0.3 * place(at, 25, 260).k, attack: dur * 0.9, slide: 50, wet: 0.3 }); },
+  stoneBurst: ({ at } = {}) => { note('stoneBurst'); play('slamHit', { vol: 0.9, at, near: 25, far: 260, rate: [0.55, 0.62], wet: 0.5, gap: 0 }); SFX.collapse({ at, k: 1.2 }); sub(2.4, { f0: 70, f1: 22, k: 1, at, near: 25, far: 280, attack: 0.004, rumble: 1 }); rattle(26, 2.4, { k: 1.3, at, near: 25, far: 240, delay: 0.15 }); },
   // a boss's end (trial.js presence): Zeus's bolt into its body, the loudest crack of all over the deepest boom, the
   // thunder rolling on round the island (the bolt's own, lightning.js, comes with it), stones pattering down, and the
   // ash rushing away on the wind; the music hushed under it
@@ -453,6 +483,15 @@ const SFX = {
     play('thunderClap', { vol: 1, at, near: 40, far: 400, rate: [0.7, 0.76], wet: 0.55 }); play('slamHit', { vol: 0.85, at, near: 40, far: 400, rate: [0.45, 0.5], wet: 0.6, gap: 0 });
     sub(4.5, { f0: 72, f1: 18, k: 1.2, at, near: 40, far: 400, attack: 0.004, rumble: 1 }); SFX.thunder(1.5);
     noise(3.2, { freq: 700, q: 0.5, vol: 0.2 * s.k, attack: 0.7, slide: -450, wet: 0.6, delay: 0.3, pan: s.pan * 0.5 }); rattle(18, 2.8, { at, near: 30, far: 260, delay: 0.5 }); },
+  // a boss's power going into the hero (game/ascend.js): lifted off the ground over dur seconds, a low hum climbing under a
+  // choir's open fifth, stones shaken loose; the light turning and rushing in to him; and the blast of it (his roar's too)
+  ascend: ({ dur = 8 } = {}) => { note('ascend'); duck(1, 0, { hold: dur + 2, warn: true }); tone(36.7, dur, { type: 'sine', vol: 0.3, attack: dur * 0.8, slide: 37, wet: 0.4, release: dur });
+    for (const [f, k] of [[73.4, 1.2], [110, 1], [146.8, 0.8], [220, 0.6], [293.7, 0.34], [440, 0.2]]) for (const d of [-1, 1]) tone(f * (1 + d * 0.003), dur + 0.5, { type: 'triangle', vol: 0.03 * k, attack: dur * 0.75, wet: 0.9, pan: d * 0.4, release: dur + 0.5 });
+    rattle(34, dur * 0.8, { k: 0.8, delay: 0.3 }); noise(dur, { freq: 380, q: 0.5, vol: 0.07, attack: dur * 0.8, slide: 700, wet: 0.7, brown: true }); },
+  gatherIn: ({ dur = 4 } = {}) => { note('gatherIn'); noise(dur, { freq: 500, q: 0.5, vol: 0.26, attack: dur * 0.94, slide: 4200, wet: 0.6 }); tone(110, dur, { type: 'sawtooth', vol: 0.035, attack: dur * 0.95, slide: 330, wet: 0.7 }); tone(55, dur, { type: 'sine', vol: 0.3, attack: dur * 0.95, slide: 60, wet: 0.3 });
+    const scale = [587.3, 740, 880, 1174.7, 1480, 1760, 2349.3]; for (let i = 0; i < 30; i++) { const u = (i / 30) ** 0.6; tone(scale[Math.floor(Math.random() * 7)] * (1 + u * 0.5), 0.5, { type: 'sine', vol: 0.008 + 0.014 * u, attack: 0.01, delay: u * dur * 0.95, wet: 0.8, pan: rnd(-0.7, 0.7) }); } },
+  nova: () => { note('nova'); duck(1, 0, { hold: 2.5, warn: true }); noise(0.14, { type: 'highpass', freq: 1500, q: 0.5, vol: 0.4, attack: 0.001, wet: 0.7 }); play('slamHit', { vol: 0.9, rate: [0.4, 0.45], wet: 0.7, gap: 0 }); play('thunderClap', { vol: 0.65, rate: [0.55, 0.6], wet: 0.6, delay: 0.03 });
+    sub(4.5, { f0: 90, f1: 18, k: 1.1, attack: 0.003, rumble: 1 }); noise(2.6, { freq: 900, q: 0.5, vol: 0.3, attack: 0.04, slide: -780, wet: 0.6 }); for (const f of [293.7, 440, 587.3, 880]) tone(f, 3.2, { type: 'triangle', vol: 0.028, attack: 0.02, wet: 0.9, release: 3.2 }); rattle(18, 2.6, { delay: 0.5 }); },
   // the bosses: a ground-shaking slam, the Chimera's fire, a block of stone torn up and hurled, and landing
   // (big: a giant boss's: the recording slowed over a boom and the rubble it shakes loose; Patch 23: some 4 dB under
   // what they were, the sub boom carrying the weight)
@@ -571,6 +610,21 @@ const SFX = {
   // a giant's weapon or claws swept through the air (at): a slowed whoosh over a low rush of air
   bossSwing: ({ at, k = 1 } = {}) => { const s = place(at, 12, 140); if (s.k < 0.02) return; note('bossSwing', s.k); play('whoosh', { vol: 0.75 * k, at, near: 12, far: 140, wet: 0.2, rate: [0.42, 0.5], gap: 0.1 });
     noise(0.7, { type: 'lowpass', freq: 600, vol: 0.32 * s.k * k, attack: 0.25, slide: -350, brown: true, wet: 0.2, pan: s.pan * 0.6 }); },
+  // the Chimera's three voices and what they do (what: game/chimera-fight.js), at: the lion's growl as it gathers and the snap
+  // of its jaws; the serpent's hiss; the goat's bleat, broken and far too deep, the breath it draws in on its fire, a gob
+  // spat, and it choking; a head badly hurt; fire bursting where it lands and venom spattering
+  beast: ({ at, what, k = 1 } = {}) => {
+    const s = place(at, 14, 160), v = k * s.k, o = { at, near: 14, far: 160, wet: 0.35 }, p = { pan: s.pan * 0.6, wet: 0.3 }; if (v < 0.01) return; note('beast:' + what, v);
+    if (what === 'growl') { play('growl', { ...o, vol: 0.6 * k, rate: [0.46, 0.6], gap: 0.2 }); sub(0.9, { f0: 58, f1: 40, k: 0.3 * k, at, near: 14, far: 160, attack: 0.2, rumble: 0.5 }); }
+    else if (what === 'snap') { play('slamHit', { ...o, vol: 0.32 * k, rate: [1.5, 1.7], gap: 0 }); play('growl', { ...o, vol: 0.5 * k, rate: [0.75, 0.85], gap: 0 }); noise(0.07, { ...p, freq: 1900, q: 1.2, vol: 0.4 * v }); }
+    else if (what === 'hiss') { noise(0.95, { ...p, type: 'highpass', freq: 3800, q: 0.7, vol: 0.2 * v, attack: 0.25, slide: 900 }); noise(0.8, { ...p, type: 'bandpass', freq: 5200, q: 2.5, vol: 0.1 * v, attack: 0.1 }); }
+    else if (what === 'bleat') { for (let i = 0; i < 7; i++) { tone(208 - i * 7, 0.15, { ...p, type: 'sawtooth', vol: 0.085 * v * (1 - i * 0.08), slide: -26, attack: 0.02, delay: i * 0.115 }); tone(104 - i * 3, 0.15, { ...p, type: 'square', vol: 0.04 * v, attack: 0.02, delay: i * 0.115 }); } noise(0.85, { ...p, type: 'bandpass', freq: 900, q: 1.4, vol: 0.1 * v, attack: 0.05, slide: -300 }); }
+    else if (what === 'fill') { noise(1.35, { ...p, type: 'bandpass', freq: 420, q: 0.9, vol: 0.42 * v, attack: 1.1, slide: 900, brown: true }); sub(1.4, { f0: 34, f1: 62, k: 0.45 * k, at, near: 14, far: 160, attack: 1.1, rumble: 0.4 }); }
+    else if (what === 'spit') { play('fireBurst', { ...o, vol: 0.34 * k, rate: [1.2, 1.4], gap: 0 }); noise(0.2, { ...p, freq: 700, q: 0.8, vol: 0.2 * v, slide: -300 }); }
+    else if (what === 'burst') { play('fireBurst', { ...o, vol: 0.5 * k, rate: [0.8, 0.95], gap: 0 }); sub(0.5, { f0: 70, f1: 34, k: 0.35 * k, at, near: 14, far: 160, attack: 0.005 }); }
+    else if (what === 'splat') { noise(0.35, { ...p, type: 'lowpass', freq: 1100, q: 1, vol: 0.4 * v, slide: -700 }); noise(1.2, { ...p, type: 'highpass', freq: 4200, q: 0.7, vol: 0.12 * v, attack: 0.1 }); }
+    else if (what === 'choke') { play('fireBurst', { ...o, vol: 0.8 * k, rate: [0.5, 0.55], gap: 0 }); for (let i = 0; i < 5; i++) { noise(0.16, { ...p, type: 'bandpass', freq: 620 - i * 40, q: 1.6, vol: 0.5 * v, delay: 0.15 + i * 0.24 }); tone(150 - i * 12, 0.15, { ...p, type: 'sawtooth', vol: 0.09 * v, slide: -50, delay: 0.15 + i * 0.24 }); } }
+    else if (what === 'hurt') { play('bossRoar', { ...o, vol: 0.6 * k, rate: [1.12, 1.22], gap: 0.1 }); tone(330, 0.7, { ...p, type: 'sawtooth', vol: 0.07 * v, slide: -190, attack: 0.02 }); } },
   // the serpent's sting (at): a dry hiss rising and the whip of the tail
   sting: ({ at } = {}) => { const s = place(at, 10, 100); if (s.k < 0.02) return; note('sting', s.k); noise(0.55, { type: 'highpass', freq: 3500, q: 0.7, vol: 0.2 * s.k, attack: 0.4, slide: 1500, wet: 0.2, pan: s.pan });
     play('whoosh', { vol: 0.6, at, near: 10, far: 100, wet: 0.1, rate: [0.8, 0.9], delay: 0.35, gap: 0.05 }); },
@@ -618,16 +672,17 @@ export function voice(name) {
 // different places in it and a little apart in pace, so the loop's return never lines up and isn't heard
 const BEDS = {};
 function loopOf(buf, rate, dest) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(dest); s.start(0, Math.random() * buf.duration); return s; }
-function bed(k, v, dt, { tc = 1.2, bus = ambW, rate = 1 } = {}) {
-  if (!META[k]) return false; let b = BEDS[k]; if (AUDIO.solo && AUDIO.solo !== k) v = 0;   // (solo: checking the mix, one bed alone)
-  if (!b) { if (v < 0.002) return true; b = BEDS[k] = { g: ctx.createGain(), s: [], i: -1, j: -1, quiet: 0 }; b.g.gain.value = 0; b.g.connect(bus); }
+// (name: another bed of the same recording, at its own pace and on its own bus: the Labyrinth's wind)
+function bed(k, v, dt, { tc = 1.2, bus = ambW, rate = 1, name = k } = {}) {
+  if (!META[k]) return false; let b = BEDS[name]; if (AUDIO.solo && AUDIO.solo !== k) v = 0;   // (solo: checking the mix, one bed alone)
+  if (!b) { if (v < 0.002) return true; b = BEDS[name] = { g: ctx.createGain(), s: [], i: -1, j: -1, quiet: 0 }; b.g.gain.value = 0; b.g.connect(bus); }
   ease(b.g.gain, v, tc);
   if (v >= 0.002) { b.quiet = 0;
     if (!b.s.length && !b.loading) { const n = META[k].n; let i = Math.floor(Math.random() * n); if (n > 1 && i === b.i) i = (i + 1) % n; b.loading = true;
       fetchOne(k, i).then(async (buf) => { if (!buf || b.s.length) { b.loading = false; return; } const j = buf.duration < 30 ? (n > 1 ? (i + 1) % n : i) : -1, buf2 = j >= 0 ? (j === i ? buf : await fetchOne(k, j)) : null; b.loading = false; if (b.s.length) return;
         if (buf2) { const ga = ctx.createGain(), gb = ctx.createGain(); ga.gain.value = gb.gain.value = Math.SQRT1_2; ga.connect(b.g); gb.connect(b.g); b.s = [loopOf(buf, rate * 0.97, ga), loopOf(buf2, rate * 1.03, gb)]; b.g2 = [ga, gb]; }
         else b.s = [loopOf(buf, rate, b.g)];
-        b.i = i; b.j = j; AUDIO.log?.push({ k, i, t: now(), bed: true, bus: bus === musicBus ? 'music' : 'amb' }); }); } }
+        b.i = i; b.j = j; AUDIO.log?.push({ k: name, i, t: now(), bed: true, bus: bus === musicBus ? 'music' : 'amb' }); }); } }
   else if (b.s.length && (b.quiet += dt) > 25) { for (const s of b.s) { s.stop(); s.disconnect(); } b.g2?.forEach((g) => g.disconnect()); b.s = []; b.g2 = null; unload(k, b.i); if (b.j >= 0 && b.j !== b.i) unload(k, b.j); }   // (silent a while: stop it and free its sound)
   return true;
 }
@@ -637,13 +692,15 @@ const SYNTH = {
   windLow: [true, [['lowpass', 380, 0.6]]], windHigh: [false, [['bandpass', 900, 0.8]]], whistle: [false, [['bandpass', 1500, 14]]],
   leaves: [false, [['highpass', 2500, 0.5], ['lowpass', 7000, 0.5]]], leavesLo: [false, [['bandpass', 1100, 0.6], ['lowpass', 2400, 0.5]]],   // (the wind in the leaves: their hiss, and the softer rush under it)
   rainHiss: [false, [['highpass', 1500, 0.4], ['lowpass', 9000, 0.4]]], rainBody: [true, [['lowpass', 700, 0.5]]], roof: [false, [['bandpass', 600, 0.9], ['lowpass', 1400, 0.6]]],
+  howl: [false, [['bandpass', 300, 18], ['lowpass', 1400, 0.5]]], howl2: [false, [['bandpass', 520, 26], ['lowpass', 1600, 0.5]]], moan: [true, [['bandpass', 130, 5]]], depths: [true, [['lowpass', 75, 2.5]]],   // (the Labyrinth's: the wind howling in its ways, and the weight of the stone)
+  lairDeep: [true, [['lowpass', 150, 1.4]]], lairHiss: [false, [['bandpass', 5200, 1.2]]],   // (the Chimera's lair: gas roaring deep in the rock, and hissing out of it)
   sea: [true, [['lowpass', 500, 0.5]]], fire: [true, [['lowpass', 280, 0.7]]], roar: [true, [['lowpass', 120, 0.7]]],   // (roar: the storm wall's deep, endless roar, near it)
 };
-function synth(name, v, tc = 0.6, freq, dt = 1 / 60) {
+function synth(name, v, tc = 0.6, freq, dt = 1 / 60, bus = ambW) {
   if (AUDIO.solo && AUDIO.solo !== 'synth') v = 0; let b = amb[name];
   if (!b) { if (v < 0.002) return; const [brown, chain] = SYNTH[name], s = ctx.createBufferSource(); s.buffer = brown ? brownBuf : noiseBuf; s.loop = true; let node = s; const fs = [];
     for (const [type, f, q] of chain) { const bq = ctx.createBiquadFilter(); bq.type = type; bq.frequency.value = f; bq.Q.value = q; node.connect(bq); node = bq; fs.push(bq); }
-    const g = ctx.createGain(); g.gain.value = 0; node.connect(g).connect(ambW); s.start(0, Math.random() * 3); b = amb[name] = { g, f: fs, s, quiet: 0 }; }
+    const g = ctx.createGain(); g.gain.value = 0; node.connect(g).connect(bus); s.start(0, Math.random() * 3); b = amb[name] = { g, f: fs, s, quiet: 0 }; }
   ease(b.g.gain, v, tc); if (freq !== undefined) ease(b.f[0].frequency, freq, 1);
   if (v >= 0.002) b.quiet = 0; else if ((b.quiet += dt) > 10) { b.s.stop(); b.s.disconnect(); b.g.disconnect(); delete amb[name]; }
 }
@@ -706,7 +763,7 @@ export function waters(list) {
     }
     // (a fall carries a long way, swelling slowly as the spray gusts; a stream only some tens of metres)
     const sp = w.kind === 'fall' ? spatial(w, 18, 420) : w.kind === 'stream' ? spatial(w, 4, 55) : spatial(w, 6, 45), swell = w.kind === 'fall' ? 0.85 + 0.15 * Math.sin(t * 0.6 + s.ph) * Math.sin(t * 0.23 + s.ph * 1.7) : 1;
-    ease(s.g.gain, (w.kind === 'fall' ? 0.95 : w.kind === 'stream' ? 0.42 : 0.3) * Math.min(1.3, w.k) * sp.k * swell, 0.3, t); ease(s.p.pan, sp.pan, 0.12, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
+    ease(s.g.gain, (1 - labK) * (w.kind === 'fall' ? 0.95 : w.kind === 'stream' ? 0.42 : 0.3) * Math.min(1.3, w.k) * sp.k * swell, 0.3, t); ease(s.p.pan, sp.pan, 0.12, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
   }
   for (const [id, s] of WATERS) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.5); WATERS.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 3000); }
 }
@@ -728,7 +785,7 @@ function sizzles(dt) {
 // ---- the world's ambience, called every frame with what's around the player
 // { wind 0..1, gust 0..1, windDir {x, z}, rain 0..1, night 0..1, dusk 0..1, fire 0..1, inside 0/1 (walls round you), roof
 //   0/1, forest 0..1 (trees round you), deep 0..1 (trees just where you stand), marsh 0..1, sea 0..1, pedias, yleos 0..1
-//   (how much each land it is where you stand) }, and PLACE (music.js: caves, halls, height, fog, the morning)
+//   (how much each land it is where you stand), lair 0..1 (how near the Chimera's flames you are) }, and PLACE (music.js: caves, halls, height, fog, the morning)
 let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, birdT = 2, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
 const MODE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0];   // D Dorian over two octaves
 // how near the storm wall you are (0..1, stormwall.js): its roar and the gale blowing into it
@@ -742,12 +799,17 @@ export function updateAmbience(dt, w = {}) {
   if (!ctx) return; const t = now(), sh = (name, v, tc, freq) => synth(name, v, tc, freq, dt);
   follow(); sizzles(dt);
   const sk = stormK * stormK, wind = Math.max(w.wind ?? 0.3, sk);
-  const { rain = 0, night = 0, dusk = 0, fire = 0, inside = 0, roof = 0, forest = 0, deep = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0), yleos = 0 } = w, open = 1 - inside * 0.75;
+  // (into the Labyrinth, PLACE.lab: the world outside comes through the gate's passage behind you, duller with every turn,
+  // and by a fifth of the way in none of it is left; what is heard there instead: labyrinth(), below. Eased over a few
+  // seconds either way, so nothing is cut off at a corner; all of it gone once the roof has fallen, when there is sky again)
+  labIn += ((PLACE.lab > 0 ? 1 : 0) - labIn) * Math.min(1, dt * 0.8); labK += (sstep(0.005, 0.18, PLACE.lab) - labK) * Math.min(1, dt * 0.7); if (labK < 1e-3) labK = 0; else if (labK > 0.995) labK = 1;
+  const burnt = w.lair ?? 0, live = 1 - burnt, { night = 0, dusk = 0, fire = 0, roof = 0, marsh = 0, sea = 0, pedias = 1 - (w.yleos ?? 0) } = w, forest = (w.forest ?? 0) * live, deep = (w.deep ?? 0) * live, yleos = (w.yleos ?? 0) * live, rain = (w.rain ?? 0) * (1 - 0.93 * labK), inside = Math.max(w.inside ?? 0, labIn * 0.9), open = (1 - inside * 0.75) * (1 - labK);
+  labyrinth(dt, w.rain ?? 0, wind); undying(dt, burnt, w.rain ?? 0);
   shut = Math.max(inside, roof * 0.6);
   // the room: the world outside muffled through walls (much) or under a roof (a little), and the stone hall's ring by
   // place (a cave, the labyrinth's walls, a house's room a little)
-  ease(ambW.frequency, inside ? 1200 : roof ? 2500 : 20000, 0.4, t);
-  roomK = Math.min(1, Math.max(PLACE.cave, PLACE.hall * 0.85, PLACE.house * 0.4)); ease(airOut.gain, 0.5 * (1 - roomK * 0.7), 0.5, t); ease(hallOut.gain, 0.6 * roomK, 0.5, t);
+  ease(ambW.frequency, labIn > 0.05 ? 20000 * Math.pow(0.05, labIn) * (1 - 0.55 * labK) : inside ? 1200 : roof ? 2500 : 20000, 0.4, t);
+  roomK = Math.min(1, Math.max(PLACE.cave, PLACE.hall * 0.85, PLACE.house * 0.4)); ease(airOut.gain, 0.5 * (1 - roomK * 0.7), 0.5, t); ease(hallOut.gain, 0.6 * roomK * (1 + 0.7 * labK), 0.5, t);   // (longest deep in the Labyrinth: every step rings off down its ways)
   // high on Olympos (hi): no meadow under you, the wind thin and strong; in fog the wind falls quieter and the birds hush
   const hi = sstep(200, 330, PLACE.alt), fog = PLACE.fog || 0, still = 1 - 0.5 * fog;
   // wind: a slow random walk of gusts, or the wind's own (wind.js); its recorded beds by its strength, a soft breeze, a
@@ -796,7 +858,7 @@ export function updateAmbience(dt, w = {}) {
   // Fog hushes the birds; high on Olympos there are none, nor crickets. In the rain no bird sings (dry: Patch 25, they
   // went on at a sixth under a downpour): they fall silent as it starts, gone by a drizzle's first minutes, and sing
   // again as it stops; nor do the owls call.
-  const calm = (1 - rain * 0.85) * open, low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
+  const calm = (1 - rain * 0.85) * open * (1 - (PLACE.dead || 0)), low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
   const crick = Math.min(1, night * 1.2 + (PLACE.morning ? 0 : dusk * 0.6)) * Math.max(0, 1 - rain / 0.3) * (1 - deep * 0.55) * low, light = sstep(0.1, 0.6, 1 - night);
   const birds = calm * dry * light * 0.42 * (1 - marsh * 0.6) * (1 + 0.4 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);
   const recBirds = bed('bedBirds', birds, dt, { tc: 2 }); bed('loopBirds', recBirds ? dawn * calm * dry * 0.32 * (1 - 0.6 * fog) * low : birds, dt, { tc: recBirds ? 3 : 0.8 });   // (the dawn chorus, or the old chorus all day without the team's)
@@ -819,10 +881,47 @@ export function updateAmbience(dt, w = {}) {
   const recFrogs = bed('bedFrogs', sstep(0.12, 0.55, marsh) * (night > 0.3 || rain > 0.3 ? 0.6 : 0.3) * open, dt, { tc: 2 });
   frogT -= dt; if (frogT <= 0 && !recFrogs) { frogT = rnd(0.4, 1.6); if (marsh > 0.3 && (night > 0.3 || rain > 0.3)) { const p = rnd(-0.9, 0.9), f = rnd(110, 180); for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(f, 0.09, { type: 'sawtooth', vol: 0.02 * marsh, slide: -20, delay: i * 0.13, pan: p, wet: 0.3, bus: ambBus }); } }
   // music, without the team's: a lyre phrase now and then; a drone that swells at dawn and dusk
-  if (LYRE.off) { if (droneOn) { droneOn = false; stopDrone(); } return; }
+  if (LYRE.off || labK > 0.3) { if (droneOn) { droneOn = false; stopDrone(); } return; }
   musicT -= dt; if (musicT <= 0) { musicT = rnd(40, 90); phrase(night); }
   const wantDrone = dusk > 0.4; if (wantDrone !== droneOn) { droneOn = wantDrone; droneOn ? startDrone() : stopDrone(); }
 }
+// ---- at the Chimera's lair (lair-form.js lairAir): over the crackle of the flames near you (fires()) the whole mountain breathing,
+// the gas coming up through the rock: one of the team's fires slowed to under half its pace till it is a low roar, swelling
+// and sinking, louder in the rain, which feeds it; the wind over the bare crest; and now and then, deep in the chasm at the
+// back, something turning over in its sleep. No bird sings there (live, above).
+let stirT = 25;
+function undying(dt, k, rain) {
+  if (k <= 0 && !undying.on) return; undying.on = k > 0; const t = now(), q = k * (1 + 0.4 * rain), swell = 0.6 + 0.4 * Math.sin(t * 0.31) * Math.sin(t * 0.13 + 1);
+  const rec = bed('bedFire', q * 0.5 * swell, dt, { tc: 1.5, rate: 0.42, name: 'lairRoar' }); synth('lairDeep', q * (rec ? 0.07 : 0.16) * swell, 1, 130 + 50 * swell, dt, ambBus); synth('lairHiss', q * 0.012 * (1.4 - swell), 1, 5200, dt, ambBus);
+  if (k > 0.8 && (stirT -= dt) <= 0) { stirT = rnd(35, 80); play('growl', { vol: 0.16, rate: [0.36, 0.46], lp: 300, pan: rnd(-0.4, 0.4), wet: 1 }); }
+}
+// ---- inside the Labyrinth (the user, 19 Dec: "when you go deeper… I don't want to hear the birds anymore, and I want to
+// hear only some wind howling and a little bit more dark feeling in general"): the wind howling through its ways, two
+// thin voices of it rising and falling each on its own slow clock, never together, over the team's gale slowed to half
+// its pace and dulled to a hollow rush; the weight of the stone under it, felt more than heard, and a low drone that
+// comes and goes. And now and then, far off in the dark and drowned in the echo: water dripping, the stone groaning as
+// it settles, and, rarely, something breathing. All on deepBus: not dulled as the world outside is (ambW).
+let labK = 0, labIn = 0, dripT = 3, groanT = 14, bullT = 45, humT = 6;
+export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
+function labyrinth(dt, rain, wind) {
+  const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
+  sh('howl', q * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', q * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
+  sh('moan', q * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', q * (0.3 + 0.08 * Math.sin(t * 0.13)));
+  bed('bedWindStrong', q * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });
+  if (k < 0.4) return;
+  if ((humT -= dt) <= 0) { humT = rnd(16, 30); const f = [36.7, 41.2, 49][Math.floor(Math.random() * 3)], p = rnd(-0.4, 0.4); for (const [m, v] of [[1, 0.2], [1.007, 0.16], [2.01, 0.05], [2.99, 0.018]]) tone(f * m, 14, { vol: v * e, attack: 5, wet: 0.3, pan: p, bus: deepBus }); }
+  if ((dripT -= dt) <= 0) { dripT = rnd(2.5, 11) * (1 - 0.5 * rain); const p = rnd(-0.9, 0.9), n = Math.random() < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rnd(900, 1900); tone(f, 0.07, { vol: rnd(0.012, 0.035) * k, attack: 0.002, slide: f * 0.7, wet: 1, pan: p, delay: i * rnd(0.18, 0.5), bus: deepBus }); } }
+  if ((groanT -= dt) <= 0) { groanT = rnd(22, 55); const p = rnd(-0.8, 0.8), o = { pan: p, wet: 1, bus: deepBus };   // (the stone settling: a block's grinding, slowed right down)
+    if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * e, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * e, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * e, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
+  if ((bullT -= dt) <= 0) { bullT = rnd(50, 120); const p = rnd(-0.7, 0.7), o = { pan: p, wet: 1, bus: deepBus }, kind = Math.random();   // (him: a breath let go through the nose, or a hoof set down, a long way in)
+    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * e, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * e, attack: l * 0.35, brown: true, delay: d }); }
+    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * e, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * e, slide: -18, delay: i * 0.95 }); }
+    LAB_LOG('beast'); }
+}
+const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'amb' });
+// (the filter that makes the gale hollow: made once, the first time it is wanted)
+let hollowF = null;
+function hollow() { if (!hollowF) { hollowF = ctx.createBiquadFilter(); hollowF.type = 'lowpass'; hollowF.frequency.value = 520; hollowF.Q.value = 1.2; hollowF.connect(deepBus); } return hollowF; }
 function bird(k) {
   const p = rnd(-0.9, 0.9), kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
   if (kind === 0) for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(base * rnd(0.95, 1.08), 0.09, { ...o, vol: 0.022 * k, slide: rnd(400, 900), delay: i * 0.12 });   // chirps

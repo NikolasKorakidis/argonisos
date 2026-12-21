@@ -3,6 +3,8 @@
 // (tools/assets: Greek warfare for the Cretan bow, shields, the lightstone spear and sword; the rustic kit and Synty for the tools;
 // the team's own delivery for the stone spear and the hoe),
 // with the carved ones below standing in while they load or if a pack file is missing.
+import { burn, HAND_SEED } from '../render/flame.js';
+import { fireCard } from '../render/pixfx.js';
 import * as THREE from 'three';
 import { loadFBX, loadPack, loadTex, fixMaterials, normalizeHandle } from '../assets.js';
 import { pixelate, pixelateAuto, autoLook } from '../render/pixel.js';
@@ -42,18 +44,18 @@ const bronze = ([r, g, b]) => r > 180 && r - b > 110;
 const M = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; return o; };
 const grp = (...a) => { const g = new THREE.Group(); a.forEach((o) => g.add(o)); return g; };
 const lash = (y, r) => M(new THREE.TorusGeometry(r, 0.012, 4, 10).rotateX(Math.PI / 2), cord, 0, y, 0);
-// A torch's flame on its head at height y: it burns straight up however the torch is held, and flickers (a class of its
-// own, so held models' clones keep it)
-const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+// A torch's flame on its head at height y: it burns straight up however the torch is held, flickering and leaning as its
+// light does (render/flame.js; a class of its own, so held models' clones keep it)
+const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), BURN = {};
 class Flame extends THREE.Mesh {
   onBeforeRender() {
-    const t = performance.now() / 1000, h = this.geometry.parameters.height; this.matrixWorld.decompose(_p, _q, _s);
-    const k = _s.x * (1 + Math.sin(t * 17 + h * 90) * 0.08 + Math.sin(t * 29) * 0.05); this.matrixWorld.compose(_p, _q.identity(), _s.set(k, k * (1 + Math.sin(t * 23 + h * 40) * 0.12), k));
+    const b = burn(HAND_SEED, BURN); this.matrixWorld.decompose(_p, _q, _s); const k = _s.x * (0.75 + 0.25 * b.h);
+    this.matrixWorld.compose(_p, _q.setFromEuler(_e.set(b.z * 0.3, 0, -b.x * 0.3)), _s.set(k, _s.y * (0.35 + 0.65 * b.h) * 1.05, k));
   }
 }
 function flame(y) {
   const g = new THREE.Group(); g.position.y = y;
-  for (const [r, h, c] of [[0.065, 0.24, 0xff9a30], [0.035, 0.15, 0xffe08a]]) g.add(new Flame(new THREE.ConeGeometry(r, h, 7).translate(0, h / 2 - 0.02, 0), new THREE.MeshBasicMaterial({ color: c })));
+  const c = fireCard({ seed: HAND_SEED, k: 1.1 }), f = new Flame(c.geometry, c.material); f.scale.set(0.17, 0.3, 0.17); f.position.y = -0.03; f.renderOrder = c.renderOrder; g.add(f);   // (in texels, as every fire: render/pixfx.js)
   return g;
 }
 const CARVED = {
@@ -143,6 +145,8 @@ const byGrip = (o) => {
   const mid = (a) => a.sort((p, q) => p - q)[a.length >> 1] ?? 0; o.position.x -= mid(xs); o.position.z -= mid(zs); return g;
 };
 const centred = (o, size, axis = 'y') => { const b = new THREE.Box3().setFromObject(o); o.scale.multiplyScalar(size / b.getSize(new THREE.Vector3())[axis]); const b2 = new THREE.Box3().setFromObject(o); o.position.sub(b2.getCenter(new THREE.Vector3())); return grp(o); };
+// how far under the hand a spear's butt is, as it's made (hero.js spear.js slides it through the hands from there)
+const BUTT = 0.35;
 const PACKED = {
   cretanBow: () => prop('cretanBow', (o) => byGrip(centred(o, 1.25))),   // (its limbs bow out along +x, its tips and string side to -x: as held, towards the archer)
   // shields: painted face out (the model's +z is the palm's side as held)
@@ -151,7 +155,7 @@ const PACKED = {
   // head): the RPG pack's tall thureos, TOWER.h tall, made over in the island's way (towerLook: weathered planks, a
   // bronze rim, spine and boss). It lies flat in its pack, the spine up: stood up, the spine to +z
   shieldTower: () => prop('all/rpgpp-ag/rpgpp-ag-shield-10', async (o) => { o.rotation.x = Math.PI / 2; const g = await towerLook(outward(centred(o, TOWER.h))); g.children[0].position.y += TOWER.grip; g.userData.strap = TOWER.strap; return g; }),
-  spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -0.35; return h; }),
+  spearDoru: () => prop('doru', (o) => { const h = normalizeHandle(o, 1.75); h.position.y = -BUTT; return grp(h); }),
   // the Greek warfare pack's peltast shield, the crescent cut away at the top as carried, its bronze rim and bands lightstone
   pelta: () => prop('pelta', (o) => { o.rotation.z = -Math.PI / 2; return outward(inStone(centred(o, 0.75), bronze)); }),
   // a xiphos, its leaf blade lightstone (the steel above the hilt; the bronze guard and the grip stay); slim at the head,
@@ -162,7 +166,7 @@ const PACKED = {
   axe: () => prop('axeCrude', (o) => tool(o, 0.75, 0.09)), axeLight: () => prop('axeGood', (o) => tool(o, 0.85, 0.09)),
   club: () => prop('club', (o) => tool(o, 0.85, 0.08)), dagger: () => prop('knifeCrude', (o) => tool(o, 0.42, 0.02)), daggerLight: () => prop('knifeGood', (o) => tool(o, 0.38, 0.02, false, true)),   // (its guarded grip is wider than its blade: point the slim end out)
   hammer: () => prop('mallet', (o) => tool(o, 0.55, 0.06)), pickaxe: () => prop('pickaxe', (o) => tool(o, 0.8, 0.08)), hoe: () => prop('oldHoe', (o) => tool(o, 1.0, 0.15, true)),   // (the team's hoe: its blade wider than it is deep, so turned face on)
-  spear: () => prop('oldSpear', (o) => tool(o, 1.8, 0.35)),   // (the team's stone spear, its painted look flattened: manifest flatColors)
+  spear: () => prop('oldSpear', (o) => tool(o, 1.8, BUTT)),   // (the team's stone spear, its painted look flattened: manifest flatColors)
   torch: () => prop('torch', (o) => { const g = tool(o, 0.8, 0.05), top = new THREE.Box3().setFromObject(g).max.y;   // our flame and light on its head
     g.add(flame(top - 0.04)); const L = new THREE.Object3D(); L.name = 'torchLight'; L.position.y = top + 0.12; g.add(L); return g; }),
 };
@@ -185,7 +189,7 @@ function headAlong(h, flat) {
 // A fresh model for an item (a promise: the imported ones stream in), in texels as the world is (render/pixel.js: in the
 // tool's own frame, so they stay on it as it swings; twice as dense, as small things)
 const texels = (o) => { o?.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) { if (autoLook(mt) === 'flame') pixelateAuto(mt); else pixelate(mt, 'gear'); } }); return o; };   // (the flames their own, the rest as gear: small, so in the hero's denser texels)
-export async function heldModel(id) { return texels(await heldModel0(id)); }
+export async function heldModel(id) { const m = texels(await heldModel0(id)); if (m && /^spear/.test(LOOK[id])) m.userData.spear = { butt: BUTT }; return m; }
 async function heldModel0(id) {
   const k = LOOK[id]; if (!k) return null;
   if (PACKED[k]) { const m = await PACKED[k](); if (m) { const c = m.clone(); c.userData.light = c.getObjectByName('torchLight'); return c; } }   // (a clone loses the light's handle)

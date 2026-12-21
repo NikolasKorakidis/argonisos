@@ -3,7 +3,7 @@
 // for the slow parts; the real code paths run for everything else (picking up, crafting, building, felling, praying,
 // copying olives, summoning, offering), and the guide itself decides whether each step is done.
 const at = (kind, extra = '') => `const u = g.structures.uses.find((u) => u.kind === '${kind}'${extra}); if (!u) return 'no ${kind} site'; P.spawn(u.at.x, u.at.z + 0.6); P.pos.y = u.at.y; const t = g.trial.interactable(P.pos); if (!t) return 'nothing to use at ${kind}'; t.use();`;
-const kill = (who) => `g.creatures.hurt(${who}, [[99999, 'force']], P);`;
+const kill = (who) => `g.creatures.hurt(${who}, [[99999, 'force']], P, { sure: true });`;
 const pick = (kind) => `const v = g.pickups.visible.filter((v) => v.kind === '${kind}').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!v) return 'no ${kind} nearby'; P.spawn(v.x, v.z - 0.9); P.yaw = 0; g.interact();`;
 const guide = (n) => `g.guide.update(1); return g.guide.cur >= ${n} || 'guide at step ' + (g.guide.cur + 1) + ': ' + g.guide.steps[g.guide.cur]?.t;`;
 
@@ -45,7 +45,9 @@ export default {
     await t.step('14 a bow and arrows at the roofed bench', `P.spawn(window._wb.x - 2, window._wb.z); g.give('wood', 20); g.give('rope', 6); g.give('leather', 2); g.give('feather', 2); C.discover(true); C.make('crudeBow'); C.make('crudeArrowx10'); g.guide.update(1); return g.guide.cur >= 14 || 'bow ' + inv.count('crudeBow') + ' arrows ' + inv.count('crudeArrow') + ': ' + C.blocker(C.list().find((r) => r.key === 'crudeBow'));`);
     // (praying takes a few seconds on your knees before Zeus answers, in the game's time, slower than the clock's when
     // frames come slowly: game/acts.js)
+    await t.step('…the pillar of light stands over the altar while today\'s blessing waits there', `const { BLESS } = await import('/src/render/blessfx.js'); window._bs = BLESS.struck; return (g.trial.blessReady && !!await until(() => BLESS.k > 0.9, 8000)) || JSON.stringify({ ready: g.trial.blessReady, k: BLESS.k, altar: !!g.trial.altar });`);
     await t.step('15 pray at the temple altar', `${at('altar')} const t0 = performance.now(); while (g.trial.st.prayDay < 1 && performance.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 200)); ${guide(15)}`);
+    await t.step('…Zeus answers with three bolts onto you, then his blessing and its aura are on you, and the pillar goes out', `const { BLESS } = await import('/src/render/blessfx.js'), s0 = window._bs, m0 = BLESS.motes; const on = await until(() => P.stats.has('zeusBlessing'), 8000); await until(() => BLESS.k < 0.15 && BLESS.motes > m0 + 3, 9000); return (on && BLESS.struck - s0 === 3 && BLESS.k < 0.15 && BLESS.motes > m0 + 3) || JSON.stringify({ on, struck: BLESS.struck - s0, k: BLESS.k, motes: BLESS.motes - m0 });`);
     // (the first prayer shows the way on: the nearest marked olive on the map and compass, Patch 23)
     await t.step('15 …and Zeus shows you a marked olive', `const t0 = performance.now(); while (!g.SITES.olives.some((s) => g.map.isKnown(s)) && performance.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 200)); return (g.trial.st.shown && g.SITES.olives.some((s) => g.map.isKnown(s))) || 'no olive shown';`);
     await t.step('16 copy the marks of three olives', `for (let i = 0; i < 3; i++) { ${at('scrap', " && !g.trial.st.scraps.includes(u.id)")} } g.guide.update(1); return g.guide.cur >= 16 || 'copied ' + g.trial.st.scraps.join(',');`);
@@ -71,7 +73,8 @@ export default {
     await t.step('25 defeat the Chimera', `if (!g.trial.boss) return 'no boss came'; ${kill('g.trial.boss')} ${guide(25)}`);
     await t.step('26 offer its head: the trial is complete', `if (!inv.count('chimeraHead')) g.give('chimeraHead'); ${at('offering', " && u.boss === 'chimera'")} g.guide.update(1); return (g.guide.cur === g.guide.steps.length && AG.S.tier >= 2) || 'step ' + g.guide.cur + ' tier ' + AG.S.tier;`);
     // save, then reload the page as a player would: the new game loads the save at start-up
-    const snap = `return { inv: JSON.stringify(inv.toJSON()), trial: JSON.stringify(g.trial.st), build: g.build.toJSON().length, bed: JSON.stringify(AG.S.bed), stumps: g.harvest.stumps.length, day: AG.S.day };`;
+    // (the Chimera is still going to light as it is saved: what it leaves is in the save, and lies on the ground after: game/bossend.js)
+    const snap = `return { inv: JSON.stringify(inv.toJSON()), trial: JSON.stringify({ ...g.trial.st, spoils: undefined }), left: JSON.stringify([...(g.trial.st.spoils?.items || []), ...g.pickups.drops.filter((d) => d.extra?.lit).map((d) => [d.item, d.n])].sort()), build: g.build.toJSON().length, bed: JSON.stringify(AG.S.bed), stumps: g.harvest.stumps.length, day: AG.S.day };`;
     const before = await t.eval(`inv.slots[30] = { id: 'crudeAxe', n: 1, dur: 17 }; const { save } = await import('/src/game/save.js'); if (!save(g)) return null; ${snap}`);
     await t.page.reload(); await t.page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });
     const after = await t.eval(`const r = { loaded: g.loaded, ...(() => { ${snap} })() }; g.save = () => false; localStorage.removeItem('argonisos.world.v1'); return r;`);

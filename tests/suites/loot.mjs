@@ -29,11 +29,11 @@ export default {
     const caves = await t.until("import('/src/world/sites.js').then((S) => S.SITES.caves.every((c, i) => g.colliders.groups.has('cave' + i)))", 60000);
     const info = await t.eval(`const { KINDS, lootOf } = await import('/src/game/loot.js'), L = g.structures.stores, ids = L.map((q) => q.id), by = {};
       for (const q of L) by[q.kind] = (by[q.kind] || 0) + 1; return { n: L.length, unique: new Set(ids).size === ids.length, known: L.every((q) => KINDS[q.kind] && q.ranges?.length), by,
-        sacred: ids.filter((id) => /^(temple|olive|peak|mtn|labyrinth|chimera)/.test(id)), caves: ids.filter((id) => id.startsWith('cave')).length,
+        sacred: ids.filter((id) => /^(temple|olive|peak|mtn|labyrinth|chimera)/.test(id) && !/:torches@/.test(id)), caves: ids.filter((id) => id.startsWith('cave')).length,
         loot: L.map((q) => lootOf(q)).flat().reduce((a, [id, n]) => ({ ...a, [id]: (a[id] || 0) + n }), {}) };`);
     t.metric('stores', info.by); t.metric('all there is to find', info.loot);
     t.check('the props worth searching are there, each with an id of its own and its triangles found', info.n > 40 && info.unique && info.known, JSON.stringify(info).slice(0, 300));
-    t.check('none in the temple, the Labyrinth, the shrine, the olives or on Olympos (the gods\' things)', info.sacred.length === 0, info.sacred.join(' '));
+    t.check('none in the temple, the Labyrinth (but the torches left at its gate), the shrine, the olives or on Olympos (the gods\' things)', info.sacred.length === 0, info.sacred.join(' '));
     t.check('the Giants\' firewood is there in every cave', caves && info.caves === 4, `caves built ${!!caves}, stores ${info.caves}`);
     t.check('nothing from the hills or the bosses in any of it', Object.keys(info.loot).every((id) => !/lightstone|deer|Hide|cretan|corinthian|dryad|Head/.test(id)), Object.keys(info.loot).join(' '));
 

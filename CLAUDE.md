@@ -5,7 +5,7 @@ A Valheim-style open-world survival game in three.js r160, plain ES modules, no 
 Layout: `src/` the game · `assets/models/` models, textures and packed plant geometry · `vendor/` third-party code (never
 edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `game.js`: leave it alone unless asked) ·
 `tests/` · `tools/` the dev server, the checks (`check-*.mjs`), the Claude Code lint hook and the asset pipeline
-(`tools/assets/`) · `docs/` plans (`docs/plans/`, each with a status line) and reviews (`docs/reviews/`) · `concept/` private.
+(`tools/assets/`) · `incoming assets/` files as they came, never in git (the Unity packs, `audio/`, `video/`, `mixamo/`, the asset list): nothing is left loose at the root · `docs/` plans (`docs/plans/`, each with a status line) and reviews (`docs/reviews/`) · `concept/` private.
 
 ## Rules
 - **`concept/` is private.** The whole folder is git-ignored; its design docs must never be committed, pushed, quoted
@@ -66,6 +66,8 @@ edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `gam
 
 ## Run and test
 - `npm run dev`: dev server on :8000 with live reload (`tools/dev-server.mjs`). `index.html?play` skips the title screen.
+- Olympos from afar (`?olympos`, or the Olympos tab on `/dev/`; local only, saving off): straight to a lookout over the
+  mountain, flying, for the far ground (`src/dev/olympos.js`): B the far texels on and off, L the light's steps, H the hour, V the lookout.
 - The fight arena (`?arena`, or the Arena tab on `/dev/`; local and LAN only, never on the live site): the real game with every
   weapon and the best gear, saving off (the player's save is only read, for their look), a panel on ` or F2 (`src/dev/arena.js`:
   spawn any creature by kind, level, age and look, fight either boss through the trial's own summoning and reset it, god
@@ -130,7 +132,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   that only stones lie on rock (pickups). Use it; don't measure slope another way for any of these.
 - **The meadows' trees grow only in woods** (`pediasWood` in `flora.js`, about 70% of Pedias, glades round the trial's
   places); no tree may stand alone or in a pair there.
-  Tree crowns start above 2.9 m (1.5× the hero) at their smallest size (`tests/suites/woods.mjs` checks it).
+  Tree crowns start above 2.9 m (well over the hero's head) at their smallest size (`tests/suites/woods.mjs` checks it).
 - **Small things drop away before the mist** (`keepTo` in `vegetation.js`: the smallest from 35 to 75 m, each at its
   own distance; shrubs, logs and the like at the mist): both bands sink each one into the ground over its last
   `SHRINK` metres, measured from the player, so nothing pops. Screenshot tests that aim the camera far from the player
@@ -139,6 +141,22 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   lies over the grass's edge (`GRASS_R` 80 m, gone by `GRASS_END` 95 m: a dense near carpet hands over to a sparse far
   one at ~30 m in `grass.js`); all four live in `world/reach.js`. It hides how much less is drawn behind it (`farKeep`/`keepTo` in `vegetation.js`, `MID_R` 180 where impostors take over, `FAR_R`
   600, minor sites' `VIEW_R`). Change them together. The focus blur is the `focus` uniform.
+- **The Labyrinth stands in the Dead Lands** (layout 12): a bowl in the far eastern hills behind a crescent of crags, laid by
+  `dead-form.js` (pure: the land's form, `deadAt` how dead a place is, the road, the ground's colour; hooked into
+  `heightAt`/`groundColor` last, `setDeadHook`) after every other place is fixed, so nothing else moves. Its old field
+  (`OLD_LAB` in `sites.js`) is still levelled while the other places are laid out, as a ghost they keep off, then put
+  back; don't drop it, or the river and the spots move. It must not be seen from the meadows: raise nothing on it higher
+  than the crest's cover (`tests/suites/deadlands.mjs` looks from every place), and keep `VIEW_R.labyrinth` under the
+  start's distance. What lives asks `deadAt` (flora's `blight`, pickups, grass, creatures' `biomeKey`); the air and the
+  sounds ask `deadAir`, a smooth ease by distance (and the weather and the light `openAir`: the biome there is still the
+  forest, whose green fog would otherwise stand in the bowl and in the maze's corridors). The maze turns with its gate (`GATE0` in `maze.js`).
+- **The Chimera's lair is the southernmost place on the island, and the second Giants' cave stands in the far north** (layout 13;
+  research and design: `docs/plans/chimera-lair.md`): both moved at the very end of `sites.js`, after the Dead Lands, so nothing
+  else moves; their old places (`OLD_SHRINE`, `OLD_CAVE`) are laid out with first and then given back to the forest: don't
+  drop them, or the river and the spots move. `lair-form.js` is the land (pure; `setLairHook`, `burntAt` where the rock is
+  bare, `lairAir` its air, `WAY` the way up), and says where the fight's cover and vents are. `g.structures.lair` is the ring the
+  fight is written for (`r`, `cover`, `vents`; level, nothing solid within 14 m of the middle once the altar has gone):
+  `tests/suites/lair.mjs` holds it to that. A place moved later goes the same way, with its rule in `resettle.js` `places`.
 - Saves remember felled trees and pickups by their place in the layout: bump `WORLD_LAYOUT` in `save.js` whenever flora
   or pickup layout changes.
 - **The ground isn't just `heightAt`.** Buildings reshape the terrain (`groundcut.js`): under a floor it's always cut down
@@ -153,8 +171,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   it with `veg.remove(cx, cz, i)`; never edit instance matrices directly.
 - **Built pieces are batched too** (`build/batch.js`): what stands still (not doors, gates or beds) is an instance in its
   32 m cell's batch for its model, material and depth priority; the support tint and the red flash are an instance colour
-  (`B.glow`). A piece keeps its own meshes for aiming and the shelter map, on a layer no camera draws (`PIECE_LAYER`):
-  a raycast at them needs `layers.enableAll()`. Change a piece's look or place through `B.dress` / `B.lift`, never its
+  (`B.glow`). A piece keeps its own meshes for aiming only, on a layer no camera draws (`PIECE_LAYER`:
+  a raycast at them needs `layers.enableAll()`) and in a group out of the scene's walk (`B.still`): nothing works out their
+  places each frame, so whatever moves one calls `p.obj.updateMatrixWorld(true)` as `dress` and `lift` do. Change a piece's look or place through `B.dress` / `B.lift`, never its
   meshes.
 - **Snapping** (`placeGhost` in `build.js`) scores each spot by how near the piece's reference point (a wall's foot, a
   roof panel's lower edge; a floor's whole surface) comes to where the aim lands, or to the line of aim metres before it;
@@ -172,8 +191,25 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   Minotaur comes (`STANDS` in structures.js keeps a few lengths), ringed by boulders for cover. `tests/suites/creatures.mjs`
   chases it round the ruin and the boulders.
   Running from a fight doesn't end it (`FLEE`: past 105 m it walks back to its arena and heals 5%/s until you return);
-  only falling or leaving the game does. Its aura and its end (Zeus's bolt, the body blown away as ash) are `render/bossfx.js`,
+  only falling or leaving the game does. Its aura is `render/bossfx.js`,
   run from `Trial.presence`; the owl keeps quiet while `trial.fighting`.
+- **The Giants find their way by a map of their own** (`nav.heavy` in `nav.js`, `OVER` in creatures.js: what's lower than
+  1.6 m they step over), in the open and in an arena; a thin tree in the way comes down under the club (`fells`). They fall
+  by the hero's death clips or to their knees and on their face (`falls`, `lies`; `RigBody.die` in models.js), and so do the
+  dryads. `tests/suites/giants.mjs` (a ring of boulders and the caves are what used to hold one fast).
+- **Zeus's bolts for you** (`STORM` in trial.js) gather where you stand, 5.6 m round, for 3.25 s (`stormGatherFx`), and kill
+  his dead too: a test that calls `T.bolt` gives its own `warn`.
+- **The Minotaur turns to stone at half his health** (`game/stone.js`: `c.floor` keeps any blow from taking him lower first,
+  `c.stone` while it lasts, his dead in `WAVES`), and **a boss's end is staged** (`game/bossend.js`, `TIMES`: the fall, the boom,
+  the bolts, the gold, the light). A test or a tool that means to kill him outright passes `{ sure: true }` to
+  `creatures.hurt`. His poses there are made on his bones (`creatures/posture.js`); the stone, the cracks, the gold and the
+  tearing away are one patch on his materials (`render/bossskin.js`). The end closes with its light going into the hero (`game/ascend.js`, an `acts.cine`: lifted in a T-pose, the light away and in, `stay`/`gather`/`taken` in bossfx.js, the blast, the ability card); nothing hurts them meanwhile, the loot is put down at the blast, and the power itself is given and saved at the kill (`onKill`), not at the offering. What a boss leaves is decided at the kill and saved
+  (`trial.st.spoils`), then lies lit (`extra.lit`, `render/beacon.js`) until it is taken. `tests/suites/minotaur.mjs`.
+- **What glows and writes no depth goes in `over`, not `scene`** (`render/over.js`): the storm wall and the mist are laid over
+  the scene by its depth, so an additive or see-through thing drawn with the scene is covered by whatever lies behind it.
+  `over` is drawn after them, tested against the scene's depth. Its shaders thin themselves in the mist (`airy(mat)` for a
+  three material, `air(p)` from `AIR_GLSL` in your own); `lift(mesh)` draws a mesh there that stays in its own group (a
+  flame). Marks on the ground and dark smoke that should sit in the mist stay in `scene`.
 - **Building pieces need support.** One not held up from the ground collapses on the next recompute; tests that need a
   roof build walls under it.
 - **And a workbench**, Valheim's way (`needs` and `BENCH_R` in `pieces.js`, `inReach` in `build.js`): every piece but the
@@ -190,6 +226,15 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   by every copy with the same shader (not their uuid), and put anything that first appears later into `warmUp`
   (`main.js`). Send only the instances drawn (`addUpdateRange`), not the whole buffer. Never draw `scene` with a camera
   that sees none of its lights (the light state changes and every material re-checks its program). F3 shows hitches.
+- **Windows draws through Direct3D 11**, whose compiler unrolls a loop or flattens a branch that reads a texture with
+  `texture2D` (it needs the neighbouring pixels): what a Mac skips is then run for every pixel there, and the shader takes
+  seconds to build. Read textures inside a loop or an `if` with `textureLod(t, uv, 0.0)`, and walk many rays in one loop
+  (`indoor.js`). While the intro film is up nothing is drawn (`FILM_UP`, `film.js`) and the shaders are built asynchronously
+  (`warming`, `main.js`). Shift+F4 with the overlay open times each part of the picture on the player's own card, for the
+  report (`src/ui/cost.js`).
+- **Two ways lead through the maze** (`M.ways` in `maze.js`: one round each side, 20 to 30 cells, nothing shared but the gate
+  and the arena's door), and its fires burn only along them (`litWay` in `labyrinth.js`); a bowl off them is cold.
+  `tests/suites/labyrinth.mjs` walks the hero along both by the controls.
 - **Heavy, pure work goes to the worker pool** (`world/pool.js`): terrain patches, flora cells and blocks, the grass
   texture, the map, and each cell's pickups (`pickup-layout.js`, laid out off the main thread: a cell's pickups appear a
   moment after you reach it). Jobs wait in one queue and run most urgent first (`PRIORITY`: the grass under your feet,
@@ -200,15 +245,16 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Weather look** (graphics plan in `docs/plans/graphics-plan.md`): one wetness (`wetness.js`: `wettable()` patches a
   material, each kind with its own program key; clones lose patches, so placed pieces use `wetLike`), one wind
   (`wind.js`: direction, speed, gusts → `WIND_U` in `trees.js`: grass, flowers, trees, clouds, rain and wind lines all follow it), and the shelter maps (`wetness.js`, two
-  top-down depth maps of roofs/buildings and tree crowns round the player, kept up to date): under cover no rain falls,
-  nothing gets wet and no wind lines blow. Rain and wind lines are GPU-only (`rain.js`, `wind.js`).
+  top-down depth maps of roofs/buildings and tree crowns round the player, drawn again only when what they hold changes or
+  you have gone 14 m, never on a timer: `SHELTER_MAPS.redraws` counts them): under cover no rain falls,
+  nothing gets wet and no wind lines blow. `tests/suites/rain.mjs` holds what the rain may cost, in counts. Rain and wind lines are GPU-only (`rain.js`, `wind.js`); where the drops land, `rain.js` picks a few places a frame (`SPLASH`) and the GPU throws up to six squares from each.
 
 ## Code map
-- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `flora.js` species and
+- `src/world`: `gen.js` heights, biomes, the Olympos peak · `sites.js` site placement and pads · `dead-form.js` the Dead Lands' land, road and ash (pure) and `deadlands.js` what stands on them (the packs' props, colours baked in, merged by square in one material; small ones sink at their own distance; standards, smoke, vultures; all placed by dice of their own) · `roadline.js` a road laid over the land (both roads) · `propkit.js` what both places' props are made with (the models, their looks, `Builder`, the carved stand-ins, smoke, stones with words) · `lair-form.js` and `lair.js` the Chimera's lair · `flora.js` species and
   layout (the ground cover, `groundCover`, comes last in each cell with dice of its own: flowers, bushes, stumps,
   logs, moss, pebbles, lilies… whose pack models keep their own size, `natural`; each piece goes by the biome where it
   stands, and some kinds pick their looks by land: `FLOWER_KINDS` per stretch of meadow, `BUSH`) · `reach.js` how far the mist and grass reach · `vegetation.js` near/mid/impostor bands (`impostors.js`: hemi-octahedral impostors painted at load, lit like the near trees) (`flora-pack.js` the pack's trees, rocks and shrubs in the carved species' places) · `rock.js` the shared stone material (`stony`, `ROCK_MAT`: grain, cracks, moss and lichen by biome) and `wood.js` bark (`barky`) and worked wood (`woody`: grain along each plank); one program each, patched in place, `keep()` so clones keep them · `trees.js` tree builders, wind and light uniforms · `grass.js` ·
-  `terrain.js` + `terrain-worker.js` (worker pool, `pool.js`) · `structures.js` + `greek.js` the sites' buildings and
+  `terrain.js` + `terrain-worker.js` (worker pool, `pool.js`; `farmap.js` the far ground in texels: each patch past the near ground a picture of its own, baked by the workers into one atlas, its texels as big on screen near or far, lit one by one, the sun in steps) · `structures.js` + `greek.js` the sites' buildings and
   props (`site-pack.js` the pack's props and pieces in their places) · `town.js` the abandoned town and the small scenes about the island (`SITES.town`, `SITES.spots`) · `sky.js` (the sun crosses square to the Olympos–storm line, `SUN_RISE`), `clouds.js` (low-poly cumulus from the packs, the storm deck, Olympos's cap, banks and valley mist; `cloudAt` folds into the fog), `weather.js` (+ `rain.js`, `wind.js`, `wetness.js`; a full fog closes to `FOG_FAR` 32 m), `lightning.js` (strikes, flashes, thunder delayed by distance; shared by the weather's storms, the wall and the boss fights: the branching channel, its leader, return strokes and afterimage, drawn in the wall's bolt pass; `docs/plans/lightning.md`), `water.js` the sea, `river.js` the river (its course from the spring on Olympos, the falls, the deep reach and the lake, carved into `heightAt`; `waterAt` is the water's level anywhere, which swimming, wading, creatures and building all use; pure, so workers take it) + `river-water.js` (its surface: refraction from a copy of the scene, SSR on High and Ultra, caustics, flow and foam, the falls' curtains and spray), `giantwood.js`, `ambient.js` (+ `fireflies.js`, GPU), `stormwall.js` (+ `storm-shader.js` and `storm-rings.js`, the three rings of cloud spinning round it: Zeus's wall, a quarter-resolution ray-marched cloud volume composited in the atmosphere pass, skipped when out of view; its sound fades out by ~1.4 km) · `cave.js` the Giants' caves' rock (a worker-built field in the terrain's material; the hill and the cut in gen.js `CAVE_FORM`) · `groundcut.js` · `pickups.js`
   (+ `pickup-layout.js`) · `colliders.js`. `src/util/math.js` shared helpers (`clamp`, `lerp`, `smooth`, `angDiff`, `seeded`, `hash21`, `tileNoise`). `src/assets.js` model and texture loading. `src/input.js` keyboard and mouse.
 - `src/render`: `core.js` renderer, composer, adaptive resolution, and the sun's shadows (`docs/plans/shadows-plan.md`):
@@ -217,13 +263,13 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   far map holds only what stands still, so it is drawn again only after `SHADOW.farStep` metres or `farTurn` degrees of
   sun: mark anything that moves `userData.nearShadow` (hero, creatures, pickups: near map only); trees cast into it by
   their leaves, trunks only into the near map (`SHADOW.onPass` lets `veg` choose what each map draws). By moonlight the
-  far map is empty and trees cast only within `SHADOW.nightR`, fading out by `nightFade` from the camera. Grass takes the shadow from low on each blade · `atmosphere.js` mist, haze, cloud shadows, ambient
+  far map is empty and trees cast only within `SHADOW.nightR`, fading out by `nightFade` from the camera. A face turned from the sun or grazed by it is let off its own shadow by how it lies (`SUN_SELF` in core.js: without it the maps, drawn from things' far sides, stripe it), but not leaves, grass or land; plants' stone and bark ask for it with `SUN_FACES`. Grass takes the shadow from low on each blade · `atmosphere.js` mist, haze, cloud shadows, ambient
   occlusion (half resolution from the depth, navy, Medium and High), grade, and the light in the air: screen-space sun shafts (quarter resolution, blurred out from the sun), the woods'
   haze (a half-resolution march blended over frames, its thickness from a world texture of how wooded each place is, lit
   through the far shadow map) and the flecks of sun on the forest floor. None of it may depend on where the player stands
   (`tests/suites/light.mjs` walks out of a wood and back and fails on any jump; notes in `docs/plans/light-study.md`) ·
-  `occlusion.js` the camera's collision (`castCamera`: a sphere swept from the head against colliders, built pieces, site roofs and floors, cave rock and the ground pulls the camera in, Valheim's way; trunks stop it, leaves don't, and crowns still fade) · `pixel.js` the Pixel texture setting (`pixelSnap`/`pixelTex`: surface detail snapped to texels, the light never; `pixelate(mat, look)` puts any other material in texels, one program for all, the look in its uniforms: a material made later needs it, and a copy `pixelLike`; stone, bark, planks and the hero have their own, `ownTexels`) · `fx.js`, `bossfx.js` (the bosses' aura and the body blowing away: GPU points), `bossblows.js` (what follows each boss blow and the fight's bolts: scorch, glowing cracks, arcs, the goat's runes) on `emit.js` (a GPU particle pool, each particle written once as it's born), `lights.js` · `quality.js` the preset the game started with (Ultra's reach is built in at load) · `lensdirt.js` the lens dirt and the glow in the fog, folded into the bloom.
-- `src/player`: `player.js` controller and camera (`speeds.js` its speeds) · `hero.js` rig and clips: the old FBX clips plus the
+  `occlusion.js` the camera's collision (`castCamera`: a sphere swept from the head against colliders, built pieces, site roofs and floors, cave rock and the ground pulls the camera in, Valheim's way; trunks stop it, leaves don't, and crowns still fade) · `pixel.js` the texels on everything, Mild the game's one look since 21 Dec (not in the menu; Off, Strong and Pixel art only by `setPixel`) (`pixelSnap`/`pixelTex`: surface detail snapped to texels, the light never; a texel never fades out with distance, it grows, about three pixels across at 720 lines: `pxGrowD`, for any shader with texels of its own, its tones eased by `pxEase`; a skinned model stored at another scale than it stands needs `unit`; what each asset has: `docs/reviews/2026-12-pixel-audit.md`; `pixelate(mat, look)` puts any other material in texels, one program for all, the look in its uniforms: a material made later needs it, and a copy `pixelLike`; stone, bark, planks and the hero have their own, `ownTexels`; stone, marble, plaster, earth, bark and wood are drawn, never random: `paint.js` (pure) paints a tile of each at start-up, looked up by `pxPaint` at a texel's middle, a grown texel by its mip level; `soft` in a look lets a pack texture that is only blotches give way to its mean colour under the paint; a merged mesh says which parts are rock by vertex alpha 0, `propkit.js`. Its fourth choice, Pixel art: `PX_ART`, its code only in programs with the `PXA_ON` define, which `pxaMat` gives every material listed (pixelate, ownTexels, the terrain, grass, impostors: a new kind of surface that should take part is listed too); a surface says where its texels lie with `pxaSet`, and core.js's light then works out at their middles, the sun in steps; `pxaPal`, `pxaRamp`, `pxaStone` the palette, the ramps, painted stone; the picture 360 lines tall, unsmoothed, `GFX.art`; `tests/suites/pixel-art.mjs`) · `pixfx.js` the effects in texels (the user, 20 Dec: "wherever we can… pixelated"): `FX_TEXEL` 13 to the metre, the lair's flame as `PIXFIRE_GLSL`, `fireCard`/`fireBundle` for every fire (campfires, braziers, sites, the torch), `pixFlat` for marks on the ground, `PX_BLOCK_GLSL` for what hangs in the air (lightning); reflections (fire light, glints, the sky in wet ground; never the river's or the sea's, which the user wants smooth) worked out once a square, `pxrefl.js` (`REFL_GLSL`: `pxReflSnap`, squares on the surface near and of the screen, `PX_REFL`, further off; in three's light for every lit material but skinned ones, core.js); the particle pool (`emit.js`), the aura and fireflies draw in the same squares with hard steps · `fx.js`, `bossfx.js` (the bosses' aura and the body blowing away: GPU points), `bossblows.js` (what follows each boss blow and the fight's bolts: scorch, glowing cracks, arcs, the goat's runes) on `emit.js` (a GPU particle pool, each particle written once as it's born), `killfx.js` (what flies out of a creature as it ends, once, as its body goes (`splash` in creatures.js), by kind and size, `REMAINS`: a new creature needs its own) and the stain it leaves (`stain.js`: one mesh, the 64 newest, washed off by rain, not saved; the grass in one takes its colour, `uBlood` in grass.js), `nova.js` (the blast of light: the hero's roar, `ROAR` in trial.js, and the end of the ascension), `levitate.js` (stones rising round the hero), `blessfx.js` (Zeus's Blessing: the pillar of light over the temple's altar while the day's waits, `trial.blessReady`; the bolts as he answers; the aura of motes while it lasts), `figure.js` (the steady, unseen body that throws the hero's shadow by the torch in their own hand, in place of the swinging one), `lights.js` (the pool of fire lights), `flame.js` (one burning for a flame and its light alike: brightness, colour, sway and gutters by a seed each) · `indoor.js` the Labyrinth's light (a map of its plan for every lit shader: the sky and the sun only under what is open above, no light through a wall; gone with its roof) · `quality.js` the preset the game started with (Ultra's reach is built in at load) · `lensdirt.js` the lens dirt and the glow in the fog, folded into the bloom.
+- `src/player`: `player.js` controller and camera (`speeds.js` its speeds, and how tall each body stands, `HEIGHT`: lengths on the body are written for one `BODY_REF` tall and go by `hero.k`, heights up it by `P.up(h)`) · `grace.js` the woman's own way of moving, worked out over the clips · `spear.js` the spear in two hands: its carry, blows (`BLOWS`) and guard as poses over the clips, the arms solved to the shaft; measured by `tests/suites/spear.mjs` · `hero.js` rig and clips: the old FBX clips plus the
   Mixamo library `moves.glb`/`acts.glb` (made by `tools/assets/moves.mjs` from `incoming assets/mixamo/`, retargeted onto
   our rig's rest pose); a base layer blending walk/run/sprint, backwards, strafes and sneak by speed and direction; the
   action API `hero.action(name, {...})` for one-shots and loops (strikes, hits, deaths, actions); footsteps from the clips'
@@ -233,9 +279,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   kick, emotes) and what cancels them; in and out of bed off its clear side (`wakeSpot`, the mirrored clips) · `night.js`
   the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
-  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `guide.js` the guided steps · `owl.js` · `save.js`.
+  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `chimera-fight.js` the Chimera's fight, a phase for each head (`PHASES`: the lion; the burn, nothing hurting it (`c.ward`) behind waves of fire; the goat, whose fire breaks three of the lair's rocks, `Lair.crack`/`shatter`/`mend`; the fall and its silence (`MUSIC.hush`); the serpent over the body lying slain, grown by `ChimeraRig.swell`, killed by its own fangs, or thrown down by a parry for three seconds, `floored`; `c.low` is where its head lies within a sword's reach, creatures.js `inArc`), each with its sky (`render/mood.js`, in the grade and the fog); `FIGHT` its numbers, `ZONE` where each blow falls, `threats()` the same for the tests and the bot: keep them in step; its fire, venom and claws in `render/chimerafx.js`; after changing any of it run `node tests/run.mjs chimera` and `node tests/bot/chimera.mjs --fights 7`, which plays it through the controls as three kinds of player · `guide.js` the guided steps · `owl.js` · `save.js` (`resettle.js`: what an older save left where the ground has since changed).
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
-  AI and spawning · `models.js` bodies. `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the intro film played over it at every start (any key or click skips it; the video is in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
+  AI and spawning · `models.js` bodies · the Chimera's: `chimera.js` its body (`chimera3.glb`, made by `tools/assets/chimera.py`), `chimera-rig.js` its bones and planted paws, `chimera-moves.js` its moves as keys (`MOVES`: its poses and its damage both read them, so what is seen is what hurts). `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the two studios' logos and then the intro film, played over it at every start (any key or click skips: during the logos both, on to the film; during the film, on to the title; the videos are in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world

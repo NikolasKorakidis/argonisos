@@ -275,14 +275,14 @@ function packMat(map, cls) {
   const key = (map?.uuid ?? 'none') + cls;
   if (!packMats.has(key)) {
     const m = new THREE.MeshStandardMaterial({ map, color: 0xa8a8a8, roughness: 0.9, side: THREE.DoubleSide });
-    packMats.set(key, cls === 'w' ? woody(m) : cls === 's' ? wetKept(stony(m, { wet: false }), { dark: 0.55, gloss: 0.7, shine: 0.1 }) : cls === 'p' ? pixelate(wettable(m, { dark: 0.68, gloss: 0.3 }), 'grain') : pixelate(wettable(m, { dark: 0.62, gloss: 0.32 }), 'wood'));
+    packMats.set(key, cls === 'w' ? woody(m) : cls === 's' ? wetKept(stony(m, { wet: false }), { dark: 0.55, gloss: 0.7, shine: 0.1 }) : cls === 'p' || cls === 'm' ? pixelate(wettable(m, { dark: 0.68, gloss: 0.3 }), ...(cls === 'm' ? ['marble', { soft: 0.85 }] : ['plaster'])) : pixelate(wettable(m, { dark: 0.62, gloss: 0.32 }), 'wood'));
   }
   return packMats.get(key);
 }
 // what a texture is made of, by its name (else the piece's own: w wood, s stone, t roofing): Ancient Empire's plaster,
 // marble and painted atlas as the town's houses of it are (site-pack.js: painted, in texels), its rough stone and brick
 // as stone
-const clsOf = (name, own) => (/wood|trellis/.test(name) ? 'w' : /stucco|marble|polygonancientempire-0\d-[a-c]/.test(name) ? 'p' : /stone|brick/.test(name) ? 's' : /roof-tile/.test(name) ? 't' : own);
+const clsOf = (name, own) => (/wood|trellis/.test(name) ? 'w' : /building-marble/.test(name) ? 'm' : /stucco|marble|polygonancientempire-0\d-[a-c]/.test(name) ? 'p' : /stone|brick/.test(name) ? 's' : /roof-tile/.test(name) ? 't' : own);
 export function loadPackLook(def) {
   const P = def.pack;
   return (def.looking ||= loadPack(P.file).then((gl) => {

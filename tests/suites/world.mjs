@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from '../lib/server.mjs';
 
 const FINGERPRINT = {
-  heights: 'cccaead0', biomes: '7cf08545', rock: '449a1448', colours: '2ac4dd28', sites: '91fd7481', flora: '8f5c19e3', pickups: '48dc6cbb',
+  heights: '35d05771', biomes: '7cf08545', rock: '672bcb73', colours: '5c86114a', sites: '5e0b3755', flora: '7dcb57c4', pickups: '2733d79d',
 };
 
 // FNV-1a over numbers rounded to a fixed precision (so the hash doesn't depend on the last float bit)
@@ -37,7 +37,7 @@ export default {
     for (const s of [...S.ALL_SITES(), S.SITES.peak].filter(Boolean)) for (const v of [s.x, s.z, s.y, s.r]) H.sites.add(v);
     H.sites.add(S.ALL_SITES().map((s) => s.kind).join());
     const cells = []; for (let cz = -7; cz < 7; cz++) for (let cx = -7; cx < 7; cx++) cells.push([cx, cz]);
-    for (const [cx, cz] of [[15, 3], [-17, 9], [4, -19], [-8, -16], [19, 18]]) cells.push([cx, cz]);   // (forest hills, marsh and the giant forest)
+    for (const [cx, cz] of [[15, 3], [-17, 9], [4, -19], [-8, -16], [19, 18], [-6, -10], [15, -11], [13, -12], [5, 17], [3, 14], [12, 4], [2, 16], [-4, -19]]) cells.push([cx, cz]);   // (forest hills, marsh and the giant forest; the Labyrinth's old field, the Dead Lands and their edge; the Chimera's lair and the way up to it, its old shrine's place, the moved cave's old place and its new one)
     let items = 0; for (const [cx, cz] of cells) { const it = F.layoutCell(cx, cz); items += it.length / F.STRIDE; for (const v of it) H.flora.add(v); }
     for (const [cx, cz] of cells) for (const p of PK.layoutPickups(cx, cz)) { H.pickups.add(p.id + p.kind); for (const v of [p.x, p.z, p.y, p.rot]) H.pickups.add(v); }
     for (const k of Object.keys(FINGERPRINT)) got[k] = H[k].hex();

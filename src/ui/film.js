@@ -1,40 +1,79 @@
-// The intro film, every time the game starts, before the title (Valheim's way: the user, 16 Dec): over everything while
-// the world loads behind it, the title's music and the wind held until it is over. Any key or click skips it. The film is
-// made in its own project and shows the packs' models and sounds, so it lives with them (assets/video/pack/, git-ignored,
-// carried to the live site by tools/assets/backup.mjs); where it is missing the title simply comes up.
+// What plays every time the game starts, before the title (Valheim's way: the user, 16 Dec): the two studios' logos, then
+// the intro film, over everything while the world loads behind them, the title's music and the wind held until it is all
+// over. Any key or click skips: during the logos both of them, on to the film; during the film, on to the title (the user,
+// 19 Dec). The film is made in its own project and shows the packs' models and sounds, so it lives with them
+// (assets/video/pack/, git-ignored, carried to the live site by tools/assets/backup.mjs), and the logos beside it; one
+// that is missing is passed over, and with none of them the title simply comes up.
 import { SETTINGS } from './settings.js';
 import { setMusicVolume, setAmbienceVolume } from '../audio/sound.js';
 import { MUSIC } from '../audio/music.js';
 
 export const FILM = 'assets/video/pack/intro.mp4', FILM_CALM = 'assets/video/pack/intro-calm.mp4';   // (the calm one, with softer lightning, for Calm Flashes)
-const SLOW = 12000, BACK = 'argonisos.back';   // (a film that hasn't begun by then, on a slow line, is given up for the title)
+// the studios' logos, in the order they're shown (some 8 s each, both fading to black at the end)
+export const STUDIOS = ['assets/video/pack/studio-5peaks.mp4', 'assets/video/pack/studio-sleeping-giant-2.mp4'];
+// What the narrator says, word by word as he says it, shown in the black under the picture: { cues: [[[word, from, to], …], …] }
+// in the film's seconds (the same in both films). It lies beside them, and without it there are simply no subtitles.
+const SUBS = 'assets/video/pack/intro-subs.json', NAMES = /^(Olympus|Hera|Hercules|Zeus(['’]s)?|Artemis|Argonisos|Golden|Hind)[.,]?$/, LINGER = 0.9;
+// The film and the game's own loading, kept out of each other's way (main.js): while on, the world behind isn't drawn at
+// all; ready() says that the long still moment of the loading is due, and it is given the black between the logos and the
+// film (dark), where nobody sees it. (It was drawn in full behind the film, and its shaders made in one go: on the user's
+// Windows PC the film stood still for 41 seconds, 19 Dec.)
+export const FILM_UP = { on: false, dark: false, ready: null };
+const SLOW = 12000, TWICE = 400, BACK = 'argonisos.back';   // (one that hasn't begun by then, on a slow line, is given up for the next; and the ms after a skip in which another press is the same one, a double click)
 
 // The game going back to its own title (Return to Main Menu, a new trial, after the picture was lost) starts the page
 // again; it marks that here, so the page after it opens on the title: the film is for starting the game, as in Valheim.
 export const backToTitle = () => { try { sessionStorage.setItem(BACK, '1'); } catch { /* private mode: the film then */ } };
 
-// plays the film; resolves when it ends, is skipped or can't be played (or at once, after backToTitle)
+// plays them; resolves when the film ends, is skipped or can't be played (or at once, after backToTitle)
 export function introFilm() {
   return new Promise((done) => {
     try { if (sessionStorage.getItem(BACK)) { sessionStorage.removeItem(BACK); done(); return; } } catch { /* no storage: play it */ }
-    const box = document.createElement('div'); box.id = 'film'; box.innerHTML = '<video playsinline preload="auto"></video><p class="hidden">Press any key</p>'; document.body.appendChild(box);
-    const v = box.querySelector('video'), ask = box.querySelector('p'); v.volume = SETTINGS.volume; v.src = SETTINGS.calmFlash ? FILM_CALM : FILM;
+    const box = document.createElement('div'); box.id = 'film'; box.innerHTML = '<div class="sub"></div><p class="hidden">Press any key</p>'; document.body.appendChild(box);
+    FILM_UP.on = true; const ask = box.querySelector('p'), sub = box.querySelector('.sub'), reel = [...STUDIOS, SETTINGS.calmFlash ? FILM_CALM : FILM], last = reel.length - 1;
     MUSIC.hold = true; setMusicVolume(0); setAmbienceVolume(0);
-    let over = false, asking = false; const late = setTimeout(() => { if (!asking && v.paused) end(); }, SLOW);
+    let v = null, next = null, at = -1, over = false, asking = false, late = 0, since = -1e9;
+    // (each is a video of its own, the one after it loading while it plays, so nothing waits between them)
+    const make = (i) => { const e = document.createElement('video'); e.playsInline = true; e.preload = 'auto'; e.volume = SETTINGS.volume; e.src = reel[i]; e.dataset.i = i; return e; };
+    const drop = (e) => { if (!e) return; e.onended = e.onerror = null; e.pause(); e.removeAttribute('src'); e.load(); e.remove(); };
+    // the subtitles: the line being said, each word coming up as he says it, the names in gold
+    let cues = [], line = null; if (SETTINGS.subtitles) fetch(SUBS).then((r) => (r.ok ? r.json() : null)).then((d) => { cues = d?.cues || []; }).catch(() => { /* none */ });
+    const say = () => {
+      if (over) return; requestAnimationFrame(say); const t = at === last && v && !v.paused ? v.currentTime : -1; let i = -1; if (t >= 0) for (let k = 0; k < cues.length && cues[k][0][1] - 0.15 <= t; k++) i = k;
+      const c = i >= 0 && t < cues[i].at(-1)[2] + LINGER ? cues[i] : null;
+      if (c !== line) { line = c; sub.classList.toggle('on', !!c); if (c) sub.replaceChildren(...c.flatMap(([w]) => { const e = document.createElement('span'); e.textContent = w; if (NAMES.test(w)) e.className = 'name'; return [e, ' ']; })); }
+      if (c) [...sub.children].forEach((e, k) => e.classList.toggle('said', t >= c[k][1] - 0.08));
+    };
     const end = () => {
-      if (over) return; over = true; clearTimeout(late); removeEventListener('keydown', press, true); removeEventListener('pointerdown', press, true);
-      v.pause(); v.removeAttribute('src'); v.load(); box.classList.add('out'); setTimeout(() => box.remove(), 700);
+      if (over) return; over = true; FILM_UP.on = FILM_UP.dark = false; sub.classList.remove('on'); clearTimeout(late); removeEventListener('keydown', press, true); removeEventListener('pointerdown', press, true);
+      v.onended = v.onerror = null; v.pause(); box.classList.add('out'); setTimeout(() => { drop(v); box.remove(); }, 700);   // (its last picture stays as it all fades out into the title)
       MUSIC.hold = false; setMusicVolume(SETTINGS.music); setAmbienceVolume(SETTINGS.ambience); done();
     };
-    // any key or click: begins it where the browser wouldn't play sound before one, else ends it. The press goes on to the
-    // rest of the game (sound.js opens its sound on it); F11 and the browser's own shortcuts are left alone.
+    // the one at i, or the title after the last of them
+    const show = (i) => {
+      if (over) return; clearTimeout(late); if (i > last) { end(); return; }
+      const was = v; at = i; if (next && +next.dataset.i !== i) { drop(next); next = null; }
+      v = next || make(i); next = null; box.insertBefore(v, ask); drop(was);
+      const me = v, on = () => { if (v === me) show(i + 1); }; me.onended = me.onerror = on; if (me.error) { on(); return; }   // (failed already as it loaded ahead)
+      // (the black before the film: the loading's long moment first, if it is due, then the film)
+      if (i === last && FILM_UP.ready?.()) { FILM_UP.dark = true; const t0 = performance.now(), wait = () => { if (over || v !== me) { FILM_UP.dark = false; return; } if (FILM_UP.ready() && performance.now() - t0 < 4000) { requestAnimationFrame(wait); return; } FILM_UP.dark = false; begin(); }; wait(); return; }
+      begin();
+      function begin() {
+      late = setTimeout(() => { if (!asking && me.paused) on(); }, SLOW);
+      // (a browser that allows no sound before the first key or click refuses play(): then the first press begins it)
+      me.play().then(() => { if (v === me && i < last && !next) next = make(i + 1); }).catch((e) => { if (over || v !== me) return; if (e.name === 'NotAllowedError') { asking = true; clearTimeout(late); ask.classList.remove('hidden'); } else on(); });
+      }
+    };
+    // any key or click: begins them where the browser wouldn't play sound before one; else, during the logos, on to the
+    // film, and during the film, on to the title. The press goes on to the rest of the game (sound.js opens its sound on
+    // it); F11 and the browser's own shortcuts are left alone.
     const press = (e) => {
       if (e.code === 'F11' || e.code === 'F12' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (e.code === 'Space') e.preventDefault();
-      if (asking) { asking = false; ask.classList.add('hidden'); v.play().catch(end); return; } end();
+      const t = e.timeStamp; if (t - since < TWICE) return; since = t;   // (when it was pressed, not when the busy loading page got round to it)
+      if (asking) { asking = false; ask.classList.add('hidden'); show(at); return; }
+      if (at < last) show(last); else end();
     };
     addEventListener('keydown', press, true); addEventListener('pointerdown', press, true);
-    v.onended = end; v.onerror = end;
-    // (a browser that allows no sound before the first key or click refuses play(): then the first press begins it)
-    v.play().catch((e) => { if (over) return; if (e.name === 'NotAllowedError') { asking = true; clearTimeout(late); ask.classList.remove('hidden'); } else end(); });
+    say(); show(0);
   });
 }

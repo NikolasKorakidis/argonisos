@@ -101,7 +101,7 @@ export const GMAT = {
 // water materials are left alone
 for (const [k, o] of Object.entries({ ashlar: [0.68, 0.3], whitewash: [0.75, 0.35], tymp: [0.72, 0.35], pot: [0.7, 0.3], clay: [0.66, 0.3], wood: [0.62, 0.32], oldWood: [0.62, 0.32], wool: [0.7, 0.6], linen: [0.72, 0.6], ash: [0.7, 0.5], leaf: [0.8, 0.45], ivy: [0.8, 0.45], basalt: [0.75, 0.2], darkFlags: [0.66, 0.26] })) wettable(GMAT[k], { dark: o[0], gloss: o[1] });
 // all of them in texels as the trunks are (render/pixel.js), each its look; the glowing eyes and the water as they are
-for (const [k, look] of Object.entries({ ashlar: 'stone', whitewash: 'grain', paint: 'grain', floor: 'stone', coffer: 'stone', tymp: 'grain', pot: 'grain', clay: 'grain', gold: 'metal', bronze: 'metal', oldBronze: 'metal',
+for (const [k, look] of Object.entries({ ashlar: 'marble', whitewash: 'plaster', paint: 'plaster', floor: 'marble', coffer: 'marble', tymp: 'plaster', pot: 'grain', clay: 'grain', gold: 'metal', bronze: 'metal', oldBronze: 'metal',
   wood: 'wood', oldWood: 'wood', wool: 'grain', linen: 'grain', ash: 'grain', ember: 'flame', leaf: 'leaf', ivy: 'leaf', basalt: 'stone', darkFlags: 'stone', caveRock: 'stone' })) pixelate(GMAT[k], look);
 
 // ---- shapes
@@ -160,13 +160,5 @@ export function firewood(P, x, y, z, rot = 0, len = 1.4, rows = 3, mat = GMAT.wo
 // low leafy mounds (a vine canopy, ivy cushions, a hedge): flattened, jittered blobs
 export function leaves(P, x, y, z, w, d, h = 0.4, n = 8, seed = 1, mat = GMAT.leaf) {
   const r = dice(seed * 31 + 7); for (let k = 0; k < n; k++) P.push([new THREE.IcosahedronGeometry(1, 0).scale(w * (0.22 + r() * 0.14), h * (0.6 + r() * 0.5), d * (0.22 + r() * 0.14)).translate(x + (r() - 0.5) * w * 0.8, y + r() * h * 0.3, z + (r() - 0.5) * d * 0.8), mat]);
-}
-// soft ground mist: a few faint sprites lying low over a place
-const mistTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; })();
-export function mist(group, n, R, color = 0xb8c4c0, seed = 3) {
-  const r = dice(seed), out = [];
-  for (let k = 0; k < n; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, color, transparent: true, opacity: 0.22 + r() * 0.12, depthWrite: false })); const a = r() * 6.28, d = Math.sqrt(r()) * R, w = 7 + r() * 8;
-    sp.scale.set(w, w * 0.35, 1); sp.position.set(Math.cos(a) * d, 0.6 + r() * 0.5, Math.sin(a) * d); sp.renderOrder = 2; group.add(sp); out.push(sp); }
-  return out;
 }
 export { dice };

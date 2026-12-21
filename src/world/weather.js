@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { scene } from '../render/core.js';
 import { biomeWeights, BIOME } from './gen.js';
+import { openAir } from './dead-form.js';
 import { clamp, lerp } from '../util/math.js';
 import { updateWetness } from './wetness.js';
 import { updateRain } from './rain.js';
@@ -20,6 +21,7 @@ import { WIND, updateWind } from './wind.js';
 import { skyStrike, LIGHTNING } from './lightning.js';
 import { LENS } from '../render/lensdirt.js';
 import { ATMO } from '../render/atmosphere.js';
+import { moods } from '../render/mood.js';
 
 const TYPES = {
   clear: { overcast: 0, rain: 0, fog: 0 },
@@ -79,7 +81,7 @@ document.body.appendChild(flashEl);
 
 const _w = { p: 1, y: 0, v: 0, r: 0 }, _tint = new THREE.Color(), _tint2 = new THREE.Color(), _wind = new THREE.Vector2();
 export function updateWeather(dt, pos, light, { still = false } = {}) {
-  const w = biomeWeights(pos.x, pos.z, _w), here = w.v > 0.5 ? BIOME.VALTOS : w.p >= w.y ? BIOME.PEDIAS : BIOME.YLEOS;
+  const w = openAir(biomeWeights(pos.x, pos.z, _w), pos.x, pos.z), here = w.v > 0.5 ? BIOME.VALTOS : w.p >= w.y ? BIOME.PEDIAS : BIOME.YLEOS;
   WEATHER.timer -= dt;
   if (WEATHER.forced) { WEATHER.type = WEATHER.forced; }
   else if (here !== WEATHER.biome || WEATHER.timer <= 0) roll(here, light);
@@ -121,6 +123,7 @@ export function updateWeather(dt, pos, light, { still = false } = {}) {
   // tint); a fog by night a dark grey-blue
   scene.fog.color.lerp(_tint.setHex(0x0b1322), night * (w.y + w.v) * 0.75 * (1 - WEATHER.k.overcast * 0.5));
   scene.fog.color.lerp(_tint.setRGB(0.045, 0.055, 0.075).lerp(_tint2.setRGB(0.04, 0.05, 0.045), w.v * 0.5), fogK * night * 0.6);
+  for (const [L, a] of moods()) scene.fog.color.lerp(_tint.setRGB(...L.fog).multiplyScalar(lerp(L.night, 1, light.day)), a * 0.8);   // (the Chimera's fight: the air red with fire, then green with venom, render/mood.js)
   // the low air over the forest floor (atmosphere.js): in a deep fog thick and pale, lying among the trunks; on any other
   // day a thin standing mist in the forest and at the marsh's edge, thicker at first light; the fog's own colour, as pale
   // as the deep fog by day. (The marsh counts from where the storm wall stands, so its edge has the marsh's air.)

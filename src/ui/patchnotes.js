@@ -4,6 +4,187 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '21 December 2026',
+    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair. Now the whole world follows, near and far.',
+    sections: [
+      { t: 'The lion', icon: 'fire', items: [
+        '<b>The first phase is the lion\'s.</b> It is fast and fights up close: bite, claws, pounce and charge. The goat sleeps, and the serpent only guards its back.',
+        '<b>Its weakness:</b> lure its charge into a rock and strike its head while it is stunned.',
+        '<b>When the lion is beaten</b> its head drops and hangs for the rest of the fight. The beast curls up and burns, and nothing can hurt it.',
+        '<b>Waves of fire</b> burst out of the ground and race across the lair. Get a rock between you and where each one starts, then move: the ground under you goes up next.',
+      ] },
+      { t: 'The goat', icon: 'fire', items: [
+        '<b>The goat wakes with a scream</b> and the sky turns red. Its fire sweeps the ground, so keep a rock between you and it.',
+        '<b>The fire breaks rocks.</b> A rock cracks the first time the fire hits it and bursts apart the second time. Three stones never break: the two old walls and the greatest stone.',
+        '<b>Its weakness:</b> shoot an arrow into its glowing throat. The fire bursts inside it and it hurts far more than before.',
+        '<b>When the goat falls</b>, so does the whole beast. Then all goes quiet...',
+      ] },
+      { t: 'The serpent', icon: 'fire', items: [
+        '<b>...until the tail moves.</b> The serpent rises out of the body, grown huge, and the sky turns a sickly green.',
+        '<b>It strikes from above</b> where its mark shows on the ground, spits venom that stays burning on the ground, and sweeps its whole length round low: jump it.',
+        '<b>Hide behind a rock</b> and it loses you. It searches, and its head comes slowly round the stone.',
+        '<b>Its weakness:</b> blows on the body do little. Stand right by the body and roll away at the last moment: its fangs go into its own body. Three bites end it.',
+      ] },
+      { t: 'Fire in pixels', icon: 'fire', items: [
+        '<b>Every fire burns like the flames of the Chimera\'s lair:</b> campfires, braziers, torches on the wall and in your hand, the temples\' offering fires. Each is a few tongues of square, flickering pixels.',
+        '<b>Sparks, embers, dust and smoke</b> fly as little squares, and their edges fade in steps instead of blurring.',
+        '<b>Lightning</b> comes down as a jagged line of blocks with a white-hot core.',
+        '<b>Marks on the ground</b> are pixelated too: scorch, glowing cracks, the warning glows of a boss\'s blows and the goat\'s runes. So are the sweeps of a boss\'s blows, its aura, and the gold it turns to when it falls.',
+        '<b>Fireflies</b> are tiny glowing squares.',
+        '<b>Reflections in pixels too.</b> A fire\'s light on the ground around it, every glint of the sun and the firelight on stone, wood and metal, and the sky mirrored in wet ground and puddles are drawn in small squares, each one a single colour. Up close the squares lie on the ground, the size of the flames\' own; further off they stay small on your screen. The river and the sea keep their smooth, clear reflections.',
+        '<b>Finer pixels.</b> The effects\' squares are smaller than at first, so the fires, the Minotaur\'s glows and sweeps, the Chimera\'s flames and a boss blowing away to gold keep more of their shape and beauty.',
+        '<b>Far away, the land is drawn in pixels too.</b> Olympos shows its cliff bands, scree and snow from across the island, in squares that stay the same size on screen however far off they are, each lit as one. Before, the colours blurred into smooth slopes.',
+        '<b>Far off, squares stay squares.</b> Rocks, cliffs, trunks, roofs, walls and beasts used to turn smooth a few steps away from you. Now the squares grow with distance instead, so the whole view, from your feet to the horizon, is drawn in one style.',
+        '<b>Trees.</b> Bark is painted in short runs of squares up the trunk, a whole crown of leaves is painted as one instead of leaf by leaf, and the far woods are in squares too.',
+        '<b>The sky.</b> A square moon and stars, clouds shaded in steps, and Zeus\'s storm wall in clusters of squares instead of a blur.',
+        '<b>Plaster and marble</b> have soft, quiet squares of their own: the temple, the statues and the town\'s painted walls.',
+        '<b>Skeleton warriors show their armour,</b> shield and bones properly, not one flat colour.',
+        '<b>Stone that looks like stone.</b> Rocks, cliffs, temples, statues, plastered walls, tree trunks and planks are painted anew: broken faces and cracks in the rock, veins in the marble, brush strokes on the plaster, furrows in the bark and grain in the wood, all in the same pixels. Before, their squares were random greys, like static.',
+        '<b>Clean shade.</b> The side of a rock, column or wall turned from the sun no longer shows faint stripes.',
+        '<b>Rain that lands.</b> Raindrops splash where they come down, on the ground, on roofs and on water: a few tiny square droplets each.',
+        '<b>Every creature ends in its own way.</b> When a body goes, it bursts once: blood, bones and red smoke from animals, green sap, bark and glowing lights from dryads, black dust and flying bones from skeletons, and great dark-red chunks from giants. The bigger the creature, the further it flies.',
+        '<b>Stains.</b> Blood, sap and dust stay on the ground, and on the grass, where a creature fell. The newest sixty or so stay while you play; the rain washes away those under the open sky.',
+        '<b>Your shadow by torchlight is back,</b> calmer than before: it glides along the walls beside you instead of jerking at every step.',
+        '<b>One look for everyone.</b> The Pixel texture setting is gone: the game now has one style, the one that was called Mild. The focus blur is off unless you switch it on in the settings, as it smeared the far squares.',
+      ] },
+      { t: 'The power of a boss', icon: 'zeus', items: [
+        '<b>Its light goes into you.</b> When a boss falls and the world turns grey, you are lifted off the ground, arms wide, with the stones rising round you. The light scatters as if it were leaving, then rushes into you and bursts. You come down with a new ability.',
+        '<b>You have it at once.</b> The power is yours as the boss dies. The offering at the temple still opens the next weapons and armour, and makes that boss\'s power ready to use again.',
+        '<b>The Minotaur\'s Roar is ten times stronger.</b> Press F and a blast of light bursts out of you. Every enemy within 150 metres is stunned for 40 seconds, and a boss for 15.',
+      ] },
+      { t: 'Zeus\'s Blessing', icon: 'blessing', items: [
+        '<b>A pillar of light</b> rises from the altar of the Ancient Temple into the sky whenever Zeus\'s Blessing is there for you to take, so you can see it from across the meadows. Once you have prayed it goes out until the next day.',
+        '<b>Zeus answers with lightning.</b> When you pray, three bolts strike you, harmlessly, and then the blessing is yours.',
+        '<b>A gentle aura.</b> While the blessing lasts, a few golden motes drift up around you.',
+      ] },
+      { t: 'The fight', icon: 'fire', items: [
+        '<b>Parrying is easier.</b> You have almost twice as long: raise your guard up to about half a second before a blow lands and it counts as a parry, against every enemy.',
+        '<b>A parry stops a boss.</b> Raise your guard as a boss\'s blow comes and none of it gets through. If it was the beast\'s own body that struck (claws, horns, a bite, an axe, not a shockwave or something thrown), it reels and is open to your blows, as when it is spent. How long it reels grows with your Blocking skill: under a second when you start, over three at its best.',
+        '<b>Parry the serpent and it falls.</b> In the Chimera\'s last phase, parry its strike or the sweep of its tail and its head drops to the ground in front of you for three seconds. Your blows on it land much harder then, and a sword now reaches its head wherever it lies.',
+        '<b>A longer fight.</b> The Chimera has more health (4600), and a full fight takes about five to seven minutes.',
+        '<b>Its helpers</b> come only while the goat is awake.',
+        '<b>The Chimera made again, with more care.</b> Its body is finer, without the big flat chunks. The goat has a shorter ibex\'s face, amber eyes with a bar for a pupil, and a dark beard at its chin. The serpent has round yellow eyes slit up the middle, raised scales over them, and a real mouth: it opens wide and pink, with curved fangs, rows of small teeth and a forked tongue.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-37', name: 'Patch 37', title: 'The Burning Mountain', date: '20 December 2026',
+    intro: 'The Chimera has a home worthy of it in the far south and a new fight to go with it, the spear is fought with in both hands, a bow hits as hard as you draw it, and Giants fall like Giants.',
+    sections: [
+      { t: 'The Chimera\'s lair', icon: 'fire', items: [
+        '<b>A new home in the far south.</b> The Chimera now lives on a burnt height over the sea, where fire comes out of the bare rock and never goes out.',
+        '<b>Follow the path up</b> through the forest and past the ruined hall of the smith god, and look up: the mountain itself has the shape of the beast.',
+        '<b>A ground made for the fight.</b> A wide, level ring with great stones to hide behind. The altar breaks when the beast comes.',
+        '<b>Read the old stones</b> on the way. They tell how it was killed once before.',
+        '<b>The southern Giants\' Cave has moved</b> to the far north, by Olympos.',
+        '<b>Your old trial goes on.</b> Anything you had built where the land has changed lies in a grave with a light over it. Trees you felled and things you picked up have come back across the island.',
+      ] },
+      { t: 'The Chimera', icon: 'fire', items: [
+        '<b>Three heads, three dangers.</b> The lion fights in front and the serpent guards its back. Hurt the beast enough and the goat wakes, and breathes fire.',
+        '<b>It can be beaten now.</b> Every attack shows itself before it lands, and every one has an answer: step aside, roll, jump the tail, or get off the marked ground.',
+        '<b>Hide from the fire</b> behind the great stones, or get in close under the beast.',
+        '<b>Make it choke.</b> While the goat\'s throat glows, put an arrow in it: the fire goes off inside and the beast goes down.',
+        '<b>Lure its charge into a rock</b> and it is stunned. Strike the serpent while its fangs are stuck in the ground and it falls limp.',
+        '<b>A new body and new movements,</b> from the way it walks to the way it dies.',
+      ] },
+      { t: 'The spear', icon: 'spear', items: [
+        '<b>Held in both hands,</b> whether you stand, run, sneak or jump.',
+        '<b>Three new blows.</b> A quick thrust with one hand, a harder lunge with both, then a spin that hits everyone around you. You move slower while you spin.',
+        '<b>A new guard.</b> Blocking holds the spear across your front in both hands, and it jolts when a blow lands on it.',
+      ] },
+      { t: 'The bow', icon: 'bow', items: [
+        '<b>You hit as hard as you draw.</b> At 40% of the draw an arrow does 40% of its damage; at full draw, all of it.',
+        '<b>A longer draw.</b> Both bows take two seconds more to draw fully. Drawing costs no more stamina in all than before.',
+      ] },
+      { t: 'Zeus\'s lightning', icon: 'zeus', items: [
+        '<b>Time to get away.</b> In a boss fight, the bolt meant for you marks a circle twice as wide, with you at its middle, and strikes more than three seconds later.',
+        '<b>The ground warns you.</b> Stones lift off the earth and sparks crawl over it, faster and faster, until the bolt lands.',
+        '<b>Use it.</b> Lead the skeletons into the circle and step out: the bolt strikes them too.',
+      ] },
+      { t: 'The Giants', icon: 'stone', items: [
+        '<b>They fall like Giants.</b> A slain Giant staggers, then comes down forward, backward or on its knees, and the ground shakes under it.',
+        '<b>They find their way.</b> Giants walk round boulders, out of caves and through the woods to reach you, step over low things, and break thin trees in their path. They no longer stand stuck behind a rock.',
+        'You hear and feel their footsteps as they come.',
+      ] },
+      { t: 'The start', icon: 'lyre', items: [
+        '<b>The Sleeping Giant logo looks and sounds better:</b> sharper, on a true black background, and loud enough to hear on any speakers.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-36', name: 'Patch 36', title: 'The Dead Lands', date: '19 December 2026',
+    intro: 'The Labyrinth has moved to a dead land far from your first steps, its Minotaur fights and dies like a legend, arrows fall, weapons weigh, and rain no longer makes the game stutter.',
+    sections: [
+      { t: 'The Dead Lands', icon: 'bull', items: [
+        '<b>The Labyrinth is hidden now.</b> It stands in the far east, behind a ring of crags, and can\'t be seen from where you begin. Finding it is a journey again.',
+        '<b>A land where nothing lives.</b> Cracked ash, burnt trees, a grey sky and no birds. An army died here: spears by the hundred, broken chariots, fallen siege towers, pyres still smoking, and warriors turned to stone where they stood.',
+        '<b>The old road.</b> Once you have the three olive marks, the Owl shows you where it starts. Follow it up through the crags and under the ribs of a dead beast, and see what waits on the other side.',
+        '<b>Your old trial goes on.</b> If you saved near the old Labyrinth you wake on open ground. Anything you had built where the Dead Lands now lie is in a grave beside the road. Trees you felled and things you picked up have come back across the island.',
+      ] },
+      { t: 'Inside the Labyrinth', icon: 'fire', items: [
+        '<b>Deep and alone.</b> The further in you go, the darker and quieter it gets: no birds and no music, only the wind howling through the stone.',
+        '<b>Two ways to the Minotaur.</b> The maze is much simpler: from the gate, one way leads round to the left and one to the right, and each is less than half as long as the old one.',
+        '<b>Fires show the way.</b> The fires on the walls burn only along those two ways. Walk from one to the next and you reach him; where none burns, you have taken a wrong turn.',
+        'The pale balls of light that hung in the corridors are gone.',
+        '<b>A gate that looks like one.</b> Braziers burn just inside the entrance at the top of the stair, so the way in no longer looks like a wall.',
+        '<b>Steady torchlight.</b> When you run with a torch, its light and shadows glide with you instead of jumping at every step, and you no longer throw a shadow from the torch in your own hand.',
+        '<b>Living fire.</b> Torches, campfires and braziers flicker, and their light flickers with them. In the maze, on High and Ultra, the shadows move too.',
+        '<b>No light without a flame.</b> Corners that glowed with nothing to light them are dark now.',
+        '<b>The broken gate is solid.</b> You can no longer fall inside its doors and get stuck, nor anywhere else around the Labyrinth.',
+      ] },
+      { t: 'The Minotaur', icon: 'bull', items: [
+        '<b>He turns to stone.</b> At half his health he kneels and becomes a statue nothing can hurt, and the dead rise in three waves: two, then four, then six. Put them all down and he wakes.',
+        '<b>Fewer skeletons</b> in the rest of the fight: half as many as before.',
+        '<b>An end worth the fight.</b> He dies slowly and loudly, and his body breaks up into drifting embers of gold.',
+        '<b>You can\'t miss your reward.</b> What he leaves stands under a beam of light, like the altars, until you take it. So does the Chimera\'s.',
+        'Lights and glowing things no longer disappear behind the storm and the mist.',
+      ] },
+      { t: 'The hero', icon: 'you', items: [
+        '<b>A bigger world.</b> Heroes are smaller next to trees, walls and monsters. The woman is a little shorter than the man, and has her own way of walking, running and standing.',
+        '<b>Weapons have weight.</b> What you hold slows you by how heavy it is: you hardly feel a dagger, and the heaviest weapons and shields cost you up to a quarter of your speed. The inventory shows how much for each. Put them away to run free.',
+        '<b>Zeus\'s Blessing</b> lasts 20 minutes, twice as long.',
+        '<b>Look up.</b> You can now look almost straight up, so a gap in the roof over your head is easy to close from inside.',
+      ] },
+      { t: 'The bow', icon: 'bow', items: [
+        '<b>Draw before you shoot.</b> An arrow needs at least a quarter of the full draw; let go sooner and it stays on the string.',
+        '<b>Arrows fall.</b> The further the target and the weaker the draw, the higher you must aim.',
+      ] },
+      { t: 'Smoother', icon: 'stone', items: [
+        '<b>Lighter on Windows.</b> The Labyrinth\'s new light and shadow no longer slow the rest of the island down on Windows PCs.',
+        '<b>Rain no longer makes the game stutter,</b> above all in a big base.',
+        'The short freeze once a minute, when the game saved itself, is gone.',
+        'Running through the woods is smoother, and the first storm of a trial no longer stops the picture for a moment.',
+        '<b>Is it slow on your PC?</b> Press F3, then Shift+F4, and stand still for about 25 seconds while the game times each part of the picture. Then press F4 and paste the report to us.',
+      ] },
+      { t: 'The start', icon: 'zeus', items: [
+        '<b>Our two studios,</b> 5 Peaks and Sleeping Giant, now open the game before the intro film. A key or a click skips both logos and goes on to the film; another skips the film.',
+        '<b>Subtitles.</b> The intro film now has them, each word appearing as it is spoken. You can turn them off in the pause menu.',
+        '<b>The film plays smoothly.</b> The game no longer draws the world behind it or stops it to prepare.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-35', name: 'Patch 35', title: 'Into the Dark', date: '19 December 2026',
+    intro: 'The Labyrinth rebuilt as a place out of myth, roofed over and black inside, and an island that looks better the further you look.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Far bigger.</b> The Labyrinth is now 214 m across, its walls 26 m high at the edge and higher towards the middle. Its maze is a new one, so the way you knew no longer leads anywhere.',
+        '<b>A way in worth the name.</b> An avenue of worn slabs leads between stone giants of the Minotaur, one of them fallen, down a great stair to a gate with broken bronze doors. Horned towers rise over the walls: look for them across the meadows.',
+        '<b>A roof, and the dark under it.</b> The whole maze is roofed in stone, and inside it is black even at noon. Bring a torch; a basket inside the gate holds two if you forgot. Fires burn on the walls here and there, and in a few places the roof has fallen in and lets the sun down.',
+        '<b>The Minotaur\'s hall.</b> Red columns under a gallery, great horns behind the altar, and a shaft of sunlight through the dome. When he comes, the roof comes down with the walls.',
+        '<b>The skeletons stay</b> at their posts. In the dark.',
+      ] },
+      { t: 'The far view', icon: 'tree', items: [
+        '<b>Woods to the horizon.</b> Far hills that used to look bald and green are now wooded as far as you can see.',
+        '<b>Mountains with a shape.</b> Olympos shows its rock and ridges from across the island, and the mountains throw their shadows over the land when the sun is low.',
+        '<b>Distance you can feel.</b> Far land turns bluer the further away it is (not on Low), and far meadows break into lighter and darker fields.',
+      ] },
+      { t: 'Fixed', icon: 'stone', items: [
+        '<b>The Minotaur fight no longer freezes.</b> When one of his boulders missed you and hit the ground, the picture stuck while the sounds went on, and only pausing brought it back. The boulder now bursts where it lands and the fight goes on.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-34', name: 'Patch 34', title: 'Hearth and Cold', date: '4 December 2026',
     intro: 'A home worth coming back to, a cold that bites, death and the bosses the way Valheim has them, and a long list of holes closed.',
     sections: [

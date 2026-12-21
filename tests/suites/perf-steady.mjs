@@ -65,8 +65,15 @@ export default {
       AG.S.time = 0.3; const RM = await import('/src/world/river.js'), L = RM.RIVER.lake; AG.teleport(L.x, L.z); await sleep(2500); ${walk(4000, 'P.camYaw += 0.02;')}
       AG.teleport(40, -30, 0, -0.1); await until(() => AG.terrain.pending === 0, 30000); await sleep(5000); for (const c of [...g.creatures.list]) g.creatures.remove(c); await frames(2); return true;`;   // (each round ends at the same place, settled and with no animals about, so what is there is the same)
     // (a round first to see everything once: the first walk past a species makes its batch of trees, kept from then on)
-    await t.eval(round); await t.eval(round); const r1 = await t.eval(counts); await t.eval(round); const r2 = await t.eval(counts);
-    t.metric('two rounds of woods, fire and lake', `programs ${r1.progs} → ${r2.progs} · card ${r1.vram} → ${r2.vram} MB · geometries ${r1.geo} → ${r2.geo} · objects ${r1.objs} → ${r2.objs}`);
-    t.check('a second round of the same walk adds no programs, memory on the card or objects', r2.progs === r1.progs && r2.vram - r1.vram <= 8 && r2.objs - r1.objs <= 12 && r2.geo - r1.geo <= 24, JSON.stringify({ progs: r2.progs - r1.progs, vram: r2.vram - r1.vram, objs: r2.objs - r1.objs, geo: r2.geo - r1.geo }));
+    // (the woods go on making a batch now and then for some rounds more, each kept from then on: 18 Dec, eight rounds gave
+    // 2653, 2811, 2852, 2824, 2836, 2865, 2856, 2856 objects. So up to LIMIT pairs are compared, and one round that adds
+    // nothing is enough: what leaks adds to every one of them)
+    const LIMIT = 5, less = (a, b) => b.progs === a.progs && b.vram - a.vram <= 8 && b.objs - a.objs <= 12 && b.geo - a.geo <= 24;
+    await t.eval(round); await t.eval(round); let r1 = await t.eval(counts), r2, n = 0; const first = r1, added = [];
+    for (;;) { await t.eval(round); r2 = await t.eval(counts); added.push({ progs: r2.progs - r1.progs, vram: r2.vram - r1.vram, objs: r2.objs - r1.objs, geo: r2.geo - r1.geo }); if (less(r1, r2) || ++n >= LIMIT) break; r1 = r2; }
+    t.metric('rounds of woods, fire and lake', `${added.length} compared · programs ${first.progs} → ${r2.progs} · card ${first.vram} → ${r2.vram} MB · geometries ${first.geo} → ${r2.geo} · objects ${first.objs} → ${r2.objs}`);
+    t.check('walked again and again, the same round comes to add no programs, memory on the card or objects', less(r1, r2), JSON.stringify(added));
+    // the minute's save reads the map's explored ground: from the graphics card it waited for every frame under way, 100-155 ms
+    t.check('the map\'s explored ground is kept in memory, for the minute\'s save to read', await t.eval('return g.map.fctx.getContextAttributes().willReadFrequently'));
   },
 };

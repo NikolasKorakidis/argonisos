@@ -115,6 +115,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 #cross::after { content:''; position:absolute; left:50%; top:50%; width:var(--d, 46px); height:var(--d, 46px); transform:translate(-50%,-50%); box-sizing:border-box; border-radius:50%;
                 border:1.5px solid rgba(255,248,230,.7); box-shadow:0 0 0 1px rgba(0,0,0,.3), inset 0 0 0 1px rgba(0,0,0,.3); opacity:0; transition:opacity .3s; pointer-events:none; }
 #cross.drawing::after { opacity:1; transition:opacity .12s; }
+#cross.drawing.slack::after { opacity:.35; }
 #cross.full::after { border-color:#fff2c8; box-shadow:0 0 0 1px rgba(0,0,0,.35), 0 0 6px rgba(255,220,140,.6); }
 #toasts { position:absolute; left:50%; top:76px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:6px; }
 .toast { padding:7px 16px; border-radius:var(--r); font-size:15px; color:var(--ink); background:var(--papyrus), linear-gradient(180deg,rgba(244,232,200,.97),rgba(226,206,158,.97));
@@ -128,6 +129,7 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 .pick em { font-style:normal; color:var(--gold); font-weight:700; }
 @keyframes pick { 0%{opacity:0;transform:translateX(-10px)} 8%{opacity:1;transform:none} 75%{opacity:1} 100%{opacity:0} }
 #region { position:absolute; left:50%; top:22%; transform:translateX(-50%); text-align:center; opacity:0; }
+body:has(#bossBar:not(.hidden)) #toasts { top:142px; } @media (max-width:1680px) { body:has(#bossBar:not(.hidden)) #toasts { top:220px; } } body:has(#bossBar:not(.hidden)) #region { top:max(22%,250px); } body:has(#bossBar:not(.hidden)) #region .rname { font-size:clamp(24px,3.2vw,40px); }   /* (clear of a boss's bar: the waves of the Minotaur's dead are told of mid-fight) */
 #region.show { animation:region 5s ease forwards; }
 #region .rname { font-family:Stoix,Cinzel,serif; font-size:clamp(30px,4.4vw,52px); letter-spacing:.16em; color:#fff6e2; text-shadow:0 2px 18px rgba(0,0,0,.7); white-space:nowrap; }
 #region .rname::before, #region .rname::after { content:""; display:inline-block; width:60px; height:1px; background:var(--gold); vertical-align:middle; margin:0 16px; opacity:.7; }
@@ -155,6 +157,16 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 #saying .rule { width:120px; height:1px; margin:16px auto 14px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
 #saying .en { font:400 clamp(17px,2vw,23px)/1.35 'Alegreya Sans',sans-serif; color:#f4ead4; }
 #saying .by { margin-top:9px; font:500 12.5px 'Alegreya Sans',sans-serif; letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+/* a boss's power become yours (game/ascend.js abilityCard): a plate with stepped, pixel corners and a gold edge */
+#ability { position:fixed; left:50%; bottom:15%; width:min(430px,calc(100vw - 40px)); z-index:28; padding:20px 26px 18px; box-sizing:border-box; text-align:center; color:var(--cream); pointer-events:none; opacity:0; transform:translate(-50%,18px); transition:opacity .5s, transform .5s;
+           background:var(--gold); clip-path:polygon(0 12px,4px 12px,4px 8px,8px 8px,8px 4px,12px 4px,12px 0,calc(100% - 12px) 0,calc(100% - 12px) 4px,calc(100% - 8px) 4px,calc(100% - 8px) 8px,calc(100% - 4px) 8px,calc(100% - 4px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 4px),8px calc(100% - 4px),8px calc(100% - 8px),4px calc(100% - 8px),4px calc(100% - 12px),0 calc(100% - 12px)); }
+#ability::before { content:''; position:absolute; inset:4px; z-index:-1; background:#1a110b; clip-path:inherit; }
+#ability.show { opacity:1; transform:translate(-50%,0); }
+#ability .new { font:700 12px/1 Stoix,Cinzel,serif; letter-spacing:.3em; text-transform:uppercase; color:var(--gold); }
+#ability .ic { margin:12px auto 8px; width:56px; height:56px; } #ability .ic > * { width:56px; height:56px; font-size:56px; color:#ffd98a; }
+#ability .nm { font:600 clamp(22px,2.6vw,29px)/1.2 Stoix,Cinzel,serif; letter-spacing:.06em; color:#f6e7c2; }
+#ability .de { margin:8px 0 12px; font:400 17px/1.35 'Alegreya Sans',sans-serif; }
+#ability .ke { font:500 15px 'Alegreya Sans',sans-serif; color:var(--gold); }
 #death { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(ellipse at center, rgba(20,8,4,.35), rgba(10,4,2,.85));
          color:var(--cream); font-family:Stoix,Cinzel,serif; z-index:30; opacity:0; transition:opacity 1.2s; pointer-events:none; }
 #death.show { opacity:1; }
@@ -238,6 +250,9 @@ svg.ic { width:1em; height:1em; display:inline-block; vertical-align:-.14em; fle
 #bossBar .bn { font:700 18px Stoix,Cinzel,serif; letter-spacing:.2em; text-transform:uppercase; color:var(--cream); text-shadow:0 2px 8px #000; margin-bottom:6px; }
 #bossBar .bb { height:12px; border-radius:2px; background:rgba(20,10,6,.8); box-shadow:0 0 0 1px #000, 0 0 0 3px rgba(212,132,74,.35); overflow:hidden; }
 #bossBar .bb i { display:block; height:100%; background:linear-gradient(180deg,#e05a48,#7a1a10); transition:width .2s; }
+#bossBar .bn small { display:block; margin-top:2px; font:500 13px 'Alegreya Sans',sans-serif; letter-spacing:.06em; text-transform:none; color:rgba(244,230,196,.8); }
+/* (the Minotaur turned to stone: the bar the grey of it, held where it is: game/stone.js) */
+#bossBar.stone .bb, .packui #bossBar.stone .bb { filter:grayscale(1) brightness(1.15); } #bossBar.stone .bn { color:#cfc8ba; }
 #power { position:absolute; left:16px; bottom:118px; display:flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border-radius:22px; background:rgba(31,22,16,.7); box-shadow:0 0 0 1px rgba(0,0,0,.5); font-size:13px; color:var(--cream); }
 #power .ic { font-size:30px; padding:3px; border-radius:50%; background:radial-gradient(circle at 45% 40%, #ffe7a4, var(--gold) 70%, #a87a26); }
 #power b { display:block; font:700 12px Stoix,Cinzel,serif; letter-spacing:.05em; }
@@ -321,6 +336,10 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading)
 /* the intro film before the title (film.js): over everything, fading out into the title when it ends or is skipped */
 #film { position:fixed; inset:0; z-index:200; background:#000; cursor:none; transition:opacity .6s ease-out; } #film.out { opacity:0; pointer-events:none; }
 #film video { width:100%; height:100%; object-fit:contain; }
+/* (the subtitles: in the black band under the film's picture, 12.7% of its height, however the window is shaped) */
+#film { --fh:min(100vh, 56.25vw); } #film .sub { position:absolute; left:4vw; right:4vw; bottom:calc((100vh - var(--fh)) / 2 + var(--fh) * .012); height:calc(var(--fh) * .105); display:flex; align-items:center; justify-content:center; flex-wrap:wrap; column-gap:.3em; opacity:0; transition:opacity .35s ease-out; pointer-events:none;
+  font:500 calc(var(--fh) * .036)/1.15 Cinzel,serif; letter-spacing:.04em; text-align:center; text-shadow:0 1px 10px #000,0 0 2px #000; } #film .sub.on { opacity:1; } #film.out .sub { display:none; }
+#film .sub span { color:#f3e6cd; opacity:.16; filter:blur(1.5px); transition:opacity .45s ease-out, filter .45s ease-out; } #film .sub span.said { opacity:1; filter:none; } #film .sub span.name { color:#e8bd62; }
 #film p { position:absolute; left:0; right:0; top:50%; margin:0; text-align:center; font:600 17px Stoix,Cinzel,serif; letter-spacing:.3em; text-transform:uppercase; color:rgba(232,201,138,.75); animation:filmAsk 2.4s ease-in-out infinite; } #film p.hidden { display:none; }
 @keyframes filmAsk { 50% { opacity:.35; } }
 /* the loading screen between the title and play (title.js loadingScreen): fades in over the summit, out into the game */

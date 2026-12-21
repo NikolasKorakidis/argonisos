@@ -80,3 +80,8 @@ export function normalizeHandle(model, L, slimHead) {   // (slimHead: the head i
   obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
   return wrap;
 }
+// A texture's own pixels, n across (for baking a pack's atlas into the vertices' colours: world/deadlands.js): { d, n }
+const pixels = {};
+export const texPixels = (file, n = 512) => (pixels[file] ||= fetch(new URL(file, ROOT)).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(file)))).then((b) => createImageBitmap(b)).then((im) => {
+  const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n); im.close(); return { d: g.getImageData(0, 0, n, n).data, n };
+}));

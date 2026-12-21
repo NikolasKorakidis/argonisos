@@ -67,6 +67,21 @@ spear together, about 3–3½ minutes; with an axe alone it's a slog of 10 minut
 (100–120 blows): bring two, or the bow (its arrows are what's spent). Not changed here; the team may want the
 Minotaur-tier weapons sturdier, or the spent ×1.5 higher (`TYPES.minotaur.tiredK`), if the fight drags in playtests.
 
+### The spear in two hands (Patch 37)
+Its three blows (`BLOWS` in `src/player/spear.js`: `time`, `hit`, `force`, the share of the spear's damage) do together
+what the old stab did in the same time, so on one beast the damage a second is unchanged (`tests/suites/spear.mjs`):
+
+| blow | time (lands at) | share | Crude Spear (20) | Lightstone Spear (26) |
+|---|---|---|---|---|
+| the old stab, each blow | 0.70 s (0.15) | 1 | 20 | 26 |
+| thrust, one hand | 0.62 s (0.20) | 0.85 | 17 | 22.1 |
+| thrust, two hands | 0.84 s (0.33) | 1.45 | 29 | 37.7 |
+| spin | 1.06 s (0.25–0.68, as it comes round) | 1.3 | 26, to everyone within 2.8 m | 33.8 |
+| all three | 2.52 s | 3.6 | 72: **28.6 a second, as before** | 93.6: **37.1, as before** |
+
+Each swing still costs 7 stamina, so the same damage takes 8.3 stamina a second where it took 10. The spin hits a crowd
+(the old stab only ever one), holds you to 35% of your speed while it goes, and wears the spear once however many it meets.
+
 ## Noted, not changed
 - **G9, the Crude Arrow stays 22 pierce.** The bow adds the arrow's damage to its own (`combat.js` `shoot`:
   `(bow.dmg + arrow.dmg) * (0.25 + 0.75 * power)`), so a crude bow (18) with a crude arrow (22) makes 40 pierce at full
@@ -114,3 +129,60 @@ attack at once with 1.1–2.1 s more between blows, the rest circling 4.5–6.5 
 ## The storm
 A bolt every 2.6–4.2 s (1.5–2.6 enraged) about the arena; 30% of them (45%) within 4 m of you, glowing 1.3 s first:
 14–18 to you within 2.8 m, 35 to him (175 since Patch 25, for his ×5 health), and it destroys his dead.
+
+# The Chimera fight (Patch 37)
+The user, 20 December: "now it's impossible to beat". Played by a bot through the controls (`node tests/bot/chimera.mjs`,
+`tests/bot/chimera-bot.js`), as three kinds of player who differ in how soon and how often they see what is coming, how
+well they time a roll and how much breath they keep. Gear of its time: Lightstone Spear, Crude Bow, Cretan armour, cooked
+food (125 health), skills at 12. The bot never blocks. Aimed at: a beginner mostly loses, an average player wins about
+half, a good one nearly always, a win takes three to six minutes, and no blow kills from full health.
+
+| | won | median win | median loss | its health left at a loss |
+|---|---|---|---|---|
+| before (3300 health): beginner | 0 of 14 | - | 23 s | 2677 |
+| before: average | 0 of 14 | - | 126 s | 1947 |
+| before: good | 0 of 14 | - | 169 s | 2569 |
+| now (3900 health), in the lair: beginner | 0 of 7 | - | 40 s | 2872 |
+| now: average | 6 of 7 | 263 s (219 to 273) | 219 s | 719 |
+| now: good | 7 of 7 | 281 s (256 to 314) | - | - |
+
+The "before" fights were on its old ground, with the new bow and bolts but the old spear; the "now" fights in the lair with
+the two-handed spear. Average came out above the half aimed at, on only seven fights. Hardest single blow after armour: 33.5
+before, 30 now. The numbers are `FIGHT` in `src/game/chimera-fight.js` and the timing is `MOVES` in
+`src/creatures/chimera-moves.js`.
+
+**What made it impossible:** the fire turned after you over 26 m with no way out of it (with the burning, about 60% of all
+the damage), it ran faster than you can sprint (7.2 m/s against 6.84), a common blow ran on top of its moves, and nearly
+everything threw you about.
+
+# The Chimera in three phases (Patch 38)
+The fight is now one phase per head: the lion to 70%, a burning it can't be hurt in (three rings of fire, rocks for cover),
+the goat to 35% (its fire cracks a rock, then breaks it; three never break), a fall and a silence, then the serpent (a
+strike from above, venom pools, a low lash to jump; its body takes half; three bites into its own body end it). The sky
+goes red with the goat and green with the serpent (`render/mood.js`). Played by the same bot through the controls, gear
+as above; the Patch 37 fight played again by today's bot for a fair comparison, since the bot now walks through venom
+rather than waiting for it to dry, jumps a low sweep rather than trying to walk out of it, and no longer counts one
+fight's chokes and crashes into the next.
+
+| | won | median win | goat's phase from | serpent's from |
+|---|---|---|---|---|
+| Patch 37 (3900 health), today's bot: average | 4 of 7 | 257 s | 64 s | 173 s |
+| Patch 37: good | 7 of 7 | 287 s | 99 s | 197 s |
+| Patch 38 (4600 health): beginner | 0 of 7 | - | - | - |
+| Patch 38: average (four runs) | 12 of 28 | about 290 to 410 s | about 95 s | about 215 s |
+| Patch 38: good (three runs) | 20 of 21 | about 320 to 390 s | about 115 s | about 235 s |
+
+Average lost a little against Patch 37 (43% against 57%, within what seven fights can tell), good is unchanged, and a
+fight now takes five to seven minutes. Hardest single blow after armour 23 to 29, as before.
+
+21 December: a parry has 0.45 s (it had 0.25), and the serpent's strike or lash parried throws it down for 3 s (`floored`),
+its head taking about twice a blow. The bot never guards, so it says only that nothing else moved: beginner 0 of 7, average
+5 of 7 (281 s), good 6 of 7 (315 s). How much easier the last phase is for one who parries is still to be played.
+
+**What it took:** with the strike at 58 to 66 and venom 6, nearly every loss was to it in the serpent's phase. A bot
+arrives there worn down, and the strike's spot was fixed only 0.35 s before the fangs came, a perfect roll. Now it locks
+0.45 s before (`MOVES.strike.lock` 0.75), hits for 44 to 52 with venom 2, and comes every 4.2 to 6 s; the lash 38 to 46,
+every 8 to 11 s. After that the losses spread over every phase with no single cause. One fight ran to the time limit
+while the bot, refusing to step into a pool, stood off and the serpent spat 64 times: the serpent only spits at range,
+so a player who keeps away gets nowhere, but nothing makes them come. The numbers are `FIGHT` and `PHASES` in
+`src/game/chimera-fight.js`.

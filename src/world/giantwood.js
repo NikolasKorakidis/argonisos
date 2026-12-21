@@ -13,8 +13,9 @@ motes.frustumCulled = false; scene.add(motes);
 const rnd = seeded(7);
 
 // after the sky and weather have set the light for this frame: dim it under the canopy, move the motes
-export function updateGiantwood(dt, pos, cam, lightDir, day, still = false) {   // (still: screenshot tests, the shade settled at once and the dust held still)
-  const target = titanBand(pos.x, pos.z); GIANTWOOD.k = lerp(GIANTWOOD.k, target, still ? 1 : Math.min(1, dt * 0.8)); const k = GIANTWOOD.k;
+export function updateGiantwood(dt, pos, cam, lightDir, day, still = false, roofed = 0) {   // (still: screenshot tests, the shade settled at once and the dust held still)
+  // (roofed: how far in under the Labyrinth's roof, which may stand within the band: no sunlit dust in there; it hung as white specks in the dark)
+  const target = titanBand(pos.x, pos.z) * (1 - roofed); GIANTWOOD.k = lerp(GIANTWOOD.k, target, still ? 1 : Math.min(1, dt * 0.8)); const k = GIANTWOOD.k;
   if (k > 0.01) {
     sun.intensity *= 1 - 0.62 * k; hemi.intensity *= 1 - 0.5 * k; scene.environmentIntensity *= 1 - 0.55 * k;
     scene.fog.near = Math.max(scene.fog.near * (1 - 0.6 * k), Math.min(scene.fog.near, 3)); scene.fog.far = Math.max(scene.fog.far * (1 - 0.55 * k), Math.min(scene.fog.far, 14));   // (a thick fog no closer: the hero stays in sight) scene.fog.color.lerp(_c.setRGB(0.16, 0.24, 0.18).multiplyScalar(0.4 + day * 0.6), 0.45 * k);

@@ -22,21 +22,13 @@ import { patchWet } from './wetness.js';
 import { ATMO } from '../render/atmosphere.js';
 import { PIXEL_GLSL, PIXEL_U, ownTexels } from '../render/pixel.js';
 
-// ---- The bark's texture, tileable: R fine fibres, G the ridges between furrows (1 on a ridge, 0 down a furrow: the
-// creases of a noise, so they branch and join as bark's do), B where moss grows (blotches), A a broad variation
+// ---- Where moss grows on bark, tileable: R blotches, G a broad variation (the bark itself is painted: render/paint.js)
 const N = 256;
-export const BARK_TEX = (() => {
-  const noise = (period, oct, seed) => tileNoise(N, period, oct, (x, z) => hash21(x + seed, z - seed));
-  const fib = noise(48, 2, 3), rid = noise(9, 2, 11), rid2 = noise(18, 2, 19), moss = noise(7, 3, 23), broad = noise(3, 2, 31), d = new Uint8Array(N * N * 4);
-  for (let k = 0; k < N * N; k++) {
-    const r = 1 - Math.abs(rid[k] * 2 - 0.94), r2 = 1 - Math.abs(rid2[k] * 2 - 0.94), ridge = Math.min(1, Math.max(0, r * 0.75 + r2 * 0.35 - 0.1));
-    d.set([Math.min(255, fib[k] * 1.1 * 255), ridge * 255, moss[k] * 255, broad[k] * 255], k * 4);
-  }
+const MOSS_TEX = (() => {
+  const noise = (period, oct, seed) => tileNoise(N, period, oct, (x, z) => hash21(x + seed, z - seed)), moss = noise(7, 3, 23), broad = noise(3, 2, 31), d = new Uint8Array(N * N * 4);
+  for (let k = 0; k < N * N; k++) d.set([moss[k] * 255, broad[k] * 255, 0, 255], k * 4);
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  // (the tone the fibres and furrows give, on average, so it can be divided out and the bark's mean stays its colour)
-  let m = 0; for (let k = 0; k < N * N; k++) { const g = d[k * 4 + 1] / 255, s = Math.min(1, Math.max(0, (g - 0.45) / 0.5)); m += (0.42 + 0.8 * s * s * (3 - 2 * s)) * (0.8 + 0.4 * d[k * 4] / 255); }
-  t.userData.mean = m / (N * N); return t;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 
 // ---- A model's planks: each loose part (the triangles that share corners) is one plank, beam or log, its run along its
@@ -95,12 +87,14 @@ const VERT = `#include <project_vertex>
       vWoodL = aWoodL; vWoodH = aWoodH;
     #endif
   }`;
-const FRAG_PARS = `varying vec3 vWdO, vWdN, vWdNW, vWdW; varying float vWdS;
+const FRAG_PARS = `#define SUN_FACES
+varying vec3 vWdO, vWdN, vWdNW, vWdW; varying float vWdS;
   #ifdef WOOD_FRAME
   varying vec3 vWoodL; varying vec4 vWoodH;
   #endif
-  uniform sampler2D uBarkTex, uWoods; uniform float uWoodsExt, uBarkMean;
+  uniform sampler2D uMossTex, uWoods; uniform float uWoodsExt;
   ${PIXEL_GLSL}
+  float wdK() { return (uTexel > 0.0 ? uTexel : 16.0) * 2.0; }   // (the paint's texels to the metre: twice the world's)
   float wdH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float wdN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wdH(i), wdH(i + vec2(1.0, 0.0)), f.x), mix(wdH(i + vec2(0.0, 1.0)), wdH(i + vec2(1.0, 1.0)), f.x), f.y); }
   #ifdef WOOD_FRAME
@@ -122,14 +116,11 @@ const BARK = `#include <color_fragment>
     float dist = length(vViewPosition), near = 1.0 - smoothstep(25.0, 70.0, dist);
     vec3 n = normalize(vWdN), aw = pow(abs(n), vec3(4.0)); aw /= aw.x + aw.y + aw.z;
     vec3 p = vWdO + vec3(vWdS * 31.0, vWdS * 7.0, vWdS * 17.0);
-    // up the trunk the texture is drawn long and narrow: plates of bark a hand or two across between deep furrows, in
-    // fibres (broad, stylised, so they still read in the Pixel texture's texels)
-    // (s: for the relief; sc: in texels, square in metres however the texture is stretched, for the colour)
-    vec4 s = texture2D(uBarkTex, vec2(p.z * 0.85, p.y * 0.16)) * aw.x + texture2D(uBarkTex, vec2(p.x * 0.85 + 0.5, p.y * 0.16)) * aw.z + texture2D(uBarkTex, p.xz * 0.85 + 0.25) * aw.y;
-    vec2 tk = uTexel / vec2(0.85, 0.16);
-    vec4 sc = pixelTex(uBarkTex, vec2(p.z * 0.85, p.y * 0.16), tk) * aw.x + pixelTex(uBarkTex, vec2(p.x * 0.85 + 0.5, p.y * 0.16), tk) * aw.z + pixelTex(uBarkTex, p.xz * 0.85 + 0.25, uTexel / 0.85) * aw.y;
-    float ridge = smoothstep(0.45, 0.95, s.g), ridgeC = smoothstep(0.45, 0.95, sc.g), tone = (0.42 + 0.8 * ridgeC) * (0.8 + 0.4 * sc.r) / uBarkMean;
-    vec3 c = c0 * mix(1.0, tone, near * bark);
+    // (its colour painted, render/paint.js: plates and furrows drawn in texels, on the face of the box the face turns to most)
+    vec2 tk = uTexel / vec2(0.85, 0.16); vec4 sc = pixelTex(uMossTex, aw.x > aw.z ? vec2(p.z * 0.85, p.y * 0.16) : vec2(p.x * 0.85 + 0.5, p.y * 0.16), tk);   // (where moss grows)
+    vec3 fa = pxFace(cross(dFdx(vWdO), dFdy(vWdO))); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * wdK(), qw = fwidth(q), ql = PX_REACH * wdK();
+    float g = pxGrowL(q, ql.x, ql.y); vec4 pr = pxPaintS(q, 4.0), pt = uTexel > 0.0 ? pxPaint(q * g, qw * g, g, 4.0) : pr;
+    vec3 c = c0 * mix(vec3(1.0), pt.r * pxPaintHue(pt.b), bark);
     // each tree its own hue and shade: a little warmer or greyer, lighter or darker
     c *= mix(vec3(1.0), mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 0.99, 1.06), fract(vWdS * 3.7)) * (0.86 + 0.28 * fract(vWdS * 7.3)), bark);
     // moss: in the woods, on the shaded side and thickest round the foot, in blotches; gone before the distant trees'
@@ -138,11 +129,10 @@ const BARK = `#include <color_fragment>
     float wood = smoothstep(0.1, 0.55, texture2D(uWoods, vWdW.xz / uWoodsExt + 0.5).r) * (1.0 - smoothstep(120.0, 170.0, dist));
     float side = smoothstep(-0.35, 0.75, dot(wn.xz, vec2(-0.53, 0.848))) * 0.75 + 0.25 * smoothstep(0.3, 0.9, wn.y), foot = 1.0 - smoothstep(0.4, 3.5, vWdO.y);
     float cover = wood * (0.32 * side + 0.38 * foot * (0.5 + 0.5 * side));
-    float m = smoothstep(1.0 - cover, 1.18 - cover, sc.b * 0.75 + sc.a * 0.35 + (1.0 - ridgeC) * 0.12) * bark;
-    float mr = smoothstep(1.0 - cover, 1.18 - cover, s.b * 0.75 + s.a * 0.35 + (1.0 - ridge) * 0.12) * bark;   // (the same from the smooth look, for the relief: from the texels it would step, and the light with it)
-    c = mix(c, vec3(l0) * vec3(0.62, 1.0, 0.34) * 1.05, m * 0.85);
+    float m = smoothstep(1.0 - cover, 1.18 - cover, sc.r * 0.75 + sc.g * 0.35 + (pt.g - 0.4) * 0.2) * bark;
+    c = mix(c, vec3(l0) * vec3(0.62, 1.0, 0.34) * (0.35 + 0.7 * pt.r), m * 0.85);
     diffuseColor.rgb = c;
-    wdRelief = (ridge * 0.9 + s.r * 0.25) * near * bark * (1.0 - mr * 0.6);
+    wdRelief = pr.a * 0.9 * near * bark * (1.0 - m * 0.5);
   }`;
 const WOOD = `#include <color_fragment>
   float wdRelief = 0.0;
@@ -154,16 +144,18 @@ const WOOD = `#include <color_fragment>
     // the grain: rings round a heart off the plank's middle (each plank its own), waving gently along the run, the late
     // wood a thin dark line (wdGrain); for the colour in texels, for the relief as it is
     float rr = length(L.yz) * 24.0; vec2 aa = vec2(1.0 - smoothstep(0.35, 0.8, fwidth(rr)), 1.0 - smoothstep(0.3, 0.9, fwidth(rr * 6.67)));
-    vec3 Ls = pixelSnap(L, uTexel); vec2 gc = wdGrain(Ls, H, aa), gs = wdGrain(L, H, aa);
+    vec3 Ls = pixelSnapL(L, uTexel, PX_REACH * uTexel); vec2 gs = wdGrain(L, H, aa);
     float late = gs.x, fib = gs.y, along = Ls.x;
-    float tone = (1.0 - 0.32 * gc.x) * (0.92 + 0.16 * gc.y) / (1.0 - 0.32 * 0.14 * aa.x);   // (divided by its average: the plank keeps its colour)
+    // (and its colour painted, render/paint.js: the grain drawn in texels along the plank's run, each plank its own stretch of it)
+    vec3 fa = pxFace(cross(dFdx(L), dFdy(L))); vec2 q = (fa.x > fa.y && fa.x > fa.z ? L.yz : fa.y > fa.z ? L.zx : L.yx) * wdK() + vec2(floor(hs * 997.0), floor(hs * 3571.0)), qw = fwidth(L.x) * vec2(wdK()), ql = PX_REACH * wdK(); qw = max(qw, ql);
+    float g = pxGrowL(q, ql.x, ql.y); vec4 pg = uTexel > 0.0 ? pxPaint(q * g, qw * g, g, 5.0) : pxPaintS(q, 5.0); float tone = pg.r;
     // the plank's edges: the distance to the nearest one on this face (on a face one of the three is nil: the next is it)
     vec3 e = max(H.xyz - abs(L), 0.0); float e1 = min(e.x, min(e.y, e.z)), e3 = max(e.x, max(e.y, e.z)), e2 = e.x + e.y + e.z - e1 - e3;
     float seam = 1.0 - smoothstep(0.0, max(0.008, fwidth(e2) * 1.5), e2), ew = 1.0 - smoothstep(0.0, 0.045, e2);
     float wear = ew * smoothstep(0.35, 0.7, wdN(vec2(along * 6.0 + hs * 13.0, (Ls.y + Ls.z) * 20.0))), wearR = ew * smoothstep(0.35, 0.7, wdN(vec2(L.x * 6.0 + hs * 13.0, (L.y + L.z) * 20.0)));   // (wearR: the smooth one, for the relief)
     // each piece its own tone (from where it stands) and each plank a little apart from its neighbours
     float pt = (0.88 + 0.24 * vWdS) * (0.93 + 0.14 * fract(hs * 11.3));
-    vec3 c = c0 * mix(1.0, tone, near * wood) * mix(1.0, pt, wood) * mix(vec3(1.0), mix(vec3(1.04, 1.0, 0.94), vec3(0.97, 1.0, 1.04), fract(hs * 2.9 + vWdS)), wood);
+    vec3 c = c0 * mix(1.0, tone, wood) * mix(1.0, pt, wood) * mix(vec3(1.0), mix(vec3(1.04, 1.0, 0.94), vec3(0.97, 1.0, 1.04), fract(hs * 2.9 + vWdS)), wood);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(c, vec3(l * 1.3) * vec3(1.06, 1.0, 0.9), wear * 0.55 * wood * near);   // (worn: paler and greyer)
     c *= 1.0 - 0.5 * seam * wood;
@@ -177,7 +169,7 @@ const BUMP = (k) => `#include <normal_fragment_maps>
     float det = dot(sx, r1) * faceDirection, hx = dFdx(wdRelief) * ${k}, hy = dFdy(wdRelief) * ${k};
     normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
   }`;
-const U = { uBarkTex: { value: BARK_TEX }, uBarkMean: { value: BARK_TEX.userData.mean }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, ...PIXEL_U };
+const U = { uMossTex: { value: MOSS_TEX }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, ...PIXEL_U };
 
 // A copy of a patched material keeps its patches (a plain copy loses them; build.js copies each placed piece's)
 export function keep(mat) {

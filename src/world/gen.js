@@ -316,18 +316,28 @@ export function addPad(x, z, r0, r1, y = rawHeight(x, z)) {
   }
   return pad;
 }
+// (a pad taken away again: the Labyrinth's old field, which the places laid out after it were measured by, sites.js)
+export function removePad(pad) { PADS.splice(PADS.indexOf(pad), 1); for (const l of PAD_GRID.values()) { const i = l.indexOf(pad); if (i >= 0) l.splice(i, 1); } }
 export function heightAt(x, z) {
   let h = rawHeight(x, z);
   const cell = PAD_GRID.get(padKey(Math.floor(x / PAD_CELL), Math.floor(z / PAD_CELL)));
   if (cell) for (const p of cell) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r1) { const t = smooth(p.r0, p.r1, d); h = lerp(p.y, h, t); } }
   const cv = CAVE_GRID.get(padKey(Math.floor(x / PAD_CELL), Math.floor(z / PAD_CELL)));
   if (cv) for (const c of cv) h = caveGround(c, x, z, h);
-  return RIVER_HOOK.h ? RIVER_HOOK.h(x, z, h) : h;   // (the river's channel and valley, cut last: river.js)
+  if (RIVER_HOOK.h) h = RIVER_HOOK.h(x, z, h);   // (the river's channel and valley, cut last: river.js)
+  if (DEAD_HOOK.h) h = DEAD_HOOK.h(x, z, h);   // (and the Dead Lands' bowl and crags, far from it: dead-form.js)
+  return LAIR_HOOK.h ? LAIR_HOOK.h(x, z, h) : h;   // (and the burnt shoulder the Chimera has its lair on, in the far south: lair-form.js)
 }
 // The river (river.js) lays its course once the sites are placed and then carves its channel into the height and
 // colours its banks through these, so the generator needn't import it (river.js reads the land from here)
 export const RIVER_HOOK = { h: null, c: null };
 export function setRiverHook(h, c) { RIVER_HOOK.h = h; RIVER_HOOK.c = c; }
+// The Dead Lands round the Labyrinth (dead-form.js), shaped and coloured the same way, after every other place is fixed
+const DEAD_HOOK = { h: null, c: null };
+export function setDeadHook(h, c) { DEAD_HOOK.h = h; DEAD_HOOK.c = c; }
+// and the Chimera's burnt shoulder of mountain (lair-form.js), the last of all
+const LAIR_HOOK = { h: null, c: null };
+export function setLairHook(h, c) { LAIR_HOOK.h = h; LAIR_HOOK.c = c; }
 
 // ---- The Giants' caves (sites.js places them, after everything else, so nothing moves): each in a hill of its own on a
 // hillside, rounded and wooded, with a cliff on its downhill face and the cave's mouth at the cliff's foot. A heightfield
@@ -344,13 +354,16 @@ export const CAVE_FORM = { VC: -8.5, RX: 7.2, RZ: 8.2, HC: 8.6, MZ: 2.6, WM: 3.9
 export const CAVES = [];
 export const CAVE = { cut: true };   // (off: the hill whole, as the mesh over the cave sees it and the grass grows on it)
 const CAVE_GRID = new Map(), CF = CAVE_FORM;
-export function addCave(x, z, y, rot, seed) {
-  const c = { x, z, y, rot, cs: Math.cos(rot), sn: Math.sin(rot), seed, reach: -CF.HZ + CF.HR * 1.22 }; CAVES.push(c);
+// (at: its place among CAVES, by which the workers know it: a cave moved somewhere else keeps its own)
+export function addCave(x, z, y, rot, seed, at = CAVES.length) {
+  const c = { x, z, y, rot, cs: Math.cos(rot), sn: Math.sin(rot), seed, reach: -CF.HZ + CF.HR * 1.22 }; CAVES[at] = c;
   for (let i = Math.floor((x - c.reach) / PAD_CELL); i <= Math.floor((x + c.reach) / PAD_CELL); i++) for (let j = Math.floor((z - c.reach) / PAD_CELL); j <= Math.floor((z + c.reach) / PAD_CELL); j++) {
     const k = padKey(i, j); (CAVE_GRID.get(k) || CAVE_GRID.set(k, []).get(k)).push(c);
   }
   return c;
 }
+// (a cave's hill taken away again, the land there as it was: the southern one, moved to the north by sites.js)
+export function removeCave(c) { for (const l of CAVE_GRID.values()) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } }
 // world → the cave's frame [u, v]; and back
 export const caveLocal = (c, x, z) => { const dx = x - c.x, dz = z - c.z; return [dx * c.cs - dz * c.sn, dx * c.sn + dz * c.cs]; };
 export const caveWorld = (c, u, v) => [c.x + u * c.cs + v * c.sn, c.z - u * c.sn + v * c.cs];
@@ -382,7 +395,7 @@ export function caveHill(c, u, v, base) {
   return base + (hill - base) * w;
 }
 // the ground at (x, z) round cave c, from the land as it was (h): the hill, cut down to the floor in the cave
-function caveGround(c, x, z, h) {
+export function caveGround(c, x, z, h) {
   const [u, v] = caveLocal(c, x, z); if (u * u + (v - CF.HZ) * (v - CF.HZ) > c.reach * c.reach) return h;
   const hill = caveHill(c, u, v, h); if (!CAVE.cut) return hill;
   const cd = caveCut(c, u, v); return cd >= CF.RAMP ? hill : lerp(caveFloor(c, u, v), hill, smooth(0, CF.RAMP, cd));
@@ -510,6 +523,8 @@ export function groundColor(x, z, h, slope, w = biomeWeights(x, z, _gw), out = [
     mix3(out, e, cin[0]); const k = 1 - (1 - caveShade(cin[1])) * cin[0]; out[0] *= k; out[1] *= k; out[2] *= k; out[3] = Math.max(out[3], cin[0] * smooth(0.3, 0.75, n) * 0.8);
   }
   if (RIVER_HOOK.c) RIVER_HOOK.c(x, z, h, out);   // (the river's bed and banks: river.js)
+  if (DEAD_HOOK.c) DEAD_HOOK.c(x, z, h, out);   // (ash and cracked clay: dead-form.js)
+  if (LAIR_HOOK.c) LAIR_HOOK.c(x, z, h, out);   // (burnt green-black rock, rust and the pale crust round the flames: lair-form.js)
   const j = 0.94 + hash2(Math.floor(x * 2), Math.floor(z * 2)) * 0.08;   // tiny per-vertex jitter breaks banding
   out[0] *= j; out[1] *= j; out[2] *= j;
   return out;

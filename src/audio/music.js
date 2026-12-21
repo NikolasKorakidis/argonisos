@@ -32,6 +32,8 @@ import { biomeWeights, biomeAt, PEAK } from '../world/gen.js';
 import { LIGHT } from '../world/sky.js';
 import { WEATHER } from '../world/weather.js';
 import { LAB_R } from '../world/maze.js';
+import { labDepth } from '../world/labyrinth.js';
+import { deadAir } from '../world/dead-form.js';
 
 const DIR = new URL('../../assets/sounds/pack/music/', import.meta.url);
 // (QUIET: the places' rest after their track; SETTLE: how long in a place before its track; ARRIVE: in a land before its
@@ -42,7 +44,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // what plays and what has: the tracks sounding now (the last one is the current one, the others fading out), when each
 // last ended, and the director's state; log (an array, for the tests) gets every track started ({ key, t }); rest: for so
 // many seconds the director starts nothing (after a boss falls; the tests, weighing the world without music)
-export const MUSIC = { hold: false, playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
+export const MUSIC = { hold: false, hush: 0, playing: [], log: null, ended: {}, quiet: 60, rest: 0, last: null, t: 0, D: { land: -1, landT: 0, landNew: false, dawn: 0, homeT: 0, awayT: 0, begun: false, owl: false, shore: 0, placeT: 0, elev: 0 } };
 const same = (a, b) => !!a && !!b && (AUDIO.music[a]?.same || a) === (AUDIO.music[b]?.same || b);
 const current = () => MUSIC.playing.find((p) => !p.out) || null;
 
@@ -89,8 +91,8 @@ function mayPlay(key) { return !current() && MUSIC.quiet <= 0 && AUDIO.music[key
 function sense(g, D) {
   const P = g.player.pos, s = g.structures, lab = g.SITES?.labyrinth, e = LIGHT.elev ?? 0;
   if (Math.abs(e - D.elev) > 1e-4) { PLACE.morning = e > D.elev; D.elev = e; }
-  PLACE.cave = s?.inCave?.(P) ? 1 : 0; PLACE.hall = lab && !s?.lab?.broken && Math.hypot(P.x - lab.x, P.z - lab.z) < LAB_R ? 1 : 0; PLACE.house = g.player.stats?.has?.('underRoof') && g.amb?.walled ? 1 : 0;
-  PLACE.alt = P.y; PLACE.fog = WEATHER.k.fog * (1 - WEATHER.k.rain * 0.5); PLACE.snow = PEAK.on && P.y > PEAK.snow - 15 && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r; PLACE.marsh = biomeWeights(P.x, P.z).v; PLACE.x = P.x; PLACE.z = P.z;
+  PLACE.cave = s?.inCave?.(P) ? 1 : 0; PLACE.hall = lab && !s?.lab?.broken && Math.hypot(P.x - lab.x, P.z - lab.z) < LAB_R ? 1 : 0; PLACE.lab = labDepth(s?.lab, P); PLACE.house = g.player.stats?.has?.('underRoof') && g.amb?.walled ? 1 : 0;
+  PLACE.alt = P.y; PLACE.fog = WEATHER.k.fog * (1 - WEATHER.k.rain * 0.5); PLACE.snow = PEAK.on && P.y > PEAK.snow - 15 && Math.hypot(P.x - PEAK.x, P.z - PEAK.z) < PEAK.r; PLACE.marsh = biomeWeights(P.x, P.z).v; PLACE.x = P.x; PLACE.z = P.z; PLACE.dead = deadAir(P.x, P.z);
   const cook = []; for (const q of g.build?.placed || []) if (q.def?.cook && q.state?.cook?.some((c) => c.t < c.need * 1.6) && q.pos.distanceTo(P) < 20 && g.build.placed.some((f) => f.def?.fire && f.state?.lit && f.pos.distanceTo(q.pos) < 1.6)) cook.push({ id: q.uid, x: q.pos.x, y: q.pos.y + 1, z: q.pos.z, k: Math.min(1, 0.5 + 0.25 * q.state.cook.length) });
   PLACE.cook = cook;
 }
@@ -114,7 +116,7 @@ export function updateMusic(dt, g) {
   // a boss fight
   const boss = g.trial?.boss, kind = boss && !boss.dead && !g.trial.away ? g.trial.bossKind : g.trial?.calling, bk = kind ? (kind === 'chimera' ? 'bossChimera' : 'bossMinotaur') : null;
   setFight(bk ? 1 : 0);
-  if (bk) { if (cur?.key !== bk) start(bk, { loop: true, fade: 2, vol: BOSS_VOL }); return; }   // (a fifth louder than the rest: the user, 25 Nov)
+  if (bk) { if (cur?.key !== bk) start(bk, { loop: true, fade: 2, vol: BOSS_VOL }); else if (!cur.out) { const v = BOSS_VOL * (1 - 0.97 * MUSIC.hush); if (Math.abs((cur.hv ?? BOSS_VOL) - v) > 0.01) { cur.hv = v; cur.g.gain.setTargetAtTime(Math.max(0.0001, v), cur.ctx.currentTime, MUSIC.hush > 0.5 ? 0.35 : 1.2); } } return; }   // (hush: the Chimera's false end, game/chimera-fight.js)   // (a fifth louder than the rest: the user, 25 Nov)
   if (cur?.key.startsWith('boss')) { stop(cur, 4); MUSIC.quiet = rnd(...QUIET); MUSIC.rest = 10; return; }   // (a few seconds' hush for the beast fallen)
   // the story: a new trial begins; the owl's first talk
   if (!D.begun) { D.begun = true; if (!g.loaded) { start('story'); return; } MUSIC.quiet = 90; }
@@ -128,7 +130,7 @@ export function updateMusic(dt, g) {
   // where you are: a land (0..2) well inside it, the Giants' caves ('cave'), or the climb up Olympos ('oros': high on its
   // flanks); dawn and dusk (LIGHT.dusk rising: the sun at the horizon)
   const w = biomeWeights(P.pos.x, P.pos.z), b = biomeAt(P.pos.x, P.pos.z), oros = PEAK.on && P.pos.y > 150 && Math.hypot(P.pos.x - PEAK.x, P.pos.z - PEAK.z) < PEAK.r * 0.8;
-  const zone = PLACE.cave ? 'cave' : oros ? 'oros' : [w.p, w.y, w.v][b] > 0.75 || typeof D.land !== 'number' ? b : D.land;   // (out of a cave or off the mountain: the land you're in)
+  const zone = PLACE.cave ? 'cave' : PLACE.lab > 0.02 ? 'lab' : oros ? 'oros' : [w.p, w.y, w.v][b] > 0.75 || typeof D.land !== 'number' ? b : D.land;   // (out of a cave or off the mountain: the land you're in)
   if (zone !== D.land) { D.land = zone; D.landT = 0; D.landNew = true; D.night = LIGHT.night > 0.6; }
   D.landT += dt; if (D.landNew && D.landT > SETTLE + 120) D.landNew = false;   // (too long waiting for the quiet to end: let it go)
   if (LIGHT.dusk > 0.5 && !D.duskWas) D.dawn = 60; D.duskWas = LIGHT.dusk > 0.5; D.dawn -= dt;
@@ -138,6 +140,7 @@ export function updateMusic(dt, g) {
   // dawn and dusk), once, then the quiet
   if (typeof zone !== 'number') {
     if (cur?.land !== undefined) { stop(cur); MUSIC.quiet = 0; }
+    if (zone === 'lab') return;   // (in the Labyrinth nothing plays but its own wind: the user, 19 Dec; sound.js labyrinth())
     const key = zone === 'cave' ? 'erebos' : 'oros';
     if (((D.landNew && D.landT > (zone === 'cave' ? 8 : SETTLE)) || D.dawn > 0) && !P.dead && mayPlay(key)) { D.landNew = false; D.dawn = 0; start(key); }
     return;

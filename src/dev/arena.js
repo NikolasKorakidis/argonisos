@@ -10,6 +10,7 @@ import { TYPES } from '../creatures/creatures.js';
 import { SKILLS, xpForLevel } from '../player/stats.js';
 import { REACH } from '../game/combat.js';
 import { MOVE } from '../game/trial.js';
+import { dropEnd } from '../game/bossend.js';
 import { TOPICS } from '../game/owl.js';
 import { savedLook } from '../game/save.js';
 import { SITES } from '../world/sites.js';
@@ -101,7 +102,7 @@ export function arena(g) {
     T.arrival = null; T.calling = null; P.focus = null;
     if (T.boss && !T.boss.dead) T.end();
     for (const c of [...C.list]) if (c.boss || c.summoned) C.remove(c);
-    T.boss = null; T.dying = null; T.fell = false; T.away = false; T.healBar(false); T.tiredBar(false); T.calm(); T.bar.classList.add('hidden'); bossAura(null);
+    T.boss = null; dropEnd(T); T.fell = false; T.away = false; T.healBar(false); T.tiredBar(false); T.calm(); T.bar.classList.add('hidden'); bossAura(null);
     const st = T.st; st.down = {}; st.paid = {}; delete st.fight;
     for (const id of LEFT_BEHIND) { const n = inv.count(id); if (n) inv.take(id, n); }
     for (const d of [...g.pickups.drops]) if (d.extra?.auto) g.pickups.take(d);

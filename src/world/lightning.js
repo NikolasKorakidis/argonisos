@@ -27,6 +27,7 @@ import { skyDome, clouds, stormClouds, LIGHT } from './sky.js';
 import { heightAt } from './gen.js';
 import { sound } from '../audio/sound.js';
 import { addShake } from '../render/fx.js';
+import { PIXFX_U, PX_BLOCK_GLSL } from '../render/pixfx.js';
 
 // (impact: what blasts the ground where a bolt lands, set by bossblows.js, which draws the bosses' blows too; it is
 // handed the place and how big a bolt)
@@ -90,6 +91,7 @@ const ATTR = [['position', vP, 3], ['aTan', vT, 3], ['aSide', vS, 2], ['aInfo', 
 export const BOLT_U = {
   boltA: { value: Array.from({ length: BOLTS }, () => new THREE.Vector4()) }, boltB: { value: Array.from({ length: BOLTS }, () => new THREE.Vector4()) },
   boltCore: { value: new THREE.Color(1.0, 0.96, 1.0).multiplyScalar(18) }, boltGlow: { value: new THREE.Color(0.4, 0.46, 1.0).multiplyScalar(1.15) }, boltAfter: { value: new THREE.Color(0.55, 0.38, 1.0) },
+  uPxB: PIXFX_U.uPxB,   // (drawn in blocks of the screen, as the effects' texels: render/pixfx.js)
 };
 const SLOT = Array.from({ length: BOLTS }, () => ({ on: false, age: 0, T: null, K: null, used: 0, ground: null, lightP: new THREE.Vector3(), hitDone: true, impact: false, big: 1, bright: 1 }));
 let slotNext = 0;
@@ -131,6 +133,13 @@ function refine(p, cam) {
   }
   return p;
 }
+// the last of a bolt's way down, held nearer the straight line from its top to its foot: left to itself one in five ran
+// ten metres or more sideways a few metres over the ground, and beside you that looks like a bolt thrown along the floor
+function plumb(p, top, ground) {
+  const H = top[1] - ground[1]; if (H < 1) return p;
+  for (let i = 0; i < p.length; i += 3) { const h = p[i + 1] - ground[1], k = Math.min(1, 0.3 + 0.7 * Math.max(0, h) / 45), u = Math.max(0, Math.min(1, h / H)); for (const a of [0, 2]) { const on = ground[a] + (top[a] - ground[a]) * u; p[i + a] = on + (p[i + a] - on) * k; } }
+  return p;
+}
 // a direction turned off d by between a0 and a1 radians, any way round it, then leant down (lean: how far at least)
 function fork(d, a0, a1, lean) {
   const q = [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5], k = q[0] * d[0] + q[1] * d[1] + q[2] * d[2];
@@ -163,7 +172,7 @@ function layout(K, top, ground, dist, lead, crawl) {
     return lines.at(-1);
   };
   if (!crawl) {
-    const H = top[1] - ground[1]; main = refine(jag(top, ground, levelsFor(Math.hypot(H, top[0] - ground[0], top[2] - ground[2]) * 1.2, seg), 0.42), cam); S = lenOf(main); spm = lead / S;
+    const H = top[1] - ground[1]; main = refine(plumb(jag(top, ground, levelsFor(Math.hypot(H, top[0] - ground[0], top[2] - ground[2]) * 1.2, seg), 0.42), top, ground), cam); S = lenOf(main); spm = lead / S;
     const m = addLine(main, 0, 0.8, 1, 0, 1, 0);
     // (the last stretch is closed from below: a streamer rising off the ground meets the leader as it comes)
     for (let i = 0, s = 0, n = main.length / 3; i < n; i++) { if (i) s += Math.hypot(main[i * 3] - main[i * 3 - 3], main[i * 3 + 1] - main[i * 3 - 2], main[i * 3 + 2] - main[i * 3 - 1]); if (s > S * 0.93) m.t[i] = lead * (0.8 + 0.2 * (S - s) / (S * 0.07)); }
@@ -305,7 +314,7 @@ export function updateLightning(dt, still) {
 // its glow reaches; the core never thinner than about a pixel (and dimmer for it), the glow never under a few; far off
 // hazier and wider, its light thinned by the air between.
 export const BOLT_VERT = `
-  attribute vec3 aTan; attribute vec2 aSide; attribute vec4 aInfo; uniform vec3 camPos; uniform vec2 fullRes; uniform float fogV;
+  attribute vec3 aTan; attribute vec2 aSide; attribute vec4 aInfo; uniform vec3 camPos; uniform vec2 fullRes; uniform float fogV, uPxB;
   uniform vec4 boltA[${BOLTS}], boltB[${BOLTS}];
   varying vec2 vQ; varying vec4 vK; varying vec3 vW; varying float vCore, vGlow, vFlare;
   void main() {
@@ -325,14 +334,14 @@ export const BOLT_VERT = `
     float cpx = clamp(core * (1.0 - 0.6 * hz), px * 0.8, px * 3.0 * B.z * thin), gpx = clamp(glow * (1.0 + 2.5 * hz), px * 3.5 * (1.0 + 1.5 * hz), px * 13.0 * B.z * (0.35 + 0.65 * thin));
     float air = exp(-d / max(fogV * 2.4, 1.0)) * (1.0 - 0.45 * hz);   // (its light thinned by the air between)
     vK = vec4(lit * air, lead * air, after * air, sqrt(min(1.0, core / cpx)));
-    vCore = cpx; vGlow = gpx;
+    vCore = max(cpx, px * 0.7 * uPxB); vGlow = max(gpx, px * 2.0 * uPxB);   // (never thinner than its blocks, or it would fall between them; as bright as it was)
     if (kind > 3.5) {   // the flare where it meets the ground: a disc facing the camera (half of it hidden by the ground)
       float R = clamp(gpx * 3.0, px * 18.0, px * 45.0 * B.z); vec3 rt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
       p += (rt * aSide.x + up * aSide.y) * R; vQ = aSide; vFlare = 1.0; vGlow = R;
     } else {
       vec3 v = normalize(p - camPos), sd = cross(aTan, v); float l = length(sd); sd = l > 1e-4 ? sd / l : normalize(cross(vec3(0.0, 1.0, 0.0), v) + 1e-5);
       vK.xyz *= smoothstep(0.06, 0.3, l);   // (a stretch seen end on twists its ribbon into a sheet: let it go)
-      float H = gpx * 6.0 + cpx; p += sd * aSide.x * H; vQ = vec2(aSide.x * H, H);
+      float H = vGlow * 6.0 + vCore; p += sd * aSide.x * H; vQ = vec2(aSide.x * H, H);
     }
     vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`;
@@ -341,14 +350,16 @@ export const BOLT_VERT = `
 // halo added, so it lifts even a bright day's sky, faint enough that the overlaps don't tell)
 export const BOLT_FRAG = `
   uniform sampler2D tLin; uniform vec2 fullRes, camNF; uniform vec3 camPos, boltCore, boltGlow, boltAfter; uniform float mzR1, mzAmt, mzTop, mzSoft;
-  varying vec2 vQ; varying vec4 vK; varying vec3 vW; varying float vCore, vGlow, vFlare;
+  varying vec2 vQ; varying vec4 vK; varying vec3 vW; varying float vCore, vGlow, vFlare; ${PX_BLOCK_GLSL}
   float lin(float d) { return camNF.x * camNF.y / (camNF.y - d * (camNF.y - camNF.x)); }
   void main() {
+    vec2 Q = pxBlock(vQ);   // (its shape taken at the middle of each block of pixels: a jagged line of squares)
     if (vK.x + vK.y + vK.z <= 0.0) discard;
     if (texture2D(tLin, gl_FragCoord.xy / fullRes).r < lin(gl_FragCoord.z) - 2.0) discard;
     float core, glow, wide;
-    if (vFlare > 0.5) { float r = length(vQ); if (r > 1.0) discard; core = exp(-r * r * 140.0); glow = exp(-r * 9.0) * 0.8; wide = exp(-r * 3.0) * 0.3 * (1.0 - r); }
-    else { float x = abs(vQ.x), e = 1.0 - smoothstep(0.55, 1.0, x / vQ.y); core = exp(-(x * x) / (vCore * vCore) * 2.2); glow = exp(-x / vGlow) * e; wide = exp(-x / (vGlow * 2.6)) * 0.2 * e; }
+    if (vFlare > 0.5) { float r = length(Q); if (r > 1.0) discard; core = exp(-r * r * 140.0); glow = exp(-r * 9.0) * 0.8; wide = exp(-r * 3.0) * 0.3 * (1.0 - r); }
+    else { float x = abs(Q.x), e = 1.0 - smoothstep(0.55, 1.0, x / vQ.y); core = exp(-(x * x) / (vCore * vCore) * 2.2); glow = exp(-x / vGlow) * e; wide = exp(-x / (vGlow * 2.6)) * 0.2 * e; }
+    core = core > 0.2 ? 1.0 : 0.0; glow = floor(glow * 6.0 + 0.7) / 6.0; wide = floor(wide * 24.0 + 0.6) / 24.0;   // (in hard steps: a solid white core of blocks, its glow in bands)
     // (the foot of a far one fades into the player's mist)
     float mk = mzAmt * smoothstep(60.0, mzR1, length(vW.xz - camPos.xz)); float mu = clamp((mzTop + 4.0 - vW.y) / mzSoft, 0.0, 1.0); mk *= mu * mu * (3.0 - 2.0 * mu);
     float g = vK.x + vK.y * 0.25; g = 1.2 * g / (1.0 + 0.6 * g);   // (the glow saturating: a heavier bolt's is wider, hardly brighter)
