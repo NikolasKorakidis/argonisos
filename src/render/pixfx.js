@@ -3,7 +3,7 @@
 // this kind of style, like ground effects"). What glows, burns, flies or lies on the ground for a moment is drawn as the
 // lair's flames are: on a grid of square texels FX_TEXEL to the metre, each one flat colour, and with hard steps in place
 // of soft gradients (a flame's four colours, a mark's three strengths). The surfaces' own texels are render/pixel.js; these
-// are the effects', always on, a little coarser than the world's (the lair's flames are the sample: some 13 to the metre).
+// are the effects', always on (the lair's flames are the sample).
 //   PIXFIRE_GLSL  pixFire(p, n, asp, seed, t, blue): one flame in texels, p across (-0.5 to 0.5) and up (0 to 1) it, n
 //                 texels across, asp its height over its width; rgb to add, and a (0: none there)
 //   fireCard(o)   a flame on a card that turns to the eye, standing on its foot, a metre wide and tall before it is scaled
@@ -16,7 +16,10 @@
 import * as THREE from 'three';
 import { AIR_GLSL, AIR_U } from './over.js';
 
-export const FX_TEXEL = 13;
+// (20 to the metre: finer than the lair's first flames, 13, which the user found a little coarse on the bosses' flares, the
+// Chimera's fires and a boss's end, 21 Dec: "a little bit more pixels, so they're a little bit more beautiful". FX_CELLS:
+// the most texels across one puff or spark; FX_MIN_PX: the fewest pixels of the screen to one of its texels)
+export const FX_TEXEL = 20, FX_CELLS = 20, FX_MIN_PX = 2;
 // (uTime the fires' clock, game.js; uPxB the screen's blocks, about the size an effect's texel is a few metres off)
 export const PIXFX_U = { uTime: { value: 0 }, uFxT: { value: FX_TEXEL }, uPxB: { value: 3 } };
 export function setPixFx(t, height) { PIXFX_U.uTime.value = t; PIXFX_U.uPxB.value = Math.max(2, Math.round(height / 300)); }
@@ -44,7 +47,7 @@ const FIRE_MAT = new THREE.ShaderMaterial({ uniforms: { ...PIXFX_U, ...AIR_U }, 
       vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; vec2 r = normalize(vec2(eye.z, -eye.x) + 1e-5);
       vec3 p = vec3(r.x * position.x, position.y, r.y * position.x); vec4 w = modelMatrix * vec4(p, 1.0);
       float wide = length(modelMatrix[0].xyz), tall = length(modelMatrix[1].xyz); vP = position.xy;
-      vF = vec4(clamp(wide * ${FX_TEXEL.toFixed(1)}, 6.0, 40.0), tall / max(wide, 1e-3), aSeed.x, air(w.xyz) * aSeed.y); gl_Position = projectionMatrix * viewMatrix * w;
+      vF = vec4(clamp(wide * ${FX_TEXEL.toFixed(1)}, 8.0, 60.0), tall / max(wide, 1e-3), aSeed.x, air(w.xyz) * aSeed.y); gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: `uniform float uTime; varying vec2 vP; varying vec4 vF; ${PIXFIRE_GLSL}
     void main() { vec4 f = pixFire(vP, vF.x, vF.y, vF.z, uTime, 0.0); if (f.a <= 0.0) discard; gl_FragColor = vec4(f.rgb * vF.w, 1.0); }` });

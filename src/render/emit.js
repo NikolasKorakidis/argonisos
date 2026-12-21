@@ -10,7 +10,7 @@ import { scene, over, renderer } from './core.js';
 import { AIR_GLSL, AIR_U } from './over.js';
 import { ATMO } from './atmosphere.js';
 import { WIND } from '../world/wind.js';
-import { FX_TEXEL } from './pixfx.js';
+import { FX_TEXEL, FX_CELLS, FX_MIN_PX } from './pixfx.js';
 
 const N = 24000;
 export const EMIT = { n: 0, now: 0, born: 0 };   // (born: how many so far, for the tests)
@@ -44,7 +44,7 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
       vC.rgb *= 1.0 + (s - 0.5) * 0.36 * vCover; vC.rgb = mix(vC.rgb, vec3(dot(vC.rgb, vec3(0.2126, 0.7152, 0.0722))), drain * 0.9 * vCover);
       gl_PointSize = clamp(aA.z * (1.0 + aB.y * u) * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); gl_Position = projectionMatrix * mv;
       // (in the effects' texels, render/pixfx.js: as many across as it is metres wide, none under a few pixels on the screen, and a big one no finer than twelve across)
-      vCells = max(1.0, min(min(floor(aA.z * (1.0 + aB.y * u) * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0)));   // (a big puff no finer than twelve across: chunky)
+      vCells = max(1.0, min(min(floor(aA.z * (1.0 + aB.y * u) * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)})));   // (a big puff no finer than FX_CELLS across, a texel no smaller than FX_MIN_PX pixels)
     }`,
   fragmentShader: `varying vec4 vC; varying float vSoft, vCover, vS, vCells;
     void main() { vec2 q = vCells < 1.5 ? vec2(0.0) : ((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;   // (each texel one colour; one alone, a square)

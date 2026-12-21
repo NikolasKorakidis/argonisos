@@ -244,7 +244,7 @@ const FLAME_MAT = new THREE.ShaderMaterial({ uniforms: { ...FLAME_U, ...AIR_U },
   fragmentShader: `uniform float uTime, uRain; varying vec2 vP; varying vec3 vK; varying float vA; ${PIXFIRE_GLSL}
     void main() {
       if (vK.z > 0.5) { float r = length(vec2(vP.x, vP.y - 0.5)) * 2.0, a = pow(max(1.0 - r, 0.0), vK.z < 1.5 ? 2.2 : 2.8) * (0.86 + 0.14 * sin(uTime * 5.0 + vK.y * 9.0) * sin(uTime * 2.3 + vK.y)); if (a * vA < 0.004) discard; gl_FragColor = vec4(vec3(1.0, 0.36, 0.09) * a * (vK.z < 1.5 ? 0.62 : 0.3), vA); return; }
-      vec4 f = pixFire(vP, clamp(vK.x * 15.0, 9.0, 40.0), 1.8, vK.y, uTime, 1.0); if (f.a <= 0.0) discard; gl_FragColor = vec4(f.rgb, vA * f.a); }` });
+      vec4 f = pixFire(vP, clamp(vK.x * 22.0, 12.0, 60.0), 1.8, vK.y, uTime, 1.0); if (f.a <= 0.0) discard; gl_FragColor = vec4(f.rgb, vA * f.a); }` });
 function flames(list) {
   const pos = [], at = [], f = [], ix = []; let n = 0; const quad = (x, y, z, s, seed, kind) => { for (const [a, c] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { pos.push(a, c, 0); at.push(x, y, z); f.push(s, seed, kind); } const o = n++ * 4; ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   for (const { x, y, z, s, level, tongues } of list) {

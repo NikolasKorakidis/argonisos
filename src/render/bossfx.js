@@ -20,7 +20,7 @@ import { grassU } from '../world/grass.js';
 import { LIGHTNING } from '../world/lightning.js';
 import { WIND } from '../world/wind.js';
 import { spawn, rr, updateEmit } from './emit.js';
-import { FX_TEXEL } from './pixfx.js';
+import { FX_TEXEL, FX_CELLS, FX_MIN_PX } from './pixfx.js';
 import { updateBlows, blowsWarm } from './bossblows.js';
 import { askLight } from './lights.js';
 import { smooth, seeded } from '../util/math.js';
@@ -103,7 +103,7 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
       // (gone before they reach the lens: the boss camera is close, and a glowing fleck a metre or two away blooms into a disc)
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 4.5, d)); vSoft = soft; vCover = cover;
-      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0))); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });
@@ -168,7 +168,7 @@ const disMat = new THREE.ShaderMaterial({ uniforms: DIS_U, ...BLEND,
       col *= mix(0.42 + 0.7 * heat, 2.2 + 3.6 * heat, step(0.89, fract(aSeed.w * 91.3 + aSeed.y))) * tw * uSoft;
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.2) return;
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 5.0, d)); vSoft = soft;   // (gone right by the lens, where a bit would fill the view; nothing of it covers: it is light)
-      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), 12.0), floor(gl_PointSize / 3.0))); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });
