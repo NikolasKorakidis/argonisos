@@ -25,6 +25,7 @@ import { ULTRA } from './quality.js';
 import { CAPS, filterable } from './caps.js';
 import { moods } from './mood.js';
 import { PX_ART } from './pixel.js';
+import { REFL_GLSL, PX_REFL } from './pxrefl.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
@@ -104,7 +105,7 @@ export const ATMO = {
   stormOn: { value: 0 }, tStorm: { value: null }, stormRes: { value: new THREE.Vector2(1, 1) }, stormScale: { value: 4 },
   // the sea's reflections (Ultra only, SEA_SSR): the camera's view and projection, the water's ripple normals and their
   // clock (core.js and water.js set them), and how strong (less in rain, whose rings break the mirror up)
-  viewProj: { value: new THREE.Matrix4() }, tWaterN: { value: null }, wT: { value: 0 }, seaK: { value: 1 },
+  viewProj: { value: new THREE.Matrix4() }, uPxRefl: PX_REFL, tWaterN: { value: null }, wT: { value: 0 }, seaK: { value: 1 },
   // a boss's end (bossfx.js): the world's colour drained away while Zeus's bolts strike it, but for what burns (drain); and
   // the shockwave's shell of squeezed air, which bends what is seen through its rim: its middle and radius (boom), how
   // thick its rim is and how strongly it bends (boomK: 0, and nothing of it is worked out), and its middle on the screen
@@ -258,7 +259,7 @@ const AO_FRAG = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 te
 // with distance through the depth already drawn, until it passes just behind something: the colour there is what the
 // sea mirrors, refined by halving the last step, faded towards the edges of the screen (beyond them nothing is known)
 // and with distance. Where it finds nothing the water keeps the sky's reflection it draws itself.
-const SEA_SSR = `uniform mat4 viewProj; uniform sampler2D tWaterN; uniform float wT, seaK;
+const SEA_SSR = `${REFL_GLSL} uniform mat4 viewProj; uniform sampler2D tWaterN; uniform float wT, seaK;
   vec4 seaReflect(vec3 W, vec3 rd) {
     vec2 nn = texture2D(tWaterN, W.xz * 0.02 + vec2(wT * 0.012, wT * 0.008)).rg * 2.0 - 1.0;   // (only the broad swell: the fine ripples scatter neighbouring pixels onto different things, a speckle)
     vec3 R = reflect(rd, normalize(vec3(nn.x * 0.015, 1.0, nn.y * 0.015))); R.y = max(R.y, 0.002);
@@ -352,7 +353,8 @@ export class AtmospherePass extends Pass {
           // the sea's reflections (see SEA_SSR): stronger the lower the line of sight meets it (Fresnel), and none in the
           // shallows at the water's edge, where the water is clear and the foam laps
           if (camPos.y > 0.3 && seaK > 0.01) { vec3 rs = normalize(worldAt(vUv, min(d, dCap)) - camPos); float ts = camPos.y / max(-rs.y, 1e-4), floorY = d < 0.99999 ? worldAt(vUv, d).y : -100.0;
-            if (rs.y < -0.002 && floorY < -0.05 && (d >= 0.99999 || ts < length(worldAt(vUv, d) - camPos) - 0.05)) { vec4 r = seaReflect(camPos + rs * ts, rs);
+            vec3 sW = camPos + rs * ts; sW.xz = pxReflSnap(sW.xz);   // (in the reflections' squares, render/pxrefl.js: each the sea at its middle)
+            if (rs.y < -0.002 && floorY < -0.05 && (d >= 0.99999 || ts < length(worldAt(vUv, d) - camPos) - 0.05)) { vec4 r = seaReflect(sW, normalize(sW - camPos));
               col.rgb = mix(col.rgb, r.rgb * 0.88, r.a * seaK * (1.0 - seaFar) * smoothstep(0.1, 0.9, -floorY) * min(0.92, 0.04 + 0.96 * pow(1.0 + rs.y, 5.0))); } }
           #endif
           // (under the Labyrinth's roof there is no sky in the air: none of the mist, the haze, the clouds' shadows or the

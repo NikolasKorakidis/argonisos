@@ -13,13 +13,16 @@
 //   pixFlat(mat)  a basic material on the ground (a mark, a scorch, cracks) looked up in those texels, its edge stepped
 //   PX_BLOCK_GLSL pxBlock(v): any varying taken at the middle of its block of screen pixels (for what has no ground under
 //                 it: the lightning, an arc through the air), uPxB pixels to a block
+//   (reflections in squares of the same size: render/pxrefl.js)
 import * as THREE from 'three';
 import { AIR_GLSL, AIR_U } from './over.js';
+import { FX_TEXEL } from './pxrefl.js';
 
 // (20 to the metre: finer than the lair's first flames, 13, which the user found a little coarse on the bosses' flares, the
 // Chimera's fires and a boss's end, 21 Dec: "a little bit more pixels, so they're a little bit more beautiful". FX_CELLS:
 // the most texels across one puff or spark; FX_MIN_PX: the fewest pixels of the screen to one of its texels)
-export const FX_TEXEL = 20, FX_CELLS = 20, FX_MIN_PX = 2;
+export const FX_CELLS = 20, FX_MIN_PX = 2;
+export { FX_TEXEL };
 // (uTime the fires' clock, game.js; uPxB the screen's blocks, about the size an effect's texel is a few metres off)
 export const PIXFX_U = { uTime: { value: 0 }, uFxT: { value: FX_TEXEL }, uPxB: { value: 3 } };
 export function setPixFx(t, height) { PIXFX_U.uTime.value = t; PIXFX_U.uPxB.value = Math.max(2, Math.round(height / 300)); }

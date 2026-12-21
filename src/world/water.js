@@ -6,8 +6,9 @@ import { scene, waterNormals } from '../render/core.js';
 import { filterable } from '../render/caps.js';
 import { WET_U, RIPPLES } from './wetness.js';
 import { ATMO, SKY_HORIZON } from '../render/atmosphere.js';
+import { REFL_GLSL, PX_REFL } from '../render/pxrefl.js';
 
-export const WATER_U = { uRainK: WET_U.uRainK, uRainT: WET_U.uRainT, uTime: { value: 0 }, uH: { value: null }, uHExt: { value: 4096 }, uNorm: { value: waterNormals }, uSky: { value: new THREE.Color(0x3a78c8) },
+export const WATER_U = { uPxRefl: PX_REFL, uRainK: WET_U.uRainK, uRainT: WET_U.uRainT, uTime: { value: 0 }, uH: { value: null }, uHExt: { value: 4096 }, uNorm: { value: waterNormals }, uSky: { value: new THREE.Color(0x3a78c8) },
   uHor: { value: new THREE.Color(0xb8dcf0) }, uDay: { value: 1 },
   // the sky right at the horizon (sky.js's dome: its sun, glow, dusk, cover and night), and from how far to how far the
   // sea melts into it (the atmosphere's: towards the far plane)
@@ -20,31 +21,33 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
     uniforms: u, transparent: true, fog: true, depthWrite: false,
     vertexShader: `varying vec3 vW; #include <fog_pars_vertex>
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition; #include <fog_vertex> }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n'),
-    fragmentShader: `${RIPPLES}${SKY_HORIZON} uniform vec3 hzSunDir, hzSunCol, hzGlow, hz; uniform vec2 uFar; uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
+    fragmentShader: `${RIPPLES}${SKY_HORIZON}${REFL_GLSL} uniform vec3 hzSunDir, hzSunCol, hzGlow, hz; uniform vec2 uFar; uniform float uRainK, uRainT; uniform float uTime, uLevel, uFoam, uDS, uClar, uWeed, uRip, uDay, uHExt; uniform sampler2D uH, uNorm; uniform vec3 uShallow, uDeep, uSky, uHor, uSunDir, uSunCol; varying vec3 vW;
       #include <fog_pars_fragment>
-      vec3 nrm(vec2 uv){ vec3 t = texture2D(uNorm, uv).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
+      vec3 nrm(vec2 uv, float k){ vec3 t = pxTex(uNorm, uv, k).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       void main(){
+        // (the reflections' squares, render/pxrefl.js: each one the surface at its middle, its ripples, what it mirrors, its glint and foam)
+        PX_REFL_AT(P2, vW.xz) vec3 P = vec3(P2.x, vW.y, P2.y);
         float t = uTime;
-        vec2 huv = vW.xz / uHExt + 0.5;
+        vec2 huv = vW.xz / uHExt + 0.5;   // (its depth at the pixel: from a square's middle, the shallows turned to foam)
         vec2 hs = (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) ? texture2D(uH, huv).rg : vec2(-40.0, 0.0);
         float ground = hs.r, marsh = smoothstep(0.35, 0.75, hs.g);
         float depth = max(uLevel - ground, 0.0);
-        vec3 V = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW);
+        vec3 V = normalize(cameraPosition - P); float dist = length(cameraPosition - P);
         float fw = length(fwidth(vW.xz));   // (how many metres of water one pixel spans here: see the duckweed below)
         // three ripple scales; far away the small ones fade so the surface doesn't sparkle into noise
         float nk = mix(1.0, 0.3, smoothstep(40.0, 280.0, dist));
-        vec3 n1 = nrm(vW.xz * 0.035 * uRip + vec2(t * 0.02, t * 0.013)), n2 = nrm(vW.xz * 0.11 * uRip - vec2(t * 0.03, -t * 0.021)), n3 = nrm(vW.xz * 0.008 + vec2(-t * 0.004, t * 0.006));
+        vec3 n1 = nrm(P.xz * 0.035 * uRip + vec2(t * 0.02, t * 0.013), 0.035 * uRip), n2 = nrm(P.xz * 0.11 * uRip - vec2(t * 0.03, -t * 0.021), 0.11 * uRip), n3 = nrm(P.xz * 0.008 + vec2(-t * 0.004, t * 0.006), 0.008);
         vec3 n = normalize(vec3((n1.x + n2.x * 0.7 * nk + n3.x * 1.3) * nk, 3.2, (n1.z + n2.z * 0.7 * nk + n3.z * 1.3) * nk));
         // raindrops ringing the surface near you while it rains (wetness.js)
-        if (uRainK > 0.01) { vec2 rs = wetRipples(vW.xz, uRainT) * uRainK * (1.0 - smoothstep(20.0, 45.0, dist)); n = normalize(n + vec3(-rs.x, 0.0, -rs.y) * 1.6); }
+        if (uRainK > 0.01) { vec2 rs = wetRipples(P.xz, uRainT) * uRainK * (1.0 - smoothstep(20.0, 45.0, dist)); n = normalize(n + vec3(-rs.x, 0.0, -rs.y) * 1.6); }
         float F = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
         // body colour: light absorbed with depth (Beer-Lambert)
         float ab = 1.0 - exp(-depth / uDS * 3.4);   // (deep and saturated soon past the shallows: the sea read pale teal)
         vec3 body = mix(mix(uShallow, uDeep, ab), mix(vec3(0.36, 0.42, 0.2), vec3(0.13, 0.19, 0.1), ab), marsh) * mix(vec3(0.07, 0.1, 0.18), vec3(1.0), uDay);   // water darkens to moonlit blue at night
         // caustics dancing on the shallow bottom
-        vec2 cp = vW.xz * 0.42 + n.xz * 0.8;
+        vec2 cp = vW.xz * 0.42 + n.xz * 0.8;   // (on the bed, at the pixel: its thin lines fell between the squares' middles)
         float c1 = abs(sin(cp.x * 1.7 + t * 1.1 + sin(cp.y * 1.3 - t * 0.7) * 1.6)), c2 = abs(sin(cp.y * 1.9 - t * 0.9 + sin(cp.x * 1.1 + t * 0.6) * 1.5));
         body += pow(1.0 - min(c1, c2), 7.0) * (1.0 - ab) * smoothstep(0.05, 0.7, depth) * 0.45 * min(uClar, 1.5) * (1.0 - max(uWeed, marsh) * 0.8);
         // reflection: sky gradient with drifting cloud shapes, and the sun
@@ -60,7 +63,7 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         // shore, and the laps roll in in sets, stronger and weaker by turns and not all along the beach at once (it was
         // one even white stripe)
         float edge = 1.0 - smoothstep(0.0, 1.0, depth);
-        float nz = texture2D(uNorm, vW.xz * 0.07 + vec2(t * 0.01, -t * 0.007)).r, along = vn(vW.xz * 0.045 + vec2(t * 0.02, 0.0));
+        float nz = pxTex(uNorm, vW.xz * 0.07 + vec2(t * 0.01, -t * 0.007), 0.07).r, along = vn(vW.xz * 0.045 + vec2(t * 0.02, 0.0));   // (the foam at the pixel: in squares the surf's line came out a broad white band)
         float surge = 0.35 + 0.65 * smoothstep(-0.2, 0.8, sin(t * 0.45 + along * 9.0));
         float lap = smoothstep(0.6, 0.95, sin(depth * 8.0 - t * 1.5 + nz * 5.0) * 0.5 + 0.5) * surge;
         float foam = clamp(pow(edge, 3.0) * (0.35 + 0.95 * smoothstep(0.3, 0.7, along)) + lap * edge * 0.9, 0.0, 1.0) * smoothstep(0.3, 0.62, nz + edge * 0.45) * uFoam * (1.0 - marsh);   // still marsh pools don't foam
@@ -71,8 +74,8 @@ export function makeWaterMat({ level, shallow, deep, foam = 1, depthScale = 6, c
         float wk = 0.0;
         float weedK = max(uWeed, marsh);
         if (weedK > 0.0) { float k1 = 1.0 - smoothstep(0.2, 0.5, fw * 0.11), k2 = 1.0 - smoothstep(0.2, 0.5, fw * 0.45), k3 = 1.0 - smoothstep(0.2, 0.5, fw * 3.0);
-          float w = mix(0.5, vn(vW.xz * 0.11), k1) * 0.6 + mix(0.5, vn(vW.xz * 0.45), k2) * 0.4; wk = mix(0.36, smoothstep(0.52, 0.6, w), k1) * weedK;
-          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * mix(0.5, vn(vW.xz * 3.0), k3)), wk); }
+          float w = mix(0.5, vn(P.xz * 0.11), k1) * 0.6 + mix(0.5, vn(P.xz * 0.45), k2) * 0.4; wk = mix(0.36, smoothstep(0.52, 0.6, w), k1) * weedK;
+          col = mix(col, vec3(0.2, 0.31, 0.09) * (0.75 + 0.5 * mix(0.5, vn(P.xz * 3.0), k3)), wk); }
         float alpha = mix(0.4, 0.97, smoothstep(0.0, 1.6 / uClar, depth));
         alpha = max(alpha, max(foam, wk)) * smoothstep(0.0, 0.05, depth + foam * 0.05);
         gl_FragColor = vec4(col, alpha);

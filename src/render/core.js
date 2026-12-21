@@ -12,6 +12,7 @@ import { ULTRA } from './quality.js';
 import { CAPS } from './caps.js';
 import { patchIndoor } from './indoor.js';
 import { PXA_GLSL, PX_ART } from './pixel.js';
+import { REFL_GLSL, PX_REFL, pxReflSize } from './pxrefl.js';
 
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) {
@@ -184,7 +185,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 // shadow coordinates moved to the middle of the texel the fragment lies in (where its surface has said where its texels
 // lie: pxaSet), then the sun's share in steps, cooler in the shade and warmer in the light, and the sky's light a little
 // cooler. Only in the programs of materials given PXA_ON (pixel.js pxaMat): none with the setting on any other choice.
-THREE.ShaderChunk.dithering_pars_fragment = PXA_GLSL + THREE.ShaderChunk.dithering_pars_fragment;   // (early in every fragment shader three builds, and only there: common is in the vertex shaders too, which have no derivatives)
+THREE.ShaderChunk.dithering_pars_fragment = PXA_GLSL + REFL_GLSL + THREE.ShaderChunk.dithering_pars_fragment;   // (early in every fragment shader three builds, and only there: common is in the vertex shaders too, which have no derivatives)
 for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) THREE.ShaderLib[k].uniforms.uPxA = { value: PX_ART };
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('vec3 geometryNormal = normal;', `vec3 geometryNormal = normal;
   #ifdef PXA_ON
@@ -226,12 +227,36 @@ THREE.ShaderChunk.lights_fragment_end = `
 }
 
 patchIndoor();   // (under the Labyrinth's roof: no light through its walls, and the sky's only by its holes, render/indoor.js)
+// (after indoor.js's, which looks for three's own lines: reflections in squares, render/pxrefl.js REFL_GLSL: a fire's light and every glint worked out at the middle of the square
+// the point lies in on its face's plane, the sky's mirror (lights_fragment_maps) the same; not on a moving body, where the
+// squares would crawl, nor in pixel art's own texels, which do it already)
+{
+  const a = 'vec3 geometryViewDir = ( isOrthographic ) ? vec3( 0, 0, 1 ) : normalize( vViewPosition );';
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(a)) throw new Error('lights_fragment_begin has changed: the reflections in squares need patching anew');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(a, `${a}
+  vec3 pxRefP = geometryPosition, pxRefV = geometryViewDir;
+  #if !defined( USE_SKINNING ) && !defined( PXA_ON )
+  {
+    mat3 pvr = mat3( viewMatrix ); vec3 pw = ( geometryPosition - viewMatrix[ 3 ].xyz ) * pvr, pn = geometryNormal * pvr, pa = abs( pn );
+    int ax = pa.y >= max( pa.x, pa.z ) ? 1 : pa.x >= pa.z ? 0 : 2;
+    vec2 q = ax == 1 ? pw.xz : ax == 0 ? pw.zy : pw.xy, d = pxReflSnap( q ) - q;
+    vec3 e = ax == 1 ? vec3( 0.0, 1.0, 0.0 ) : ax == 0 ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ), dw = ax == 1 ? vec3( d.x, 0.0, d.y ) : ax == 0 ? vec3( 0.0, d.y, d.x ) : vec3( d.x, d.y, 0.0 );
+    dw -= e * dot( pn, dw ) / dot( pn, e );
+    pxRefP = geometryPosition + pvr * dw; pxRefV = isOrthographic ? geometryViewDir : normalize( -pxRefP );
+  }
+  #endif`);
+}
+for (const [a, b] of [['getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, pxRefP, directLight );'], ['getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, pxRefP, directLight );'], ['RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir,', 'RE_Direct( directLight, pxRefP, geometryNormal, pxRefV,']]) {
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(a)) throw new Error('lights_fragment_begin has changed: the reflections in squares need patching anew');
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll(a, b);
+}
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replaceAll('geometryViewDir, geometryNormal, material.roughness', 'pxRefV, geometryNormal, material.roughness');
 
 // The land's shadow map (above, terrSun; baked by world/farlight.js): r, g the older bake's heights (the hills alone, and
 // with the woods' crowns), b, a the newer's. Every lit material shares it by reference: three's built-in materials copy
 // their uniforms from these sets, and copy an array (unlike a texture) as a new array of the same things.
 export const TERRAIN_SUN = { rt: new THREE.WebGLRenderTarget(1024, 1024, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), p: new Float32Array([1, 3584, 0, 0]) };
-for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) Object.assign(THREE.ShaderLib[k].uniforms, { uTerrSun: { value: [TERRAIN_SUN.rt.texture] }, uTerrSunP: { value: TERRAIN_SUN.p } });
+for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) Object.assign(THREE.ShaderLib[k].uniforms, { uTerrSun: { value: [TERRAIN_SUN.rt.texture] }, uTerrSunP: { value: TERRAIN_SUN.p }, uPxRefl: PX_REFL });
 
 // (art: pixel art's picture, render/pixel.js: drawn this many lines tall or a little more, each of its pixels a square
 // a whole number of the screen's wide, put on the screen square by square with no smoothing and no antialiasing; 0 off)
@@ -245,7 +270,7 @@ export const composer = new EffectComposer(renderer, sceneRT);
 // first (render): before, the two swapped every frame, so both had to be multisampled with a depth of their own, and the
 // atmosphere's and the bloom's pictures were each resolved from 4 (on Ultra 8) samples a pixel for nothing.
 const postRT = composer.renderTarget2; postRT.samples = 0; postRT.depthBuffer = false; postRT.depthTexture?.dispose(); postRT.depthTexture = null;
-composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight);
+composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * GFX.scale, GFX.art);
 composer.addPass(new RenderPass(scene, camera));
 export const atmosphere = new AtmospherePass(); atmosphere.light = sun; atmosphere.far = sunFar; composer.addPass(atmosphere);   // (it marches the woods' haze through the sun's far shadow map)
 export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 0.92); composer.addPass(bloom);
@@ -300,7 +325,7 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   let k = ADAPT.k; while (k > 1 && !bigEnough(k)) k = Math.max(1, +(k - 0.1).toFixed(1));
-  if (k !== ADAPT.k || GFX.art) { ADAPT.k = k; setScale(); } else { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); }   // (pixel art's squares from the window's height)
+  if (k !== ADAPT.k || GFX.art) { ADAPT.k = k; setScale(); } else { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * GFX.scale * k, false); }   // (pixel art's squares from the window's height)
 });
 
 // Render one frame, timing it on the GPU where the browser allows (EXT_disjoint_timer_query_webgl2): GPU.ms, smoothed.
@@ -357,7 +382,7 @@ export function adaptResolution(dt, loading) {
 const bigEnough = (k) => innerWidth * innerHeight * (GFX.scale * k) ** 2 <= 3840 * 2160 * 1.001;
 // (each change of size makes every buffer of the frame again: counted for the performance overlay, ui/perf.js)
 export function setScale() {
-  const s = GFX.art ? 1 / Math.max(1, Math.round(innerHeight / GFX.art)) : GFX.scale * ADAPT.k; ADAPT.changes++; renderer.domElement.style.imageRendering = GFX.art ? 'pixelated' : ''; renderer.setPixelRatio(s); composer.setPixelRatio(s); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); fitSamples(); }
+  const s = GFX.art ? 1 / Math.max(1, Math.round(innerHeight / GFX.art)) : GFX.scale * ADAPT.k; ADAPT.changes++; renderer.domElement.style.imageRendering = GFX.art ? 'pixelated' : ''; renderer.setPixelRatio(s); composer.setPixelRatio(s); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * s, GFX.art); fitSamples(); }
 
 // Keep the sun's shadow boxes round the player, snapped to shadow-map texels so edges don't shimmer as you move: the near
 // one a little ahead along the view (what lies behind the camera needs less of its detail), drawn every frame; the far

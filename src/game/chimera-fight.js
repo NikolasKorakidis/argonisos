@@ -158,7 +158,7 @@ function run(tr, c, m, dt, d, toP) {
   const g = tr.g, P = g.player, F = c.ch, Cr = g.creatures, B = c.body, M = MOVES[m.k], D = FIGHT[m.k] || {}, at = (y = 0) => c.pos.clone().setY(c.pos.y + y), fwd = () => V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), ahead = (f, y = 0) => at(y).addScaledVector(fwd(), f); m.e += dt; const e = m.e;
   const once = (k, when) => e >= when && !m[k] && (m[k] = true), thud = (p, k = 1) => { const n = near(P, p); addShake((0.25 + 0.5 * n) * k); punch((0.15 + 0.6 * n) * k, { x: P.pos.x - p.x, z: P.pos.z - p.z }); g.sound?.('slam', { at: p, big: true }); };
   // a blow: on you if you stand in it, nothing solid between; on whatever else does; and on what you built there
-  const blow = (k, dmg, src, o = {}) => { c.blowName = o.name || k; let r = null; const high = P.pos.y - groundAt(tr, P.pos) > 0.6; if (!P.dead && ZONE[k](c, m, P.pos.x, P.pos.z, o.i) && !(o.low && high) && !Cr.cover(src, P.pos)) r = g.combat.hitPlayer(c, dmg, { from: src }); Cr.caught(c, (q) => ZONE[k](c, m, q.pos.x, q.pos.z, o.i) && dmg, src); if (o.smash) Cr.smash(c, o.smash, o.r ?? 3, dmg); return r; };
+  const blow = (k, dmg, src, o = {}) => { c.blowName = o.name || k; let r = null; const high = P.pos.y - groundAt(tr, P.pos) > 0.6; if (!P.dead && ZONE[k](c, m, P.pos.x, P.pos.z, o.i) && !(o.low && high) && !Cr.cover(src, P.pos)) r = g.combat.hitPlayer(c, dmg, { from: src, body: k !== 'wave' && k !== 'crush' }); Cr.caught(c, (q) => ZONE[k](c, m, q.pos.x, q.pos.z, o.i) && dmg, src); if (o.smash) Cr.smash(c, o.smash, o.r ?? 3, dmg); return r; };
   const H = { fwd, ahead, at, thud, blow, once };
   if (M) B.play(m.k, e, m.flip); c.ctl = F.slain ? still(c) : { want: 0, dec: 9, turn: 0 }; const lock = M?.lock ?? 0; if (e < lock && D.turn && !F.slain) { c.ctl.face = toP; c.ctl.turn = D.turn; } c.after = e > (M?.hit?.length ? M.hit.at(-1) : M?.hit ?? 0) + 0.1;
   switch (m.k) {
@@ -206,9 +206,9 @@ function run(tr, c, m, dt, d, toP) {
         if (m.to === 2) { F.phase = 2; F.woke = false; c.floor = c.max * PHASES[1]; c.ward = false; F.cd.breath = 2; F.big = 0; tr.helperT = Math.min(tr.helperT, 14); g.hud.region('The goat wakes', 'Its breath is fire: keep a rock between you, or get in under it'); g.sound?.('beast', { at: h, what: 'bleat', k: 1.5 }); } }
       return e < M.dur ? 'roar' : over(tr, c); }
     case 'tired': {
-      const secs = D.secs[F.phase - 1]; c.ctl.dec = 8; c.tired = Math.max(0.01, secs - e); c.glow = 0.16 + 0.1 * Math.sin(e * 4.2); tr.tiredBar(true); say(tr, F, 'tired', `${c.T.name} is <b>spent</b>: strike now, your blows land harder!`);
+      const secs = m.secs ?? D.secs[F.phase - 1]; c.ctl.dec = 8; c.tired = Math.max(0.01, secs - e); c.glow = 0.16 + 0.1 * Math.sin(e * 4.2); tr.tiredBar(true); if (!m.reel) say(tr, F, 'tired', `${c.T.name} is <b>spent</b>: strike now, your blows land harder!`);   // (reeling from a parry: combat.js says so)
       if (e > (m.breath ?? 0.3)) { m.breath = e + 1.5; const h = B.point('head'); g.sound?.('pant', { at: h || at(4) }); if (h) { const f = fwd(); tr.after(0.75, () => { for (let i = 0; i < 3; i++) CF.slaverFx(h.clone().addScaledVector(f, 1), f, 3); }); } }
-      if (e < secs) return 'tired'; F.big = 0; F.worn = Math.round(rr(...FIGHT.tired.after)); tr.tiredBar(false); return over(tr, c); }
+      if (e < secs) return 'tired'; if (!m.reel) { F.big = 0; F.worn = Math.round(rr(...FIGHT.tired.after)); } tr.tiredBar(false); return over(tr, c); }
     case 'down': {
       const lie = 1.1 + D.lie, done = lie + 1.2; B.worn = 0.6; if (once('told', 0)) { tr.tiredBar(true); g.sound?.('beast', { at: at(4), what: 'hurt' }); }
       if (once('hit1', 0.92)) { const q = ahead(5, 0.1); FX.kneeFx(q, 1.4); thud(q, 0.7); } if (once('hit2', 1.38)) { const q = ahead(-3, 0.1); FX.kneeFx(q, 1.3); thud(q, 0.6); say(tr, F, 'down', `${c.T.name} is <b>down</b>: its heads are within your reach`); }
@@ -374,6 +374,15 @@ export function chimeraHurt(tr, c, n, at, o = {}) {
   B.jolt(best ? { lion: 'head', goat: 'goat', snake: 'tail' }[best.k] : 'body', clamp(n / 45, 0.25, 1.2) * (best ? 1 : 0.4)); if (!best) return;
   CF.woundFx(best.q.clone(), best.k === 'snake' ? 0x3a5a10 : 0x7a1208); if (best.k === 'goat' && o.ranged && m?.k === 'breath' && m.fills && n >= FIGHT.wound.throat) { choke(tr, c, best.q); return; }
   hurtHead(tr, c, best.k, n * (best.k === 'snake' && m?.stuck && F.phase < 3 ? 1.4 : 1));
+}
+// Its body's blow parried (trial.js reel, combat.js): it reels for secs, spent as after its big moves, your blows landing
+// harder; in its last phase the serpent, all there is of the fight, only reels back and rests that long. Not in the middle
+// of what can't be broken off: the burn, the fall, its waking roar, lying down, or spent already
+export function chimeraReel(tr, c, secs) {
+  const F = c.ch, g = tr.g; if (!F || c.ward) return false;
+  if (F.slain || F.phase > 2) { if (['strike', 'spray', 'lash'].includes(c.move?.k)) tr.cancelMove(c); F.rest = Math.max(F.rest || 0, secs); c.body.jolt('tail', 2); g.sound?.('beast', { at: c.body.point('snakeHead') || c.pos, what: 'hurt' }); return true; }
+  if (['burn', 'fall', 'roar', 'down', 'tired', 'bitten'].includes(c.move?.k)) return false;
+  tr.cancelMove(c); c.body.jolt('head', 2); g.sound?.('beast', { at: c.body.point('head') || c.pos, what: 'hurt' }); chimeraMove(tr, c, 'tired', { secs, reel: true }); return true;
 }
 function hurtHead(tr, c, k, n) {
   const F = c.ch, g = tr.g; if (k === 'lion' && F.phase > 1) return; if (k !== 'lion' && (F.out[k] > 0 || (k === 'goat' && F.phase !== 2))) return; F.wound[k] += n; if (F.wound[k] < F.need[k]) return; F.wound[k] = 0; F.need[k] *= 1.2;

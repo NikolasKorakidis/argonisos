@@ -32,7 +32,7 @@ import { LAB_R } from '../world/maze.js';
 import { warmKind } from '../creatures/models.js';
 import { foesLeft, stoneAfter, stoneDue, stoneEnd, stoneStart, stoneStep } from './stone.js';
 import { startEnd, stepEnd, decide, lootLights } from './bossend.js';
-import { chimeraStep, chimeraThink } from './chimera-fight.js';
+import { chimeraStep, chimeraThink, chimeraReel } from './chimera-fight.js';
 
 // what stops a giant boss (creatures.js BIG): not rubble (low), not trees and rocks
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;
@@ -55,7 +55,7 @@ TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 450
   weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, help: [1, 3], stone: 0.5, bolt: 175 };
 // (Patch 37: the Chimera's fight is its own, chimera-fight.js: moves, phases, what it takes and gives. Its body as long as it
 // was but the reach of a blade found by its ribs rather than by the tail (body, r); it walks you down at 4.2 m/s)
-TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, hp: [4600, 4600], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
+TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, reel: chimeraReel, hp: [4600, 4600], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', help: [1, 2], bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
 // from high metres up (drop) and lands (land), roars a while before it comes for you (roar), and the camera is yours again (done)
@@ -529,7 +529,7 @@ export class Trial {
       }
       case 'tired': {   // spent: stopped, heaving for breath, steam from his nostrils on each breath out, a glow on him (and the bar) while blows land harder (creatures.js hurt), then a bellow and on he comes
         c.ctl = { want: 0, dec: 8 }; c.tired = Math.max(0.01, m.t); c.glow = 0.28 + 0.16 * Math.sin(m.e * 4.2); if (this.boss === c) this.tiredBar(true);
-        if (!m.told) { m.told = true; g.hud.toast(`${T.name} is <b>spent</b>: strike now, your blows land harder!`); }
+        if (!m.told) { m.told = true; if (!m.reel) g.hud.toast(`${T.name} is <b>spent</b>: strike now, your blows land harder!`); }   // (reeling from a parry: combat.js says so)
         if (m.e > (m.breath ?? 0.3)) { m.breath = m.e + 1.5; g.sound?.('pant', { at: c.body.point?.('Head') || at(T.h * 0.8) }); const h = c.body.point?.('Head'); if (h) { const f = fwd(); this.after(0.75, () => { for (let i = 0; i < 2; i++) burst(h.clone().addScaledVector(f, T.r * 0.55).setY(h.y - 0.3), { color: 0xe8eef2, n: 3, speed: 1.2, size: 0.5, life: 1.4, grav: -0.8, up: 0.6, spread: 1.2 }); }); } }
         if (m.t > 0) return 'tired';
         this.unspend(c); c.fatigue = 0; c.spent = this.spentAfter(c); c.rest = 0;
@@ -541,6 +541,16 @@ export class Trial {
   // ---- a boss's presence (bossfx.js: its aura while it lives, and every effect of its end), its end, and the light over what
   // it left (bossend.js). Run from stage, so it goes on behind a menu as the rest of the fight does.
   presence(dt) { updateBossFx(dt); chimeraStep(this, dt); if (this.dying) stepEnd(this, this.dying, dt); lootLights(this, dt); }
+  // Its blow parried (combat.js hitPlayer, the longer the better you guard): it reels for secs, its blow broken off, spent
+  // as after its run of big moves, your blows landing harder (the Chimera's own way: chimera-fight.js reel). Not while
+  // stone, or already spent, or roaring; the Chimera not in the middle of what it can't be stopped in. Returns whether it did
+  reel(c, secs) {
+    if (!c || c.dead || c.stone || this.dying || this.boss !== c || c.intro > 0) return false;
+    if (c.T.reel) return c.T.reel(this, c, secs);
+    if (['tired', 'roar'].includes(c.move?.k)) return false;
+    this.cancelMove(c); if (c.state === 'attack' || c.state === 'throw') { c.state = 'chase'; c.hitDone = true; } c.speed = Math.min(c.speed, 1);
+    c.move = { k: 'tired', ph: 0, t: secs, hit: secs, dur: secs, e: 0, reel: true }; this.g.sound?.('stagger', { at: c.pos.clone(), type: c.type }); return true;
+  }
   // You're stunned (a roar): no moving or striking for secs (player.js daze), the world muffled round you (sound.js)
   stun(secs) { const g = this.g, P = g.player; P.stats.add('stunned', secs); daze(secs); g.hud.toast('The roar <b>stuns</b> you!'); P.hv.multiplyScalar(0.2); }
   // the boss bar while you're out of the fight's reach: its name says the beast is healing, the bar glowing green round it

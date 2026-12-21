@@ -146,11 +146,12 @@ const wetFrag = (dark, gloss, puddles) => `float wetK = 0.0, wetPud = 0.0;
     diffuseColor.rgb *= mix(1.0, ${dark.toFixed(3)}, wetK);
     roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${gloss.toFixed(3)}), wetK);
     ${puddles ? `// puddles on flat open ground, spreading as the rain goes on; mirror-smooth and rippled while it falls
-    float pn = wetNoise(vWetP.xz * 0.11) * 0.65 + wetNoise(vWetP.xz * 0.37 + 5.3) * 0.35, th = mix(1.08, 0.6, uWet);
+    vec2 wq = pxReflSnap(vWetP.xz);   // (in the reflections' squares, render/pxrefl.js: its edge and its rings)
+    float pn = wetNoise(wq * 0.11) * 0.65 + wetNoise(wq * 0.37 + 5.3) * 0.35, th = mix(1.08, 0.6, uWet);
     wetPud = smoothstep(th, th + 0.05, pn) * smoothstep(0.965, 0.995, wn.y) * wetO * (1.0 - smoothstep(22.0, 45.0, distance(vWetP, cameraPosition)));   // (far off, a puddle at a low angle mirrors the hazy sky white, like snow)
     if (wetPud > 0.0) {   // (the rings only where water stands)
     diffuseColor.rgb *= mix(1.0, 0.38, wetPud); roughnessFactor = mix(roughnessFactor, 0.16, wetPud);
-    vec2 sl = wetRipples(vWetP.xz, uRainT) * uRainK; vec3 pw = normalize(vec3(-sl.x, 1.0, -sl.y));
+    vec2 sl = wetRipples(wq, uRainT) * uRainK; vec3 pw = normalize(vec3(-sl.x, 1.0, -sl.y));
     normal = normalize(mix(normal, normalize((viewMatrix * vec4(pw, 0.0)).xyz), wetPud)); }` : ''}
   }
   #include <lights_physical_fragment>`;

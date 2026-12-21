@@ -10,6 +10,8 @@ const CALL = `const A = g.arena, T = g.trial; A.set('god', true); A.set('freeze'
   T.storm = () => {}; T.calm(); const c = T.boss; c.pos.x = c.arena.x + 7; c.pos.z = c.arena.z; P.spawn(c.arena.x + 7, c.arena.z + 11); await frames(5); return true;`;
 const HALF = `const T = g.trial, c = T.boss; if (!c) return 'no boss';`;
 const RISEN = `const S = c.stone; if (!await until(() => S.up && S.due === 0, 30000)) return 'the wave never rose: ' + JSON.stringify({ ph: S.ph, t: S.t, wave: S.wave, up: S.up, due: S.due });`;
+const PARRY = `const { input: pin } = await import('/src/input.js'); const parry = async (c, blow, o = {}, lv = 1) => { Object.assign(P.stats.skills.blocking, { level: lv, xp: 0 }); const yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); P.camYaw = yaw + Math.PI; P.yaw = yaw; pin.rmb = false; await frames(2); pin.rmb = true; await frames(2); P.yaw = yaw;
+    const hp = P.stats.health, r = g.combat.hitPlayer(c, blow, o), m = c.move; pin.rmb = false; Object.assign(P.stats.skills.blocking, { level: 1, xp: 0 }); return { r, lost: +(hp - P.stats.health).toFixed(2), k: m?.k, reel: !!m?.reel, secs: +(m?.secs ?? m?.t ?? 0).toFixed(2), guard: +g.combat.blockT.toFixed(2) }; };`;
 const ALL = `g.creatures.hurt(c, [[99999, 'force']], P.pos);`;   // (far more than he has: it takes him to half, and no further)
 
 export default {
@@ -20,6 +22,10 @@ export default {
     await t.page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0 && AG.game.arena, null, { timeout: 240000 });
     await t.eval(`window._links = 0; const P0 = WebGL2RenderingContext.prototype, link = P0.linkProgram; P0.linkProgram = function (p) { window._links++; return link.call(this, p); }; AG.S.timeScale = 0; return true;`);
     await t.step('called in the arena', CALL);
+    // A perfect parry (the user, 21 Dec): his blow held whole, and he reels, the longer the better you guard (combat.js BOSS_PARRY)
+    await t.step('his blow parried: none of it gets through, and he reels 0.8 s at Blocking 1, 3.2 s at 100; a shockwave parried is held, but he doesn\'t reel', `${HALF} ${PARRY} const out = {}; for (const lv of [1, 100]) { T.cancelMove(c); T.unspend(c); c.state = 'chase'; await frames(2); out[lv] = await parry(c, [70, 70, 'blunt'], {}, lv); T.cancelMove(c); T.unspend(c); }
+      out.wave = await parry(c, [40, 40, 'blunt'], { from: c.pos.clone() }); T.cancelMove(c); T.unspend(c); const a = out[1], b = out[100], w = out.wave;
+      return (a.r === 'blocked' && a.lost === 0 && a.k === 'tired' && a.reel && Math.abs(a.secs - 0.8) < 0.05 && b.r === 'blocked' && b.reel && Math.abs(b.secs - 3.2) < 0.05 && w.r === 'blocked' && !w.reel) || JSON.stringify(out);`);
     await t.step('his ordinary help is half what it was: one skeleton a wave, as often as before, three up at most', `${HALF} const up = () => g.creatures.list.filter((k) => k.summoned && !k.dead).length, n = []; for (let i = 0; i < 5; i++) { T.help(c); n.push(up()); } for (const k of [...g.creatures.list]) if (k.summoned) g.creatures.remove(k); return (n.join() === '1,2,3,3,3' && T.helperT === 30) || JSON.stringify({ n, every: T.helperT });`);
     // Zeus's bolts for you (the user, 20 Dec: twice as wide, from under your feet, two and a half times later, and the dead lured into them)
     await t.step('a bolt for you starts from under your feet, 5.6 m round, and lands 3.25 s later: running from it a second and a half in, you are clear; a skeleton beside you in it dies', `${HALF} const { input } = await import('/src/input.js'), { EMIT } = await import('/src/render/emit.js'), rnd = Math.random; T.bolts.length = 0; P.stats.god = true; c.pos.copy(c.arena).add(new V(30, 0, 0)); P.spawn(c.arena.x - 12, c.arena.z); await sleep(300); let hit = 0; const take = g.combat.hitPlayer; g.combat.hitPlayer = function (...a) { if (a[2]?.sure) hit++; return 0; };

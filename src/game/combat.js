@@ -54,6 +54,10 @@ const TICK = { kick: 0.18, shake: 0.12, voice: 0.7, wear: 0.25 };
 const WIDE = new Set(['axe', 'mace', 'sword']);
 // How much of a heavy beast's blow a parry must hold for the beast to stagger (the guard's block over the blow)
 const PARRY_FORCE = 0.6;
+// A boss's blow parried (the user, 21 Dec: "a perfect parry… block all the damage… and stun the boss… the more the parry is
+// developed, the more the stun"): the guard holds the whole of it, and if it was its body's blow (not a wave, a thrown thing
+// or a bolt) the boss reels (trial.js reel) for secs, from the first to the second as the Blocking skill goes from 1 to 100
+const BOSS_PARRY = { secs: [0.8, 3.2] };
 export const armorReduce = (dmg, armor) => (armor <= 0 ? dmg : armor < dmg / 2 ? dmg - armor : (dmg * dmg) / (armor * 4));
 
 const arrowProtos = {};
@@ -131,7 +135,7 @@ export class Combat {
   // wave). Returns what came of it: 'dodged', 'blocked' (all of it soaked), or the damage taken. sure: no guard holds it
   // (a falling tree, harvest.js crush: a shield doesn't stop a trunk; Zeus's bolt; a roll still takes you clear). tick: a
   // stream, not a blow (the Chimera's fire, TICK), with its running total ({ raw, taken }) that armour is taken off whole
-  hitPlayer(c, [lo, hi, kind], { from, sure, tick } = {}) {
+  hitPlayer(c, [lo, hi, kind], { from, sure, tick, body } = {}) {
     const g = this.g, P = g.player, S = P.stats; let dmg = rr(lo, hi) * c.dmgK * (g.resists?.(kind) ? 0.5 : 1);   // (armour that resists the kind: half of it)
     if (P.dodging) return 'dodged';   // (rolled clear: player.js)
     const src = from || c.pos;
@@ -141,7 +145,7 @@ export class Combat {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard; a
       // stream of fire is only ever soaked)
       const bonus = this.parryBonus(), parry = !tick && this.blockT < PARRY_WINDOW && bonus > 0, blk = this.blockValue() * S.damageK('blocking') * this.blessK() * (parry ? bonus : 1);
-      const soaked = Math.min(dmg, blk), cost = (tick ? 1 : 5) + soaked * 0.5;   // (a lick of fire on the guard: little more than what it soaks)
+      const soaked = parry && c.boss ? dmg : Math.min(dmg, blk), cost = (tick ? 1 : 5) + Math.min(soaked, blk) * 0.5;   // (a lick of fire on the guard: little more than what it soaks; a boss's blow parried held whole, for the stamina of what the guard holds)
       if (S.use(cost, 'blocking')) {
         const fwd = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), at = this.guardAt(fwd), away = { x: P.pos.x - src.x, z: P.pos.z - src.z }, back = { x: -away.x, z: -away.z }, wood = this.guardWood();
         dmg -= soaked; S.train('blocking', 12.5); this.lastGuard = { parry, at: performance.now() };
@@ -150,7 +154,10 @@ export class Combat {
           // guard held at least PARRY_FORCE of its blow; a thrown thing, a shockwave or a bolt staggers no one (from)
           parryFx(at, back, { wood }); punch(PARRY.kick, away); hitStop(PARRY.stop); g.sound?.('parry', { wood }); P.hero.parried?.(1);
           const stagger = !from && !c.boss && (!c.T.heavy || blk >= (dmg + soaked) * PARRY_FORCE); if (stagger && !g.creatures.stagger?.(c, P.pos)) { c.hitT = 1.8; c.atkCd = 2.2; }
-          g.hud.toast(stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger', 'small');
+          // (a boss: its body's blow parried, it reels the longer the better you guard)
+          const lv = clamp(((S.skills.blocking?.level ?? 1) - 1) / 99, 0, 1), secs = BOSS_PARRY.secs[0] + (BOSS_PARRY.secs[1] - BOSS_PARRY.secs[0]) * lv, reel = c.boss && (!from || body) && !!g.trial?.reel?.(c, secs);
+          if (c.boss) this.lastGuard.reel = reel ? secs : 0;
+          g.hud.toast(reel ? `<b>Perfect parry!</b> ${c.T.name} reels` : c.boss ? '<b>Parried!</b> Not a scratch' : stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger', 'small');
         } else {
           // (a plain block: a dull knock, a few splinters or grit, a smaller kick, and the blow shoves you back a step)
           if (tick) { if (this.tickFx(tick, 'guard')) { blockFx(at, back, { wood }); g.sound?.('block', { wood }); } punch(TICK.kick, away); }
