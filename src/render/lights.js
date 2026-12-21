@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { scene, camera, CONTEXT } from './core.js';
 import { ULTRA, BOOT_GFX } from './quality.js';
 import { INDOOR } from './indoor.js';
+import { FIGURE } from './figure.js';
 
 // (On Ultra, for high-end PCs, twice the pool, and fires light the land from further off: a camp of several fires at
 // night is lit by all of them, and a town's braziers are seen across the square)
@@ -31,15 +32,15 @@ for (let i = 0; i < N; i++) { const L = new THREE.PointLight(0xffa050, 0, 18, 1.
 // Only a light that stays put casts (a fire, a brazier, a stand of torches): the torch in your hand moved the caster
 // every frame, and every frame it drew all six faces and searched the scene again. (But in the Labyrinth's dark, where
 // yours is often the only light there is and little stands round you to be drawn, your torch casts when no fire is within
-// LONE metres of you: still 'hand', and as seldom as any other.) The Labyrinth's walls and roof are left out of it while
+// LONE metres of you, or HELD once it does: still 'hand', and as seldom as any other.) The Labyrinth's walls and roof are left out of it while
 // they stand: render/indoor.js has their shadows for every light, and drawn six times over they were most of the cost. And it keeps its fire while that one
 // is lit near you, unless another comes much nearer (KEEP): with the camera turning between two fires of a camp it
 // swapped from one to the other and back, each swap all six faces again.
-const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.5, KEEP = 1.3 * 1.3, SWAY = 20, DRAWS = 45, LONE = 14, caster = pool[0];
+const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.5, KEEP = 1.3 * 1.3, SWAY = 20, DRAWS = 45, LONE = 9, HELD = 7, caster = pool[0];
 caster.castShadow = BOOT_GFX === 'high' || ULTRA; caster.shadow.mapSize.set(SHADOW_N, SHADOW_N); caster.shadow.bias = -0.004; caster.shadow.normalBias = 0.03;
 caster.shadow.camera.near = 0.25; caster.shadow.camera.layers.set(FIRE_LAYER); caster.shadow.autoUpdate = false;
 // (updates: how many times its map has been drawn, for the performance overlay and the tests)
-export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, built: null, key: null, drawn: 0, self: null, others: 0 };   // (built: what you have built round the fire, as a few meshes in place of its batches: build/batch.js casters; self: the hero, who casts no shadow by the torch in his own hand: so near the flame, his swinging arms and legs threw shadows as big as the walls, leaping at every step)
+export const FIRE_SHADOW = { on: caster.castShadow, frame: 0, at: new THREE.Vector3(1e9, 0, 0), warm: false, found: 0, moving: [], stir: false, updates: 0, casters: 0, built: null, key: null, drawn: 0, self: null, others: 0, figure: false };   // (built: what you have built round the fire, as a few meshes in place of its batches: build/batch.js casters; self: the hero, whose own body casts no shadow by the torch in his hand: so near the flame, his swinging arms and legs threw shadows as big as the walls, leaping at every step. figure: whether his steady stand-in does in its place, figure.js)
 // the casters' list as the shadow pass walks it: a stand-in root whose children are the meshes found (never added to it,
 // so they keep their own parents), each checked before every update that it is still in the scene and shown
 const CASTERS = new THREE.Object3D(); CASTERS.layers.enableAll(); caster.shadow.casters = CASTERS;
@@ -65,6 +66,7 @@ function listCasters() {
   const mine = slots[0].a?.still === 'hand' ? FIRE_SHADOW.self : null;
   for (const o of found) { let p = o.parent, ok = o.visible; for (; p && ok; p = p.parent) { if (!p.visible || found.has(p) || p === mine) ok = false; if (p === scene) break; } if (ok && p === scene) list.push(o); }
   for (const m of FIRE_SHADOW.built?.(caster.position, caster.distance) || []) { m.layers.enable(FIRE_LAYER); list.push(m); }
+  if (mine && FIRE_SHADOW.figure) { FIGURE.layers.enable(FIRE_LAYER); list.push(FIGURE); }
   FIRE_SHADOW.casters = list.length;
 }
 // The warm-up at load (main.js warmUp): a stand-in of every material in the game drawn once into the fire's map, so the
@@ -106,7 +108,7 @@ export function updateLights(dt = 0.016, hold = false) {
   let c = null; const S0 = slots[0];
   if (casts) { for (const a of asks) if (a.still === true) { c = a; break; }
     if (c && S0.a?.still === true) for (const a of asks) if (a.slot === S0 && a !== c && a.d < c.d * KEEP) { c = a; break; }
-    if (INDOOR.p[0] * INDOOR.p[14] > 0.5 && (!c || c.d > LONE * LONE)) c = asks.find((a) => a.still === 'hand') || c; }
+    if (INDOOR.p[0] * INDOOR.p[14] > 0.5 && (!c || c.d > (S0.a?.still === 'hand' ? HELD : LONE) ** 2)) c = asks.find((a) => a.still === 'hand') || c; }
   const want = c ? [c] : [], from = casts ? 1 : 0; for (const a of asks) { if (want.length >= (c || !casts ? N : N - 1)) break; if (a !== c) want.push(a); }
   if (c && c.slot !== S0) {
     if (c.slot) { const q = c.slot; trade(S0, q); c.slot = S0; if (q.a) q.a.slot = q; }

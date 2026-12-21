@@ -4,7 +4,7 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
-    id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '20 December 2026',
+    id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '21 December 2026',
     intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair. Now the whole world follows, near and far.',
     sections: [
       { t: 'The lion', icon: 'fire', items: [
@@ -36,14 +36,21 @@ export const PATCHES = [
         '<b>Far away, the land is drawn in pixels too.</b> Olympos shows its cliff bands, scree and snow from across the island, in squares that stay the same size on screen however far off they are, each lit as one. Before, the colours blurred into smooth slopes.',
         '<b>Far off, squares stay squares.</b> Rocks, cliffs, trunks, roofs, walls and beasts used to turn smooth a few steps away from you. Now the squares grow with distance instead, so the whole view, from your feet to the horizon, is drawn in one style.',
         '<b>Trees.</b> Bark is painted in short runs of squares up the trunk, a whole crown of leaves is painted as one instead of leaf by leaf, and the far woods are in squares too.',
-        '<b>The sky.</b> A square sun, moon and stars, clouds shaded in steps, and Zeus\'s storm wall in clusters of squares instead of a blur.',
+        '<b>The sky.</b> A square moon and stars, clouds shaded in steps, and Zeus\'s storm wall in clusters of squares instead of a blur.',
         '<b>Plaster and marble</b> have soft, quiet squares of their own: the temple, the statues and the town\'s painted walls.',
         '<b>Skeleton warriors show their armour,</b> shield and bones properly, not one flat colour.',
         '<b>Stone that looks like stone.</b> Rocks, cliffs, temples, statues, plastered walls, tree trunks and planks are painted anew: broken faces and cracks in the rock, veins in the marble, brush strokes on the plaster, furrows in the bark and grain in the wood, all in the same pixels. Before, their squares were random greys, like static.',
         '<b>Clean shade.</b> The side of a rock, column or wall turned from the sun no longer shows faint stripes.',
         '<b>Rain that lands.</b> Raindrops splash where they come down, on the ground, on roofs and on water: a few tiny square droplets each.',
-        '<b>Every creature ends in its own way.</b> The cloud is still there, and now something flies out of it: blood and bones from animals, green sap, bark and glowing lights from dryads, dark smoke and bones flying from skeletons, and great dark-red chunks from giants. The pieces bounce, then vanish.',
+        '<b>Every creature ends in its own way.</b> When a body goes, it bursts once: blood, bones and red smoke from animals, green sap, bark and glowing lights from dryads, black dust and flying bones from skeletons, and great dark-red chunks from giants. The bigger the creature, the further it flies.',
+        '<b>Stains.</b> Blood, sap and dust stay on the ground, and on the grass, where a creature fell. The newest sixty or so stay while you play; the rain washes away those under the open sky.',
+        '<b>Your shadow by torchlight is back,</b> calmer than before: it glides along the walls beside you instead of jerking at every step.',
         '<b>One look for everyone.</b> The Pixel texture setting is gone: the game now has one style, the one that was called Mild. The focus blur is off unless you switch it on in the settings, as it smeared the far squares.',
+      ] },
+      { t: 'The power of a boss', icon: 'zeus', items: [
+        '<b>Its light goes into you.</b> When a boss falls and the world turns grey, you are lifted off the ground, arms wide, with the stones rising round you. The light scatters as if it were leaving, then rushes into you and bursts. You come down with a new ability.',
+        '<b>You have it at once.</b> The power is yours as the boss dies. The offering at the temple still opens the next weapons and armour, and makes that boss\'s power ready to use again.',
+        '<b>The Minotaur\'s Roar is ten times stronger.</b> Press F and a blast of light bursts out of you. Every enemy within 150 metres is stunned for 40 seconds, and a boss for 15.',
       ] },
       { t: 'The fight', icon: 'fire', items: [
         '<b>Parrying is easier.</b> You have almost twice as long: raise your guard up to about half a second before a blow lands and it counts as a parry, against every enemy.',

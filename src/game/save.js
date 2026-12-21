@@ -129,6 +129,7 @@ function loadSave(g, d) {
   part('the day and the hour', () => { Object.assign(S, { time: d.S.time, day: d.S.day, tier: d.S.tier, bed: d.S.bed }); });
   part('the trial', () => {
     if (d.S.trial) Object.assign(g.trial.st, d.S.trial);
+    { const T = g.trial.st; if (!T.power && (T.down?.chimera || T.down?.minotaur)) T.power = T.down.chimera ? 'claw' : 'roar'; }   // (a save from when a boss's power came only with its head on the offering stand)
     if (S.trial?.fight) { (S.trial.paid ||= {})[S.trial.fight] = true; delete S.trial.fight; }   // (saved mid-fight: the beast is gone, its tribute still on the altar, trial.js)
   });
   part('the map', () => { if (d.S.map) Object.assign(g.map.st, d.S.map); });

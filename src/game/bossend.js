@@ -20,6 +20,7 @@ import { askLight } from '../render/lights.js';
 import * as FX from '../render/bossblows.js';
 import { strike } from '../world/lightning.js';
 import { angDiff, smooth, clamp } from '../util/math.js';
+import { Ascend, abilityCard } from './ascend.js';
 
 const rr = (a, b) => a + Math.random() * (b - a);
 export const TIMES = {
@@ -27,6 +28,7 @@ export const TIMES = {
   chimera: { down: 3.2, still: 5.2, boom: 5.7, reach: 85, bolts: [6.4, 6.9], last: 7.6, go: 10, spread: 3, head: 'head', hurt: ['spine3', 'neck'] },
 };
 const LEAD = 0.3;   // (how long before a bolt lands its strike begins: the cloud flickering, the leader coming down, lightning.js)
+const LIFT = 1.2;   // (how long after his body starts to go you are lifted up)
 const back = (u) => 1 - (1 - u) ** 2;
 
 export function startEnd(trial, c) {
@@ -99,14 +101,20 @@ export function stepEnd(trial, E, dt) {
   }
   if (once('go', T.go)) { E.bits = dissolve(c.body.obj, E.at, { spread: T.spread, ground: c.pos.y, skin: K }); g.sound?.('lightGo', { at: E.down, dur: T.spread + 2.8 }); flare(E.at, 12, 0.5, 0.6); }
   if (E.did.go && once('gone', T.go + T.spread + 0.75)) { c.body.obj.visible = false; c.ashen = true; }
-  if (E.did.gone && !E.did.cheer) { E.did.cheer = true; g.acts?.later.push({ t: 0.2, fn: () => g.acts.cheer() }); }   // (your arms raised in triumph, once it's plain he is gone)
-  if (E.did.go && cleared()) release(trial, E, true);
-  if (E.released && !dissolving()) trial.dying = null;
+  // (the light doesn't go to the sky but into you, and with it his power: ascend.js. If you can't be taken up now, dead or in
+  // the water, it goes as light goes and you are told of it all the same)
+  if (E.did.go && !E.asc && t > T.go + LIFT) {
+    if (Ascend.can(g)) g.acts.cine = E.asc = new Ascend(g, { power: trial.powerOf(c.type), onBurst: () => { E.took = true; trial.drawPower(); } });
+    else if (t > T.go + T.spread + 1.4) { E.asc = { done: true }; E.took = true; trial.drawPower(); abilityCard(trial.powerOf(c.type)); }
+  }
+  if (E.asc?.done) E.took = true;
+  if (E.took && (E.asc.safe !== undefined || cleared())) release(trial, E, true);
+  if (E.released && E.asc?.done && !dissolving()) trial.dying = null;
 }
 // what he leaves is there to be taken
 function release(trial, E, lit) { if (E.released) return; E.released = true; drain(0, 2); lay(trial, lit); if (!lit) trial.dying = null; }
 // let go of it all at once (the arena's reset, src/dev/arena.js)
-export function dropEnd(trial) { trial.dying = null; delete trial.st.spoils; endBits(); drain(0, 9); for (const L of LIGHTS) { L.b.visible = false; L.k = 0; } }
+export function dropEnd(trial) { const A = trial.dying?.asc; if (A?.end) { A.did.card = true; trial.g.acts.endCine(); } trial.dying = null; delete trial.st.spoils; endBits(); drain(0, 9); for (const L of LIGHTS) { L.b.visible = false; L.k = 0; } }
 
 // ---- what he leaves
 // decided at the kill: how many of each (as creatures.js vanish does), and where: where he'll lie, or the nearest place to it a

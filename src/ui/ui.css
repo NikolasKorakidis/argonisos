@@ -157,6 +157,16 @@ body:has(#bossBar:not(.hidden)) #toasts { top:142px; } @media (max-width:1680px)
 #saying .rule { width:120px; height:1px; margin:16px auto 14px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
 #saying .en { font:400 clamp(17px,2vw,23px)/1.35 'Alegreya Sans',sans-serif; color:#f4ead4; }
 #saying .by { margin-top:9px; font:500 12.5px 'Alegreya Sans',sans-serif; letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+/* a boss's power become yours (game/ascend.js abilityCard): a plate with stepped, pixel corners and a gold edge */
+#ability { position:fixed; left:50%; bottom:15%; width:min(430px,calc(100vw - 40px)); z-index:28; padding:20px 26px 18px; box-sizing:border-box; text-align:center; color:var(--cream); pointer-events:none; opacity:0; transform:translate(-50%,18px); transition:opacity .5s, transform .5s;
+           background:var(--gold); clip-path:polygon(0 12px,4px 12px,4px 8px,8px 8px,8px 4px,12px 4px,12px 0,calc(100% - 12px) 0,calc(100% - 12px) 4px,calc(100% - 8px) 4px,calc(100% - 8px) 8px,calc(100% - 4px) 8px,calc(100% - 4px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 4px),8px calc(100% - 4px),8px calc(100% - 8px),4px calc(100% - 8px),4px calc(100% - 12px),0 calc(100% - 12px)); }
+#ability::before { content:''; position:absolute; inset:4px; z-index:-1; background:#1a110b; clip-path:inherit; }
+#ability.show { opacity:1; transform:translate(-50%,0); }
+#ability .new { font:700 12px/1 Stoix,Cinzel,serif; letter-spacing:.3em; text-transform:uppercase; color:var(--gold); }
+#ability .ic { margin:12px auto 8px; width:56px; height:56px; } #ability .ic > * { width:56px; height:56px; font-size:56px; color:#ffd98a; }
+#ability .nm { font:600 clamp(22px,2.6vw,29px)/1.2 Stoix,Cinzel,serif; letter-spacing:.06em; color:#f6e7c2; }
+#ability .de { margin:8px 0 12px; font:400 17px/1.35 'Alegreya Sans',sans-serif; }
+#ability .ke { font:500 15px 'Alegreya Sans',sans-serif; color:var(--gold); }
 #death { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:radial-gradient(ellipse at center, rgba(20,8,4,.35), rgba(10,4,2,.85));
          color:var(--cream); font-family:Stoix,Cinzel,serif; z-index:30; opacity:0; transition:opacity 1.2s; pointer-events:none; }
 #death.show { opacity:1; }

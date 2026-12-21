@@ -225,9 +225,9 @@ function run(tr, c, m, dt, d, toP) {
     case 'floored': {   // (its head knocked up out of its blow and over in an arc, to lie by you)
       const h0 = m.at0 ||= B.point('snakeHead') || at(6), u = clamp(e / M.fall, 0, 1); (m.tip ||= V()).lerpVectors(h0, m.to, u); m.tip.y += Math.sin(u * Math.PI) * 3 + 0.4; B.tailTo = m.tip;
       if (once('land', M.fall)) { const q = m.to.clone().setY(m.to.y + 0.1); thud(q, 0.8); FX.kneeFx(q, 1); dust(q, 14, 0x7a6c5c, 0.9); tr.tiredBar(true); say(tr, F, 'floored', 'The serpent is <b>down</b>: strike its head before it rears again'); }
-      m.stuck = e >= M.fall && e < M.up; c.tired = m.stuck ? Math.max(0.01, M.up - e) : 0; c.glow = m.stuck ? 0.12 + 0.08 * Math.sin(e * 4) : 0;
-      if (once('rear', M.up)) { tr.tiredBar(false); g.sound?.('beast', { at: B.point('snakeHead') || c.pos, what: 'hiss', k: 1.6 }); }
-      return e < M.dur ? 'floored' : over(tr, c); }
+      const up = M.up + (m.more || 0); m.stuck = e >= M.fall && e < up; c.tired = m.stuck ? Math.max(0.01, up - e) : 0; c.glow = m.stuck ? 0.12 + 0.08 * Math.sin(e * 4) : 0;
+      if (once('rear', up)) { tr.tiredBar(false); g.sound?.('beast', { at: B.point('snakeHead') || c.pos, what: 'hiss', k: 1.6 }); }
+      return e < M.dur + (m.more || 0) ? 'floored' : over(tr, c); }
     case 'spray': {
       M.hit.forEach((h, i) => { if (once('did' + i, h)) { const q = B.point('snakeHead') || at(10), seen = !F.lost, side = V(Math.cos(c.yaw), 0, -Math.sin(c.yaw)), t = seen ? aimAt(tr, 0.3 + 0.3 * i, 1) : (F.seenAt || P.pos).clone().add(V(rr(-3, 3), 0, rr(-3, 3)));
         if (seen) { t.addScaledVector(side, (i - 1) * 4.5); t.y = groundAt(tr, t); } lob(tr, c, q, t, { venom: true, T: 1.4, r: D.r, life: D.life }); g.sound?.('sting', { at: q }); g.sound?.('beast', { at: q, what: 'hiss', k: 0.7 }); } });
@@ -386,11 +386,11 @@ export function chimeraHurt(tr, c, n, at, o = {}) {
 }
 // Its body's blow parried (trial.js reel, combat.js): it reels for secs, spent as after its big moves, your blows landing
 // harder; in its last phase the serpent, all there is of the fight, is thrown down (floored: the user, 21 Dec, "stand on the
-// floor for like 3 seconds so I can attack it"), as long however you guard. Not in the middle
+// floor for like 3 seconds so I can attack it"), as long however you guard, but longer for a roar's longer stun, trial.js ROAR). Not in the middle
 // of what can't be broken off: the burn, the fall, its waking roar, lying down, or spent already
 export function chimeraReel(tr, c, secs) {
   const F = c.ch, g = tr.g; if (!F || c.ward) return false;
-  if (F.phase > 2) { if (['floored', 'bitten'].includes(c.move?.k)) return false; tr.cancelMove(c); c.body.jolt('tail', 2); g.sound?.('beast', { at: c.body.point('snakeHead') || c.pos, what: 'hurt', k: 1.4 }); chimeraMove(tr, c, 'floored', { to: beside(tr, c), reel: true }); return 'down'; }
+  if (F.phase > 2) { if (['floored', 'bitten'].includes(c.move?.k)) return false; tr.cancelMove(c); c.body.jolt('tail', 2); g.sound?.('beast', { at: c.body.point('snakeHead') || c.pos, what: 'hurt', k: 1.4 }); chimeraMove(tr, c, 'floored', { to: beside(tr, c), reel: true, more: Math.max(0, secs - 5) }); return 'down'; }   // (a parry's reel is never 5 s)
   if (['burn', 'fall', 'roar', 'down', 'tired', 'bitten'].includes(c.move?.k)) return false;
   tr.cancelMove(c); c.body.jolt('head', 2); g.sound?.('beast', { at: c.body.point('head') || c.pos, what: 'hurt' }); chimeraMove(tr, c, 'tired', { secs, reel: true }); return true;
 }

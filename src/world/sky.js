@@ -49,10 +49,8 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
       vec3 c = mix(hor, top, pow(h, 0.55));
       float s = max(dot(d, normalize(sunDir)), 0.0);
       // (under a heavy sky (cover) no disc, only a faint brightening where the sun is; the stars and the moon go too)
-      // (in squares with the texels, as the moon is: the sun's disc and the ring of glow about it in steps; the light round it smooth)
-      float sd = pow(s, 600.0);
-      if (uTexel > 0.0 && s > 0.98) { vec3 sf = normalize(sunDir), st = normalize(cross(sf, vec3(0.0, 1.0, 1e-3))), sb = cross(st, sf); vec2 sp = (floor(vec2(dot(d, st), dot(d, sb)) / 0.0075) + 0.5) * 0.0075; float r = length(sp); sd = r < 0.045 ? 1.0 : r < 0.062 ? 0.4 : r < 0.078 ? 0.14 : r < 0.094 ? 0.05 : 0.0; }
-      c += sunCol * (sd * 3.0 * (1.0 - cover) + pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7)) * (1.0 - night);
+      // (a round, soft disc, never in squares as the moon and the stars are: the user, 21 Dec, "I really like the sun how it was before")
+      c += sunCol * (pow(s, 600.0) * 3.0 * (1.0 - cover) + pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7)) * (1.0 - night);
       // dawn and dusk: a glow gathered about the sun low on the horizon; opposite, the pink Belt of Venus over the
       // blue of the earth's shadow
       if (dusk > 0.01) {

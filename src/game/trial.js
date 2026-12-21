@@ -17,7 +17,8 @@ import { SITES } from '../world/sites.js';
 import { ITEMS } from './items.js';
 import { icon } from '../ui/icons.js';
 import { dust, burst, addShake, punch, rumble, pillar, blast, slowMo, spark, ring, mark, cracks } from '../render/fx.js';
-import { bossAura, updateBossFx } from '../render/bossfx.js';
+import { bossAura, updateBossFx, boom, flare } from '../render/bossfx.js';
+import { nova } from '../render/nova.js';
 import * as FX from '../render/bossblows.js';
 import { askLight } from '../render/lights.js';
 import { over } from '../render/core.js';
@@ -112,10 +113,16 @@ const TRIBUTE = { minotaur: { deerHide: 5, olive: 10 }, chimera: { dryadHeart: 3
 // come back in time); once the Minotaur's coming has brought the maze down none keeps a post (his own dead rise for him)
 const GUARDS = { near: 115, seen: 30, lv: [0, 1, 0, 2, 0, 1], archers: [1, 4] };   // (archers: the posts that hold a skeleton archer)
 const BOSS_NAME = { minotaur: 'the Minotaur', chimera: 'the Chimera' }, BOSS_HIS = { minotaur: 'his', chimera: 'its' }, BOSS_HEAD = { minotaur: 'Head', chimera: 'head' };
+const POWER_OF = { minotaur: 'roar', chimera: 'claw' };
 const big = (s) => s[0].toUpperCase() + s.slice(1);
+// The Minotaur's Roar in the hero's own throat (the user, 21 Dec: "a bright explosion all around my hero, 10 times bigger than
+// it is right now, and the stun on the enemies will be 10 times longer for all the enemies"; it had reached 15 m, for 4 s, a
+// boss 1.5): the blast of light r metres out (nova.js), its wave going on to reach metres over secs, stunning whatever it
+// passes for stun seconds, a boss for boss; those within near are hurt and thrown back by it too
+export const ROAR = { r: 45, reach: 150, secs: 1.6, stun: 40, boss: 15, near: 15 };
 export const POWERS = {
-  roar: { name: "Minotaur's Roar", icon: 'zeus', cd: 300, desc: 'Press F: a roar that stuns every creature around you and sends them reeling.' },
-  claw: { name: "Chimera's Claws", icon: 'blessing', cd: 600, time: 300, desc: 'Press F: for five minutes your bare hands strike like the Chimera\'s claws.' },
+  roar: { name: "Minotaur's Roar", icon: 'zeus', cd: 300, desc: 'Press F: a blast of light that stuns every enemy around you.', what: 'A blast of light bursts out of you and stuns every enemy around you.' },
+  claw: { name: "Chimera's Claws", icon: 'blessing', cd: 600, time: 300, desc: 'Press F: for five minutes your bare hands strike like the Chimera\'s claws.', what: 'For five minutes your bare hands strike like the Chimera\'s claws.' },
 };
 
 // A shaft of light out of the sky onto at (a Vector3): two soft cylinders of gold, wide at the top, that flare up and fade
@@ -306,6 +313,7 @@ export class Trial {
     const g = this.g, P = g.player; this.st.down[this.bossKind] = true; delete this.st.fight; this.cancelMove(c); this.healBar(false); this.unspend(c); this.calm();
     const was = !!c.stone; stoneEnd(c); this.boss = null; this.away = false; this.bar.classList.add('hidden'); breakStorm();
     // (the killing blow: a hard jolt and a moment of slow motion; then its end, and what it leaves: bossend.js)
+    this.st.power = POWER_OF[this.bossKind]; this.st.powerCd = 0;   // (his power is yours from here on, kept in the save; it is seen to come to you at the end of his: ascend.js)
     punch(1, { x: P.pos.x - c.pos.x, z: P.pos.z - c.pos.z }); addShake(0.8); slowMo(was ? 0.2 : 0.45, 0.35); this.dying = startEnd(this, c); decide(this, c, this.dying);
     for (const k of g.creatures.list) if (k.summoned && !k.dead) g.creatures.hurt(k, [[9999, 'force']], null);
     g.map?.reveal(SITES.temple);
@@ -314,14 +322,15 @@ export class Trial {
     const g = this.g, head = u.boss + 'Head'; if (!g.inv.count(head)) { g.hud.toast(`Only the head of ${BOSS_NAME[u.boss]} belongs here`); return; }
     g.inv.take(head, 1); this.st.offered[u.boss] = true; this.mountHead(u); g.acts?.kneel(u.at, 2.6);   // (kneeling as Zeus answers)
     const tier = u.boss === 'minotaur' ? 1 : 2; g.S.tier = Math.max(g.S.tier || 0, tier);
-    this.st.power = u.boss === 'minotaur' ? 'roar' : 'claw'; this.st.powerCd = 0;
+    this.st.power = POWER_OF[u.boss]; this.st.powerCd = 0;
     g.flashSky(0.6); addShake(0.6); burst(u.at.clone().setY(u.at.y + 2), { color: 0xffe08a, n: 60, speed: 4, size: 0.08, grav: -2, life: 2 }); g.sound?.('thunder'); this.after(0.9, () => g.sound?.('reveal'));
     const P = POWERS[this.st.power];
-    g.hud.region(P.name, 'Zeus grants you the power of the beast. Press F to use it.');
+    g.hud.region('Zeus accepts the head', `${P.name} is ready again. Press F to use it.`);
     this.after(4.5, () => g.hud.toast(tier === 1 ? 'You can now work <b>lightstone</b>: new weapons, the pelta shield, lightstone arrows and Cretan armour at the workbench.' : 'You can now make the <b>Cretan bow</b>, the <b>lightstone sword</b> and bronze <b>Corinthian armour</b>. Zeus\'s storm over Valtos still holds: that trial is yet to come.'));
     g.crafting.discover(); this.drawPower();
   }
-  choosePower(boss) { this.st.power = boss === 'minotaur' ? 'roar' : 'claw'; this.g.hud.toast(`Power set: <b>${POWERS[this.st.power].name}</b>`); this.drawPower(); }
+  powerOf(kind) { return POWERS[POWER_OF[kind]]; }
+  choosePower(boss) { this.st.power = POWER_OF[boss]; this.g.hud.toast(`Power set: <b>${POWERS[this.st.power].name}</b>`); this.drawPower(); }
   // the head on its stand (on offering, and for heads offered before, as the save loads): the boss's own (bossHead), or
   // a carved one without the pack
   mountHead(u) {
@@ -330,15 +339,27 @@ export class Trial {
   }
   // ---- powers (F)
   usePower() {
-    const g = this.g, st = this.st; if (!st.power) { g.hud.toast('No power yet. Offer a boss\'s head at the Ancient Temple.'); return; }
+    const g = this.g, st = this.st; if (!st.power) { g.hud.toast('No power yet. Defeat a boss and its power is yours.'); return; }
     if (st.powerCd > 0) { g.hud.toast(`${POWERS[st.power].name} returns in ${Math.ceil(st.powerCd)}s`); return; }
     st.powerCd = POWERS[st.power].cd; const P = g.player;
     if (st.power === 'roar') {
-      dust(P.pos.clone().setY(P.pos.y + 0.5), 40, 0xc8b898, 0.8); addShake(0.7); g.sound?.('roar');
-      for (const c of g.creatures.list) if (!c.dead && c.pos.distanceTo(P.pos) < 15) { c.hitT = c.boss ? 1.5 : 4; c.atkCd = 4; if (!c.boss) { c.state = 'flee'; c.t = 4; } g.creatures.hurt(c, [[5, 'force']], P.pos, { knock: 1 }); }
+      const at = P.pos.clone().setY(P.pos.y + 1.2 * P.hero.k); g.acts?.roar();
+      nova(at, { r: ROAR.r, secs: 1.3, sparks: 800, ground: P.pos.y }); boom(at, { reach: ROAR.reach, secs: ROAR.secs }); flare(at, 20, 1, 0.5); g.flashSky?.(0.8); ring(P.pos.clone(), { reach: ROAR.r, time: 0.9, k: 1, color: 0xffd080 }); ring(P.pos.clone(), { reach: ROAR.reach, time: ROAR.secs, k: 0.7 });
+      cracks(P.pos.clone(), { r: 5, life: 12 }); punch(1, { x: Math.sin(P.camYaw), z: Math.cos(P.camYaw) }); addShake(1); g.sound?.('roar', { long: true }); g.sound?.('nova');
+      this.wave = { at, t: 0, hit: new Set() };
       g.hud.region("Minotaur's Roar", '');
     } else { P.stats.add('claws', POWERS.claw.time); g.hud.toast('Your hands harden into <b>claws</b>'); }
     this.drawPower();
+  }
+  // the roar's wave as it goes out (its dome in the air, bossfx.js boom, goes at the same pace): each creature it comes to is
+  // stunned where it stands, those close by hurt and thrown back; a boss spent and heaving, as after its run of big moves
+  // (never the ones no blow can touch: the Minotaur of stone, the Chimera burning)
+  roarStep(dt) {
+    const W = this.wave; if (!W) return; W.t += dt; const g = this.g, u = Math.min(1, W.t / ROAR.secs), R = ROAR.reach * (1 - (1 - u) ** 1.7);
+    for (const c of [...g.creatures.list]) { const d = c.pos.distanceTo(W.at); if (c.dead || W.hit.has(c) || d > R) continue; W.hit.add(c);
+      if (d < ROAR.near) g.creatures.hurt(c, [[5, 'force']], W.at, { knock: 1 }); if (c.dead) continue;
+      if (c.boss) this.reel(c, ROAR.boss); else g.creatures.stun(c, ROAR.stun); }
+    if (u >= 1) this.wave = null;
   }
   drawPower() {
     const st = this.st; if (!st.power) { this.pw.classList.add('hidden'); return; } const P = POWERS[st.power];
@@ -621,7 +642,7 @@ export class Trial {
   // and its help comes on time): a boss's coming, its storm and bolts, what's timed to follow a moment later, the
   // power's cooldown, the burning and the venom, the boss bar, its help and your leaving the fight
   fight(dt) {
-    const g = this.g, st = this.st, P = g.player; this.tick(dt); this.stage(dt); this.storm(dt); this.updateBolts(dt);
+    const g = this.g, st = this.st, P = g.player; this.tick(dt); this.roarStep(dt); this.stage(dt); this.storm(dt); this.updateBolts(dt);
     if (st.powerCd > 0) { st.powerCd -= dt; if (Math.floor(st.powerCd) !== this.lastCd) { this.lastCd = Math.floor(st.powerCd); this.drawPower(); } }
     if (P.stats.has('poisoned')) P.stats.damage(1.5 * dt);
     if (P.stats.has('burning')) P.stats.damage(2.5 * dt);

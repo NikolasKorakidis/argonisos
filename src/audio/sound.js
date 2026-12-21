@@ -483,6 +483,15 @@ const SFX = {
     play('thunderClap', { vol: 1, at, near: 40, far: 400, rate: [0.7, 0.76], wet: 0.55 }); play('slamHit', { vol: 0.85, at, near: 40, far: 400, rate: [0.45, 0.5], wet: 0.6, gap: 0 });
     sub(4.5, { f0: 72, f1: 18, k: 1.2, at, near: 40, far: 400, attack: 0.004, rumble: 1 }); SFX.thunder(1.5);
     noise(3.2, { freq: 700, q: 0.5, vol: 0.2 * s.k, attack: 0.7, slide: -450, wet: 0.6, delay: 0.3, pan: s.pan * 0.5 }); rattle(18, 2.8, { at, near: 30, far: 260, delay: 0.5 }); },
+  // a boss's power going into the hero (game/ascend.js): lifted off the ground over dur seconds, a low hum climbing under a
+  // choir's open fifth, stones shaken loose; the light turning and rushing in to him; and the blast of it (his roar's too)
+  ascend: ({ dur = 8 } = {}) => { note('ascend'); duck(1, 0, { hold: dur + 2, warn: true }); tone(36.7, dur, { type: 'sine', vol: 0.3, attack: dur * 0.8, slide: 37, wet: 0.4, release: dur });
+    for (const [f, k] of [[73.4, 1.2], [110, 1], [146.8, 0.8], [220, 0.6], [293.7, 0.34], [440, 0.2]]) for (const d of [-1, 1]) tone(f * (1 + d * 0.003), dur + 0.5, { type: 'triangle', vol: 0.03 * k, attack: dur * 0.75, wet: 0.9, pan: d * 0.4, release: dur + 0.5 });
+    rattle(34, dur * 0.8, { k: 0.8, delay: 0.3 }); noise(dur, { freq: 380, q: 0.5, vol: 0.07, attack: dur * 0.8, slide: 700, wet: 0.7, brown: true }); },
+  gatherIn: ({ dur = 4 } = {}) => { note('gatherIn'); noise(dur, { freq: 500, q: 0.5, vol: 0.26, attack: dur * 0.94, slide: 4200, wet: 0.6 }); tone(110, dur, { type: 'sawtooth', vol: 0.035, attack: dur * 0.95, slide: 330, wet: 0.7 }); tone(55, dur, { type: 'sine', vol: 0.3, attack: dur * 0.95, slide: 60, wet: 0.3 });
+    const scale = [587.3, 740, 880, 1174.7, 1480, 1760, 2349.3]; for (let i = 0; i < 30; i++) { const u = (i / 30) ** 0.6; tone(scale[Math.floor(Math.random() * 7)] * (1 + u * 0.5), 0.5, { type: 'sine', vol: 0.008 + 0.014 * u, attack: 0.01, delay: u * dur * 0.95, wet: 0.8, pan: rnd(-0.7, 0.7) }); } },
+  nova: () => { note('nova'); duck(1, 0, { hold: 2.5, warn: true }); noise(0.14, { type: 'highpass', freq: 1500, q: 0.5, vol: 0.4, attack: 0.001, wet: 0.7 }); play('slamHit', { vol: 0.9, rate: [0.4, 0.45], wet: 0.7, gap: 0 }); play('thunderClap', { vol: 0.65, rate: [0.55, 0.6], wet: 0.6, delay: 0.03 });
+    sub(4.5, { f0: 90, f1: 18, k: 1.1, attack: 0.003, rumble: 1 }); noise(2.6, { freq: 900, q: 0.5, vol: 0.3, attack: 0.04, slide: -780, wet: 0.6 }); for (const f of [293.7, 440, 587.3, 880]) tone(f, 3.2, { type: 'triangle', vol: 0.028, attack: 0.02, wet: 0.9, release: 3.2 }); rattle(18, 2.6, { delay: 0.5 }); },
   // the bosses: a ground-shaking slam, the Chimera's fire, a block of stone torn up and hurled, and landing
   // (big: a giant boss's: the recording slowed over a boom and the rubble it shakes loose; Patch 23: some 4 dB under
   // what they were, the sub boom carrying the weight)

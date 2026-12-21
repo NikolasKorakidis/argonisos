@@ -23,6 +23,7 @@ import { spawn, rr, updateEmit } from './emit.js';
 import { FX_TEXEL, FX_CELLS, FX_MIN_PX } from './pixfx.js';
 import { updateBlows, blowsWarm } from './bossblows.js';
 import { askLight } from './lights.js';
+import { updateNova, endNova } from './nova.js';
 import { smooth, seeded } from '../util/math.js';
 
 export const BOSSFX = { aura: null, dissolves: 0, bits: 0, t: 0 };   // (for the tests: who the aura is on, how many bodies went and into how many bits, how long the last has been going)
@@ -136,34 +137,41 @@ function updateAura(dt) {
 //   the ground, where it glows and breathes a while before it goes out.
 // A last pulse (uPulse: the moment of it) sends what is left of the column up into the sky.
 const TEAR = { start: 0.1, ragged: 0.55, long: 10.5 };   // (seconds; long: how long after the wave has crossed it until the last ember is out)
-const DIS_U = { uT: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uSize: { value: 0.3 }, uGround: { value: 0 }, uPulse: { value: 1e3 }, uHigh: { value: 1 }, uTearC: { value: new THREE.Vector4(0, 0, 0, 1) }, uTearT: { value: new THREE.Vector3() }, uSoft: { value: 1 }, uScale: AURA_U.uScale, uFogR: AURA_U.uFogR, ...AIR_U };
+const DIS_U = { uT: { value: 0 }, uCenter: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uSize: { value: 0.3 }, uGround: { value: 0 }, uPulse: { value: 1e3 }, uHigh: { value: 1 }, uTearC: { value: new THREE.Vector4(0, 0, 0, 1) }, uTearT: { value: new THREE.Vector3() }, uSoft: { value: 1 }, uHero: { value: new THREE.Vector4(0, 0, 0, 1e4) }, uStay: { value: 0 }, uScale: AURA_U.uScale, uFogR: AURA_U.uFogR, ...AIR_U };
 const disMat = new THREE.ShaderMaterial({ uniforms: DIS_U, ...BLEND,
   vertexShader: `${COMMON} ${TEAR_GLSL}
-    uniform float uT, uSize, uGround, uPulse, uHigh, uSoft; uniform vec3 uCenter, uWind, uTearT; uniform vec4 uTearC;
+    uniform float uT, uSize, uGround, uPulse, uHigh, uSoft, uStay; uniform vec4 uHero; uniform vec3 uCenter, uWind, uTearT; uniform vec4 uTearC;
     attribute vec4 aSeed; varying vec4 vC; varying float vSoft, vCover;
     void main() {
       vC = vec4(0.0); vSoft = 0.0; vCover = 0.0; gl_PointSize = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
       float t = uT - tearAt(position, uTearC, uTearT, aSeed.w), kind = fract(aSeed.w * 37.7 + aSeed.x * 0.31); if (t < -0.12) return;   // (aSeed.w: how ragged its place in the wave; x, y, z: its own dice)
       vec3 p = position, gold = vec3(1.0, 0.6, 0.17), white = vec3(1.0, 0.9, 0.62), deep = vec3(0.95, 0.24, 0.05), col; float size = uSize * (0.55 + 0.9 * aSeed.y * aSeed.y), alpha, heat, e = max(t, 0.0), L, soft = 0.25;
       float tw = 0.72 + 0.28 * sin(uT * (7.0 + 9.0 * aSeed.y) + aSeed.x * 60.0);
-      vec3 rel = position - uCenter; float rad = length(rel.xz), a0 = atan(rel.z, rel.x), lost = max(uT - uPulse, 0.0);
+      vec3 rel = position - uCenter; float rad = length(rel.xz), a0 = atan(rel.z, rel.x), lost = max(uT - uPulse, 0.0), over = 0.0; if (uStay > 0.5) lost = min(lost, 1.5);
       if (kind < 0.58) {          // up the column
-        L = 4.0 + 2.2 * aSeed.x; if (e > L + 1.5) return; float u = e / L, draw = 1.0 - exp(-e * (0.55 + 0.5 * aSeed.y));
+        L = 4.0 + 2.2 * aSeed.x; if (uStay > 0.5) { over = max(e - L * 0.55, 0.0); e -= over; } else if (e > L + 1.5) return; float u = e / L, draw = 1.0 - exp(-e * (0.55 + 0.5 * aSeed.y));
         float own = step(0.72, aSeed.z), r1 = mix(1.5 + 0.5 * aSeed.z, 0.4 + 2.4 * aSeed.x, own) * uHigh, climb = (0.7 + 1.5 * aSeed.x) * e + 0.34 * e * e + lost * lost * (3.0 + 5.0 * aSeed.z), r = mix(rad, r1, draw) * (1.0 + 0.035 * climb) + 0.25 * sin(e * 1.9 + aSeed.x * 40.0);
         // (most of them gather into three strands wound about one another, wider apart the higher they go; the rest fly loose among them)
         float st = floor(aSeed.y * 3.0) * 2.0944 + 0.42 * climb - 0.5 * e + (fract(aSeed.y * 3.0) - 0.5) * (0.4 + 0.05 * climb), to = mod(st - a0 + 3.14159, 6.28318) - 3.14159;
         float a = mix(a0 + draw * to, a0 + (0.35 + 0.35 * aSeed.y) * e + 0.11 * e * e, own) + 0.5 * lost;
         p = uCenter + vec3(cos(a) * r, rel.y + climb * uHigh, sin(a) * r) + uWind * 0.02 * climb;
-        heat = exp(-u * 1.3); alpha = smoothstep(-0.1, 0.06, t) * (1.0 - smoothstep(0.55, 1.0, u)) * (1.0 - smoothstep(0.5, 1.5, lost)); size *= 1.0 - 0.35 * u;
+        heat = exp(-u * 1.3); alpha = smoothstep(-0.1, 0.06, t) * (1.0 - smoothstep(0.55, 1.0, u)) * (1.0 - smoothstep(0.5, 1.5, lost) * (1.0 - uStay)); size *= 1.0 - 0.35 * u;
       } else if (kind < 0.8) {    // on the wind
-        L = 5.5 + 3.5 * aSeed.x; if (e > L) return; float u = e / L, s = e * (0.5 + 0.5 * aSeed.z);
+        L = 5.5 + 3.5 * aSeed.x; if (uStay > 0.5) { over = max(e - L * 0.5, 0.0); e -= over; } else if (e > L) return; float u = e / L, s = e * (0.5 + 0.5 * aSeed.z);
         p += vec3(rel.x, 0.0, rel.z) * 0.12 * e + uWind * (0.07 * e * e + 0.1 * e) * (0.5 + aSeed.x) + vec3(sin(s * 1.5 + aSeed.x * 31.0) + 0.5 * sin(s * 3.1 + aSeed.y * 12.0), 0.5 * sin(s * 1.2 + aSeed.y * 17.0), cos(s * 1.3 + aSeed.z * 23.0)) * 0.55 * min(e, 3.0);
         p.y = max(p.y + (0.25 + 0.7 * aSeed.z) * e, uGround + 0.1); heat = exp(-u * 2.0); alpha = smoothstep(-0.1, 0.1, t) * (1.0 - smoothstep(0.5, 1.0, u)) * 0.9; size *= 0.85;
       } else {                    // flung out, falling back, settling, and breathing there till they go out
-        L = 6.0 + 4.0 * aSeed.x; if (e > L) return; float u = e / L, a = a0 + (aSeed.y - 0.5) * 2.2, v = 1.2 + 4.2 * aSeed.z, dr = (1.0 - exp(-0.9 * e)) / 0.9;
+        L = 6.0 + 4.0 * aSeed.x; if (uStay > 0.5) { over = max(e - L * 0.55, 0.0); e -= over; } else if (e > L) return; float u = e / L, a = a0 + (aSeed.y - 0.5) * 2.2, v = 1.2 + 4.2 * aSeed.z, dr = (1.0 - exp(-0.9 * e)) / 0.9;
         p += vec3(cos(a) * v, 0.0, sin(a) * v) * dr + uWind * 0.03 * e; float y = p.y + (3.4 + 3.0 * aSeed.y) * dr - 1.5 * e * e; p.y = max(y, uGround + 0.06);
         float down = smoothstep(0.4, 0.0, y - uGround); heat = exp(-u * 1.6) * mix(1.0, 0.55 + 0.45 * sin(uT * 2.6 + aSeed.x * 50.0), down); alpha = smoothstep(-0.1, 0.06, t) * (1.0 - smoothstep(0.6, 1.0, u)); size *= 1.05;
       }
+      // (kept for the hero: none goes out. What has had its time wanders on, out and about, as though it were leaving; then all of
+      // it, each bit at its own moment, turns and comes in to him in a closing spiral, and is gone into him: gather, below)
+      float in1 = 0.0;
+      if (uStay > 0.5) { p += vec3(sin(over * 0.9 + aSeed.x * 40.0), 0.45 * sin(over * 0.7 + aSeed.y * 30.0) + 0.12 * over, cos(over * 0.8 + aSeed.z * 40.0)) * min(over, 2.0) * 0.9 + vec3(cos(a0), 0.0, sin(a0)) * over * 0.7; heat = max(heat, 0.45);
+        float g = clamp((uT - uHero.w - aSeed.z * 1.5) / 2.1, 0.0, 1.0); if (g >= 1.0) return; in1 = g * g * (3.0 - 2.0 * g);
+        vec3 r = p - uHero.xyz; float w = 2.8 * in1 * (0.7 + 0.6 * aSeed.x), cw = cos(w), sw = sin(w); r.xz = mat2(cw, sw, -sw, cw) * r.xz; r.y += sin(in1 * 3.14159) * (aSeed.y - 0.3) * 2.5; p = uHero.xyz + r * pow(1.0 - in1, 1.25);
+        alpha *= 1.0 - smoothstep(0.94, 1.0, g); heat = mix(heat, 1.0, in1); size *= 1.0 - 0.45 * in1; }
       col = mix(deep, gold, smoothstep(0.1, 0.5, heat)); col = mix(col, white, smoothstep(0.82, 1.0, heat) * 0.7); // (tens of thousands of them in so small a space add up to a white blaze with no shape in it: most are faint as dust, and one in nine burns)
       col *= mix(0.42 + 0.7 * heat, 2.2 + 3.6 * heat, step(0.89, fract(aSeed.w * 91.3 + aSeed.y))) * tw * uSoft;
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.2) return;
@@ -206,7 +214,7 @@ export function dissolve(obj, from, { n = 26000, spread = 2.6, ground = from.y, 
   D.job ||= D.ready ? null : sample(obj, from.clone(), n); while (D.job) { const r = D.job.next(); if (r.done) { D.ready = r.value; D.job = null; } }
   const R = D.ready; D.ready = null; if (!R) return 0;
   dis.geometry.dispose(); dis.geometry = R.g; dis.visible = true; const U = DIS_U, high = Math.sqrt(R.total) / 11;   // (about 1 for the Minotaur)
-  U.uSize.value = Math.sqrt(R.total / R.n) * 0.95; U.uCenter.value.copy(R.ctr); U.uT.value = 0; U.uGround.value = ground; U.uHigh.value = Math.min(1.6, Math.max(0.7, high)); U.uSoft.value = LIGHTNING.soft ? 0.6 : 1;
+  U.uSize.value = Math.sqrt(R.total / R.n) * 0.95; U.uCenter.value.copy(R.ctr); U.uT.value = 0; U.uStay.value = 0; U.uHero.value.w = 1e4; U.uGround.value = ground; U.uHigh.value = Math.min(1.6, Math.max(0.7, high)); U.uSoft.value = LIGHTNING.soft ? 0.6 : 1;
   U.uTearC.value.set(from.x, from.y, from.z, R.far); U.uTearT.value.set(TEAR.start, spread, TEAR.ragged); U.uPulse.value = TEAR.start + spread + 1.5;
   U.uWind.value.set(WIND.dir.x, 0, WIND.dir.y).multiplyScalar(Math.max(2.2, WIND.speed * 0.8));
   if (skin) { skin.uTearC.value.copy(U.uTearC.value); skin.uTearT.value.copy(U.uTearT.value); skin.uTear.value = 0; }
@@ -226,13 +234,21 @@ function updateDissolve(dt) {
   else if (low > 0.01) askLight(D.at.clone().setY(D.ground + 0.8), 9 * k * low * (0.85 + 0.15 * Math.sin(D.t * 3)), 14, 0xff8a3a, undefined, false);   // (and the embers' that settled)
   haloAt(D.at.clone().setY(D.at.y + Math.min(5, D.t)), (7 + D.r * 1.6) * (1 + 0.25 * Math.max(0, D.t - P)), 0.2 * k * rise * left);
   if (!D.pulsed && D.t > P) { D.pulsed = true; pulse(D.at.clone().setY(D.ground)); }
-  if (D.t > D.end) { D.on = false; D.skin = null; dis.visible = false; dis.geometry.dispose(); dis.geometry = new THREE.BufferGeometry(); }
+  if (D.t > D.end && !DIS_U.uStay.value) { D.on = false; D.skin = null; dis.visible = false; dis.geometry.dispose(); dis.geometry = new THREE.BufferGeometry(); }
 }
+// The light kept, for the hero (game/ascend.js; the user, 21 Dec: "all these shiny things… fly around like they're going away,
+// and then they all come together inside my hero"): stay() from as soon as he is taken up, so none of it goes out; then
+// gather(p) each frame while it comes in to him (p his heart), from when it was first asked. untilPulse: seconds until the last
+// pulse sends it up (null: no light here). taken(): all of it in him
+export const untilPulse = () => (D.on ? DIS_U.uPulse.value - D.t : null);
+export function stay() { if (D.on) DIS_U.uStay.value = 1; }
+export function gather(p) { const H = DIS_U.uHero.value; if (H.w > 9e3) H.w = D.t; H.set(p.x, p.y, p.z, H.w); }
+export function taken() { if (!D.on) return; D.on = false; D.skin = null; dis.visible = false; dis.geometry.dispose(); dis.geometry = new THREE.BufferGeometry(); }
 export const dissolving = () => D.on;
 // whether the light has cleared from where it lay: the last pulse gone up (trial.js: what it leaves is there to be taken)
 export const cleared = () => !D.on || D.t > DIS_U.uPulse.value + 0.35;
 // let go at once (the fight taken away: the arena's reset, trial.js)
-export function endBits() { D.job = null; D.ready = null; if (D.on) { D.on = false; D.skin = null; dis.visible = false; } B.on = false; ATMO.boomK.value.x = 0; grassU.uShock.value.w = 0; dome.visible = false; DRAIN.want = 0; }
+export function endBits() { D.job = null; D.ready = null; if (D.on) { D.on = false; D.skin = null; dis.visible = false; } B.on = false; endNova(); ATMO.boomK.value.x = 0; grassU.uShock.value.w = 0; dome.visible = false; DRAIN.want = 0; }
 // the last pulse: a ring of light out along the ground, and a rush of motes straight up after the rest
 function pulse(at) {
   const k = soft(); ring(at, { reach: 22, time: 1.1, k: 0.55 * k, color: 0xffc060 }); flare(at.clone().setY(at.y + 4), 12, 0.7 * k, 0.5); addShake(0.12);
@@ -241,13 +257,14 @@ function pulse(at) {
 
 // ---- a soft round glow in the air (its heart burning, the last pulse), turned to the eye: one standing (haloAt, asked for
 // each frame) and one that flares and fades (flare)
-const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [s, a] of [[0, 1], [0.12, 0.62], [0.3, 0.27], [0.55, 0.08], [0.8, 0.015], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
-const HALO = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), airy(new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color(1.0, 0.66, 0.28), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }))); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; over.add(m); return m; });
-let haloK = 0, flareT = null;
+const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'), g = x.createRadialGradient(20, 20, 0, 20, 20, 20); for (const [s, a] of [[0, 1], [0.12, 0.62], [0.3, 0.27], [0.55, 0.08], [0.8, 0.015], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 40, 40); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t; })();   // (40 squares across: in pixels, as all the effects are)
+const HALO = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), airy(new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color(1.0, 0.66, 0.28), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }))); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; over.add(m); return m; });
+let haloK = 0, heroK = 0, flareT = null;
 export function haloAt(p, r, k) { const m = HALO[0]; m.position.copy(p); m.scale.setScalar(r); m.material.opacity = k; haloK = k; }
+export function haloHero(p, r, k) { const m = HALO[2]; m.position.copy(p); m.scale.setScalar(r); m.material.opacity = k * soft(); heroK = k; }   // (the light in the hero: game/ascend.js)
 export function flare(p, r, k, secs) { flareT = { t: 0, secs, k }; HALO[1].position.copy(p); HALO[1].scale.setScalar(r); }
 function updateHalos(dt) {
-  HALO[0].visible = haloK > 0.003; haloK = 0; if (flareT) { flareT.t += dt; const u = flareT.t / flareT.secs; HALO[1].material.opacity = u < 1 ? flareT.k * (1 - u) ** 2 : 0; if (u >= 1) flareT = null; } HALO[1].visible = !!flareT;
+  HALO[0].visible = haloK > 0.003; haloK = 0; HALO[2].visible = heroK > 0.003; heroK = 0; if (flareT) { flareT.t += dt; const u = flareT.t / flareT.secs; HALO[1].material.opacity = u < 1 ? flareT.k * (1 - u) ** 2 : 0; if (u >= 1) flareT = null; } HALO[1].visible = !!flareT;
   for (const m of HALO) if (m.visible) m.quaternion.copy(camera.quaternion);
 }
 
@@ -273,6 +290,6 @@ const DRAIN = { k: 0, want: 0, rate: 3 };
 export function drain(want, rate = 3) { DRAIN.want = want; DRAIN.rate = rate; }
 const soft = () => (LIGHTNING.soft ? 0.5 : 1);   // (Reduce flashing: settings.js)
 // per frame (trial.js, even while a menu is open, as a boss's coming is)
-export function updateBossFx(dt) { updateAura(dt); updateDissolve(dt); updateHalos(dt); updateBoom(dt); updateEmit(dt); updateBlows(dt); }
+export function updateBossFx(dt) { updateAura(dt); updateDissolve(dt); updateHalos(dt); updateBoom(dt); updateNova(dt); updateEmit(dt); updateBlows(dt); }
 // stand-ins of both, for the loading screen to compile (main.js warmUp)
 export function warmBossFx(w) { w.add(...blowsWarm()); }   // (and the blows' particles and marks: emit.js, bossblows.js)

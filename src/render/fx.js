@@ -35,10 +35,11 @@ export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, l
 function bit(x, y, z, vx, vy, vz, s, life, c, grav, glow = false) {
   if (P.length >= N) SPARE.push(P.shift());
   const b = SPARE.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3() }; b.p.set(x, y, z); b.v.set(vx, vy, vz);
-  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.spin = 6; b.grav = grav; b.glow = glow; b.shape = 0; b.floor = -1e9; P.push(b); return b;
+  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.spin = 6; b.grav = grav; b.glow = glow; b.shape = 0; b.floor = -1e9; b.trail = 0; b.drip = 0; P.push(b); return b;
 }
-// a piece thrown from p at v, that bounces on the ground (floor) and lies there till it has shrunk away (killfx.js)
-export function fling(p, v, { size = 0.1, life = 1.2, color = 0xffffff, floor = -1e9, shape } = {}) { const b = bit(p.x, p.y, p.z, v.x, v.y, v.z, size, life, color, 15); b.floor = floor + size * 0.3; b.shape = SHAPE[shape] || 0; b.spin = 5 + Math.random() * 9; }
+// a piece thrown from p at v, that bounces on the ground (floor) and lies there till it has shrunk away (killfx.js). grav:
+// less for what is light (a tuft of hair); trail: a colour it drips as it flies, in the GPU pool (0 none)
+export function fling(p, v, { size = 0.1, life = 1.2, color = 0xffffff, floor = -1e9, shape, grav = 15, trail = 0 } = {}) { const b = bit(p.x, p.y, p.z, v.x, v.y, v.z, size, life, color, grav); b.floor = floor + size * 0.3; b.shape = SHAPE[shape] || 0; b.spin = 5 + Math.random() * 9; b.trail = trail; }
 // ---- The dust the feet kick up (game.js, from the footfalls and landings, Valheim's way: by what's underfoot, its colour
 // col), soft puffs in the GPU pool (emit.js: drawn and compiled with the rest, nothing made per puff), a little lighter
 // than the ground and dimmed with the daylight (they are unlit). step: a running stride's puff, a couple of soft bits low
@@ -253,6 +254,7 @@ export function updateFx(dt, camera) {
     const b = P[i]; b.t += dt; if (b.t >= b.life) { P[i] = P[P.length - 1]; P.pop(); SPARE.push(b); continue; }   // (the last, already moved this frame, in its place)
     b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * b.spin; if (b.p.y < b.floor) { b.p.y = b.floor; b.v.y = b.v.y < -1.5 ? b.v.y * -0.35 : 0; b.v.x *= 0.55; b.v.z *= 0.55; b.spin *= 0.35; }
     const k = 1 - Math.max(0, (b.t - b.life * 0.6) / (b.life * 0.4));
+    if (b.trail && b.p.y > b.floor + 0.02 && (b.drip -= dt) <= 0) { b.drip = 0.022; spawn(b.p, _dv.copy(b.v).multiplyScalar(0.12), { life: 0.35 + Math.random() * 0.3, size: b.s * (0.35 + Math.random() * 0.35), grav: 9, col: _dc.set(b.trail).multiplyScalar(0.35 + 0.65 * LIGHT.day), near: true }); }   // (dripping as it goes)
     _e.set(b.rot, b.rot * 0.7, 0); _q.setFromEuler(_e); _s.setScalar(b.s * k);
     const k2 = b.shape || (b.glow ? 2 : b.grav < 0 ? 1 : 0), mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
   }

@@ -137,7 +137,7 @@ export class Combat {
   // stream, not a blow (the Chimera's fire, TICK), with its running total ({ raw, taken }) that armour is taken off whole
   hitPlayer(c, [lo, hi, kind], { from, sure, tick, body } = {}) {
     const g = this.g, P = g.player, S = P.stats; let dmg = rr(lo, hi) * c.dmgK * (g.resists?.(kind) ? 0.5 : 1);   // (armour that resists the kind: half of it)
-    if (P.dodging) return 'dodged';   // (rolled clear: player.js)
+    if (P.dodging || g.acts?.cine?.safe) return 'dodged';   // (rolled clear: player.js; or lifted up by a boss's power: ascend.js)
     const src = from || c.pos;
     // blocking: facing what the blow comes from (a thrown thing's own way, not the thrower's) with a weapon or shield raised
     const facing = Math.abs(angDiff(Math.atan2(src.x - P.pos.x, src.z - P.pos.z), P.yaw)) < 1.2;

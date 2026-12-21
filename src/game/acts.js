@@ -43,6 +43,8 @@ function limb(a, b, c, da, db, w) {
 }
 // (a direction in the body's frame, to the world)
 const bodyDir = (x, y, z, out) => out.set(x, y, z).normalize().applyQuaternion(_body);
+// (for a pose laid on from elsewhere: game/ascend.js. face(H): whose body bodyDir's directions are)
+export const RIG = { limb, turn, dirOf, bodyDir, face: (H) => { H.root.updateMatrixWorld(true); H.root.getWorldQuaternion(_body); } };
 function crossLegs(H, w) {
   const B = H.bones, bone = (n) => B['mixamorig' + n]; if (!bone('Hips') || !bone('LeftToeBase') || !bone('RightHand')) return;
   H.root.updateMatrixWorld(true); H.root.getWorldQuaternion(_body);
@@ -333,6 +335,9 @@ export class Acts {
     if (!this.free() || !this.H.has('victory')) return;
     this.H.action('victory', { upper: 'auto', from: 0.3, to: 4.2, rate: 1.15, blend: 0.3, fade: 0.5, quiet: true });
   }
+
+  // the Minotaur's Roar let out of him (trial.js usePower): the arms flung wide
+  roar() { if (this.free() && this.H.has('victory')) this.H.action('victory', { upper: 'auto', from: 0.45, to: 2.6, rate: 1.5, blend: 0.1, fade: 0.45, quiet: true }); }
 
   // ---- the kick (Q): a shove with the foot. Little damage, but a small creature is pushed back and staggered
   kick() {

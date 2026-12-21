@@ -40,7 +40,8 @@ export const SCRIPT = `
 <li><b>The fight:</b> 4,500 health. Axe swings, a charge, a roar that can stun. A skeleton rises every 30 seconds. At half his health he kneels and turns to stone, and nothing hurts him until his dead are beaten: two, then four, then six. Weak to piercing (bow, spear), resists slashing and blunt. Leave the arena and he heals until you come back.</li>
 <li><b>His end:</b> he falls, Zeus's lightning turns him to gold, and he goes to light. What he leaves lies where he fell, under a light.</li>
 <li><b>Reward:</b> his head, 12 Minotaur hides, 20–30 sharp bones.</li>
-<li><b>Offering</b> at the Ancient Temple: <b>Minotaur's Roar</b> (${K('F')}: stuns everything around you; 5 minute cooldown) and <b>tier 1</b>: lightstone axe, spear and dagger, Cretan armour.</li>
+<li><b>His power</b> comes into you as he dies: you are lifted off the ground, the light gathers in you and bursts, and <b>Minotaur's Roar</b> is yours (${K('F')}: a blast that stuns every enemy within 150 m for 40 seconds, a boss for 15; 5 minute cooldown).</li>
+<li><b>Offering</b> at the Ancient Temple: <b>tier 1</b>: lightstone axe, spear and dagger, Cretan armour.</li>
 </ul>
 
 <h3>5 · The Chimera (Yleos)</h3>
@@ -49,7 +50,8 @@ export const SCRIPT = `
 <li><b>Clues:</b> four Giant caves, in the forest and one far north by Olympos, each guarded by a Giant (550–650 health, blows of 50–70). Take a rubbing of each carving; each points to the next; <b>three</b> reveal the <b>Chimera's Shrine</b>, on its burning height at the island's southern end.</li>
 <li><b>Tribute:</b> <b>3 dryad hearts + 10 pomegranates</b> (some dryads carry a heart).</li>
 <li><b>The fight:</b> 3,900 health, three heads, three parts. <b>The lion</b> in front (bite, claws, its whole weight, a pounce); <b>the serpent</b> behind (a venomous sting that leaves its fangs stuck a moment, a low sweep to jump, spat venom); below 72% <b>the goat</b> wakes (fire swept across the ground: behind a rock, or in under it; burning gobs) and it charges; below 36% all at once, with the lair's own flames. <b>Openings:</b> an arrow in the goat's throat as it fills with fire chokes it; a charge into a rock stuns it; the serpent struck while it is stuck hangs limp; the lion's head hurt enough brings it down. Dryads come to its aid once the goat is awake.</li>
-<li><b>Offering:</b> <b>Chimera's Claws</b> (${K('F')}: your bare hands strike like claws for 5 minutes) and <b>tier 2</b>: the Cretan bow and Corinthian armour.</li>
+<li><b>Its power</b> comes into you as it dies, as the Minotaur's did: <b>Chimera's Claws</b> (${K('F')}: your bare hands strike like claws for 5 minutes).</li>
+<li><b>Offering:</b> <b>tier 2</b>: the Cretan bow and Corinthian armour.</li>
 </ul>
 
 <h3>6 · The end of this trial</h3>

@@ -31,6 +31,8 @@ import { heldModel, isLeftHanded } from '../player/held.js';
 import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
 import { askLight, updateLights, FIRE_SHADOW } from '../render/lights.js';
+import { stepFigure, dropFigure } from '../render/figure.js';
+import { updateStains } from '../render/stain.js';
 import { FIRE_T, HAND_SEED, burnLight } from '../render/flame.js';
 import { camera, renderer } from '../render/core.js';
 import { setPixFx } from '../render/pixfx.js';
@@ -124,12 +126,12 @@ export function installGame(g) {
   hud.armor = g.armor;
   function refreshLook() {
     const r = worn('hand'), l = worn('left');
-    const rid = r >= 0 ? inv.slots[r].id : null, lid = l >= 0 ? inv.slots[l].id : null;
+    const bare = g.acts?.cine?.bareHands, rid = r >= 0 && !bare ? inv.slots[r].id : null, lid = l >= 0 && !bare ? inv.slots[l].id : null;   // (bare: lifted up by a boss's power, ascend.js)
     if (rid !== g._rid) { g._rid = rid; player.hero.holdRight(null); if (rid && !isLeftHanded(rid)) heldModel(rid).then((m) => { if (g._rid === rid) { player.hero.holdRight(m); g.torchLight = m?.userData.light || null; } }); else g.torchLight = null; }
     if (lid !== g._lid) { g._lid = lid; player.hero.holdLeft(null); if (lid) heldModel(lid).then((m) => { if (g._lid === lid) player.hero.holdLeft(m); }); }
     // the shield last carried, taken off (or put away for a bow or a spear) but still in the pack, hangs on the back, as a
     // shield put away does in Valheim (hero.slingShield); gone once another is taken up or it leaves the pack
-    if (l >= 0 && ITEMS[lid].type === 'shield') g._shield = inv.slots[l];
+    if (lid && ITEMS[lid].type === 'shield') g._shield = inv.slots[l];
     const bid = g._shield && !g._shield.worn && inv.slots.includes(g._shield) ? g._shield.id : null;
     if (bid !== g._bid) { g._bid = bid; player.hero.slingShield(null); if (bid) heldModel(bid).then((m) => { if (g._bid === bid) player.hero.slingShield(m); }); }
     const id = (slot) => { const i = worn(slot); return i >= 0 ? inv.slots[i].id : null; };
@@ -139,6 +141,7 @@ export function installGame(g) {
     player.overweight = inv.overweight;
     hud.dirtyInv = true;
   }
+  g.refreshLook = () => refreshLook();
   function unequip(i) { const s = inv.slots[i]; if (!s) return; delete s.worn; refreshLook(); }
   // (quiet: no draw sound, R taking up a weapon and its shield together plays it once)
   g.equip = (i, { quiet = false } = {}) => {
@@ -275,7 +278,7 @@ export function installGame(g) {
       const going = Math.min(1, Math.hypot(player.hv.x, player.hv.z) / 4), yaw = player.yaw, c = Math.cos(yaw), s = Math.sin(yaw), q = g.torchLight.getWorldPosition(torchAt).sub(player.pos), fresh = !torchRel.on;
       const rel = _a.set(q.x * c - q.z * s, q.y, q.x * s + q.z * c), ease = fresh ? 1 : 1 - Math.exp(-dt / (0.15 + 1.1 * going)); torchRel.on = true; torchRel.p.lerp(rel, ease); torchRel.yaw += Math.atan2(Math.sin(yaw - torchRel.yaw), Math.cos(yaw - torchRel.yaw)) * (fresh ? 1 : 1 - Math.exp(-dt / 0.22)); torchRel.y = fresh || Math.abs(player.pos.y - torchRel.y) > 1.5 ? player.pos.y : torchRel.y + (player.pos.y - torchRel.y) * (1 - Math.exp(-dt / 0.12));
       { const c2 = Math.cos(torchRel.yaw), s2 = Math.sin(torchRel.yaw), r = torchRel.p; torchAt.set(player.pos.x + r.x * c2 + r.z * s2, torchRel.y + r.y, player.pos.z - r.x * s2 + r.z * c2); }
-      const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); } else torchRel.on = false;   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js)
+      const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
     g.owl.update(dt); g.guide.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open) { hud.prompt(null); return; }
@@ -326,7 +329,7 @@ export function installGame(g) {
     // loot from kills is picked up as you walk over it
     for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
   };
-  g.lateUpdate = (dt) => { updateFx(dt, camera); if (!(g.paused && g.started)) updateLights(dt, g.S.still); g.occlusion.update(dt); };
+  g.lateUpdate = (dt) => { updateFx(dt, camera); updateStains(dt, player.pos, g.weatherRain(), g.underRoof); if (!(g.paused && g.started)) updateLights(dt, g.S.still); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
   // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
   g.loaded = g.S.arena || g.S.olympos ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
