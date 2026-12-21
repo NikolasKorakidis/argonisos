@@ -52,6 +52,11 @@ export const PATCHES = [
         '<b>You have it at once.</b> The power is yours as the boss dies. The offering at the temple still opens the next weapons and armour, and makes that boss\'s power ready to use again.',
         '<b>The Minotaur\'s Roar is ten times stronger.</b> Press F and a blast of light bursts out of you. Every enemy within 150 metres is stunned for 40 seconds, and a boss for 15.',
       ] },
+      { t: 'Zeus\'s Blessing', icon: 'blessing', items: [
+        '<b>A pillar of light</b> rises from the altar of the Ancient Temple into the sky whenever Zeus\'s Blessing is there for you to take, so you can see it from across the meadows. Once you have prayed it goes out until the next day.',
+        '<b>Zeus answers with lightning.</b> When you pray, three bolts strike you, harmlessly, and then the blessing is yours.',
+        '<b>A gentle aura.</b> While the blessing lasts, a few golden motes drift up around you.',
+      ] },
       { t: 'The fight', icon: 'fire', items: [
         '<b>Parrying is easier.</b> You have almost twice as long: raise your guard up to about half a second before a blow lands and it counts as a parry, against every enemy.',
         '<b>A parry stops a boss.</b> Raise your guard as a boss\'s blow comes and none of it gets through. If it was the beast\'s own body that struck (claws, horns, a bite, an axe, not a shockwave or something thrown), it reels and is open to your blows, as when it is spent. How long it reels grows with your Blocking skill: under a second when you start, over three at its best.',

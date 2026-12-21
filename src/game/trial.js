@@ -34,6 +34,8 @@ import { warmKind } from '../creatures/models.js';
 import { foesLeft, stoneAfter, stoneDue, stoneEnd, stoneStart, stoneStep } from './stone.js';
 import { startEnd, stepEnd, decide, lootLights } from './bossend.js';
 import { chimeraStep, chimeraThink, chimeraReel } from './chimera-fight.js';
+import { altarBeam, blessStrike, updateBless } from '../render/blessfx.js';
+import { camera } from '../render/core.js';
 
 // what stops a giant boss (creatures.js BIG): not rubble (low), not trees and rocks
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;
@@ -175,11 +177,12 @@ export class Trial {
     if (g.acts?.pose?.kind === 'pray') return;
     if (!g.acts?.pray(u.at, { onDone: () => this.bless(u), onCancel: () => g.hud.toast('You rose before Zeus answered. Kneel again (<span class="kbd">E</span>) and stay still to pray.') })) this.bless(u);
   }
+  get blessReady() { return this.st.prayDay !== this.g.S.day; }
+  // Zeus answers: his bolts down onto you, three of them, and then his blessing is on you (render/blessfx.js)
   bless(u) {
-    const g = this.g; if (this.st.prayDay === g.S.day) return;
-    this.st.prayDay = g.S.day; g.player.stats.add('zeusBlessing'); g.player.stats.heal(99);
-    burst(u.at.clone().setY(u.at.y + 1.8), { color: 0xffe08a, n: 40, speed: 3, size: 0.07, grav: -3, life: 1.6 }); g.flashSky(0.35); addShake(0.3); g.sound?.('thunder');
-    g.hud.region("Zeus's Blessing", 'Your strength grows for a while');
+    const g = this.g; if (this.st.prayDay === g.S.day) return; this.st.prayDay = g.S.day;
+    blessStrike(g.player.pos, () => { g.player.stats.add('zeusBlessing'); g.player.stats.heal(99); burst(g.player.pos.clone().setY(g.player.pos.y + 1.2), { color: 0xffe08a, n: 40, speed: 3, size: 0.07, grav: -3, life: 1.6 }); addShake(0.3);
+      g.hud.region("Zeus's Blessing", 'Your strength grows for a while'); });
     // (the first prayer, before any olive is found: Zeus shows the way to the nearest marked olive, on the map and compass)
     const st = this.st; if (!st.scraps.length && !st.revealed.labyrinth && !st.shown) { st.shown = true; const s = this.remaining('scraps')[0];
       if (s) this.after(3.5, () => { g.map?.reveal(s); g.hud.toast(`Zeus shows you an <b>ancient olive</b> where the old ones carved the way, about ${Math.round(Math.hypot(s.x - g.player.pos.x, s.z - g.player.pos.z))} m off. It's on your map and compass.`); g.sound?.('reveal'); }); }
@@ -668,7 +671,10 @@ export class Trial {
     g.player.bossCam = (!!this.arrival && !!TYPES[this.arrival.u.boss]?.bossCam) || (!!this.boss && !this.boss.dead && !!this.boss.T.bossCam && g.player.pos.distanceTo(this.boss.pos) < 70);
     // (and where its chest is, coming down out of the sky too, for the camera to lean up towards: player.js BOSS_CAM)
     const bc = g.player.bossCam && (this.boss && !this.boss.dead ? this.boss : this.arrival?.c); g.player.bossAt = bc ? (this.bossAt ||= new THREE.Vector3()).copy(bc.pos).setY(bc.pos.y + (bc.fall || 0) + bc.T.h * 0.6) : null;
-    if (hit('KeyF') && !g.player.dead && g.altUsed !== 'F') this.usePower();   // (F at a lit fire puts the fire out instead)
+    if (hit('KeyF') && !g.player.dead && g.altUsed !== 'F') this.usePower();
+    // Zeus's Blessing: the pillar of light over the temple's altar while today's waits there, and its aura on you (render/blessfx.js)
+    if (!this.altar) { const u = g.structures?.uses?.find((q) => q.kind === 'altar'); if (u) { this.altar = u; altarBeam(u.at); } }
+    updateBless(dt, { ready: !!this.altar && this.blessReady, P: g.player, blessed: g.player.stats.has('zeusBlessing'), cam: camera.position });   // (F at a lit fire puts the fire out instead)
     // a boss's head in the pack: the light over its stand at the temple, and the stand on the compass and map, until it's offered
     this.headT = (this.headT || 0) - dt;
     if (this.headT <= 0 && g.structures) {
