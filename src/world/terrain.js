@@ -8,7 +8,7 @@ import { seeded, hash21, tileNoise } from '../util/math.js';
 import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
 import { ATMO } from '../render/atmosphere.js';
-import { STONE_TEX, STONE_GLSL } from './rock.js';
+import { STONE_GLSL } from './rock.js';
 import { PIXEL_U, pxaMat } from '../render/pixel.js';
 import { farAttribute } from './farmap.js';
 
@@ -194,6 +194,9 @@ const FLOOR = `
       // bare earth, paths and sand a little darker (warm grounds, redder than green), and all the soil darker by night: its
       // pale colour under the moon's silver light read as frost or snow among the dark grass
       fc *= (1.0 - 0.3 * smoothstep(-0.02, 0.05, fc.r - fc.g)) * (1.0 - 0.35 * uNight * (1.0 - vRock));
+      // (trodden earth painted, render/paint.js: clods and pebbles in patches; fainter where grass grows over it)
+      if (uTexel > 0.0) { vec2 q = vRockP.xz * uTexel * 2.0, w = fwidth(q), l = PX_REACH * uTexel * 2.0; float g = pxGrowL(q, l.x, l.y); vec4 pe = pxPaint(q * g, w * g, g, 3.0);
+        fc *= mix(vec3(1.0), pe.r * pxPaintHue(pe.b), mix(0.5, 1.0, smoothstep(-0.02, 0.05, fc.r - fc.g)) * (1.0 - vRock)); }
       diffuseColor.rgb = fc;
       float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up; the roots only darken: thin lines in relief caught the firelight texel by texel)`;
 export function rockGround(mat) {
@@ -202,7 +205,7 @@ export function rockGround(mat) {
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r);
-    Object.assign(sh.uniforms, PIXEL_U); sh.uniforms.uRockTex = { value: ROCK_TEX }; sh.uniforms.uStoneTex = { value: STONE_TEX }; sh.uniforms.uFloorTex = { value: FLOOR_TEX }; sh.uniforms.uWoods = ATMO.tWoods; sh.uniforms.uWoodsExt = ATMO.woodsExt; sh.uniforms.uNight = ATMO.night;
+    Object.assign(sh.uniforms, PIXEL_U); sh.uniforms.uRockTex = { value: ROCK_TEX }; sh.uniforms.uFloorTex = { value: FLOOR_TEX }; sh.uniforms.uWoods = ATMO.tWoods; sh.uniforms.uWoodsExt = ATMO.woodsExt; sh.uniforms.uNight = ATMO.night;
     sh.vertexShader = 'attribute float rock; attribute vec3 bio; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + sh.vertexShader.replace('#include <project_vertex>', `
       vRock = rock; vBio = bio; vRockP = (modelMatrix * vec4(transformed, 1.0)).xyz; vRockN = normalize(mat3(modelMatrix) * objectNormal);
       #include <project_vertex>`);
@@ -218,17 +221,16 @@ export function rockGround(mat) {
       float rmacro = texture2D(uRockTex, vRockP.xz / 197.0 + 0.13).a, rpatch = texture2D(uRockTex, vRockP.zx / 113.0 + 0.71).a;
       float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.21, -0.13))) / (1.7 + rmacro * 1.6) + (rbroad - 0.5) * 6.0 + (rmacro - 0.5) * 9.0, rbed = abs(fract(rlayer) - 0.5) * 2.0;
       float rbk = smoothstep(0.42, 0.72, rpatch) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition)));
-      float rtone = (0.4 + rkc.r * 0.85) * mix(1.0, mix(0.9, 1.06, step(0.5, fract(rlayer * 0.5))) * mix(0.75, 1.0, smoothstep(0.0, 0.12, rbed)), rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
+      float rtone = mix(1.0, mix(0.9, 1.06, step(0.5, fract(rlayer * 0.5))) * mix(0.75, 1.0, smoothstep(0.0, 0.12, rbed)), rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
       // far off, where the slabs have mipmapped away to one grey, the broad variation and Olympos's beds stay (the review
       // of 20 Nov, item 15: a featureless cone at middle distance): pale and darker beds some 9 m thick, wandering with the
       // noise, faded out where they would be finer than a pixel or two; nothing finer than the broad channels
       float rfar = smoothstep(45.0, 170.0, length(vViewPosition)), rmtn = smoothstep(110.0, 170.0, vRockP.y);
       float rsl = vRockP.y / 9.0 + (rmacro - 0.5) * 3.0 + (rpatch - 0.5) * 1.5, rsb = sin(rsl * 6.2832) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl)));
       rtone *= mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
-      rtone *= 0.84 + stoneTriP(vRockP / 0.9 + 0.5, rbw, uTexel * 0.9, PX_REACH * uTexel).r * 0.32;   // (the grain of the island's stone, rock.js, so the bare slopes and the boulders on them match)
-      vec3 rcol = diffuseColor.rgb * rtone;
+      Stone rst = stoneAt(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
+      vec3 rcol = diffuseColor.rgb * rtone * rst.paint.r * pxPaintHue(rst.paint.b);
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
-      rcol *= stoneTexels(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), PX_REACH);   // (each texel its own tone, as the boulders' are: rock.js)
       float rockK = vRock;
       #if defined( USE_COLOR ) && defined( PXA_ON )
       // Pixel art (render/pixel.js): the ground's colour as at its texel's middle, on the palette, the steps' edges following
@@ -261,7 +263,6 @@ export function rockGround(mat) {
       // (the ground's painterly strokes, main.js groundDetail at a third of a metre's scale, in texels too)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
       diffuseColor *= pixelTexL(map, vMapUv, uTexel * 3.0, PX_REACH * uTexel);
-      if (uTexel > 0.0) { vec2 q = vRockP.xz * uTexel; vec2 l = PX_REACH * uTexel; float g = pxGrowL(q, l.x, l.y); diffuseColor.rgb *= pxTone(q * g, g, 0.18, 0.2, 4.0, 0.0, 1.0); }   // (and each texel a tone of its own: sand, earth and the grass's ground past its blades)
       #endif`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = min(roughnessFactor, mix(1.0, 0.35, fpoolR));   // (standing water in the marsh's hollows shines)`)

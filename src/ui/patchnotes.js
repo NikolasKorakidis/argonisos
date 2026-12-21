@@ -39,6 +39,8 @@ export const PATCHES = [
         '<b>The sky.</b> A square sun, moon and stars, clouds shaded in steps, and Zeus\'s storm wall in clusters of squares instead of a blur.',
         '<b>Plaster and marble</b> have soft, quiet squares of their own: the temple, the statues and the town\'s painted walls.',
         '<b>Skeleton warriors show their armour,</b> shield and bones properly, not one flat colour.',
+        '<b>Stone that looks like stone.</b> Rocks, cliffs, temples, statues, plastered walls, tree trunks and planks are painted anew: broken faces and cracks in the rock, veins in the marble, brush strokes on the plaster, furrows in the bark and grain in the wood, all in the same pixels. Before, their squares were random greys, like static.',
+        '<b>Clean shade.</b> The side of a rock, column or wall turned from the sun no longer shows faint stripes.',
         '<b>One look for everyone.</b> The Pixel texture setting is gone: the game now has one style, the one that was called Mild. The focus blur is off unless you switch it on in the settings, as it smeared the far squares.',
       ] },
       { t: 'The fight', icon: 'fire', items: [

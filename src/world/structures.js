@@ -62,10 +62,10 @@ const pavingTex = canvasTex((g, n) => {
     x += w; } }
 });
 const stoneTex = canvasTex((g, n) => {
-  g.fillStyle = '#6e665a'; g.fillRect(0, 0, n, n);
-  const rows = 8; for (let r = 0; r < rows; r++) { const h = n / rows; let x = (r % 2) * rr(20, 50) - 40; while (x < n) { const w = rr(60, 130), v = 105 + rnd() * 55; g.fillStyle = `rgb(${v},${v - 8},${v - 22})`; g.fillRect(x + 2, r * h + 2, w - 4, h - 4);
+  g.fillStyle = '#554d42'; g.fillRect(0, 0, n, n);   // (joints wide enough to be a texel, and the stones near one another in tone: in texels, thin joints and many greys made a chequerboard)
+  const rows = 8; for (let r = 0; r < rows; r++) { const h = n / rows; let x = (r % 2) * rr(20, 50) - 40; while (x < n) { const w = rr(60, 130), v = 122 + rnd() * 26; g.fillStyle = `rgb(${v},${v - 8},${v - 22})`; g.beginPath(); g.roundRect(x + 4, r * h + 4, w - 8, h - 8, 7); g.fill();
     for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(80,70,55,${rnd() * 0.15})`; g.fillRect(x + rnd() * w, r * h + rnd() * h, 2, 2); } x += w; } }
-  g.strokeStyle = 'rgba(60,52,40,.55)'; g.lineWidth = 2; for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(0, (r * n) / rows); g.lineTo(n, (r * n) / rows); g.stroke(); }
+  g.strokeStyle = 'rgba(60,52,40,.55)'; g.lineWidth = 6; for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(0, (r * n) / rows); g.lineTo(n, (r * n) / rows); g.stroke(); }
 });
 const mossTex = canvasTex((g, n) => { g.fillStyle = '#5e6052'; g.fillRect(0, 0, n, n); for (let i = 0; i < 500; i++) { const gr = rnd() < 0.35; g.fillStyle = gr ? `rgba(${70 + rnd() * 20},${92 + rnd() * 25},${48},.22)` : `rgba(${80 + rnd() * 25},${78 + rnd() * 20},${66},.2)`; g.beginPath(); g.arc(rnd() * n, rnd() * n, 6 + rnd() * 26, 0, 7); g.fill(); } for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(30,28,22,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(rnd() * n, rnd() * n); g.lineTo(rnd() * n, rnd() * n); g.stroke(); } });
 const tileTex = canvasTex((g, n) => { g.fillStyle = '#9a4a2a'; g.fillRect(0, 0, n, n); const rows = 10, cols = 8; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const v = 0.85 + rnd() * 0.3, x = c * n / cols + (r % 2) * n / cols / 2, y = r * n / rows; g.fillStyle = `rgb(${170 * v},${84 * v},${48 * v})`; g.beginPath(); g.ellipse(x, y + n / rows * 0.55, n / cols * 0.48, n / rows * 0.62, 0, 0, Math.PI); g.fill(); g.strokeStyle = 'rgba(60,25,12,.45)'; g.stroke(); } });
@@ -121,7 +121,7 @@ export const SMAT = {
 };
 for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], stone: [0.66, 0.28], moss: [0.7, 0.45], tile: [0.68, 0.3], frieze: [0.72, 0.3], dark: [0.68, 0.3], rock: [0.66, 0.26], crag: [0.66, 0.26], wood: [0.62, 0.32], plaster: [0.72, 0.35], flags: [0.66, 0.26], bone: [0.75, 0.35] })) wettable(SMAT[k], { dark: o[0], gloss: o[1] });   // (wetness.js)
 for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
-stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
+stony(SMAT.crag, { wet: false, fine: 1.25 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
 for (const [k, look] of Object.entries({ marble: 'marble', ivory: 'marble', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'plaster', bronze: 'metal', wood: 'wood', plaster: 'plaster', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
@@ -625,7 +625,7 @@ export class Structures {
   // the pack's robed and wreathed elder, h metres tall, its marble tinted ivory (the hero's figure without the pack)
   zeus(ctx, x, y, z, h) {
     const pk = siteProp('zeus', h);
-    if (pk) ctx.P.push([pk[0].translate(x, y, z), new THREE.MeshStandardMaterial({ map: pk[1].map, color: 0xd9c49a, roughness: 0.45 })]); else statue(ctx.grp, x, y, z, 2.3 * h / 4.4, 0, { mat: SMAT.ivory });
+    if (pk) ctx.P.push([pk[0].translate(x, y, z), pixelate(new THREE.MeshStandardMaterial({ map: pk[1].map, color: 0xd9c49a, roughness: 0.45 }), 'marble', { soft: 0.75 })]); else statue(ctx.grp, x, y, z, 2.3 * h / 4.4, 0, { mat: SMAT.ivory });
   }
   // the carved hall (without the pack): a Doric peripteros on its stepped platform. Outside: painted pediments with the gods
   // on a blue field, gilded acroteria, antefixes along the eaves. Inside the cella: painted walls under a ceiling of gold

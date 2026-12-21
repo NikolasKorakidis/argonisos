@@ -16,7 +16,7 @@ const LIST = { amphora: 'sAmphora', pithos: 'sPithos', bowl: 'sBowl', jug: 'sJug
 const SITE = {};   // name → { geo (standing on the ground, centred), mat }
 export function loadSiteProps() {
   const mats = new Map();   // (one material per atlas, wet in the rain like the carved stone, in texels: render/pixel.js; the packs' palettes are pale in our light)
-  const matFor = (map) => { if (!mats.has(map)) mats.set(map, pixelate(wettable(new THREE.MeshStandardMaterial({ map, color: 0xb4b4b4, roughness: 0.8 }), { dark: 0.68, gloss: 0.3 }), 'marble')); return mats.get(map); };
+  const matFor = (map) => { if (!mats.has(map)) mats.set(map, pixelate(wettable(new THREE.MeshStandardMaterial({ map, color: 0xb4b4b4, roughness: 0.8 }), { dark: 0.68, gloss: 0.3 }), 'marble', { soft: 0.75 })); return mats.get(map); };
   return Promise.all(Object.entries(LIST).map(([k, f]) => loadPack(f).then((gl) => {
     let map = null; gl.scene.traverse((m) => { if (m.isMesh && !map) map = m.material.map; });
     const geo = bake(gl.scene); geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
@@ -65,7 +65,7 @@ export const PIECE_NAMES = ['twHouseA', 'twHouseB', 'twHouseC', 'twHouseD', 'twH
   'all/polygonancientempire/sm-prop-brazier-04', 'all/polygonvikings/sm-prop-cow-skull-01', ...['sparta', 'athens', 'corinth-a'].map((k) => 'all/greekwarfare/shield-hoplon-' + k), 'all/polygonancientempire/sm-chr-attach-helmet-01', 'all/polygonancientempire/sm-wep-spear-01'];
 export function loadPieces() {
   const mats = new Map();   // (one material per texture or colour, wet in the rain, in texels; pale palettes taken down as above)
-  const matFor = (src) => { const key = src.map ? src.map.uuid : src.color.getHexString(); if (!mats.has(key)) mats.set(key, pixelate(wettable(new THREE.MeshStandardMaterial({ map: src.map, color: src.map ? 0xb4b4b4 : src.color.clone().multiplyScalar(0.8), roughness: 0.85 }), { dark: 0.68, gloss: 0.3 }), /stucco|marble|brick/.test(src.name) ? 'plaster' : 'grain')); return mats.get(key); };
+  const matFor = (src) => { const key = src.map ? src.map.uuid : src.color.getHexString(); if (!mats.has(key)) mats.set(key, pixelate(wettable(new THREE.MeshStandardMaterial({ map: src.map, color: src.map ? 0xb4b4b4 : src.color.clone().multiplyScalar(0.8), roughness: 0.85 }), { dark: 0.68, gloss: 0.3 }), /marble|brick|stone|statue/.test(src.name) ? 'marble' : /stucco/.test(src.name) ? 'plaster' : 'grain', /marble|stone.01|statue/.test(src.name) ? { soft: 0.85 } : {})); return mats.get(key); };
   return Promise.all(PIECE_NAMES.map((k) => loadPack(k).then((gl) => {
     gl.scene.updateMatrixWorld(true); const by = new Map();
     gl.scene.traverse((m) => { if (!m.isMesh) return; const g = m.geometry.clone().applyMatrix4(m.matrixWorld); for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); const mt = matFor(m.material); (by.get(mt) || by.set(mt, []).get(mt)).push(g.index ? g.toNonIndexed() : g); });

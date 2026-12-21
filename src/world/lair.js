@@ -41,7 +41,7 @@ const PLAIN = {
 };
 export const loadLairProps = () => loadProps(LOOKS, PLAIN);
 // what its things are made of, on top of the Dead Lands' looks (LOOK): the mountain's own rock, burnt marble, bronze that has run, gold
-Object.assign(LOOK, { serp: { k: 0.3, ash: 0.12, sat: 0.16 }, scorched: { k: 0.25, ash: 0.2, sat: 0.35 }, scale: { k: 0.42, ash: 0.08, sat: 0.9 }, bronze: { k: 0.42, ash: 0.16, sat: 1 }, gilt: { k: 0.95, ash: 0, sat: 1.1 }, lead: { k: 0.09, ash: 0.06, sat: 0.5 }, green: { k: 0.5, ash: 0, sat: 1.05 }, crust: { k: 0.42, ash: 0.1, sat: 0.9 } });
+Object.assign(LOOK, { serp: { k: 0.3, ash: 0.12, sat: 0.16, rock: 1 }, scorched: { k: 0.25, ash: 0.2, sat: 0.35, rock: 1 }, scale: { k: 0.42, ash: 0.08, sat: 0.9 }, bronze: { k: 0.42, ash: 0.16, sat: 1 }, gilt: { k: 0.95, ash: 0, sat: 1.1 }, lead: { k: 0.09, ash: 0.06, sat: 0.5 }, green: { k: 0.5, ash: 0, sat: 1.05 }, crust: { k: 0.42, ash: 0.1, sat: 0.9 } });
 const ROCK = [0.78, 1, 0.93], RUST = [1.2, 0.8, 0.55], PALE = [0.95, 1.12, 1.04], SOOT = [0.052, 0.054, 0.056], COOL = [1, 1, 0.97];   // (the packs' warm rock turned to serpentine; what has settled on everything)
 const DEG = Math.PI / 180, GY = Math.atan2(Math.cos(LAIR.gate), Math.sin(LAIR.gate));   // (GY: the yaw that looks out through the cleft)
 const round = (a, r) => lairWorld(Math.sin(a * DEG) * r, Math.cos(a * DEG) * r);   // (a place by degrees from the cleft, +: to the left coming in, and metres out)

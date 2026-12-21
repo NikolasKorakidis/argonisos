@@ -112,7 +112,7 @@ const wallTex = canvasTex(512, 512, 911, (g, W, Hh, r) => {
         g.fillStyle = gr; g.fillRect(x0, y0, bw, bh);
         g.fillStyle = 'rgba(250,244,228,.16)'; g.fillRect(x0, y0, bw, 2); g.fillRect(x0, y0, 2, bh);   // (the arrises worn pale)
         g.fillStyle = 'rgba(60,54,44,.18)'; g.fillRect(x0, y0 + bh - 2, bw, 2); g.fillRect(x0 + bw - 2, y0, 2, bh);
-        g.fillStyle = '#4a4a3c'; for (let k = 0; k < 4; k++) if (r() < 0.55) { const s = 2 + r() * 4, ex = r() < 0.5, px = ex ? x0 + r() * bw : (r() < 0.5 ? x0 : x0 + bw - s), py = ex ? (r() < 0.5 ? y0 : y0 + bh - s) : y0 + r() * bh; g.fillRect(px, py, ex ? s * 2 : s, ex ? s : s * 2); }   // (small chips out of the edges)
+        g.fillStyle = 'rgba(74,74,60,.55)'; for (let k = 0; k < 4; k++) if (r() < 0.55) { const s = 2 + r() * 2, ex = r() < 0.5, px = ex ? x0 + r() * bw : (r() < 0.5 ? x0 : x0 + bw - s), py = ex ? (r() < 0.5 ? y0 : y0 + bh - s) : y0 + r() * bh; g.fillRect(px, py, ex ? s * 2 : s, ex ? s : s * 2); }   // (small chips out of the edges)
       }
       for (let i = 0; i < 160; i++) { const px = x + J + r() * (w - 2 * J), py = y + J + r() * (h - 2 * J), d = r() < 0.5; g.fillStyle = d ? `rgba(80,72,60,${0.05 + r() * 0.06})` : `rgba(235,228,212,${0.04 + r() * 0.05})`; for (const dx of [0, -W, W]) g.fillRect(px + dx, py, 1 + r() * 2, 1 + r() * 2); }   // (a fine grain)
       if (r() < 0.12) { g.strokeStyle = 'rgba(58,52,44,.7)'; g.lineWidth = 1; let cx = x + 10 + r() * (w - 20), cy = y + J; g.beginPath(); g.moveTo(cx, cy); while (cy < y + h * (0.4 + r() * 0.6) - J) { cx += (r() - 0.5) * 8; cy += 5 + r() * 9; g.lineTo(cx, cy); } g.stroke(); }   // (a crack)
@@ -176,7 +176,7 @@ function labFall(mat) {
 }
 // (its texels twice as fine as the world's and gentler, as the summit's crag is (structures.js SMAT.crag, fine): at the
 // world's own the 'stone' look's patches came out as blotches a metre across over the ashlar)
-const PX_FINE = { map: 1.25, dense: 2, j: 0.14, b: 0.12, blot: 3, edge: 0.12 };
+const PX_FINE = { map: 1.25 };
 const stoneMat = (map, o = {}) => labFall(pixelate(wettable(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.93, color: 0xbcb6aa, envMapIntensity: 0.45, ...o }), { dark: 0.66, gloss: 0.28 }), 'stone', PX_FINE));
 export const LMAT = {
   wall: stoneMat(wallTex),

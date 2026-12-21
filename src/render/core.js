@@ -122,8 +122,19 @@ const SUN_SHADOW = `
     float sunTap(sampler2D m, vec2 uv, float z) { return step(z, unpackRGBAToDepth(textureLod(m, uv, 0.0))); }   // (the map's own level named, here and below: so Direct3D may go round what isn't needed, render/indoor.js)
     float sunBil(sampler2D m, vec2 size, vec2 uv, float z) { vec2 p = uv * size - 0.5, f = fract(p), t = 1.0 / size, b = (floor(p) + 0.5) * t;
       return mix(mix(sunTap(m, b, z), sunTap(m, b + vec2(t.x, 0.0), z), f.x), mix(sunTap(m, b + vec2(0.0, t.y), z), sunTap(m, b + t, z), f.x), f.y); }
-    float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c) {
+    // (how squarely the face meets the sun. A map is drawn from each thing's far side, so a face turned from the sun was
+    // weighed against itself, and one it grazed against its neighbours a texel away: both came out in stripes. The more the
+    // sun grazes, the more a look is let off, by how far the ground drops under its spread; and a face turned away is in
+    // its own shade, sunShadow. Not the land, which casts into neither map, nor leaves, whose normals are the crown's)
+    #if defined( SUN_FACES ) || ( !defined( SUN_SHADOW_CHEAP ) && !defined( LAB_NONE ) && !defined( USE_ALPHATEST ) )
+      #define SUN_SELF   // (SUN_FACES: the plants' stone and bark, which are LAB_NONE like the leaves, world/vegetation.js)
+    #endif
+    float sunNdl = 1.0;
+    float sunMap(sampler2D m, DirectionalLightShadow s, vec3 c, float R) {
       c.z += s.shadowBias;
+      #ifdef SUN_SELF
+        { float k = clamp(sunNdl, 0.12, 1.0); c.z -= sqrt(1.0 - k * k) / k * (s.shadowRadius + 1.0) / s.shadowMapSize.x * 2.0 * R / ${(SHADOW.depth - 1).toFixed(1)}; }
+      #endif
       #ifdef SUN_SHADOW_CHEAP
         return sunBil(m, s.shadowMapSize, c.xy, c.z);
       #else
@@ -141,8 +152,8 @@ const SUN_SHADOW = `
       #endif
       vec3 n = c0.xyz / c0.w; float kn = sunEdge(n, 0.1);
       vec3 f = c1.xyz / c1.w; float kf = kn > 0.999 ? 0.0 : sunEdge(f, 0.08);
-      float s = 1.0; if (kf > 0.0) s = mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f), kf);
-      if (kn > 0.0) s = mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n), kn > 0.999 ? 1.0 : kn);
+      float s = 1.0; if (kf > 0.0) s = mix(1.0, sunMap(directionalShadowMap[1], directionalLightShadows[1], f, ${SHADOW.farR.toFixed(1)}), kf);
+      if (kn > 0.0) s = mix(s, sunMap(directionalShadowMap[0], directionalLightShadows[0], n, ${SHADOW.nearR.toFixed(1)}), kn > 0.999 ? 1.0 : kn);
       return s;
     }
     // The land's own shadow (world/farlight.js, docs/plans/far-view.md): the height below which the sun can't reach each
@@ -160,7 +171,11 @@ const SUN_SHADOW = `
       return smoothstep(h - 1.5, h + 1.5, w.y);
     }
     // (fade: how far from the camera the shadows fade out, by moonlight; 0 by day)
-    float sunShadow(float dist, float fade) { if (fade > 0.0 && dist > fade) return 1.0; float s = sunCascades(); return fade > 0.0 ? mix(s, 1.0, smoothstep(fade * 0.6, fade, dist)) : s; }
+    float sunShadow(float dist, float fade) { if (fade > 0.0 && dist > fade) return 1.0; float s = sunCascades();
+      #ifdef SUN_SELF
+        s *= smoothstep(0.0, 0.14, sunNdl);
+      #endif
+      return fade > 0.0 ? mix(s, 1.0, smoothstep(fade * 0.6, fade, dist)) : s; }
   #endif
 `;
 // The sky lights our world far more than the sun does (its light from every side, scene.environment), so a shadow that
@@ -218,6 +233,10 @@ THREE.ShaderChunk.lights_fragment_end = `
   if (!THREE.ShaderChunk.lights_fragment_begin.includes(line)) throw new Error('lights_fragment_begin has changed: the sun\'s cascades need patching anew');
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(line, `
     #if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
+      sunNdl = dot( nonPerturbedNormal, directLight.direction );
+      #ifndef USE_SKINNING
+        { vec3 fn = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ); sunNdl = min( sunNdl, dot( fn, directLight.direction ) / max( length( fn ), 1e-9 ) + 0.02 ); }   // (and as the face itself lies, which casts, whatever its softened normals say)
+      #endif
       sunLitK = ( directLight.visible && receiveShadow ) ? sunShadow( length( geometryPosition ), directionalLights[ 1 ].color.g * 100.0 ) : 1.0; directLight.color *= sunLitK * ( receiveShadow ? terrSun( geometryPosition ) : 1.0 );   // (the land's shade takes the sun only: the sky stays open over it, so it is blue, not black)
     #elif NUM_DIR_LIGHT_SHADOWS > 1
       directLight.color = vec3( 0.0 );

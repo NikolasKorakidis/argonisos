@@ -19,6 +19,7 @@
 // Every program that includes PIXEL_GLSL takes PIXEL_U among its uniforms.
 import * as THREE from 'three';
 import { PX_REFL } from './pxrefl.js';
+import { paintTiles, PAINT_N, PAINTS } from './paint.js';
 
 export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting's choices, texels per metre: at seven, as first tried, a rock's cracks and the bark's furrows were lost in the squares)
 // ---- Pixel art (the user, 21 Dec: "another option… pixel art… the whole game full pixel art, same as Valheim… a rock,
@@ -33,7 +34,11 @@ export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting
 // lit material (core.js puts it in three's own uniforms; an array is never copied). PXA_GLSL is in every fragment shader
 // (three's dithering chunk, core.js, and PIXEL_GLSL), declared once; what it does only where PXA_ON is defined (pxaMat).
 export const PX_ART = new Float32Array([0, 3, 0, 0]);
-export const PIXEL_U = { uTexel: { value: PIXEL.mild }, uPxA: { value: PX_ART }, uPxS1: PX_REFL };
+// The painted surfaces (render/paint.js: rock, marble, plaster, earth), a layer each. Filtered, and always looked up at a
+// texel's middle (pxPaint), so each texel is one flat colour and only the pixel its edge crosses is shared by two
+const PAINT_TEX = (() => { const t = new THREE.DataArrayTexture(Uint16Array.from(paintTiles(), THREE.DataUtils.toHalfFloat), PAINT_N, PAINT_N, PAINTS.length); t.type = THREE.HalfFloatType;   // (half floats: in steps of a 255th, the heights' slopes were stairs, and the light on them stripes)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
+export const PIXEL_U = { uTexel: { value: PIXEL.mild }, uPxA: { value: PX_ART }, uPxS1: PX_REFL, uPaint: { value: PAINT_TEX } };
 // (its code is in the programs only while it is on: every material that has any of it is listed here (weakly) and given
 // the PXA_ON define then, a program of its own, so the other choices draw with the programs they had and cost no more;
 // switching builds them all again, settings.js warming them behind the scenes)
@@ -98,7 +103,7 @@ export const PXA_GLSL = `
   #endif
 `;
 export const PIXEL_GLSL = `${PXA_GLSL}
-  uniform float uTexel; uniform vec2 uPxS1;
+  uniform float uTexel; uniform vec2 uPxS1; uniform mediump sampler2DArray uPaint;
   // (by the shorter side of what a pixel covers of the surface, so looking along the ground the texels don't smear wide, but
   // never so small that one is less than a pixel or so deep)
   float pxGrowL(vec2 q, float la, float lb) {
@@ -110,6 +115,7 @@ export const PIXEL_GLSL = `${PXA_GLSL}
   // just 45 degrees tipped from one plane to the other with the rounding, and flickered whole)
   vec3 pxFace(vec3 n) { return abs(n) * vec3(1.0, 1.09, 1.19); }
   float pxGrowD(vec2 q, vec2 a, vec2 b) { return pxGrowL(q, length(a), length(b)); }
+  float pxGrowW(vec2 a, vec2 b) { float la = length(a), lb = length(b); return exp2(-max(0.0, floor(log2(max(max(min(la, lb) * max(uPxS1.x, 1.0), max(la, lb) * 0.75), 1e-6)) + 0.5))); }
   // (how strong the texels' own tones are, once grown g: less the further off, or a far wall is a chequerboard)
   float pxEase(float g) { float n = -log2(g); return 1.0 - 0.6 * clamp(n / 2.5, 0.0, 1.0) - 0.15 * clamp((n - 3.0) / 2.0, 0.0, 1.0); }
   // The texels' own tones over a surface, q in texels already grown by g: each its own (j how far it strays), over patches
@@ -120,6 +126,13 @@ export const PIXEL_GLSL = `${PXA_GLSL}
     float L = floor(pxaV((c + 0.5) * pk) * 3.0), E = L != floor(pxaV((c + vec2(1.5, 0.5)) * pk) * 3.0) || L != floor(pxaV((c + vec2(0.5, 1.5)) * pk) * 3.0) ? 1.0 : 0.0;
     return 1.0 + ((1.0 + j * (pxaH(vec2(c.x, floor(c.y / max(streak, 1.0)))) - 0.5) + b * (L - 1.0) * 0.5) * (1.0 - e * E) / (1.0 - e * 0.25) - 1.0) * pxEase(g);
   }
+  // A painted surface (render/paint.js), layer i of it: Q in texels, grown by g already (pxGrowL), w how many of those a pixel
+  // covers. A grown texel is the mean of those it stands for (the mipmap of its size). r the tone, 1 the surface's own
+  vec4 pxPaint(vec2 Q, vec2 w, float g, float i) {
+    vec2 e = floor(Q + 0.5); vec4 t = textureLod(uPaint, vec3((e + clamp((Q - e) / max(w, vec2(1e-4)), -0.5, 0.5)) / (${PAINT_N}.0 * g), i), -log2(g)); return t; }
+  // (the same smooth, for its relief: q in texels not grown)
+  vec4 pxPaintS(vec2 q, float i) { return textureGrad(uPaint, vec3(q / ${PAINT_N}.0, i), dFdx(q) / ${PAINT_N}.0, dFdy(q) / ${PAINT_N}.0); }
+  vec3 pxPaintHue(float b) { return 1.0 + 0.16 * (b - 0.5) * vec3(1.0, 0.15, -1.0); }
   // A colour in even steps of lightness, n to an octave (o, -0.5 to 0.5, a dice of the texel's: where the steps meet), for
   // what is all soft gradients: the clouds and the storm
   vec3 pxSteps(vec3 c, float n, float o) { float l = max(dot(c, PXA_LUM), 1e-5); return c * exp2(floor(log2(l) * n + 0.5 + o) / n) / l; }
@@ -167,19 +180,20 @@ export const nearestUp = (t) => { if (t) { t.magFilter = THREE.NearestFilter; t.
 // (look: j how far each texel's tone strays from its neighbours'; b how far the patches' do (three tones, a patch blot
 // texels across, longer up the face where it streaks); edge how much darker the texels along a patch's edge are, a
 // line a texel wide like a crack or a painted stroke's edge; hue how far a texel leans warm or cool; streak texels run
-// together up the face in streaks that long; map 0 leaves the material's own texture smooth, 2 snaps a cut-out's outline too;
+// together up the face in streaks that long; paint a painted surface in place of all these (render/paint.js), soft how far the material's own texture gives way to its mean colour under it; map 0 leaves the material's own texture smooth, 2 snaps a cut-out's outline too;
 // dense: texels to the world's, 2 for small things)
 export const PX_LOOK = {
-  grain: { j: 0.28, b: 0.32, blot: 4, edge: 0.3, hue: 0.1 },                  // (painted things: pots, plaster, cloth, sacks, the packs' props)
-  stone: { j: 0.28, b: 0.4, blot: 5, edge: 0.42, hue: 0.06 },                // (worked stone and the sites' marble: slabs and cracks)
-  wood: { j: 0.4, b: 0.3, blot: 3, edge: 0.3, hue: 0.08, streak: 6 },        // (the grain running up a post or along a plank)
+  grain: { j: 0.16, b: 0.32, blot: 4, edge: 0.3, hue: 0.1 },                  // (painted things: pots, plaster, cloth, sacks, the packs' props)
+  // (stone, plaster and marble are painted (render/paint.js), not diced: the user, 21 Dec, "the textures look really ugly".
+  // Stone with a drawing of its own, blocks or flags, gets only the marble's soft wear over it, or crevices ran across its
+  // blocks; bare stone the rock's broken faces. Twice the world's density: a drawing needs the texels)
+  stone: { j: 0.28, b: 0.4, blot: 5, edge: 0.42, hue: 0.06, dense: 2, paint: 'rock' },
+  wood: { j: 0.4, b: 0.3, blot: 3, edge: 0.3, hue: 0.08, streak: 6, dense: 2, paint: 'wood' },        // (the grain running up a post or along a plank)
   metal: { j: 0.14, b: 0.22, blot: 5, edge: 0.2, hue: 0.04 },
   leaf: { j: 0.3, b: 0.4, blot: 2.5, edge: 0.2, hue: 0.2, map: 2 },         // (each texel of a crown its own green, some yellower, some bluer, in clumps across the whole crown: PX_CROWN)
-  // (plastered and painted walls, and the marble of the temple and the statues: broad and plain, they took the stone's strong
-  // patches as camouflage once those showed at any distance; a few soft tones)
-  plaster: { j: 0.1, b: 0.14, blot: 6, edge: 0.08, hue: 0.05 },
-  marble: { j: 0.12, b: 0.2, blot: 6, edge: 0.16, hue: 0.04 },
-  plant: { j: 0.45, b: 0.34, blot: 2, edge: 0.3, hue: 0.2 },                 // (the shrubs, ground cover and pickups)
+  plaster: { j: 0.1, b: 0.14, blot: 6, edge: 0.08, hue: 0.05, dense: 2, paint: 'plaster' },
+  marble: { j: 0.12, b: 0.2, blot: 6, edge: 0.16, hue: 0.04, dense: 2, paint: 'marble' },
+  plant: { j: 0.24, b: 0.34, blot: 2, edge: 0.3, hue: 0.2 },                 // (the shrubs, ground cover and pickups)
   fur: { j: 0.5, b: 0.2, blot: 3, edge: 0.16, hue: 0.08, streak: 3 },        // (the animals' coats: short streaks of hair)
   hide: { j: 0.34, b: 0.4, blot: 4, edge: 0.4, hue: 0.08 },                  // (the giants and the bosses: a cracked, leathery hide)
   flame: { j: 0.5, b: 0.3, blot: 2, edge: 0, hue: 0.16 },                    // (a fire's flames and embers: flickering squares)
@@ -189,7 +203,7 @@ export const PX_LOOK = {
   gear: { j: 0.46, b: 0.4, blot: 3, edge: 0.36, hue: 0.08, dense: 2 },
   // (petals: the flowers, lavender and mushrooms of the ground cover, a head a few centimetres across: three times the
   // world's density, so a petal is a few texels; brighter and darker texels and some warmer or cooler, as painted petals)
-  petal: { j: 0.44, b: 0.3, blot: 2, edge: 0.28, hue: 0.16, dense: 3 },
+  petal: { j: 0.28, b: 0.3, blot: 2, edge: 0.28, hue: 0.16, dense: 3 },
 };
 const PX_VERT = `#include <project_vertex>
   {
@@ -205,8 +219,9 @@ const PX_VERT = `#include <project_vertex>
     #endif
   }`;
 export const PX_SURF_GLSL = `${PIXEL_GLSL}
-  varying vec3 vPxP; uniform vec4 uPxK; uniform vec3 uPxS; uniform float uPxMap, uPxD;
+  varying vec3 vPxP; uniform vec4 uPxK; uniform vec3 uPxS; uniform float uPxMap, uPxD, uPxPaint, uPxSoft;
   #define PX_DENSE uPxS.z
+  #define PX_SOFT
   #ifdef PX_CROWN
   varying float vPxF;
   #endif
@@ -220,21 +235,28 @@ export const PX_SURF_GLSL = `${PIXEL_GLSL}
     #ifdef PX_CROWN
       q = (vPxF > 0.0 ? vPxP.zy : vPxP.xy) + 0.37;
     #endif
-    float s = 1.0; vec2 Q = q * uTexel * PX_DENSE; float g;
+    float s = 1.0, drawn = 1.0; vec2 Q = q * uTexel * PX_DENSE, W = fwidth(Q); float g;
     #ifdef STANDARD
       vec2 l = PX_REACH * uTexel * uPxD; g = pxGrowL(Q, l.x, l.y);   // (from the camera: finer than the place itself, whose last digit wavers far from the island's middle, and with it the texels' size)
     #else
       g = pxGrowD(Q, dFdx(Q), dFdy(Q));
     #endif
-    Q *= g;
+    Q *= g; W *= g;
     #if defined( USE_MAP ) && !defined( PX_CROWN )
-      if (pxMapK.x > 0.0) { s = pxMapS; g = pxMapG; }
-      Q = pxMapK.x > 0.0 ? vMapUv * pxMapK : Q;
+      vec2 mw = fwidth(vMapUv); if (pxMapK.x > 0.0 && uPxSoft <= 0.0) { s = pxMapS; g = pxMapG; W = mw * pxMapK; drawn = 0.35; }   // (a texture with a drawing of its own keeps it: only a little of the texels' own tones over it)
+      Q = pxMapK.x > 0.0 && uPxSoft <= 0.0 ? vMapUv * pxMapK : Q;
     #endif
     #ifdef PXA_ON
       pxaSet(Q, s);   // (pixel art: the light at the texels' middles)
     #endif
     if (s <= 0.0) return c;
+    #ifndef PXA_ON
+      float layer = uPxPaint;
+      #ifdef USE_COLOR_ALPHA
+        layer = vColor.a < 0.5 ? 0.0 : layer;   // (props of many kinds merged in one mesh say which are rock: world/propkit.js)
+      #endif
+      if (layer >= 0.0) { vec4 pt = pxPaint(Q, W, g, layer); return c * pt.r * pxPaintHue(pt.b); }
+    #endif
     vec2 cell = mod(floor(Q), 4096.0);
     // (the patches: a noise blot texels across, in three tones, and the texels where the tone changes to the next one's
     // over or beside it darker; each texel its own tone over that, in streaks if the look has them)
@@ -250,7 +272,7 @@ export const PX_SURF_GLSL = `${PIXEL_GLSL}
     }
     #endif
     vec3 t = (1.0 + uPxK.x * j + uPxK.y * (L - 1.0) * 0.5) * (1.0 - uPxS.y * e) / (1.0 - uPxS.y * 0.25) * (1.0 + uPxK.w * h * vec3(1.0, 0.25, -1.0));   // (0.25: about the share of texels on an edge, so the colour keeps its mean)
-    return c * mix(vec3(1.0), t, s * pxEase(g));
+    return c * mix(vec3(1.0), t, s * drawn * pxEase(g));
   }
 `;
 // (the material's texture in texels, for map_fragment: p, a varying of where the fragment lies in metres, for the
@@ -267,7 +289,8 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
       vec2 m = vec2(length(qx * uy.y - qy * ux.y), length(qy * ux.x - qx * uy.x)) / abs(det), k = uTexel * PX_DENSE * exp2(floor(log2(m) + 0.5)), ts = vec2(textureSize(map, 0)) * 0.7;
       kk = vec2(k.x < ts.x ? k.x : 0.0, k.y < ts.y ? k.y : 0.0);
     }
-    float mg = pxGrowD(vMapUv * kk, ux * kk, uy * kk); kk *= mg; float s = kk.x + kk.y > 0.0 ? 1.0 : 0.0;   // (grown with distance, pxGrowD)
+    float mg = uPxMap > 1.1 && uPxMap < 1.5 ? pxGrowW(ux * kk, uy * kk) : pxGrowD(vMapUv * kk, ux * kk, uy * kk);   // (masonry's sizes give way all at once: square by square, they left its joints ragged)
+    kk *= mg; float s = kk.x + kk.y > 0.0 ? 1.0 : 0.0;   // (grown with distance, pxGrowD)
     if (s > 0.0) {
       vec2 t = 1.0 / max(kk, vec2(1e-6)), c0 = (floor(vMapUv * kk) + 0.5) * t, sn = vec2(kk.x > 0.0 ? c0.x : vMapUv.x, kk.y > 0.0 ? c0.y : vMapUv.y);
       #ifdef USE_ALPHATEST
@@ -293,6 +316,11 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
       if (kk.x > 0.0 && kk.y > 0.0) { pxMapK = kk; pxMapS = s; pxMapG = mg; }
     }
   }
+  #ifdef PX_SOFT
+    // (soft: a texture that is only blotches of the stone's own colour, stretched wherever its uv is, gives its colour and
+    // no more; the painted marble is the drawing: render/paint.js)
+    if (uPxSoft > 0.0) sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, textureLod(map, vMapUv, 6.0).rgb, uPxSoft);
+  #endif
   diffuseColor *= sampledDiffuseColor;
 #endif`;
 // (a material with texels of its own, the stone's, the bark's and the planks' and the hero's, is marked by its patch and
@@ -301,8 +329,8 @@ const PX = new WeakMap(), OWN = new WeakSet();
 export const ownTexels = (mat) => { OWN.add(mat); return pxaMat(mat); };
 export function pixelate(mat, look = 'grain', over = {}) {
   if (PX.has(mat) || OWN.has(mat)) return mat;
-  const L = { map: 1, streak: 0, edge: 0, dense: 1, unit: 1, ...PX_LOOK[look], ...over }, crown = L.map > 1.5, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (crown ? '|pxC' : '|px'), def = crown ? '#define PX_CROWN\n' : '';
-  const U = { uPxK: { value: new THREE.Vector4(L.j, L.b, L.blot, L.hue) }, uPxS: { value: new THREE.Vector3(L.streak, L.edge, L.dense * L.unit) }, uPxMap: { value: L.map }, uPxD: { value: L.dense } };   // (unit: metres to one of the shape's own units at rest, for a skinned model whose bones resize it)
+  const L = { map: 1, soft: 0, streak: 0, edge: 0, dense: 1, unit: 1, ...PX_LOOK[look], ...over }, crown = L.map > 1.5, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (crown ? '|pxC' : '|px'), def = crown ? '#define PX_CROWN\n' : '';
+  const U = { uPxK: { value: new THREE.Vector4(L.j, L.b, L.blot, L.hue) }, uPxS: { value: new THREE.Vector3(L.streak, L.edge, L.dense * L.unit) }, uPxMap: { value: L.map }, uPxD: { value: L.dense }, uPxSoft: { value: L.soft }, uPxPaint: { value: L.paint ? PAINTS.indexOf(L.paint === 'rock' && mat.map ? 'marble' : L.paint) : -1 } };   // (unit: metres to one of the shape's own units at rest, for a skinned model whose bones resize it)
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, PIXEL_U, U);
     sh.vertexShader = def + (crown ? 'varying float vPxF;\n' : '') + 'varying vec3 vPxP;\n' + sh.vertexShader.replace('#include <project_vertex>', PX_VERT);

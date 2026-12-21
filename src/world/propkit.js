@@ -18,7 +18,7 @@ export const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 export const MODELS = {};   // kind → [{ pos, nor, col, n, box }]: corner by corner, standing on the ground and centred
 // how much of a model's own colour is kept (the packs' palettes are pale under our light, CLAUDE.md), and how much ash
 // lies on what looks up
-export const LOOK = { bone: { k: 0.5, ash: 0.35, sat: 0.6 }, stone: { k: 0.2, ash: 0.5, sat: 0.35 }, iron: { k: 0.36, ash: 0.32, sat: 0.7 }, wood: { k: 0.3, ash: 0.45, sat: 0.5 }, burnt: { k: 0.1, ash: 0.22, sat: 0.3 }, crag: { k: 0.17, ash: 0.5, sat: 0.35 }, bird: { k: 0.12, ash: 0, sat: 0.4 } };
+export const LOOK = { bone: { k: 0.5, ash: 0.35, sat: 0.6 }, stone: { k: 0.2, ash: 0.5, sat: 0.35, rock: 1 }, iron: { k: 0.36, ash: 0.32, sat: 0.7 }, wood: { k: 0.3, ash: 0.45, sat: 0.5 }, burnt: { k: 0.1, ash: 0.22, sat: 0.3 }, crag: { k: 0.17, ash: 0.5, sat: 0.35, rock: 1 }, bird: { k: 0.12, ash: 0, sat: 0.4 } };
 export const WARM = [1.1, 0.99, 0.86], ASH = [0.235, 0.2, 0.165], lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 export const hex = (h) => [lin(((h >> 16) & 255) / 255), lin(((h >> 8) & 255) / 255), lin((h & 255) / 255)];
 
@@ -104,25 +104,26 @@ export class Builder {
   carve(kind, parts, x, z, o) { const M = carved(parts); MODELS[kind + '#'] = [M]; this.put(kind + '#', x, z, o); delete MODELS[kind + '#']; this.props.at(-1).kind = kind; }
   merge(list, sink) {
     const { ash: ASH, warm: WARM } = this;
-    const n = list.reduce((s, p) => s + p.M.n, 0), pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Uint8Array(n * 3), sk = sink ? new Float32Array(n * 4) : null, v = this.v, nm = this.nm; let o = 0;
+    const n = list.reduce((s, p) => s + p.M.n, 0), pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Uint8Array(n * 4), sk = sink ? new Float32Array(n * 4) : null, v = this.v, nm = this.nm; let o = 0;
     for (const { M, m, L, x, z, keep, h, dim, tint, burn } of list) {
       nm.getNormalMatrix(m); const y0 = m.elements[13];
       for (let i = 0; i < M.n; i++, o++) {
         const a = i * 3, b = o * 3; v.set(M.pos[a], M.pos[a + 1], M.pos[a + 2]).applyMatrix4(m); pos[b] = v.x; pos[b + 1] = v.y; pos[b + 2] = v.z; const up = v.y - y0;
         v.set(M.nor[a], M.nor[a + 1], M.nor[a + 2]).applyMatrix3(nm).normalize(); nor[b] = v.x * 127; nor[b + 1] = v.y * 127; nor[b + 2] = v.z * 127;
         const K = M.col, l = K[a] * 0.3 + K[a + 1] * 0.55 + K[a + 2] * 0.15, dust = L.ash * smooth(0.1, 0.9, v.y) + L.ash * 0.35 * smooth(0.5, 0, up), f = L.k * dim * (1 - burn * smooth(h * 0.8, 0, up) * 0.8);
-        for (let c = 0; c < 3; c++) { let q = (l + (K[a + c] - l) * L.sat) * f * (tint ? tint[c] : 1) * WARM[c]; q = q + (ASH[c] - q) * dust; col[b + c] = clamp(Math.sqrt(q) * 255, 0, 255); }   // (stored as its square root, for the dark end's sake: squared again in the shader)
+        for (let c = 0; c < 3; c++) { let q = (l + (K[a + c] - l) * L.sat) * f * (tint ? tint[c] : 1) * WARM[c]; q = q + (ASH[c] - q) * dust; col[o * 4 + c] = clamp(Math.sqrt(q) * 255, 0, 255); }   // (stored as its square root, for the dark end's sake: squared again in the shader)
+        col[o * 4 + 3] = L.rock ? 0 : 255;   // (which paint it takes, the rock's or the soft wear: render/pixel.js pxSurface)
         if (sk) { sk[o * 4] = x; sk[o * 4 + 1] = z; sk[o * 4 + 2] = keep; sk[o * 4 + 3] = h; }
       }
     }
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)).setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)).setAttribute('color', new THREE.BufferAttribute(col, 4, true));
     if (sk) g.setAttribute('aSink', new THREE.BufferAttribute(sk, 4)); g.computeBoundingSphere(); return g;
   }
 }
 // The one material of it all, and the small things', which go down into the ground over SINK metres as you leave them
 const base = () => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }), k = m.customProgramCacheKey(); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= vColor.rgb;'); }; m.customProgramCacheKey = () => k + '|dead'; return m; };
 const patch = (m, key, fn) => { const b = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { b.call(m, sh, r); fn(sh); }; m.customProgramCacheKey = () => k + key; return m; };
-const TEX = { j: 0.2, b: 0.26, edge: 0.26 };   // (quieter than the sites' worked stone: bone, iron and old wood)
+const TEX = { paint: 'marble' };   // (its soft wear, not the rock's broken faces: this is bone, iron and old wood as well as stone)
 export const MAT = pixelate(wettable(base(), { dark: 0.68, gloss: 0.35 }), 'stone', TEX);
 export const MAT_SMALL = pixelate(wettable(patch(base(), 'S', (sh) => { sh.uniforms.uVegC = VEG_U.uVegC;
   sh.vertexShader = 'attribute vec4 aSink; uniform vec2 uVegC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  { float sk = smoothstep(aSink.z - ${SINK}.0, aSink.z, distance(aSink.xy, uVegC)); transformed.y -= sk * aSink.w; if (sk > 0.999) transformed = vec3(aSink.x, -900.0, aSink.y); }`); }), { dark: 0.68, gloss: 0.35 }), 'stone', TEX);
