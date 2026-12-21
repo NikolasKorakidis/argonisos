@@ -24,12 +24,14 @@ import { WET_U, SHELTER } from '../world/wetness.js';
 import { ULTRA } from './quality.js';
 import { CAPS, filterable } from './caps.js';
 import { moods } from './mood.js';
+import { PX_ART } from './pixel.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
 const LIT = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); LIT.needsUpdate = true;
 const BARE = new THREE.DataTexture(new Float32Array([0, 0]), 1, 1, THREE.RGFormat, THREE.FloatType); BARE.needsUpdate = true;
 export const ATMO = {
+  uPxA: { value: PX_ART },   // (pixel art, render/pixel.js: the mists in steps)
   uLabP: { value: INDOOR.p },   // (the Labyrinth's plan and how far in under its roof you are: indoor.js)
   tDiffuse: { value: null }, tDepth: { value: null },
   fogHide: { value: new THREE.Vector3(0, 1, 0) },   // (the scene's fog, near and far, and how thick: weather.js's thick fogs)
@@ -285,7 +287,7 @@ export class AtmospherePass extends Pass {
     const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader }));
     this.material = new THREE.ShaderMaterial({
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
-      fragmentShader: `${LIGHT_PARS} uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
+      fragmentShader: `${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
@@ -383,7 +385,7 @@ export class AtmospherePass extends Pass {
             // to the point's (the exact integral of an exponential), so it pools in hollows and thins up on the hills
             float h0 = max(camPos.y - mistBase, 0.0), h1 = max(P.y - mistBase, 0.0), dh = h1 - h0;
             float avg = abs(dh) < 0.05 ? exp(-h0 / mistH) : mistH * (exp(-h0 / mistH) - exp(-h1 / mistH)) / dh;
-            float mist = (1.0 - exp(-mistDen * avg * dist)) * mistAmt;
+            float mist = (1.0 - exp(-mistDen * avg * dist)) * mistAmt; if (uPxA[0] > 0.5) mist = floor(mist * 7.0 + 0.5) / 7.0;   // (pixel art: in bands)
             col.rgb = mix(col.rgb, mistCol + sunCol * pow(toSun, 6.0) * 0.5, clamp(mist, 0.0, 0.92));
             // haze glowing towards the sun, deeper with distance
             col.rgb += hazeCol * pow(toSun, 5.0) * (1.0 - exp(-dist / 900.0)) * hazeAmt;
@@ -421,7 +423,7 @@ export class AtmospherePass extends Pass {
           if (dead > 0.002) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
             float la = abs(dl) < 0.05 ? exp(-l0 / 8.0) : 8.0 * (exp(-l0 / 8.0) - exp(-l1 / 8.0)) / dl;
             col.rgb = mix(col.rgb, ashCol + mzSun * pow(max(dot(rd, mzSunDir), 0.0), 5.0) * 0.5, dead * min(0.5, 1.0 - exp(-0.006 * la * max(dist - 12.0, 0.0)))); }
-          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - 0.7 * dead) * (1.0 - indoor); col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK);
+          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - 0.7 * dead) * (1.0 - indoor); if (uPxA[0] > 0.5) mistK = floor(mistK * 6.0 + 0.5) / 6.0; col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK);   // (pixel art: in bands)
           // (the sky over it, and what lies far off under that sky, the clouds and the sea: leaden, as through smoke)
           float dz = deadSky * (1.0 - indoor) * (d < 0.99999 ? smoothstep(90.0, 420.0, dist) * (1.0 - dead) : 1.0);
           if (dz > 0.001) { float ls = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); ls *= 1.0 - 0.42 * smoothstep(0.3, 0.95, ls); col.rgb = mix(col.rgb, mix(ls * vec3(0.98, 0.93, 0.86), ashCol, 0.55 * (1.0 - smoothstep(0.0, 0.45, rd.y))), dz * 0.78); }

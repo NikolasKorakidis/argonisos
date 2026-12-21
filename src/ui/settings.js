@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { renderer, bloom, sun, sunFar, SHADOW, shadowSoftness, camera, GFX, ADAPT, setScale, setSamples, rewarm } from '../render/core.js';
 import { SETTINGS_KEY, BOOT_GFX, STORED_GFX, ULTRA } from '../render/quality.js';
 import { ATMO, AQ } from '../render/atmosphere.js';
-import { PIXEL, PIXEL_U } from '../render/pixel.js';
+import { PIXEL, PIXEL_U, setPixelArt } from '../render/pixel.js';
 import { setFireShadow } from '../render/lights.js';
 import { GRASS, clumpShare } from '../world/grass.js';
 import { setVolume, setMusicVolume, setSfxVolume, setAmbienceVolume } from '../audio/sound.js';
@@ -86,10 +86,18 @@ function applyColour() {
 }
 export function setColour(v) { SETTINGS.colour = v; SETTINGS.colourSet = true; store(); applyColour(); }
 // Pixel texture: the surfaces' own detail in texels, as Valheim's low-resolution textures (render/pixel.js), off, mild
-// (sixteen to the metre) or strong (eight); the light on them, the shadows and the bloom stay smooth either way
-export const PIXELS = [['off', 'Off'], ['mild', 'Mild'], ['strong', 'Strong']];
-const applyPixel = () => { PIXEL_U.uTexel.value = PIXEL[SETTINGS.pixel] ?? PIXEL.mild; };
-export function setPixel(v) { SETTINGS.pixel = v; store(); applyPixel(); }
+// (sixteen to the metre) or strong (eight), the light on them, the shadows and the bloom smooth; or pixel art (ten, with the
+// light, the shadows, the colours, the stone, the far trees and the mist in texels and steps too: PX_ART)
+export const PIXELS = [['off', 'Off'], ['mild', 'Mild'], ['strong', 'Strong'], ['art', 'Pixel art']];
+// (pixel art's picture 360 lines tall, or the nearest that is a whole number of the screen's: 640 × 360 on a 1080p screen,
+// each pixel three across; the focus blur off, as pixel art has none; its shaders built behind the scenes when it is
+// switched on or off. applyGraphics sets the rest, then this)
+const applyPixel = () => {
+  const art = SETTINGS.pixel === 'art'; PIXEL_U.uTexel.value = PIXEL[SETTINGS.pixel] ?? PIXEL.mild; if (setPixelArt(art)) rewarm();
+  if (art) ATMO.focus.value = 0;
+  if (GFX.art !== (art ? 360 : 0)) { GFX.art = art ? 360 : 0; setScale(); }
+};
+export function setPixel(v) { SETTINGS.pixel = v; store(); applyGraphics(); }
 // The focus blur at the edges of the view (the review of 20 Nov: on High it read as a low-resolution picture): on or off
 export function setSubtitles(on) { SETTINGS.subtitles = on; store(); }
 export function setFocusBlur(on) { SETTINGS.focusBlur = on; store(); applyGraphics(); }

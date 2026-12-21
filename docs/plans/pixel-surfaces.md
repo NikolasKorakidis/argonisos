@@ -1,8 +1,34 @@
 # Pixel surfaces: realistic forms, pixel-art light
 
-Status: in progress (21 Dec 2026). The light in texels everywhere was tried in a Pixel lab (`?pixlab`) and dropped: at
+Status: in trial (21 Dec 2026). The light in texels everywhere was tried in a Pixel lab (`?pixlab`) and dropped: at
 Mild and Strong the difference was too small to see. Built instead: the far ground in texels (`world/farmap.js`, tried
-at `?olympos`), the first step of "texels that grow with distance" below.
+at `?olympos`), the first step of "texels that grow with distance" below; then the Pixel texture setting's fourth
+choice, **Pixel art**, for the user to try in the game and keep or drop (see the end).
+
+## Pixel art (the setting's fourth choice, 21 Dec)
+
+The user: "the whole game full pixel art, same as Valheim… a rock, no other texture, just a pixel art texture". Valheim
+itself has no public breakdown; modders report point-filtered low-resolution textures, a terrain atlas of some sixteen
+tiles with normal maps for cliff, dirt, forest, grass and rock, and tunable tree LOD distances (TextureCustomizer,
+CustomTextures, ValheimVisuals on Thunderstore; Nexus mods 48 and 4842; Steam discussion 3033725780704817455, where
+the filtering is "working as intended"). Its look is low-resolution surfaces under modern light, fog and post. What
+reads as pixel art on screen needed more than that, and the choice does all of it:
+
+- **The picture** 360 lines tall (or the nearest whole fraction of the screen), put on the screen unsmoothed, no MSAA,
+  no focus blur (`GFX.art`, core.js). This alone made the difference the lab couldn't: Mild's texels on their own
+  changed almost nothing a player notices. Swimming edges under the moving camera are accepted, as in A Short Hike.
+- **The light per texel**: position, normal and the sun's shadow coordinates moved to the texel's middle by the screen
+  derivatives (`pxaSet`, core.js's light), so a shadow's edge steps square by square; the sun's share in thirds, the
+  shade cooler and the light warmer; the sky's light a little cooler.
+- **The palette**: lightness in steps of a third of an octave, the steps' edges moved by cluster noise so they follow
+  clumps, not contours (`pxaPal`); a five-tone ramp, hue-shifted (`pxaRamp`) for the pack models' patches.
+- **Stone painted** (`pxaStone`): slabs lit upper left, dark lower right, a crack a dark texel line with a lit lip, rare
+  speckles; on the boulders (their facets' ridges and creases a tone up or down) and the terrain's bare rock, lichen and
+  moss in clusters, no relief and none of the realistic texture.
+- **The ground** at each texel's middle on the palette; rock's edge on a texel. **Grass and flowers** on the palette.
+- **The far trees** (impostors) in texels a pixel and a half across, one view, no blending; **the mists** in bands.
+- **Cost**: its code only in programs with `PXA_ON` (`pxaMat`), so Off, Mild and Strong draw with their old programs
+  (the visual tour unchanged); the low-resolution picture makes Pixel art far cheaper on the card than the others.
 
 The user, 21 Dec: the pixel fires and effects are the look they want, now on everything (rocks, grass, trees, mountain
 faces): "surfaces that are realistic but with pixelation instead of what we have now… with the shadow of the pixels… and

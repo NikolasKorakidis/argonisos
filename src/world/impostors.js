@@ -15,6 +15,7 @@ import { renderer } from '../render/core.js';
 import { BOOT_GFX } from '../render/quality.js';
 import { patchWet } from './wetness.js';
 import { LIGHT_U, A2C_FRAG } from './trees.js';
+import { pxaMat } from '../render/pixel.js';
 
 // Views per side of the dome and pixels per view, by the preset the game started with (the atlas is built once, at load).
 // The big trees (the giants) get views twice as sharp, rocks and ruins half as sharp and fewer: they are a few pixels
@@ -207,12 +208,13 @@ export function impostorMaterial(bandCode, depthHint = IMP_DEPTH) {
         vImpRect = aImpRect; vImpN = N; vImpR = R; vImpRot = vec2(rc, rs); vImpPz = vec2(projectionMatrix[2][2], projectionMatrix[3][2]);`);
     sh.fragmentShader = DOME + `uniform sampler2D uImpCol, uImpNrm; uniform vec3 uSunDir, uSunCol;
       varying vec4 vImpRect; varying vec3 vImpW, vImpPos, vImpCam, vImpF0, vImpF1, vImpF2; varying vec2 vImpG0, vImpG1, vImpG2; varying float vImpN, vImpR, vImpKeep; varying vec2 vImpRot, vImpPz;
-      vec3 impNrm; float impDepth, impLod;
+      vec3 impNrm; float impDepth, impLod, impPxN = 0.0;
       ${bandCode.frag}
       void impView(vec3 fd, vec2 g, float w, inout vec4 col, inout vec4 nrm) {
         vec3 rd = vImpPos - vImpCam, bx, by; impBasis(fd, bx, by);
         vec3 h = vImpCam + rd * (-dot(vImpCam, fd) / dot(rd, fd));
         vec2 uv = vec2(dot(h, bx), dot(h, by)) * 0.5 * ${PAD} + 0.5;
+        if (impPxN > 0.0) uv = (floor(uv * impPxN) + 0.5) / impPxN;   // (pixel art: the picture in texels of a few pixels each)
         if (w <= 0.0 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return;
         vec2 a = vImpRect.xy + (g + uv) / vImpN * vImpRect.zw;
         col += textureLod(uImpCol, a, impLod) * w; nrm += textureLod(uImpNrm, a, impLod) * w;
@@ -222,8 +224,19 @@ export function impostorMaterial(bandCode, depthHint = IMP_DEPTH) {
           // the leaves' coverage kept up as the views shrink into their mipmaps, where it averages with the gaps between
           // them and would fall under the cut-off: Ben Golus's fix for alpha-tested foliage)
           vec3 dw = fwidth(vImpPos); impLod = max(0.0, log2(max(max(dw.x, dw.y), dw.z) * 0.5 * ${PAD} * vImpRect.z * float(textureSize(uImpCol, 0).x) / vImpN));
-          impView(vImpF0, vImpG0, vImpW.x, col, nrm); impView(vImpF1, vImpG1, vImpW.y, col, nrm); impView(vImpF2, vImpG2, vImpW.z, col, nrm);
-          float a = max(col.a, 1e-4); diffuseColor.rgb *= col.rgb / a; diffuseColor.a = col.a * (1.0 + impLod * 0.3);
+          // (pixel art, render/pixel.js: each view's picture in texels a pixel and a half or more across (of the picture as drawn: core.js GFX.art), a power of two of them to a
+          // view, read from the mipmap that size; and only the nearest view, as blending three in texels that don't line up
+          // would smear them)
+          vec3 iw = vImpW;
+          #ifdef PXA_ON
+          {
+            float vt = vImpRect.z * float(textureSize(uImpCol, 0).x) / vImpN, upp = max(max(dw.x, dw.y), dw.z) * 0.5 * ${PAD};
+            impPxN = clamp(exp2(floor(log2(1.0 / max(upp * 1.5, 1e-5)))), 16.0, vt); impLod = max(0.0, log2(vt / impPxN));
+          }
+            iw = iw.x >= iw.y && iw.x >= iw.z ? vec3(1.0, 0.0, 0.0) : iw.y >= iw.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+          #endif
+          impView(vImpF0, vImpG0, iw.x, col, nrm); impView(vImpF1, vImpG1, iw.y, col, nrm); impView(vImpF2, vImpG2, iw.z, col, nrm);
+          float a = max(col.a, 1e-4); diffuseColor.rgb *= pxaPal(col.rgb / a, 0.0); diffuseColor.a = col.a * (1.0 + impLod * 0.3);
           vec3 n = nrm.rgb / a * 2.0 - 1.0; impDepth = nrm.a / a * 2.0 - 1.0;
           impNrm = normalize(vec3(n.x * vImpRot.x + n.z * vImpRot.y, n.y, -n.x * vImpRot.y + n.z * vImpRot.x) + 1e-5);
           impCut(); }`)
@@ -238,7 +251,7 @@ export function impostorMaterial(bandCode, depthHint = IMP_DEPTH) {
         { vec3 p = -vViewPosition; p *= 1.0 - clamp(impDepth * vImpR / length(p), -0.5, 0.5); gl_FragDepth = clamp((vImpPz.x * p.z + vImpPz.y) / -p.z * 0.5 + 0.5, 0.0, 1.0); }`);
   };
   m.customProgramCacheKey = () => 'vegImpostor|' + bandCode.key + (depthHint ? '|d' : '');
-  return m;
+  return pxaMat(m);   // (pixel art's far trees: render/pixel.js)
 }
 // The square the impostors are drawn on ([-1,1]², facing +z)
 export const IMP_QUAD = new THREE.PlaneGeometry(2, 2);

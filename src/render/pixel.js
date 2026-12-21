@@ -14,9 +14,85 @@
 // Every program that includes PIXEL_GLSL takes PIXEL_U among its uniforms.
 import * as THREE from 'three';
 
-export const PIXEL = { off: 0, mild: 16, strong: 8 };   // (the setting's choices, texels per metre: at seven, as first tried, a rock's cracks and the bark's furrows were lost in the squares)
-export const PIXEL_U = { uTexel: { value: PIXEL.mild } };
-export const PIXEL_GLSL = `uniform float uTexel;
+export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting's choices, texels per metre: at seven, as first tried, a rock's cracks and the bark's furrows were lost in the squares)
+// ---- Pixel art (the user, 21 Dec: "another option… pixel art… the whole game full pixel art, same as Valheim… a rock,
+// no other texture, just a pixel art texture"): the fourth choice of the setting, on top of the texels. What pixel artists
+// do by hand, done per texel (docs/plans/pixel-surfaces.md): the light worked out once for each texel, at its middle (the
+// way there on the screen from the derivatives, the position, the normal and the shadow's coordinates moved along it, in
+// core.js's light), so a shadow's edge is a staircase of texels; the sun's share in a few steps, the shade cooler and the
+// light warmer; each colour on a palette, its lightness in steps a third of an octave apart (the steps' edges following
+// clusters, not smooth contours); stone painted as a pixel artist paints it (slabs lit on their upper left and dark on their
+// lower right, a crack a dark texel with a lit lip beside it, a few tones of one hue-shifted ramp) instead of the realistic
+// texture; the far trees and the mist in steps too. PX_ART: [on, steps an octave, 0, 0], shared by reference with every
+// lit material (core.js puts it in three's own uniforms; an array is never copied). PXA_GLSL is in every fragment shader
+// (three's dithering chunk, core.js, and PIXEL_GLSL), declared once; what it does only where PXA_ON is defined (pxaMat).
+export const PX_ART = new Float32Array([0, 3, 0, 0]);
+export const PIXEL_U = { uTexel: { value: PIXEL.mild }, uPxA: { value: PX_ART } };
+// (its code is in the programs only while it is on: every material that has any of it is listed here (weakly) and given
+// the PXA_ON define then, a program of its own, so the other choices draw with the programs they had and cost no more;
+// switching builds them all again, settings.js warming them behind the scenes)
+const ART_MATS = new Set();
+export function pxaMat(mat) {
+  if (PX_ART[0]) (mat.defines ||= {}).PXA_ON = '';
+  ART_MATS.add(new WeakRef(mat)); return mat;
+}
+export function setPixelArt(on) {
+  if (!!PX_ART[0] === on) return false;
+  PX_ART[0] = on ? 1 : 0;
+  for (const r of ART_MATS) { const m = r.deref(); if (!m) { ART_MATS.delete(r); continue; } if (on) (m.defines ||= {}).PXA_ON = ''; else if (m.defines) delete m.defines.PXA_ON; m.needsUpdate = true; }
+  return true;
+}
+export const PXA_GLSL = `
+  #ifndef PXA_DECL
+  #define PXA_DECL
+  uniform float uPxA[4];
+  vec2 pxaD = vec2(0.0); float pxaK = 0.0; vec4 pxaSh0 = vec4(0.0), pxaSh1 = vec4(0.0);   // (the way to the texel's middle on the screen, in pixels, and how much to go there; the shadow coordinates' moves, core.js)
+  const vec3 PXA_LUM = vec3(0.2126, 0.7152, 0.0722);
+  // (the way on the screen to the middle of the texel that q, in texels, lies in: [dq/dx dq/dy]⁻¹ (middle − q), held to
+  // 64 pixels; for every fragment of the quad, outside any branch that isn't the same for all of them)
+  vec2 pxaTo(vec2 q) { vec2 qx = dFdx(q), qy = dFdy(q), off = floor(q) + 0.5 - q; float det = qx.x * qy.y - qy.x * qx.y;
+    return abs(det) > 1e-9 ? clamp(vec2(qy.y * off.x - qy.x * off.y, qx.x * off.y - qx.y * off.x) / det, vec2(-64.0), vec2(64.0)) : vec2(0.0); }
+  // (a surface with texels of its own says where they lie, q in texels, and how far they show, k: the light is then worked
+  // out at their middles)
+  void pxaSet(vec2 q, float k) { pxaD = pxaTo(q); pxaK = k; }
+  float pxaH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float pxaV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pxaH(i), pxaH(i + vec2(1.0, 0.0)), f.x), mix(pxaH(i + vec2(0.0, 1.0)), pxaH(i + vec2(1.0, 1.0)), f.x), f.y); }
+  // A colour on the palette: its lightness in steps of a third of an octave (n, -0.5 to 0.5, moves the step's edge, from a
+  // noise over the texels, so the steps follow clusters), a touch more saturated, as pixel art's colours are
+  vec3 pxaPal(vec3 c, float n) {
+    #ifndef PXA_ON
+      return c;
+    #endif
+    float l = max(dot(c, PXA_LUM), 1e-5), q = floor(log2(l) * uPxA[1] + 0.5 + n); vec3 k = c * (exp2(q / uPxA[1]) / l);
+    return max(mix(vec3(dot(k, PXA_LUM)), k, 1.2), 0.0);
+  }
+  // One ramp of five tones round a colour (t 0 to 4, 2 the colour itself): the dark ones cooler, towards blue and violet,
+  // the light ones warmer, towards yellow, as pixel artists shift hue along a ramp
+  vec3 pxaRamp(vec3 c, float t) {
+    float s = t < 0.5 ? 0.5 : t < 1.5 ? 0.72 : t < 2.5 ? 0.92 : t < 3.5 ? 1.12 : 1.36;
+    vec3 h = t < 2.0 ? mix(vec3(0.84, 0.9, 1.16), vec3(1.0), t * 0.5) : mix(vec3(1.0), vec3(1.08, 1.03, 0.86), (t - 2.0) * 0.5);
+    return c * s * h;
+  }
+  // Stone as a pixel artist paints it, on texels q (the texel's middle, in texels) of a face, slabs S texels across: each slab
+  // a tone of its own, lit on its upper left and darker on its lower right, the texels along its lower right edge the
+  // crack's dark line and those along its upper left a lit lip, a rare speckle; up is +q.y. The tone on pxaRamp's scale.
+  float pxaStone(vec2 q, float S) {
+    vec2 g = q / S, gi = floor(g), v1 = vec2(0.0), id = vec2(0.0); float f1 = 9.0, f2 = 9.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 c = gi + vec2(float(i), float(j)), p = c + 0.15 + 0.7 * vec2(pxaH(c), pxaH(c + 19.7)), dv = p - g; float dd = dot(dv, dv);
+      if (dd < f1) { f2 = f1; f1 = dd; v1 = dv; id = c; } else if (dd < f2) f2 = dd;
+    }
+    float hs = pxaH(id + 3.1), t = hs < 0.15 ? 1.0 : hs < 0.85 ? 2.0 : 3.0;
+    float lit = dot(-v1, vec2(-0.6, 0.8)) * 2.2;   // (where in the slab: its upper left corner lit, its lower right in shade)
+    t += lit > 0.8 ? 1.0 : lit < -0.9 ? -1.0 : 0.0;
+    if ((sqrt(f2) - sqrt(f1)) * S < 1.0) t = dot(v1, vec2(-0.6, 0.8)) > 0.0 ? 0.0 : min(t + 1.0, 4.0);   // (on the edge: the lower right's dark line, the upper left's lip)
+    float sp = pxaH(q * 1.37 + 0.5); t += sp > 0.965 ? -1.0 : sp < 0.025 ? 1.0 : 0.0;
+    return clamp(t, 0.0, 4.0);
+  }
+  #endif
+`;
+export const PIXEL_GLSL = `${PXA_GLSL}
+  uniform float uTexel;
   float pixelK(vec2 p, vec2 k) { return k.x <= 0.0 ? 0.0 : 1.0 - smoothstep(0.3, 0.65, max(length(dFdx(p) * k), length(dFdy(p) * k))); }
   vec2 pixelSnap(vec2 p, float k) { float s = pixelK(p, vec2(k)); return s <= 0.0 ? p : mix(p, (floor(p * k) + 0.5) / k, s); }
   vec3 pixelSnap(vec3 p, float k) { if (k <= 0.0) return p; float s = 1.0 - smoothstep(0.3, 0.65, max(max(fwidth(p.x), fwidth(p.y)), fwidth(p.z)) * k); return s <= 0.0 ? p : mix(p, (floor(p * k) + 0.5) / k, s); }
@@ -92,17 +168,29 @@ export const PX_SURF_GLSL = `${PIXEL_GLSL}
     if (uTexel <= 0.0) return c;
     vec3 a = abs(cross(dFdx(vPxP), dFdy(vPxP)));   // (the face's own facing, flat)
     vec2 q = a.x > a.y && a.x > a.z ? vPxP.zy : a.y > a.z ? vPxP.xz + 0.37 : vPxP.xy + 0.71;
-    float s = pixelK(q, vec2(uTexel * PX_DENSE)); vec2 cell = floor(q * uTexel * PX_DENSE);
+    float s = pixelK(q, vec2(uTexel * PX_DENSE)); vec2 Q = q * uTexel * PX_DENSE;
     #ifdef USE_MAP
-      if (pxMapK.x > 0.0) { s = pxMapS; cell = floor(vMapUv * pxMapK); }
+      if (pxMapK.x > 0.0) s = pxMapS;
+      Q = pxMapK.x > 0.0 ? vMapUv * pxMapK : Q;
+    #endif
+    #ifdef PXA_ON
+      pxaSet(Q, s);   // (pixel art: the light at the texels' middles)
     #endif
     if (s <= 0.0) return c;
-    cell = mod(cell, 4096.0);
+    vec2 cell = mod(floor(Q), 4096.0);
     // (the patches: a noise blot texels across, in three tones, and the texels where the tone changes to the next one's
     // over or beside it darker; each texel its own tone over that, in streaks if the look has them)
     vec2 pk = 1.0 / vec2(uPxK.z, uPxK.z * max(1.0, uPxS.x * 0.5));
     float L = floor(pxV((cell + 0.5) * pk) * 3.0), e = L != floor(pxV((cell + vec2(1.5, 0.5)) * pk) * 3.0) || L != floor(pxV((cell + vec2(0.5, 1.5)) * pk) * 3.0) ? 1.0 : 0.0;
     float j = pxH(uPxS.x > 1.0 ? vec2(cell.x, floor(cell.y / uPxS.x)) : cell) - 0.5, h = pxH(cell + 17.3) - 0.5;
+    // (pixel art: the colour on the palette, and the patches three tones of its ramp, their edges a tone darker, a rare
+    // texel a tone off: clusters, not noise. Flames, with no edges, keep their flicker)
+    #ifdef PXA_ON
+    if (uPxS.y > 0.0) {
+      float t = 2.0 + (uPxK.y > 0.25 ? L - 1.0 : 0.0) - (e > 0.5 && uPxS.y > 0.2 ? 1.0 : 0.0) + (j > 0.45 ? 1.0 : j < -0.46 ? -1.0 : 0.0);
+      return mix(c, pxaRamp(pxaPal(c, 0.0), clamp(t, 0.0, 4.0)) * (1.0 + 0.12 * uPxK.w * h * vec3(1.0, 0.25, -1.0)), s);
+    }
+    #endif
     vec3 t = (1.0 + uPxK.x * j + uPxK.y * (L - 1.0) * 0.5) * (1.0 - uPxS.y * e) / (1.0 - uPxS.y * 0.25) * (1.0 + uPxK.w * h * vec3(1.0, 0.25, -1.0));   // (0.25: about the share of texels on an edge, so the colour keeps its mean)
     return c * mix(vec3(1.0), t, s);
   }
@@ -144,7 +232,7 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
 // (a material with texels of its own, the stone's, the bark's and the planks' and the hero's, is marked by its patch and
 // left as it is)
 const PX = new WeakMap(), OWN = new WeakSet();
-export const ownTexels = (mat) => { OWN.add(mat); return mat; };
+export const ownTexels = (mat) => { OWN.add(mat); return pxaMat(mat); };
 export function pixelate(mat, look = 'grain', over = {}) {
   if (PX.has(mat) || OWN.has(mat)) return mat;
   const L = { map: 1, streak: 0, edge: 0, dense: 1, ...PX_LOOK[look], ...over }, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + '|px';
@@ -155,7 +243,7 @@ export function pixelate(mat, look = 'grain', over = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${PX_SURF_GLSL}`).replace('#include <map_fragment>', pxMapChunk('vPxP')).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = pxSurface(diffuseColor.rgb);');
   };
   mat.customProgramCacheKey = () => key;
-  PX.set(mat, [look, over, base === THREE.Material.prototype.onBeforeCompile]); return mat;
+  PX.set(mat, [look, over, base === THREE.Material.prototype.onBeforeCompile]); return pxaMat(mat);
 }
 // The look for a material that isn't given one: what glows (flames, embers, sparks, eyes) flickers in squares, metal
 // barely, the rest as painted things; null for what has no surface to show (lines, points, sprites, the depth's) or

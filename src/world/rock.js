@@ -175,8 +175,27 @@ const FRAG = `#include <color_fragment>
     c = mix(c, lich, m * mix(0.75, 1.0, wood));
     c *= stoneTexelsK(p, fN, tx);   // (the moss and lichen in texels with the rest)
     float mr = smoothstep(1.0 - cover, 1.16 - cover, s.b * 0.6 + f.b * 0.25 + texture2D(uStoneTex, vStoneP.xz / 17.0 + sd).a * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (f.b - 0.5) * 0.5);   // (the lichen from the smooth look, for the relief: from the texels it would step, and the light with it)
-    diffuseColor.rgb = c;
     stoneRelief = (s.g * 0.6 + f.g * 0.5 + seam * 0.4) * near * (1.0 - mr * 0.5);
+    // Pixel art (render/pixel.js): none of the texture above, the stone painted texel by texel as a pixel artist would
+    // (pxaStone: slabs of a few tones of one ramp, lit on their upper left, a crack a dark line with a lit lip); the facets'
+    // ridges a tone lighter and the creases a tone darker, texel by texel; the moss and lichen in clusters over it; no
+    // relief (the light is the facets' own, at the texels' middles). Each rock its own shade and hue, as above.
+    #ifdef PXA_ON
+    {
+      vec3 fa = abs(fN); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * tx;
+      float ks = pixelK(q, vec2(1.0)); pxaSet(q, ks);
+      vec3 b0 = diffuseColor.rgb * mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 0.99, 1.06), fract(sd * 3.7)) * (0.86 + 0.26 * fract(sd * 7.3)); b0 = mix(vec3(dot(b0, PXA_LUM)), b0, 0.68) * 0.95;
+      float t = pxaStone(floor(q) + 0.5, 9.0);
+      #ifdef STONE_EDGES
+        vec3 em = vStoneE.xyz + dFdx(vStoneE.xyz) * pxaD.x + dFdy(vStoneE.xyz) * pxaD.y, near1 = step(em, vec3(1.0 / max(tx, 1e-3)));   // (the texel's middle within a texel of an edge)
+        t = clamp(t + (dot(near1, max(vStoneR, 0.0)) > 0.5 ? 1.0 : 0.0) - (dot(near1, max(-vStoneR, 0.0)) > 0.5 ? 1.0 : 0.0) + (vStoneE.w > 1.15 ? 1.0 : vStoneE.w < 0.85 ? -1.0 : 0.0), 0.0, 4.0);
+      #endif
+      vec2 cl = floor(q); float mz = m + (pxaV(cl / 3.0) - 0.5) * 0.5 + (pxaH(cl) - 0.5) * 0.15;
+      vec3 pc = mz > 0.62 ? pxaRamp(pxaPal(lich, 0.0), clamp(t, 1.0, 3.0) + (pxaV(cl / 2.0 + 7.0) > 0.6 ? 1.0 : 0.0)) : pxaRamp(pxaPal(b0, 0.0), t);
+      c = mix(b0, pc, ks); stoneRelief = 0.0;
+    }
+    #endif
+    diffuseColor.rgb = c;
   }`;
 // the relief tilts the normal (bump mapping from screen-space derivatives, as the terrain's rock does)
 const BUMP = `#include <normal_fragment_maps>

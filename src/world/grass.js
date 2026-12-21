@@ -16,7 +16,7 @@ import { wettable } from './wetness.js';
 import { ULTRA } from '../render/quality.js';
 import { loadPack, loadTex, bake } from '../assets.js';
 import { seeded } from '../util/math.js';
-import { PIXEL_GLSL, PIXEL_U, pxMapChunk } from '../render/pixel.js';
+import { PIXEL_GLSL, PIXEL_U, pxMapChunk, pxaMat } from '../render/pixel.js';
 import { CAPS } from '../render/caps.js';
 
 const rand = seeded(4242), rr = (a, b) => a + rand() * (b - a);
@@ -146,9 +146,10 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         .replace('#include <color_fragment>', `#include <color_fragment>
           float v = smoothstep(0.35, 0.7, vVar), bt, bgh = bladeGH(bt);
           diffuseColor.rgb = mix(mix(uBaseA, uBaseB, v), mix(uTipA, uTipB, min(1.0, v * 0.8 + vTall * 0.25)), smoothstep(0.0, 1.0, bgh)) * bt;   // (tall grass ripens golden at the tips)
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);   // deep forest and marsh: darker, bluer grass`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.68, 0.6), vShade);   // deep forest and marsh: darker, bluer grass
+          diffuseColor.rgb = pxaPal(diffuseColor.rgb, fract(vPxB.x * 7.31) - 0.5);   // (pixel art: on the palette, each blade its own step's edge; render/pixel.js)`);
     };
-    mat.customProgramCacheKey = () => 'grass' + far;
+    mat.customProgramCacheKey = () => 'grass' + far; pxaMat(mat);   // (pixel art: render/pixel.js)
     wettable(mat, WET);   // (wetness.js)
     const at = new Float32Array(COUNT * 2); for (let i = 0; i < COUNT * 2; i++) at[i] = rr(0, T);
     const grass = new Carpet(carpetGeo(bladeGeo(far ? 1 : 2), at), mat); grass.userData.max = COUNT;
@@ -160,7 +161,7 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
   // patches (terrain-worker.js grassTex), each patch thick with its own kind, its second kind among it at two thirds of
   // that and the others a quarter (kind: this carpet's place in the order the patches' kinds are packed by)
   const flowerCarpet = (geo, count, colors, size, kind) => {
-    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' };   // (the kind a uniform of each, so the five share one program)
+    const fm = new THREE.MeshStandardMaterial({ roughness: 0.7 }); fm.defines = { SUN_SHADOW_CHEAP: '' }; pxaMat(fm);   // (the kind a uniform of each, so the five share one program)
     fm.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, grassU, PIXEL_U); sh.uniforms.uKind = { value: kind };
       sh.vertexShader = `uniform float uWind, uTile, uSize, uWindStr, uKind; uniform vec2 uCenter, uOrigin, uWindDir; uniform sampler2D uHeight; attribute vec3 aPet; varying vec3 vPet, vFlP;\n` + sh.vertexShader.replace('#include <begin_vertex>', `
@@ -200,7 +201,8 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
         // so taken down it still shows white, as the game's dark palettes do in its light, vertex-coloured models)
         if (uTexel > 0.0 && vPet.z > 0.5) diffuseColor.rgb *= 1.0 - 0.78 * smoothstep(0.5, 0.95, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
         if (flS > 0.0) { vec3 h3 = fract(sin(vec3(dot(flC, vec2(12.9898, 78.233)), dot(flC, vec2(39.35, 11.13)), dot(flC, vec2(73.1, 51.7)))) * 43758.5453) - 0.5;
-          diffuseColor.rgb *= mix(vec3(1.0), (1.0 + (vPet.z > 0.5 ? 0.6 : 0.44) * h3.x) * (1.0 + 0.2 * h3.y * vec3(1.0, 0.25, -1.0)), flS); }`);
+          diffuseColor.rgb *= mix(vec3(1.0), (1.0 + (vPet.z > 0.5 ? 0.6 : 0.44) * h3.x) * (1.0 + 0.2 * h3.y * vec3(1.0, 0.25, -1.0)), flS); }
+        diffuseColor.rgb = pxaPal(diffuseColor.rgb, 0.0);`);
     };
     const im = new THREE.InstancedMesh(geo, fm, count), mm = new THREE.Matrix4(), cc = new THREE.Color();
     for (let i = 0; i < count; i++) { im.setMatrixAt(i, mm.makeTranslation(rr(0, T), 0, rr(0, T))); im.setColorAt(i, cc.setHex(colors[Math.floor(rand() * colors.length)])); }

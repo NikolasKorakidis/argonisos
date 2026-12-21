@@ -91,7 +91,7 @@ export function farMapGround(mat) {
             // (each texel its own tone, as painted ones, bare rock more so; and bare rock as dark as the near rock's surface
             // makes it, terrain.js, which the picture's colour hasn't been through)
             diffuseColor.rgb = fc.rgb * (1.0 + (h2 - 0.5) * (0.08 + 0.16 * fc.a)) * mix(1.0, 0.76, fc.a);
-            tP = mid; fxD = d;
+            tP = mid; fxD = d; pxaK = 0.0;   // (the light goes to this texel's middle here, not to the near ground's: render/pixel.js)
           }
         }
       }
@@ -101,7 +101,7 @@ export function farMapGround(mat) {
       // (the sun's share in steps, each its own shade: cooler in the shade, warmer in the light)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
-      if (fxK > 0.5 && uFarSteps > 0.5) {
+      if (fxK > 0.5 && uFarSteps > 0.5 && uPxA[0] < 0.5) {   // (in pixel art core.js steps every light)
         vec3 alb = max(material.diffuseColor, vec3(0.02)) * RECIPROCAL_PI; const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
         float f = dot(reflectedLight.directDiffuse / alb, LUM) / max(dot(directionalLights[0].color, LUM), 1e-4), fq = floor(f * uFarSteps + 0.5) / uFarSteps;
         reflectedLight.directDiffuse = f > 1e-3 ? reflectedLight.directDiffuse * (fq / f) : vec3(0.0); reflectedLight.directSpecular *= f > 1e-3 ? fq / f : 0.0;

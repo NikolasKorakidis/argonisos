@@ -9,7 +9,7 @@ import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
 import { ATMO } from '../render/atmosphere.js';
 import { STONE_TEX, STONE_GLSL } from './rock.js';
-import { PIXEL_U } from '../render/pixel.js';
+import { PIXEL_U, pxaMat } from '../render/pixel.js';
 import { farAttribute } from './farmap.js';
 
 // (On Ultra, render/quality.js, a patch splits into finer ones half as far out again, so the land keeps its shape further
@@ -197,6 +197,7 @@ const FLOOR = `
       diffuseColor.rgb = fc;
       float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up; the roots only darken: thin lines in relief caught the firelight texel by texel)`;
 export function rockGround(mat) {
+  pxaMat(mat);   // (pixel art's ground and rock: render/pixel.js)
   (mat.defines ||= {}).LAB_NONE = '';   // (no ground shows under the Labyrinth's roof, and this is the material with the most textures: render/indoor.js)
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {
@@ -228,14 +229,35 @@ export function rockGround(mat) {
       vec3 rcol = diffuseColor.rgb * rtone;
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
       rcol *= stoneTexels(vRockP, normalize(cross(dFdx(vRockP), dFdy(vRockP))));   // (each texel its own tone, as the boulders' are: rock.js)
-      diffuseColor.rgb = mix(diffuseColor.rgb, rcol, vRock);
+      float rockK = vRock;
+      #if defined( USE_COLOR ) && defined( PXA_ON )
+      // Pixel art (render/pixel.js): the ground's colour as at its texel's middle, on the palette, the steps' edges following
+      // clusters a few texels across; bare rock painted as the boulders are (pxaStone, larger slabs, on the rock's own
+      // colour and its broad and far variation, lichen in clusters), with no texture of its own; where rock ends, a texel's
+      // edge; no relief
+      {
+        vec3 ga = abs(normalize(cross(dFdx(vRockP), dFdy(vRockP)))); vec2 gq = (ga.x > ga.y && ga.x > ga.z ? vRockP.zy : ga.y > ga.z ? vRockP.xz + 0.37 : vRockP.xy + 0.71) * uTexel;
+        float gk = pixelK(gq, vec2(1.0)); pxaSet(gq, gk); vec2 gc = floor(gq);
+        float vrm = vRock + dFdx(vRock) * pxaD.x + dFdy(vRock) * pxaD.y; vec3 vcm = vColor + dFdx(vColor) * pxaD.x + dFdy(vColor) * pxaD.y;
+        vec3 gcol = diffuseColor.rgb * mix(vec3(1.0), clamp(vcm / max(vColor, vec3(1e-3)), 0.5, 2.0), gk);
+        diffuseColor.rgb = mix(gcol, pxaPal(gcol, (pxaV(gc / 3.0) - 0.5) * 0.8 + (pxaH(gc) - 0.5) * 0.3), gk);
+        vec3 rb = gcol * (0.8 + rbroad * 0.25 + rmacro * 0.15) * mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
+        vec3 pr = pxaRamp(pxaPal(rb, 0.0), pxaStone(gc + 0.5, 9.0));
+        if (rkc.b + (pxaV(gc / 2.5) - 0.5) * 0.3 > 0.74) pr = pxaRamp(pxaPal(rb * vec3(0.85, 1.0, 0.62), 0.0), 2.0 + step(0.6, pxaH(gc + 3.0)));
+        rcol = mix(rb * 0.92, pr, gk); rockK = mix(vRock, step(0.5, vrm), gk);
+      }
+      #endif
+      diffuseColor.rgb = mix(diffuseColor.rgb, rcol, rockK);
       // the Dead Lands' floor (dead-form.js): clay dried out and split into plates, the cracks of the rock's own texture at
       // two sizes, under drifts of smooth ash that bury them here and there (the rock's broad noise)
       float da = vBio.z * (1.0 - vRock), dfd = 1.0 - smoothstep(60.0, 190.0, length(vViewPosition)), ddr = da > 0.001 ? smoothstep(0.62, 0.42, texture2D(uRockTex, vRockP.xz / 47.0 + 0.21).a + (texture2D(uRockTex, vRockP.xz / 13.0).a - 0.5) * 0.35) : 0.0;
       vec4 dk1 = pixelTex(uRockTex, vRockP.xz / 7.0 + 0.11, uTexel * 7.0), dk2 = pixelTex(uRockTex, vRockP.zx / 3.7 + 0.57, uTexel * 3.7);
       diffuseColor.rgb *= mix(1.0, (0.46 + smoothstep(0.06, 0.5, dk1.r) * 0.66) * (0.7 + dk2.r * 0.5), da * dfd * ddr);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.08, 1.05) + 0.015, da * (1.0 - ddr));
-      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;`)
+      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
+      #ifdef PXA_ON
+        rockRelief = 0.0;   // (pixel art: no relief, render/pixel.js)
+      #endif`)
       // (the ground's painterly strokes, main.js groundDetail at a third of a metre's scale, in texels too)
       .replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= pixelTex(map, vMapUv, uTexel * 3.0);\n#endif')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
