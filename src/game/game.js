@@ -329,11 +329,11 @@ export function installGame(g) {
   g.lateUpdate = (dt) => { updateFx(dt, camera); if (!(g.paused && g.started)) updateLights(dt, g.S.still); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
   // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
-  g.loaded = g.S.arena ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
+  g.loaded = g.S.arena || g.S.olympos ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)
   // (a save that couldn't be read: load kept a copy of it beside the save and starts the page again on a new trial,
   // saving nothing meanwhile; the title screen and a toast say so, save.js)
   if (g.loaded === 'lost') { g.loaded = false; g.save = () => false; location.reload(); }
-  else if (g.S.arena) g.save = () => false;
+  else if (g.S.arena || g.S.olympos) g.save = () => false;
   else {
     if (g.saveLost) setTimeout(() => hud.toast(SAVE_LOST), 3000);
     if (g.saveDamaged) setTimeout(() => hud.toast(savePart(g.saveDamaged)), 3500);

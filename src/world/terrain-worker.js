@@ -48,6 +48,25 @@ function patch({ id, x0, z0, size, res }) {
   return { id, pos, nor, col, uv, rock, bio, minH, maxH };
 }
 
+// A far patch's own picture of the ground (world/farmap.js): N×N texels, each the ground's colour at its middle as the
+// patch's corners have it (groundColor, with the same darker hollows and lighter ridges), so a far mountain shows its
+// zones, beds, scree and snow texel by texel instead of blended between corners 15 to 30 m apart. sRGB bytes; A how
+// much bare rock (for the texel's own tone in the shader).
+const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055));
+function farTexture({ id, x0, z0, size, N }) {
+  const s = size / N, m = N + 2, H = new Float32Array(m * m), data = new Uint8Array(N * N * 4), c = [0, 0, 0, 0], w = { p: 0, y: 0, v: 0, r: 0 };
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) H[j * m + i] = heightAt(x0 + (i - 0.5) * s, z0 + (j - 0.5) * s);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = x0 + (i + 0.5) * s, z = z0 + (j + 0.5) * s, h = H[(j + 1) * m + i + 1];
+    const hl = H[(j + 1) * m + i], hr = H[(j + 1) * m + i + 2], hd = H[j * m + i + 1], hu = H[(j + 2) * m + i + 1];
+    const slope = Math.hypot(hr - hl, hu - hd) / (2 * s);   // (rise over run, as the patch's)
+    biomeWeights(x, z, w); groundColor(x, z, h, slope, w, c);
+    const cav = Math.max(-0.05, Math.min(0.1, ((hl + hr + hd + hu) / 4 - h) * 0.25 / Math.max(s, 1))), k = (j * N + i) * 4;
+    data[k] = srgb(c[0] * (1 - cav)); data[k + 1] = srgb(c[1] * (1 - cav)); data[k + 2] = srgb(c[2] * (1 - cav)); data[k + 3] = Math.round(c[3] * 255);
+  }
+  return { id, data };
+}
+
 // World height texture for the water: depth below the surface everywhere (shoreline foam, colour by depth)
 function heightTexture({ id, N, extent }) {
   const data = new Float32Array(N * N * 2), w = { p: 0, y: 0, v: 0, r: 0 };   // R: ground height, G: swamp weight (murky water)
@@ -79,6 +98,7 @@ self.onmessage = (e) => {
 };
 function run(msg) {
   if (msg.type === 'patch') { const r = patch(msg); self.postMessage({ type: 'patch', ...r }, [r.pos.buffer, r.nor.buffer, r.col.buffer, r.uv.buffer, r.rock.buffer, r.bio.buffer]); }
+  else if (msg.type === 'farTex') { const r = farTexture(msg); self.postMessage({ type: 'farTex', ...r }, [r.data.buffer]); }
   else if (msg.type === 'heightTex') { const r = heightTexture(msg); self.postMessage({ type: 'heightTex', ...r }, [r.data.buffer]); }
   else if (msg.type === 'woodsTex') { const r = woodsTexture(msg); self.postMessage({ type: 'woodsTex', ...r }, [r.data.buffer]); }
   else if (msg.type === 'grassTex') {      // local ground texture for the grass carpet: R height, G grass amount (+ 2 × tallness 0-7), B tint variation, A flowers (+ 2 × their kinds, below)

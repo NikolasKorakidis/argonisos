@@ -10,6 +10,7 @@ import { ULTRA } from '../render/quality.js';
 import { ATMO } from '../render/atmosphere.js';
 import { STONE_TEX, STONE_GLSL } from './rock.js';
 import { PIXEL_U } from '../render/pixel.js';
+import { farAttribute } from './farmap.js';
 
 // (On Ultra, render/quality.js, a patch splits into finer ones half as far out again, so the land keeps its shape further
 // off: hills and ridges in the distance with their own folds rather than a few broad facets; more of them kept.)
@@ -53,7 +54,7 @@ export class Terrain {
     if (nd.state !== 'pending') return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('rock', new THREE.BufferAttribute(m.rock, 1)); g.setAttribute('bio', new THREE.BufferAttribute(m.bio, 3)); g.setIndex(INDEX);
+    g.setAttribute('color', new THREE.BufferAttribute(m.col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2)); g.setAttribute('rock', new THREE.BufferAttribute(m.rock, 1)); g.setAttribute('bio', new THREE.BufferAttribute(m.bio, 3)); g.setAttribute('far', farAttribute(m.pos.length / 3, nd.x0, nd.z0, nd.size)); g.setIndex(INDEX);   // (far: its picture's slot, farmap.js)
     g.boundingBox = new THREE.Box3(new THREE.Vector3(nd.x0, m.minH - 4, nd.z0), new THREE.Vector3(nd.x0 + nd.size, m.maxH, nd.z0 + nd.size));
     g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
@@ -68,7 +69,7 @@ export class Terrain {
   // picks go straight into out, and are taken back out again if this patch is drawn in their place: no lists made.
   select(nd, p, out) {
     const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + Math.max(0, p.y - 120) * 0.5;
-    nd.lastUsed = this.frame;
+    nd.lastUsed = this.frame; nd.d = d;
     if (nd.size > MIN_SIZE && d < nd.size * SPLIT) {
       const h = nd.size / 2, start = out.length;
       const a = this.select(this.node(nd.x0, nd.z0, h), p, out), b = this.select(this.node(nd.x0 + h, nd.z0, h), p, out);
@@ -88,6 +89,7 @@ export class Terrain {
     for (const nd of sel) { nd.shown = f; if (nd.mesh) nd.mesh.visible = !nd.empty; }
     for (const nd of this.visible) if (nd.shown !== f && nd.mesh) nd.mesh.visible = false;
     this.sel = this.visible; this.visible = sel;
+    this.farMap?.shown(sel);   // (the far patches' pictures asked for: farmap.js)
     // dispatch the nearest queued patches
     if (this.queue.length) {
       this.queue.sort((a, b) => a.dist - b.dist);
@@ -110,7 +112,7 @@ export class Terrain {
       if (this.ready > CACHE) {
         const old = []; for (const nd of this.nodes.values()) if (nd.state === 'ready' && f - nd.lastUsed > 300) old.push(nd);
         old.sort((a, b) => a.lastUsed - b.lastUsed);
-        for (const nd of old.slice(0, this.ready - CACHE)) { this.group.remove(nd.mesh); nd.mesh.geometry.dispose(); nd.mesh = null; this.ready--; this.nodes.delete(nd.k); }
+        for (const nd of old.slice(0, this.ready - CACHE)) { this.farMap?.drop(nd); this.group.remove(nd.mesh); nd.mesh.geometry.dispose(); nd.mesh = null; this.ready--; this.nodes.delete(nd.k); }
       }
     }
   }

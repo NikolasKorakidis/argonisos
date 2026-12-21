@@ -31,6 +31,7 @@ export const PATCHES = [
         '<b>Lightning</b> comes down as a jagged line of blocks with a white-hot core.',
         '<b>Marks on the ground</b> are pixelated too: scorch, glowing cracks, the warning glows of a boss\'s blows and the goat\'s runes. So are the sweeps of a boss\'s blows, its aura, and the gold it turns to when it falls.',
         '<b>Fireflies</b> are tiny glowing squares.',
+        '<b>Far away, the land is drawn in pixels too.</b> Olympos shows its cliff bands, scree and snow from across the island, in squares that stay the same size on screen however far off they are, each lit as one. Before, the colours blurred into smooth slopes.',
       ] },
       { t: 'The fight', icon: 'fire', items: [
         '<b>A longer fight.</b> The Chimera has more health (4600), and a full fight takes about five to seven minutes.',

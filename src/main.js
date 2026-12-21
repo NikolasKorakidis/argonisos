@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, sceneTarget, hemi, CONTEXT, NEAR, GFX, WARM } from './render/core.js';
 import { MIST_R0 } from './world/reach.js';
 import { Terrain, rockGround } from './world/terrain.js';
+import { farMapGround, farStream } from './world/farmap.js';
 import { WorkerPool, PRIORITY } from './world/pool.js';
 import { Vegetation, SHADE_LAYER } from './world/vegetation.js';
 import { loadFlora } from './world/flora-pack.js';
@@ -65,8 +66,9 @@ const pool = new WorkerPool(Math.max(2, Math.min(4, (navigator.hardwareConcurren
 rockGround(terrainMat);           // the rock surface on steep ground
 cutTerrain(terrainMat);           // floors press the ground down under them
 wettable(terrainMat, { dark: 0.54, gloss: 0.4, puddles: true, shine: 0.3 });   // wet in the rain, puddles on flat open ground
+farMapGround(terrainMat);         // the far ground in texels, each patch a picture of its own (world/farmap.js)
 farGround(terrainMat);            // the far ground lit by the land's own facing (world/farlight.js)
-const terrain = new Terrain(scene, terrainMat, pool);
+const terrain = new Terrain(scene, terrainMat, pool); farStream(terrain, pool);
 terrain.requestHeightTexture(1024, WORLD.SIZE).then((m) => setFarHeights(setHeightTexture(m), m.extent));   // (the water's, and the land's shadow and far facing: world/farlight.js)
 pool.post({ type: 'woodsTex', N: 512, extent: WORLD.SIZE }).then(setWoodsTexture);   // (how wooded each place is, for the woods' air)
 await Promise.all([loadFlora(), loadSiteProps(), loadPieces(), loadDeadProps(), loadLairProps()]);   // (the packs' trees, rocks, site props and the town's pieces: in before the world is built)
@@ -90,7 +92,7 @@ veg.onCell = (key, items, cx, cz) => {
 // (arena: the fight arena, ?arena, src/dev/arena.js: only where the game is served from this computer or the local network,
 // the dev server's, never on the live site, so no player comes on it by chance; it starts afresh and never saves)
 const QUERY = new URLSearchParams(location.search), LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/.test(location.hostname);
-export const S = { time: 0.06, day: 1, timeScale: 1, debug: false, fly: false, flySpeed: 40, bed: null, still: false, arena: QUERY.has('arena') && LOCAL };
+export const S = { time: 0.06, day: 1, timeScale: 1, debug: false, fly: false, flySpeed: 40, bed: null, still: false, arena: QUERY.has('arena') && LOCAL, olympos: QUERY.has('olympos') && LOCAL };
 const SPAWN = { x: START.x, z: START.z };   // (by the river: world/sites.js)
 
 // ---- Player, pack and HUD
@@ -153,7 +155,7 @@ function updateConditions() {
   if (fire) st.remove('wet');
 }
 // Game systems (crafting, building, creatures...) plug in here
-export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN };
+export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN, fly };
 installGame(game);
 // Free flight (F9 or the dev menu): the camera flies; leaving it sets the hero down on the ground below
 game.setFly = (on) => {
@@ -204,7 +206,7 @@ const loaded = () => Math.min(GRASS.settled ? 1 : 0.97, (terrain.drawn > 40 && t
 // for at once (ahead) and looked in on each frame until the last is made; then the one long moment, a frame that draws
 // with each of them, once no film is playing or in the black before it (ui/film.js FILM_UP). Until then nothing is drawn:
 // drawing would wait for the shaders it needs, one after another. (With ?play and in the arena, all at once as before.)
-const EASY = !QUERY.has('play') && !S.arena, AHEAD = { asked: false, n: 0, made: false };
+const EASY = !QUERY.has('play') && !S.arena && !S.olympos, AHEAD = { asked: false, n: 0, made: false };
 function warming() {
   if (warmed || loaded() < 1) return; if (!EASY || game.started) { warmUp(); return; }
   if (!AHEAD.asked) { AHEAD.asked = true; warmUp(true); return; }
@@ -243,6 +245,7 @@ CONTEXT.onLost.push(() => {
 CONTEXT.restored.push(() => { veg.bakeImpostors(); warmed = 0; gpuNote.classList.add('hidden'); hud.toast('The picture is back. If the game stutters, try a lower graphics preset (F3 shows the details).'); });   // (and the warm-up run again, below)
 pauseMenu(game); devMenu(game);
 if (S.arena) { game.started = true; import('./dev/arena.js').then((m) => m.arena(game)); }   // (no title, no creator, no owl: straight into the fight)
+else if (S.olympos) { game.started = true; import('./dev/olympos.js').then((m) => m.olympos(game)); }   // (straight to a lookout on Olympos, for the far ground: dev/olympos.js)
 else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); if (!QUERY.has('nofilm')) introFilm(); }   // (the film first, every time, over the title as it loads; ?nofilm leaves it out, for the tests)
 const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_FRACTION) * 15 : (21 + ((t - DAY_FRACTION) / (1 - DAY_FRACTION)) * 9) % 24; return `Day ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 

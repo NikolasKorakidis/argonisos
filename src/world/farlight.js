@@ -103,21 +103,21 @@ export function farGround(mat) {
     sh.fragmentShader = 'uniform sampler2D uFarN, uFarH; uniform float uFarNExt, uFarNOn, uFarHExt, uFarVary; varying float vCanopy;\n' + sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
       if (vCanopy > 0.001) {   // (the far woods' crowns: clumps some 7 m across from the floor texture's moss noise, groves' tones from the rock's broad one)
-        float cb = texture2D(uFloorTex, vRockP.xz / 41.0).g * 0.65 + texture2D(uFloorTex, vRockP.xz / 17.0 + 0.3).g * 0.35, cl = texture2D(uRockTex, vRockP.xz / 157.0).a;
+        float cb = texture2D(uFloorTex, tP.xz / 41.0).g * 0.65 + texture2D(uFloorTex, tP.xz / 17.0 + 0.3).g * 0.35, cl = texture2D(uRockTex, tP.xz / 157.0).a;   // (tP: the far texel's middle, farmap.js)
         vec3 cc = mix(vec3(0.09, 0.14, 0.045), vec3(0.045, 0.08, 0.04), smoothstep(0.2, 0.7, vBio.x)) * (0.75 + cl * 0.5) * mix(0.45, 1.15, smoothstep(0.35, 0.75, cb));
         diffuseColor.rgb = mix(diffuseColor.rgb, cc, vCanopy); }
       { float km = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn * uFarVary * (1.0 - vRock) * (1.0 - vCanopy) * (1.0 - vBio.z);
         if (km > 0.0) {   // (the far ground's broad variation, past the grass: fields darker and lighter, greener and darker in the hollows, drier on the crests)
-          vec2 hp = vRockP.xz / uFarHExt + 0.5; float d = 28.0 / uFarHExt, h0 = texture2D(uFarH, hp).r;
+          vec2 hp = tP.xz / uFarHExt + 0.5; float d = 28.0 / uFarHExt, h0 = texture2D(uFarH, hp).r;
           float hl = (texture2D(uFarH, hp + vec2(d, 0.0)).r + texture2D(uFarH, hp - vec2(d, 0.0)).r + texture2D(uFarH, hp + vec2(0.0, d)).r + texture2D(uFarH, hp - vec2(0.0, d)).r) * 0.25 - h0;
-          float hol = clamp(hl / 1.5, -1.0, 1.0), b = (texture2D(uRockTex, vRockP.xz / 211.0).a - 0.5) * 0.8 + (texture2D(uFloorTex, vRockP.xz / 97.0 + 0.6).g - 0.5) * 0.6;
+          float hol = clamp(hl / 1.5, -1.0, 1.0), b = (texture2D(uRockTex, tP.xz / 211.0).a - 0.5) * 0.8 + (texture2D(uFloorTex, tP.xz / 97.0 + 0.6).g - 0.5) * 0.6;
           vec3 c = diffuseColor.rgb * (1.0 + b * 0.8);
           c *= mix(vec3(1.0), vec3(0.72, 0.95, 0.7), max(hol, 0.0)) * mix(vec3(1.0), vec3(1.2, 1.08, 0.76), max(-hol, 0.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, c, km); } }
       #include <roughnessmap_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float k = smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) * uFarNOn;
-        if (k > 0.0) { vec2 fn = texture2D(uFarN, vRockP.xz / uFarNExt + 0.5).rg * 2.0 - 1.0; vec3 nw = vec3(fn.x, sqrt(max(0.0, 1.0 - dot(fn, fn))), fn.y);
+      { float k = max(smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)), fxK) * uFarNOn;   // (a far texel all of it, read at its middle: lit as one)
+        if (k > 0.0) { vec2 fn = texture2D(uFarN, tP.xz / uFarNExt + 0.5).rg * 2.0 - 1.0; vec3 nw = vec3(fn.x, sqrt(max(0.0, 1.0 - dot(fn, fn))), fn.y);
           normal = normalize(mix(normal, (viewMatrix * vec4(nw, 0.0)).xyz, k)); } }`);
   };
 }
