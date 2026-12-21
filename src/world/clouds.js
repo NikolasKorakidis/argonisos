@@ -23,6 +23,7 @@ import { loadPack, bake } from '../assets.js';
 import { mergeGeometries, mergeVertices } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { skyDome, lightDir, LIGHT, fogThick } from './sky.js';
 import { WIND_U } from './trees.js';
+import { PIXEL_U, PIXEL_GLSL } from '../render/pixel.js';
 import { WEATHER } from './weather.js';
 import { flashP, flashI, LIGHTNING } from './lightning.js';
 import { heightAt, PEAK } from './gen.js';
@@ -88,7 +89,7 @@ const DOME = skyDome.material.uniforms;
 const CU = {
   uLightDir: { value: lightDir }, uLit: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uTop: DOME.top, uHor: DOME.hor, uFog: { value: scene.fog.color },
   uFlashP: { value: flashP }, uFlashI: { value: flashI }, uFlashCol: { value: new THREE.Color(0.78, 0.84, 1.0) }, uGlow: { value: 0 }, uHide: { value: 0 }, uFogR: { value: new THREE.Vector2(300, 2400) },
-  uStorm: { value: null }, uStormOn: { value: 0 }, uNight: { value: 0 },
+  uStorm: { value: null }, uStormOn: { value: 0 }, uNight: { value: 0 }, ...PIXEL_U,
 };
 // ---- Zeus's storm: no cloud of the sky's may stand in its wall, nor show beyond it (the wall is drawn over the frame
 // afterwards, so one there shows through it, or is cut off as the wall's own pass comes and goes). How far each place
@@ -112,7 +113,7 @@ const STORM_GLSL = `uniform sampler2D uStorm; uniform float uStormOn;
     for (int i = 1; i < 8; i++) k = min(k, smoothstep(0.0, 250.0, stormD(mix(cameraPosition.xz, c, float(i) / 8.0))));
     return k;
   }`;
-const LIGHT_GLSL = `uniform vec3 uLightDir, uLit, uAmb, uTop, uHor, uFog, uFlashCol; uniform vec4 uFlashP[4]; uniform float uFlashI[4], uGlow, uHide, uNight; uniform vec2 uFogR;
+const LIGHT_GLSL = `${PIXEL_GLSL} uniform vec3 uLightDir, uLit, uAmb, uTop, uHor, uFog, uFlashCol; uniform vec4 uFlashP[4]; uniform float uFlashI[4], uGlow, uHide, uNight; uniform vec2 uFogR;
   // lightning: each flash lights the cloud round it, out to a share of its reach, and the whole sky a little
   vec3 flashAt(vec3 p, float spread) { vec3 c = vec3(0.0); for (int i = 0; i < 4; i++) { if (uFlashI[i] < 0.001) continue;
     float d = distance(p, uFlashP[i].xyz) / (uFlashP[i].w * spread); c += uFlashCol * uFlashI[i] * exp(-d * d); } return c + uFlashCol * uGlow * 0.3; }
@@ -121,6 +122,13 @@ const LIGHT_GLSL = `uniform vec3 uLightDir, uLit, uAmb, uTop, uHor, uFog, uFlash
   // a cloud's colour: the sky's light all round (more on top, less in its creases: ao, how open the corner is to the
   // sky), the sun's or moon's wrapped round the side facing it, so the billows turn away softly rather than to black;
   // the shade a little cooler, the flat base in the cloud's own shade; a silver lining round its edge with the sun behind
+  // (in texels, a metre across at the least and growing with distance as every surface's do (render/pixel.js): a cloud's lie
+  // on the plane through its middle that faces you, so they hang on it as it drifts; its light in steps, a sixth of an octave each)
+  vec2 clD = vec2(0.0); float clH = 0.5;
+  void cloudTexels(vec3 p, vec3 at) {
+    vec3 w = normalize(at - cameraPosition), u = normalize(vec3(-w.z, 1e-4, w.x)), v = cross(u, w), r = p - at; vec2 q = vec2(dot(r, u), dot(r, v)) + 4096.0;
+    q *= pxGrowD(q, dFdx(q), dFdy(q)); clD = pxaTo(q); clH = pxaH(mod(floor(q), 4096.0));
+  }
   vec3 cloudLight(vec3 n, vec3 p, float up, float ao) {
     vec3 V = normalize(p - cameraPosition); float base = mix(0.6, 1.0, smoothstep(0.0, 0.6, up)), o = mix(0.5, 1.0, ao);
     float w = dot(n, uLightDir), l = clamp((w + 0.45) / 1.45, 0.0, 1.0);
@@ -154,7 +162,7 @@ function cloudMat({ soft = false, mist = false, land = false, own = false, ring 
   return new THREE.ShaderMaterial({
     uniforms: U, transparent: soft, depthWrite: !soft, fog: false, side: mist ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: `uniform vec3 uCam; uniform vec2 uOff; uniform float uTile, uCover, uH, uRad[${RING}], uR0, uRW; attribute vec3 aPos, aSize, aAo; attribute vec4 aMisc;${mist ? ' attribute float fade;' : ''}
-      varying vec3 vN, vP; varying float vUp, vK, vFade, vAo; ${land ? '' : STORM_GLSL}
+      varying vec3 vN, vP, vAt; varying float vUp, vK, vFade, vAo; ${land ? '' : STORM_GLSL}
       void main() {
         vec3 at = aPos;
         if (uTile > 0.0) { vec2 rel = mod(aPos.xz + uOff - uCam.xz + 0.5 * uTile, uTile) - 0.5 * uTile; at.xz = uCam.xz + rel; }
@@ -173,11 +181,13 @@ function cloudMat({ soft = false, mist = false, land = false, own = false, ring 
         float c = cos(aMisc.x), s = sin(aMisc.x); mat2 R = mat2(c, s, -s, c);
         vec3 sz = ${own ? 'aSize' : 'vec3(aSize.x, aSize.y / uH, aSize.z)'}, p = position * sz * ${g}; p.xz = R * p.xz;   // (aSize: width, height and depth in metres, whatever the shape's own height; own: a scale each way)
         vec3 n = normal / sz; n.xz = R * n.xz; vN = normalize(n);`}
-        vP = at + p; gl_Position = k < 0.001 ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
+        vAt = at; vP = at + p; gl_Position = k < 0.001 ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
       }`,
-    fragmentShader: `${LIGHT_GLSL} uniform vec2 uHaze; uniform float uTint; varying vec3 vN, vP; varying float vUp, vK, vFade, vAo;
+    fragmentShader: `${LIGHT_GLSL} uniform vec2 uHaze; uniform float uTint; varying vec3 vN, vP, vAt; varying float vUp, vK, vFade, vAo;
       void main() {
-        vec3 n = normalize(vN), c = cloudLight(n, vP, vUp, vAo) * uTint; float dist = distance(vP, cameraPosition);
+        vec3 nx = dFdx(vN), ny = dFdy(vN); vec2 lx = dFdx(vec2(vUp, vAo)), ly = dFdy(vec2(vUp, vAo)); if (uTexel > 0.0) cloudTexels(vP, vAt);
+        vec2 l = clamp(vec2(vUp, vAo) + lx * clD.x + ly * clD.y, 0.0, 1.0);
+        vec3 n = normalize(vN + clamp(nx * clD.x + ny * clD.y, -0.5, 0.5)), c = cloudLight(n, vP, l.x, l.y) * uTint; if (uTexel > 0.0) c = pxSteps(c, 6.0, (clH - 0.5) * 0.35); float dist = distance(vP, cameraPosition);
         c = mix(c, skyAt(vP), max(smoothstep(uHaze.x, uHaze.y, dist), uHide));
         ${land ? `c = mix(c, uFog, smoothstep(uFogR.x, uFogR.y, dist));   // (lying on the land, they're in its fog as the land is)` : ''}
         ${soft ? `// soft: the edges seen side-on thin away, and it fades as you walk into it (the fog takes over: cloudAt)
@@ -282,8 +292,10 @@ const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({
     }`,
   fragmentShader: `${LIGHT_GLSL} ${NOISE_GLSL} ${SKY_HORIZON} uniform vec3 uLo, uHi, hzSunDir, hzSunCol, hzGlow; uniform vec2 uHaze; uniform float uCover, hzDusk, hzCover, hzNight; varying vec3 vP, vS; varying vec2 vQ; varying float vEdge, vLump, vUnder, vStorm;
     void main() {
-      // the breaks drawn per pixel, so their edges are soft rather than cut along the squares
-      float hole = vn(vQ * 0.0014 + 11.3) * 0.65 + vn(vQ * 0.0047 + 5.1) * 0.35 + vn(vQ * 0.02) * 0.06 - 0.03, w = mix(0.16, 0.07, vUnder), a = smoothstep(uCover - w, uCover + w, hole) * vEdge;   // (from above, feathered more widely)
+      // the breaks drawn per pixel, so their edges are soft rather than cut along the squares (in texels lying on the deck)
+      vec2 Q = vQ; float Lm = vLump, lx = dFdx(vLump), ly = dFdy(vLump);
+      if (uTexel > 0.0) { vec2 q = vQ * 0.5 + 8192.0; float g = pxGrowD(q, dFdx(q), dFdy(q)); q *= g; vec2 o = pxaTo(q); Lm = clamp(vLump + lx * o.x + ly * o.y, 0.0, 1.0); clH = pxaH(mod(floor(q), 4096.0)); Q = ((floor(q) + 0.5) / g - 8192.0) * 2.0; }
+      float hole = vn(Q * 0.0014 + 11.3) * 0.65 + vn(Q * 0.0047 + 5.1) * 0.35 + vn(Q * 0.02) * 0.06 - 0.03, w = mix(0.16, 0.07, vUnder), a = smoothstep(uCover - w, uCover + w, hole) * vEdge;   // (from above, feathered more widely)
       if (a < 0.01) discard;
       vec3 f = normalize(cross(dFdx(vP), dFdy(vP))); if (f.y > 0.0) f = -f;   // (the facet's own normal, turned down: low poly)
       vec3 n = normalize(mix(f, normalize(vS), mix(0.9, 0.5, vUnder)));   // (from above mostly the lumps' own smooth slope: the billows' tops round, not faceted)
@@ -293,10 +305,11 @@ const deck = new THREE.Mesh(deckGeo, new THREE.ShaderMaterial({
         // facet lighter as it turns towards the sun's side of the sky, darker turned away; a soft mottle over it, and the
         // belly overhead darker than the deck far off, which the light reaches through thinner cloud
         float side = dot(n.xz, normalize(uLightDir.xz + 1e-4)), V = normalize(vP - cameraPosition).y;
-        float t = 0.5 + (0.5 - vLump) * 1.4 + side * 0.3 + (1.0 - a) * 0.5 + (vn(vQ * 0.006 + 4.4) - 0.5) * 0.25 + (0.45 - V) * 0.3;
+        float t = 0.5 + (0.5 - Lm) * 1.4 + side * 0.3 + (1.0 - a) * 0.5 + (vn(Q * 0.006 + 4.4) - 0.5) * 0.25 + (0.45 - V) * 0.3;
         c = mix(uLo, uHi, clamp(t, 0.0, 1.0));
         c += flashAt(vP + vec3(0.0, 60.0, 0.0), 2.4) * 0.7;   // (the flash inside the cloud, lighting it from above the base)
       } else c = cloudLight(-n, vP, 1.0, 1.0);   // (from above, on Olympos: its top, in the sun)
+      if (uTexel > 0.0) c = pxSteps(c, 7.0, (clH - 0.5) * 0.35);
       // (far off it melts into the fog; seen from above, into the sky right at the horizon, as the sea beyond it does)
       c = mix(c, cameraPosition.y < vP.y ? uFog : skyHorizon(vP - cameraPosition, uHor, hzSunDir, hzSunCol, hzGlow, hzDusk, hzCover, hzNight), max(smoothstep(uHaze.x, uHaze.y, dist), uHide));
       c = mix(c, mix(uFog * 0.6, c, 0.25 + 0.2 * n.y * n.y), vStorm * 0.85);   // (by the storm, seen from above, in its shade and its hazed slate: it runs on into the wall's foot)

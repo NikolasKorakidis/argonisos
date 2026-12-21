@@ -63,7 +63,7 @@ const carpetGeo = (shape, at) => { const g = new THREE.InstancedBufferGeometry()
 const BLADE_PX = `varying vec2 vPxB;
   float bladeGH(out float tone) {
     tone = 1.0; if (uTexel <= 0.0) return vGH;
-    float n = max(2.0, uTexel * vPxB.y), s = 1.0 - smoothstep(0.3, 0.65, fwidth(vGH) * n), row = floor(vGH * n);
+    float n = max(2.0, uTexel * vPxB.y); n = max(1.0, floor(n * min(1.0, 1.0 / max(fwidth(vGH) * n * 2.0, 1e-4)) + 0.5)); float s = 1.0, row = floor(vGH * n);   // (fewer steps further off, down to the blade one colour)
     tone = 1.0 + 0.4 * (fract(sin(dot(vec2(vPxB.x * 97.7, row), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * s;
     return mix(vGH, (row + 0.5) / n, s);
   }`;
@@ -190,8 +190,8 @@ const COVERED = '{ vec2 tc = (wp - uOrigin) / uSize; fade *= step(0.0, min(tc.x,
       sh.fragmentShader = `varying vec3 vPet, vFlP;\n${PIXEL_GLSL}\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec3 pv = vPet; float flS = 0.0; vec2 flC = vec2(0.0);
         if (uTexel > 0.0) {
-          if (vPet.z > 0.5) { vec2 k = max(vec2(2.0, 3.0), vec2(uTexel * 0.14, uTexel * 0.26)); flS = pixelK(vPet.xy, k); flC = floor(vPet.xy * k) + floor(vFlP.xz * 3.0) * 7.0; pv.xy = mix(vPet.xy, (floor(vPet.xy * k) + 0.5) / k, flS); }
-          else { vec3 a = abs(cross(dFdx(vFlP), dFdy(vFlP))); vec2 q = a.x > a.y && a.x > a.z ? vFlP.zy : a.y > a.z ? vFlP.xz : vFlP.xy; flS = pixelK(q, vec2(uTexel * 3.0)); flC = floor(q * uTexel * 3.0); }
+          if (vPet.z > 0.5) { vec2 k = max(vec2(2.0, 3.0), vec2(uTexel * 0.14, uTexel * 0.26)); k *= pxGrowD(vPet.xy * k, dFdx(vPet.xy) * k, dFdy(vPet.xy) * k); flS = 1.0; flC = floor(vPet.xy * k) + floor(vFlP.xz * 3.0) * 7.0; pv.xy = mix(vPet.xy, (floor(vPet.xy * k) + 0.5) / k, flS); }
+          else { vec3 a = abs(cross(dFdx(vFlP), dFdy(vFlP))); vec2 q = a.x > a.y && a.x > a.z ? vFlP.zy : a.y > a.z ? vFlP.xz : vFlP.xy; q *= uTexel * 3.0; q *= pxGrowD(q, dFdx(q), dFdy(q)); flS = 1.0; flC = floor(q); }
         }
         if (vPet.z > 0.5) { float fa = (pv.x - 0.5) / (0.18 + pv.y), vw = abs(fract(fa * 3.0 + 0.5) - 0.5), fw = fwidth((vPet.x - 0.5) / (0.18 + vPet.y) * 3.0);
           float vein = (1.0 - smoothstep(0.0, 0.08 + fw, vw)) * (1.0 - smoothstep(0.15, 0.4, fw)) * smoothstep(0.05, 0.25, pv.y) * (1.0 - smoothstep(0.75, 1.0, pv.y));
@@ -298,7 +298,7 @@ const clumpCarpet = (geo, map, tall) => {
     // and shade of its blades; and its cut-out kept as solid in the distance as near (the picture's smaller copies blur
     // the edges into half-seen, which a cut-out drops: the clumps would thin away with distance)
     // (the picture looked up in texels on the card, and the colour up it in steps as the blades' are: render/pixel.js)
-    sh.fragmentShader = `uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uPxMap; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${PIXEL_GLSL}\nvec2 pxMapK = vec2(0.0); float pxMapS = 0.0;\n#define PX_DENSE 1.0\n${BLADE_PX}\n` + sh.fragmentShader
+    sh.fragmentShader = `uniform vec3 uBaseA, uBaseB, uTipA, uTipB, uSunDir, uSunCol; uniform float uPxMap; varying float vGH, vVar, vShade, vGust, vTall; varying vec3 vWorld;\n${PIXEL_GLSL}\nvec2 pxMapK = vec2(0.0); float pxMapS = 0.0, pxMapG = 1.0;\n#define PX_DENSE 1.0\n${BLADE_PX}\n` + sh.fragmentShader
       .replace(UNFLIP.from, UNFLIP.to)
       .replace('#include <map_fragment>', pxMapChunk('vWorld'))
       .replace('#include <alphatest_fragment>', `{ vec2 ts = vec2(textureSize(map, 0)), du = dFdx(vMapUv) * ts, dv = dFdy(vMapUv) * ts; diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(du, du), dot(dv, dv)))) * 0.25; }

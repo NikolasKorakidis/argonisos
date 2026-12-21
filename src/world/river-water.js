@@ -32,7 +32,6 @@ import { ULTRA } from '../render/quality.js';
 import { ATMO, MIST_TONE } from '../render/atmosphere.js';
 import { smooth, seeded } from '../util/math.js';
 import { CAPS } from '../render/caps.js';
-import { REFL_GLSL, PX_REFL } from '../render/pxrefl.js';
 
 const TILE = 32, G = 2, NT = TILE / G + 1, CHUNK = 75;   // (tile size and grid step, m; samples of the course per chunk)
 export const RIVER_GFX = { chunks: [], falls: [], grabbed: false, visible: 0, enabled: true };
@@ -65,7 +64,6 @@ function fitGrab() {
 
 // ---- The surface's shader
 export const RIVER_U = {
-  uPxRefl: PX_REFL,
   uTime: WATER_U.uTime, uDay: WATER_U.uDay, uSky: WATER_U.uSky, uHor: WATER_U.uHor, uSunDir: WATER_U.uSunDir, uSunCol: WATER_U.uSunCol, uNorm: { value: waterNormals },
   uRainK: WET_U.uRainK, uRainT: WET_U.uRainT, uAmb: { value: new THREE.Color(0.5, 0.6, 0.7) }, uWind: WIND_U.uWindDir,
   tGrab: { value: grabRT.texture }, tGrabD: { value: grabRT.depthTexture }, uRes: { value: new THREE.Vector2(1, 1) }, uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
@@ -91,7 +89,7 @@ const VERT = `attribute vec2 flow; attribute vec4 aux; varying vec3 vW; varying 
   #include <fog_vertex>
   }`;
 // (aux: x depth to the bed, y foam riding on it, z metres past the water's edge, w how calm: 1 the lake and the deep reach)
-const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
+const FRAG = `${RIPPLES}${SHADOW_GLSL}
   uniform float uTime, uDay, uRainK, uRainT; uniform vec3 uSky, uHor, uSunDir, uSunCol, uAmb; uniform vec2 uWind; uniform sampler2D uNorm;
   #ifdef GRAB
   uniform sampler2D tGrab, tGrabD; uniform vec2 uRes, uNF; uniform mat4 uProjInv, uCamWorld, uVP; uniform vec2 mzC; uniform float mzR0, mzR1, mzAmt, mzTop, mzSoft;
@@ -101,14 +99,14 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
   #endif
   varying vec3 vW; varying vec2 vFlow; varying vec4 vAux;
   #include <fog_pars_fragment>
-  vec3 nrm(vec2 uv, float k) { vec3 t = pxTex(uNorm, uv, k).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
+  vec3 nrm(vec2 uv) { vec3 t = texture2D(uNorm, uv).rgb * 2.0 - 1.0; return vec3(t.r, t.b, t.g); }
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
   // the ripples carried by the current: two copies of the pattern, each dragged downstream for one cycle and then sent
   // back, crossfaded so neither's jump shows; each spot's cycle offset by the noise, so the whole river doesn't pulse
   vec3 flowN(vec2 p, vec2 f, float sc, float t, float T) {
-    float j = pxTex(uNorm, p * 0.013 + 0.3, 0.013).g, a = fract(t / T + j), b = fract(t / T + j + 0.5), wa = 1.0 - abs(1.0 - 2.0 * a);
-    return nrm((p - f * a * T) * sc, sc) * wa + nrm((p - f * b * T) * sc + 0.43, sc) * (1.0 - wa);
+    float j = texture2D(uNorm, p * 0.013 + 0.3).g, a = fract(t / T + j), b = fract(t / T + j + 0.5), wa = 1.0 - abs(1.0 - 2.0 * a);
+    return nrm((p - f * a * T) * sc) * wa + nrm((p - f * b * T) * sc + 0.43) * (1.0 - wa);
   }
   float foamTex(vec2 p, vec2 f, float t) {   // (lumps of foam carried along, the same two-phase way)
     float j = vn(p * 0.4), a = fract(t * 0.5 + j), b = fract(t * 0.5 + j + 0.5), wa = 1.0 - abs(1.0 - 2.0 * a);
@@ -133,7 +131,7 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
     return c * 0.125; }
   float edgeK(vec2 u) { vec2 e = smoothstep(vec2(0.0), vec2(0.22, 0.14), u) * smoothstep(vec2(1.0), vec2(0.78, 0.86), u); return e.x * e.y; }
   vec4 ssr(vec3 W, vec3 R, vec2 rip, float camD) {
-    const float jit = 0.5;   // (the same for every square: a dice thrown for each showed as a speckle of squares, some finding the bank and some the sky)
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float s = 0.25 + 0.35 * jit, s0 = 0.0, hit = 0.0, fi = 0.0; vec2 u = vec2(0.5);
     for (int i = 0; i < SSR_N; i++) { vec4 q = uVP * vec4(W + R * s, 1.0); if (q.w <= 0.0) break; vec2 uu = q.xy / q.w * 0.5 + 0.5;
       if (uu.x < 0.0 || uu.x > 1.0 || uu.y < 0.0 || uu.y > 1.0) break; u = uu; fi = float(i);
@@ -156,26 +154,23 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
   }
   #endif
   void main() {
-    // (the reflections' squares, render/pxrefl.js: every pixel of one the surface at its middle, its ripples (so what it
-    // mirrors), its glints, its light and its foam, as high as the marching is)
-    PX_REFL_AT(P2, vW.xz) vec3 P = vec3(P2.x, vW.y, P2.y);
-    float t = uTime, speed = length(vFlow), calm = vAux.w; vec3 V = normalize(cameraPosition - P); float dist = length(cameraPosition - P);
+    float t = uTime, speed = length(vFlow), calm = vAux.w; vec3 V = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW);
     // the surface: the current's ripples (two sizes; rougher the quicker it runs), the wind's on the still water, and the
     // rain's rings; smoothed out with distance, where they would only sparkle
     float far = smoothstep(40.0, 260.0, dist), turb = smoothstep(0.25, 1.8, speed);
-    vec3 f1 = flowN(P.xz, vFlow, 0.085, t, 1.7), f2 = flowN(P.xz, vFlow * 1.15, 0.29, t + 0.7, 1.1);
-    vec3 w1 = nrm(P.xz * 0.045 + uWind * t * 0.012, 0.045), w2 = nrm(P.xz * 0.17 - uWind.yx * t * 0.02, 0.17);
+    vec3 f1 = flowN(vW.xz, vFlow, 0.085, t, 1.7), f2 = flowN(vW.xz, vFlow * 1.15, 0.29, t + 0.7, 1.1);
+    vec3 w1 = nrm(vW.xz * 0.045 + uWind * t * 0.012), w2 = nrm(vW.xz * 0.17 - uWind.yx * t * 0.02);
     float fa = (0.5 + 1.6 * turb) * (1.0 - calm) * (1.0 - far * 0.6), wa = mix(0.22, 0.42, calm) * (1.0 - far * 0.5);
     vec3 n = normalize(vec3((f1.x + f2.x * 0.7) * fa + (w1.x + w2.x * 0.6) * wa, 3.0, (f1.z + f2.z * 0.7) * fa + (w1.z + w2.z * 0.6) * wa));
-    if (uRainK > 0.01) { vec2 rs = wetRipples(P.xz, uRainT) * uRainK * (1.0 - smoothstep(20.0, 45.0, dist)); n = normalize(n + vec3(-rs.x, 0.0, -rs.y) * 1.6); }
-    float lit = sunLit(P + vec3(0.0, 0.05, 0.0)), sunUp = smoothstep(-0.05, 0.12, uSunDir.y);
+    if (uRainK > 0.01) { vec2 rs = wetRipples(vW.xz, uRainT) * uRainK * (1.0 - smoothstep(20.0, 45.0, dist)); n = normalize(n + vec3(-rs.x, 0.0, -rs.y) * 1.6); }
+    float lit = sunLit(vW + vec3(0.0, 0.05, 0.0)), sunUp = smoothstep(-0.05, 0.12, uSunDir.y);
     vec3 L = normalize(uSunDir), amb = uAmb;
     float F = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     // ---- what lies under it
     vec3 sigma = mix(vec3(0.26, 0.065, 0.05), vec3(0.4, 0.12, 0.1), calm);   // (light absorbed per metre: red soon, green later; the still water a little greener)
     vec3 scat = mix(vec3(0.028, 0.085, 0.075), vec3(0.025, 0.075, 0.06), calm) * (amb * 0.9 + uSunCol * 0.35 * lit * sunUp);
     #ifdef GRAB
-    vec2 suv = gl_FragCoord.xy / uRes; float zS = linD(gl_FragCoord.z);   // (what shows through at the pixel itself, bent by the squares' ripples: taken from a square's middle it was other things' on the screen, the hero's legs)
+    vec2 suv = gl_FragCoord.xy / uRes; float zS = linD(gl_FragCoord.z);
     float d0 = texture2D(tGrabD, suv).x, thick0 = max(linD(d0) - zS, 0.0);
     vec2 ruv = clamp(suv + n.xz * vec2(0.9, 1.0) * 0.05 * smoothstep(0.0, 1.5, thick0) / max(1.0, zS * 0.06), vec2(0.001), vec2(0.999));
     float dR = texture2D(tGrabD, ruv).x; if (linD(dR) < zS) { ruv = suv; dR = d0; }   // (never what stands in front of the water)
@@ -196,20 +191,20 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
     sky = mix(sky, vec3(1.0) * mix(0.25, 1.0, uDay), smoothstep(0.55, 0.8, cl) * 0.3 * clamp(R.y * 3.0, 0.0, 1.0));
     vec3 refl = sky;
     #ifdef GRAB
-    { vec4 q = uVP * vec4(P + R * 4000.0, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5;   // (the sky as it is drawn behind, where it shows on screen there)
+    { vec4 q = uVP * vec4(vW + R * 4000.0, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5;   // (the sky as it is drawn behind, where it shows on screen there)
       if (q.w > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 && texture2D(tGrabD, u).x >= 0.99999) refl = mix(sky, texture2D(tGrab, u).rgb, smoothstep(0.0, 0.05, min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y)))); }
     #endif
     #ifdef SSR_N
     // (marched along the still water's line, the ripples only bending it a touch and shifting what it finds a little across
     // the screen, less far off: the fine ripples scattered the march into streaks)
-    if (dist < 420.0) { vec4 h = ssr(P, normalize(mix(R, reflect(-V, vec3(0.0, 1.0, 0.0)), 0.82)), n.xz * vec2(0.012, 0.02) / (1.0 + dist * 0.02), dist); refl = mix(refl, h.rgb, h.a); }
+    if (dist < 420.0) { vec4 h = ssr(vW, normalize(mix(R, reflect(-V, vec3(0.0, 1.0, 0.0)), 0.82)), n.xz * vec2(0.012, 0.02) / (1.0 + dist * 0.02), dist); refl = mix(refl, h.rgb, h.a); }
     #endif
     vec3 col = mix(under, refl, clamp(F, 0.0, 1.0) * edge);
     // the sun's (or the moon's) glints, none in shade
     vec3 Hh = normalize(L + V); float sp = max(dot(n, Hh), 0.0);
     col += uSunCol * (pow(sp, 300.0) * 3.5 + pow(sp, 40.0) * 0.12) * lit * edge;
     // ---- foam: riding the riffles and the rapids, gathered at the banks where the current runs, and white below the falls
-    float ft = foamTex(P.xz, vFlow, t), shore = (1.0 - smoothstep(0.05, 0.5, len)) * smoothstep(0.15, 0.6, speed);
+    float ft = foamTex(vW.xz, vFlow, t), shore = (1.0 - smoothstep(0.05, 0.5, len)) * smoothstep(0.15, 0.6, speed);
     // (in lumps and streaks with clear water between, more of it the more there is: never a milky sheet)
     float foam = clamp(vAux.y * smoothstep(0.62 - vAux.y * 0.3, 0.8 - vAux.y * 0.25, ft) + shore * smoothstep(0.55, 0.8, ft) * 0.6, 0.0, 1.0) * (1.0 - far * 0.5);
     col = mix(col, vec3(0.9, 0.93, 0.95) * (amb * 0.85 + uSunCol * 0.55 * lit * sunUp), foam * 0.9);
@@ -223,7 +218,7 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}${REFL_GLSL}
     #include <fog_fragment>
   }`;
 function surfaceMat(kind) {
-  const defines = kind === 'plain' ? {} : kind === 'grab' ? { GRAB: '' } : { GRAB: '', SSR_N: ULTRA ? 56 : 34, SSR_G: ULTRA ? '1.09' : '1.13' };   // (each stride shorter than the depth a hit may lie within, ssr: longer, a tree's trunk was stepped over)
+  const defines = kind === 'plain' ? {} : kind === 'grab' ? { GRAB: '' } : { GRAB: '', SSR_N: ULTRA ? 56 : 28, SSR_G: ULTRA ? '1.09' : '1.17' };
   const m = new THREE.ShaderMaterial({ uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), RIVER_U), defines, vertexShader: VERT.replace(/#include <(\w+)>/g, '\n#include <$1>\n'), fragmentShader: FRAG,
     fog: true, transparent: true, depthWrite: kind !== 'plain', blending: kind === 'plain' ? THREE.NormalBlending : THREE.NoBlending, side: THREE.DoubleSide });
   m.customProgramCacheKey = () => 'river-' + kind; return m;

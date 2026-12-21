@@ -48,9 +48,9 @@ const FRAG_PARS = `${PIXEL_GLSL}
   vec3 hPaint(vec3 c) {
     vec3 a = abs(vRestN); vec2 p = a.x > a.y && a.x > a.z ? vRest.zy : a.y > a.z ? vRest.xz : vRest.xy;
     float D = (uTexel > 0.0 ? uTexel : ${PIXEL.mild.toFixed(1)}) * ${DENSER.toFixed(1)}, cav = vRest.w;
-    vec2 g = pixelSnap(p, uTexel > 0.0 ? D : 0.0) * D, cell = floor(g), f = fract(g);
-    // (no detail where a texel would come under a pixel or so: it would only shimmer)
-    float fine = 1.0 - smoothstep(0.4, 0.9, max(length(dFdx(p)), length(dFdy(p))) * D), n = hHash(cell);
+    vec2 g = p * D; if (uTexel > 0.0) { g *= pxGrowD(g, dFdx(g), dFdy(g)); g = floor(g) + 0.5; } vec2 cell = floor(g), f = fract(g);   // (the texels bigger further off: render/pixel.js)
+    // (with the texels off, no detail where one would come under a pixel or so: it would only shimmer)
+    float fine = uTexel > 0.0 ? 1.0 : 1.0 - smoothstep(0.4, 0.9, max(length(dFdx(p)), length(dFdy(p))) * D), n = hHash(cell);
     float fold = smoothstep(0.02, 0.3, cav), ridge = smoothstep(0.03, 0.25, -cav);
     float tx = uTexel > 0.0 ? fine : 0.0;   // (those tones only with the Pixel texture on: Off as it was)
     // (lit from above in the paint itself, as hand-painted models are: the sky's light, which lights the hero more than

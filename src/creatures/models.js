@@ -363,7 +363,8 @@ class KitBody {
       if (this.gone) return; const m = cloneSkinned(T.root); m.scale.multiplyScalar(scale);
       // (a boss's hide takes the stone, the cracks of light and the gold of its fight and its end: render/bossskin.js)
       if (this.K.boss) { this.skin = newSkin(); let big = 0; m.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); big = Math.max(big, ...o.geometry.boundingBox.getSize(new THREE.Vector3()).toArray()); } }); this.skin.uBind.value = 6 / (big || 1); if (kind === 'minotaur') this.posture = newPosture(); }
-      this.bones = {}; m.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.material = pixelate(o.material.clone(), 'hide'); if (this.skin) bossSkin(o.material, this.skin); o.material.userData.shared = false; this.mats.push(o.material); } });
+      this.bones = {}; m.traverse((o) => { if (o.isBone) this.bones[o.name] = o; if (o.isMesh) { o.geometry.computeBoundingBox(); o.updateWorldMatrix(true, false); const tall = Math.max(...o.geometry.boundingBox.getSize(new THREE.Vector3()).multiply(new THREE.Vector3().setFromMatrixScale(o.matrixWorld)).toArray()) / scale; o.material = pixelate(o.material.clone(), 'hide', tall < 0.1 ? { unit: 100 } : {}); if (this.skin) bossSkin(o.material, this.skin);   // (the skeleton's shape is a hundredth of its size, its bones making it whole: each of its texels was as big as it)
+        o.material.userData.shared = false; this.mats.push(o.material); } });
       this.obj.add(m); this.mixer = new THREE.AnimationMixer(m);
       for (const [k, c] of Object.entries(T.clips)) this.acts[k] = this.mixer.clipAction(c);
       for (const k of [this.K.clips.dead, ...Object.values(this.K.clips).filter(Array.isArray).flatMap((l) => l.map((x) => x[0]))]) { this.acts[k].setLoop(THREE.LoopOnce); this.acts[k].clampWhenFinished = true; }

@@ -4,15 +4,21 @@
 // texels, each about the detail at its middle (filtered over half its square), so every texel is a flat patch of one
 // colour and a crack still shows as a line of darker ones, while the light stays per pixel and smooth (a surface's relief
 // and normals are worked out from the unsnapped detail). One uniform for every material that uses it, set by the Pixel
-// texture setting (settings.js): texels per metre, 0 for none. Where a texel would come under a couple of pixels on the
-// screen the snapping fades out, so the distance doesn't shimmer.
-//   pixelSnap(p, k): p (any units) snapped to the middle of its texel, k texels to one unit of p, eased back to p itself
-//     as the texels shrink on the screen; k 0 leaves p as it is.
+// texture setting (settings.js): texels per metre, 0 for none.
+// Texels grow with distance (the user, 21 Dec: "every asset in different distances… a nice pixelated way to present it, same
+// as we did with the Olympus mountain"): where a texel would come under a few pixels of the screen (PX_REFL, pxrefl.js: the
+// picture's height / 240, the squares the water's reflections have) it is doubled, and doubled again, so a rock is made of
+// squares about as big on the screen at eighty metres as at fifteen, and nothing shimmers. They nest (each four of one size
+// make one of the next), and one size gives way to the next square by square, each at its own distance, never in a line.
+// (Before, the snapping faded out from about 12 m and was gone by 25: all between there and the far ground was smooth.)
+//   pxGrowD(q, a, b): how much smaller k gets at q, in texels, whose change across the screen is a and b: 1, 1/2, 1/4…
+//   pixelSnap(p, k): p (any units) snapped to the middle of its texel, k texels to one unit of p; k 0 leaves p as it is.
 //   pixelTex(map, uv, k): a texture looked up at pixelSnap(uv, k), filtered over the whole texel (its mipmap for a texel
-//     that size) and, where the snapping has faded, as usual. k: texels to one unit of uv (uTexel × metres per unit; a
+//     that size). k: texels to one unit of uv (uTexel × metres per unit; a
 //     vec2 where the texture is stretched, k for each way).
 // Every program that includes PIXEL_GLSL takes PIXEL_U among its uniforms.
 import * as THREE from 'three';
+import { PX_REFL } from './pxrefl.js';
 
 export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting's choices, texels per metre: at seven, as first tried, a rock's cracks and the bark's furrows were lost in the squares)
 // ---- Pixel art (the user, 21 Dec: "another option… pixel art… the whole game full pixel art, same as Valheim… a rock,
@@ -27,7 +33,7 @@ export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting
 // lit material (core.js puts it in three's own uniforms; an array is never copied). PXA_GLSL is in every fragment shader
 // (three's dithering chunk, core.js, and PIXEL_GLSL), declared once; what it does only where PXA_ON is defined (pxaMat).
 export const PX_ART = new Float32Array([0, 3, 0, 0]);
-export const PIXEL_U = { uTexel: { value: PIXEL.mild }, uPxA: { value: PX_ART } };
+export const PIXEL_U = { uTexel: { value: PIXEL.mild }, uPxA: { value: PX_ART }, uPxS1: PX_REFL };
 // (its code is in the programs only while it is on: every material that has any of it is listed here (weakly) and given
 // the PXA_ON define then, a program of its own, so the other choices draw with the programs they had and cost no more;
 // switching builds them all again, settings.js warming them behind the scenes)
@@ -92,16 +98,47 @@ export const PXA_GLSL = `
   #endif
 `;
 export const PIXEL_GLSL = `${PXA_GLSL}
-  uniform float uTexel;
-  float pixelK(vec2 p, vec2 k) { return k.x <= 0.0 ? 0.0 : 1.0 - smoothstep(0.3, 0.65, max(length(dFdx(p) * k), length(dFdy(p) * k))); }
-  vec2 pixelSnap(vec2 p, float k) { float s = pixelK(p, vec2(k)); return s <= 0.0 ? p : mix(p, (floor(p * k) + 0.5) / k, s); }
-  vec3 pixelSnap(vec3 p, float k) { if (k <= 0.0) return p; float s = 1.0 - smoothstep(0.3, 0.65, max(max(fwidth(p.x), fwidth(p.y)), fwidth(p.z)) * k); return s <= 0.0 ? p : mix(p, (floor(p * k) + 0.5) / k, s); }
+  uniform float uTexel; uniform vec2 uPxS1;
+  // (by the shorter side of what a pixel covers of the surface, so looking along the ground the texels don't smear wide, but
+  // never so small that one is less than a pixel or so deep)
+  float pxGrowL(vec2 q, float la, float lb) {
+    float L = log2(max(max(min(la, lb) * max(uPxS1.x, 1.0), max(la, lb) * 0.75), 1e-6)); if (L <= 0.0) return 1.0;
+    float n = floor(L); vec2 c = mod(floor(q * exp2(-n - 1.0)), 1024.0); vec3 h = fract(vec3(c.xyx) * 0.1031); h += dot(h, h.yzx + 33.33);
+    return exp2(-n - step(fract((h.x + h.y) * h.z), L - n));
+  }
+  // (how much a face looks along each axis, to choose the plane its texels lie on: weighed unevenly, since a face modelled at
+  // just 45 degrees tipped from one plane to the other with the rounding, and flickered whole)
+  vec3 pxFace(vec3 n) { return abs(n) * vec3(1.0, 1.09, 1.19); }
+  float pxGrowD(vec2 q, vec2 a, vec2 b) { return pxGrowL(q, length(a), length(b)); }
+  // (how strong the texels' own tones are, once grown g: less the further off, or a far wall is a chequerboard)
+  float pxEase(float g) { float n = -log2(g); return 1.0 - 0.6 * clamp(n / 2.5, 0.0, 1.0) - 0.15 * clamp((n - 3.0) / 2.0, 0.0, 1.0); }
+  // The texels' own tones over a surface, q in texels already grown by g: each its own (j how far it strays), over patches
+  // of three tones blot texels across (b how far apart) with darker texels along their edges (e), in runs streak texels
+  // long up q.y; the mean kept (pxSurface below, for the materials with a shader of their own)
+  float pxTone(vec2 q, float g, float j, float b, float blot, float e, float streak) {
+    vec2 c = mod(floor(q), 4096.0), pk = 1.0 / vec2(blot, blot * max(1.0, streak * 0.5));
+    float L = floor(pxaV((c + 0.5) * pk) * 3.0), E = L != floor(pxaV((c + vec2(1.5, 0.5)) * pk) * 3.0) || L != floor(pxaV((c + vec2(0.5, 1.5)) * pk) * 3.0) ? 1.0 : 0.0;
+    return 1.0 + ((1.0 + j * (pxaH(vec2(c.x, floor(c.y / max(streak, 1.0)))) - 0.5) + b * (L - 1.0) * 0.5) * (1.0 - e * E) / (1.0 - e * 0.25) - 1.0) * pxEase(g);
+  }
+  // A colour in even steps of lightness, n to an octave (o, -0.5 to 0.5, a dice of the texel's: where the steps meet), for
+  // what is all soft gradients: the clouds and the storm
+  vec3 pxSteps(vec3 c, float n, float o) { float l = max(dot(c, PXA_LUM), 1e-5); return c * exp2(floor(log2(l) * n + 0.5 + o) / n) / l; }
+  vec2 pixelSnap(vec2 p, float k) { if (k <= 0.0) return p; float g = k * pxGrowD(p * k, dFdx(p) * k, dFdy(p) * k); return (floor(p * g) + 0.5) / g; }
+  vec3 pixelSnap(vec3 p, float k) { if (k <= 0.0) return p; float g = k * pxGrowL(p.xz * k + p.y * k, length(dFdx(p)) * k, length(dFdy(p)) * k); return (floor(p * g) + 0.5) / g; }
   vec4 pixelTex(sampler2D map, vec2 uv, vec2 k) {
-    vec2 dx = dFdx(uv), dy = dFdy(uv); float s = pixelK(uv, k);
-    if (s <= 0.0) return textureGrad(map, uv, dx, dy);
-    vec2 t = 1.0 / k; return textureGrad(map, mix(uv, (floor(uv * k) + 0.5) * t, s), mix(dx, vec2(t.x * 0.5, 0.0), s), mix(dy, vec2(0.0, t.y * 0.5), s));
+    vec2 dx = dFdx(uv), dy = dFdy(uv); if (k.x <= 0.0) return textureGrad(map, uv, dx, dy);
+    vec2 t = 1.0 / (k * pxGrowD(uv * k, dx * k, dy * k)); return textureGrad(map, (floor(uv / t) + 0.5) * t, vec2(t.x * 0.4, 0.0), vec2(0.0, t.y * 0.4));
   }
   vec4 pixelTex(sampler2D map, vec2 uv, float k) { return pixelTex(map, uv, vec2(k)); }
+  // (the same on ground laid out in the world's own metres, with l, how many texels a pixel reaches across and down, worked
+  // out from the camera (PX_REACH): the place itself is so large a number out on the island that its last digit wavers, and
+  // texels here and there switched size from one frame to the next)
+  vec3 pixelSnapL(vec3 p, float k, vec2 l) { if (k <= 0.0) return p; float g = k * pxGrowL(p.xz * k + p.y * k, l.x, l.y); return (floor(p * g) + 0.5) / g; }
+  vec4 pixelTexL(sampler2D map, vec2 uv, float k, vec2 l) {
+    if (k <= 0.0) return textureGrad(map, uv, dFdx(uv), dFdy(uv));
+    float t = 1.0 / (k * pxGrowL(uv * k, l.x, l.y)); return textureGrad(map, (floor(uv / t) + 0.5) * t, vec2(t * 0.4, 0.0), vec2(0.0, t * 0.4));
+  }
+  #define PX_REACH vec2(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)))
 `;
 // (for a texture of its own: nearest when magnified, so each of its texels is a flat square close up)
 export const nearestUp = (t) => { if (t) { t.magFilter = THREE.NearestFilter; t.needsUpdate = true; } return t; };
@@ -123,19 +160,25 @@ export const nearestUp = (t) => { if (t) { t.magFilter = THREE.NearestFilter; t.
 //     triangles agree; each way only where our texel is the bigger), a leaf's outline with it; the tones then follow its
 //     texels, one grid. A palette atlas, its faces' uvs gathered on a swatch, has nothing to snap and keeps the tones in
 //     the model's frame;
-//   the light stays smooth (nothing here touches the normal), and it all fades out where a texel would come under a
-//     couple of pixels, and goes with the Pixel texture setting: Off draws the material as it was.
+//   a crown's leaves (map 2, PX_CROWN) take their tones from one grid over the whole tree, on the side of it you see, not
+//     each card from its own, which was a noise of little squares every which way; their outlines still step on the card;
+//   the light stays smooth (nothing here touches the normal), the texels grow with distance (pxGrowD, above), and it all
+//     goes with the Pixel texture setting: Off draws the material as it was.
 // (look: j how far each texel's tone strays from its neighbours'; b how far the patches' do (three tones, a patch blot
 // texels across, longer up the face where it streaks); edge how much darker the texels along a patch's edge are, a
 // line a texel wide like a crack or a painted stroke's edge; hue how far a texel leans warm or cool; streak texels run
 // together up the face in streaks that long; map 0 leaves the material's own texture smooth, 2 snaps a cut-out's outline too;
 // dense: texels to the world's, 2 for small things)
 export const PX_LOOK = {
-  grain: { j: 0.34, b: 0.4, blot: 4, edge: 0.3, hue: 0.1 },                  // (painted things: pots, plaster, cloth, sacks, the packs' props)
+  grain: { j: 0.28, b: 0.32, blot: 4, edge: 0.3, hue: 0.1 },                  // (painted things: pots, plaster, cloth, sacks, the packs' props)
   stone: { j: 0.28, b: 0.4, blot: 5, edge: 0.42, hue: 0.06 },                // (worked stone and the sites' marble: slabs and cracks)
   wood: { j: 0.4, b: 0.3, blot: 3, edge: 0.3, hue: 0.08, streak: 6 },        // (the grain running up a post or along a plank)
   metal: { j: 0.14, b: 0.22, blot: 5, edge: 0.2, hue: 0.04 },
-  leaf: { j: 0.4, b: 0.26, blot: 2, edge: 0.3, hue: 0.2, map: 2 },          // (each texel of a crown its own green, some yellower, some bluer)
+  leaf: { j: 0.3, b: 0.4, blot: 2.5, edge: 0.2, hue: 0.2, map: 2 },         // (each texel of a crown its own green, some yellower, some bluer, in clumps across the whole crown: PX_CROWN)
+  // (plastered and painted walls, and the marble of the temple and the statues: broad and plain, they took the stone's strong
+  // patches as camouflage once those showed at any distance; a few soft tones)
+  plaster: { j: 0.1, b: 0.14, blot: 6, edge: 0.08, hue: 0.05 },
+  marble: { j: 0.12, b: 0.2, blot: 6, edge: 0.16, hue: 0.04 },
   plant: { j: 0.45, b: 0.34, blot: 2, edge: 0.3, hue: 0.2 },                 // (the shrubs, ground cover and pickups)
   fur: { j: 0.5, b: 0.2, blot: 3, edge: 0.16, hue: 0.08, streak: 3 },        // (the animals' coats: short streaks of hair)
   hide: { j: 0.34, b: 0.4, blot: 4, edge: 0.4, hue: 0.08 },                  // (the giants and the bosses: a cracked, leathery hide)
@@ -157,20 +200,35 @@ const PX_VERT = `#include <project_vertex>
       mat4 pxM = modelMatrix; vec3 pxO = vec3(0.0);
     #endif
     vPxP = position * vec3(length(pxM[0].xyz), length(pxM[1].xyz), length(pxM[2].xyz)) + pxO;
+    #ifdef PX_CROWN
+      vec3 pxE = (cameraPosition - pxM[3].xyz) * mat3(pxM); vPxF = abs(pxE.x) > abs(pxE.z) ? 1.0 : -1.0;   // (which side of the tree you see)
+    #endif
   }`;
 export const PX_SURF_GLSL = `${PIXEL_GLSL}
-  varying vec3 vPxP; uniform vec4 uPxK; uniform vec3 uPxS; uniform float uPxMap;
+  varying vec3 vPxP; uniform vec4 uPxK; uniform vec3 uPxS; uniform float uPxMap, uPxD;
   #define PX_DENSE uPxS.z
-  vec2 pxMapK = vec2(0.0); float pxMapS = 0.0;   // (the texture's texels: how many to a unit of its u and v, and how far they show; 0 none)
+  #ifdef PX_CROWN
+  varying float vPxF;
+  #endif
+  vec2 pxMapK = vec2(0.0); float pxMapS = 0.0, pxMapG = 1.0;   // (the texture's texels: how many to a unit of its u and v, and how far they show; 0 none)
   float pxH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float pxV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(pxH(i), pxH(i + vec2(1.0, 0.0)), f.x), mix(pxH(i + vec2(0.0, 1.0)), pxH(i + vec2(1.0, 1.0)), f.x), f.y); }
   vec3 pxSurface(vec3 c) {
     if (uTexel <= 0.0) return c;
-    vec3 a = abs(cross(dFdx(vPxP), dFdy(vPxP)));   // (the face's own facing, flat)
+    vec3 a = pxFace(cross(dFdx(vPxP), dFdy(vPxP)));   // (the face's own facing, flat)
     vec2 q = a.x > a.y && a.x > a.z ? vPxP.zy : a.y > a.z ? vPxP.xz + 0.37 : vPxP.xy + 0.71;
-    float s = pixelK(q, vec2(uTexel * PX_DENSE)); vec2 Q = q * uTexel * PX_DENSE;
-    #ifdef USE_MAP
-      if (pxMapK.x > 0.0) s = pxMapS;
+    #ifdef PX_CROWN
+      q = (vPxF > 0.0 ? vPxP.zy : vPxP.xy) + 0.37;
+    #endif
+    float s = 1.0; vec2 Q = q * uTexel * PX_DENSE; float g;
+    #ifdef STANDARD
+      vec2 l = PX_REACH * uTexel * uPxD; g = pxGrowL(Q, l.x, l.y);   // (from the camera: finer than the place itself, whose last digit wavers far from the island's middle, and with it the texels' size)
+    #else
+      g = pxGrowD(Q, dFdx(Q), dFdy(Q));
+    #endif
+    Q *= g;
+    #if defined( USE_MAP ) && !defined( PX_CROWN )
+      if (pxMapK.x > 0.0) { s = pxMapS; g = pxMapG; }
       Q = pxMapK.x > 0.0 ? vMapUv * pxMapK : Q;
     #endif
     #ifdef PXA_ON
@@ -192,7 +250,7 @@ export const PX_SURF_GLSL = `${PIXEL_GLSL}
     }
     #endif
     vec3 t = (1.0 + uPxK.x * j + uPxK.y * (L - 1.0) * 0.5) * (1.0 - uPxS.y * e) / (1.0 - uPxS.y * 0.25) * (1.0 + uPxK.w * h * vec3(1.0, 0.25, -1.0));   // (0.25: about the share of texels on an edge, so the colour keeps its mean)
-    return c * mix(vec3(1.0), t, s);
+    return c * mix(vec3(1.0), t, s * pxEase(g));
   }
 `;
 // (the material's texture in texels, for map_fragment: p, a varying of where the fragment lies in metres, for the
@@ -209,7 +267,7 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
       vec2 m = vec2(length(qx * uy.y - qy * ux.y), length(qy * ux.x - qx * uy.x)) / abs(det), k = uTexel * PX_DENSE * exp2(floor(log2(m) + 0.5)), ts = vec2(textureSize(map, 0)) * 0.7;
       kk = vec2(k.x < ts.x ? k.x : 0.0, k.y < ts.y ? k.y : 0.0);
     }
-    float s = kk.x + kk.y > 0.0 ? 1.0 - smoothstep(0.3, 0.65, max(length(ux * kk), length(uy * kk))) : 0.0;
+    float mg = pxGrowD(vMapUv * kk, ux * kk, uy * kk); kk *= mg; float s = kk.x + kk.y > 0.0 ? 1.0 : 0.0;   // (grown with distance, pxGrowD)
     if (s > 0.0) {
       vec2 t = 1.0 / max(kk, vec2(1e-6)), c0 = (floor(vMapUv * kk) + 0.5) * t, sn = vec2(kk.x > 0.0 ? c0.x : vMapUv.x, kk.y > 0.0 ? c0.y : vMapUv.y);
       #ifdef USE_ALPHATEST
@@ -221,10 +279,18 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
         vec4 c = textureGrad(map, sn, ux, uy);
         if (uPxMap > 1.5) sampledDiffuseColor = mix(sampledDiffuseColor, c, s); else if (c.a >= 0.5) sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, c.rgb, s);
       #else
-        vec2 w = vec2(kk.x > 0.0 ? t.x * 0.5 : max(abs(ux.x), abs(uy.x)), kk.y > 0.0 ? t.y * 0.5 : max(abs(ux.y), abs(uy.y)));
+        vec2 w = vec2(kk.x > 0.0 ? t.x * 0.3 : max(abs(ux.x), abs(uy.x)), kk.y > 0.0 ? t.y * 0.3 : max(abs(ux.y), abs(uy.y)));
         sampledDiffuseColor.rgb = textureGrad(map, mix(vMapUv, sn, s), mix(ux, vec2(w.x, 0.0), s), mix(uy, vec2(0.0, w.y), s)).rgb;
+        // (lines, map 1.25: masonry's joints are thinner than a texel and came out dotted, there where a texel's middle fell
+        // on one; so of four places over the texel the darkest counts most, and a joint runs on from texel to texel)
+        if (uPxMap > 1.1) {
+          vec3 lo = sampledDiffuseColor.rgb; float ll = dot(lo, vec3(0.2126, 0.7152, 0.0722));
+          for (int i = 0; i < 4; i++) { vec2 o = (vec2(i < 2 ? -0.5 : 0.5, i == 0 || i == 2 ? -0.5 : 0.5) * 0.66) * vec2(kk.x > 0.0 ? t.x : 0.0, kk.y > 0.0 ? t.y : 0.0);
+            vec3 q = textureGrad(map, sn + o, vec2(w.x, 0.0), vec2(0.0, w.y)).rgb; float l = dot(q, vec3(0.2126, 0.7152, 0.0722)); if (l < ll) { ll = l; lo = q; } }
+          sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, lo, 0.75);
+        }
       #endif
-      if (kk.x > 0.0 && kk.y > 0.0) { pxMapK = kk; pxMapS = s; }
+      if (kk.x > 0.0 && kk.y > 0.0) { pxMapK = kk; pxMapS = s; pxMapG = mg; }
     }
   }
   diffuseColor *= sampledDiffuseColor;
@@ -235,12 +301,12 @@ const PX = new WeakMap(), OWN = new WeakSet();
 export const ownTexels = (mat) => { OWN.add(mat); return pxaMat(mat); };
 export function pixelate(mat, look = 'grain', over = {}) {
   if (PX.has(mat) || OWN.has(mat)) return mat;
-  const L = { map: 1, streak: 0, edge: 0, dense: 1, ...PX_LOOK[look], ...over }, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + '|px';
-  const U = { uPxK: { value: new THREE.Vector4(L.j, L.b, L.blot, L.hue) }, uPxS: { value: new THREE.Vector3(L.streak, L.edge, L.dense) }, uPxMap: { value: L.map } };
+  const L = { map: 1, streak: 0, edge: 0, dense: 1, unit: 1, ...PX_LOOK[look], ...over }, crown = L.map > 1.5, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (crown ? '|pxC' : '|px'), def = crown ? '#define PX_CROWN\n' : '';
+  const U = { uPxK: { value: new THREE.Vector4(L.j, L.b, L.blot, L.hue) }, uPxS: { value: new THREE.Vector3(L.streak, L.edge, L.dense * L.unit) }, uPxMap: { value: L.map }, uPxD: { value: L.dense } };   // (unit: metres to one of the shape's own units at rest, for a skinned model whose bones resize it)
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, PIXEL_U, U);
-    sh.vertexShader = 'varying vec3 vPxP;\n' + sh.vertexShader.replace('#include <project_vertex>', PX_VERT);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${PX_SURF_GLSL}`).replace('#include <map_fragment>', pxMapChunk('vPxP')).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = pxSurface(diffuseColor.rgb);');
+    sh.vertexShader = def + (crown ? 'varying float vPxF;\n' : '') + 'varying vec3 vPxP;\n' + sh.vertexShader.replace('#include <project_vertex>', PX_VERT);
+    sh.fragmentShader = def + sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${PX_SURF_GLSL}`).replace('#include <map_fragment>', pxMapChunk('vPxP')).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = pxSurface(diffuseColor.rgb);');
   };
   mat.customProgramCacheKey = () => key;
   PX.set(mat, [look, over, base === THREE.Material.prototype.onBeforeCompile]); return pxaMat(mat);
@@ -257,6 +323,8 @@ export function autoLook(m) {
 export const pixelateAuto = (m) => { const l = OWN.has(m) ? null : autoLook(m); return l ? pixelate(m, l) : m; };
 // (for merging what looks alike, structures.js: a material whose only patch is this one, and its look; else null)
 export const pxPlain = (m) => { const q = PX.get(m); return q && q[2] ? q[0] + JSON.stringify(q[1]) : null; };
+// (how many times finer than the setting's a material's texels are: tests/suites/pixel-art.mjs)
+export const pxDense = (m) => { const q = PX.get(m); return q ? (q[1].dense ?? PX_LOOK[q[0]].dense ?? 1) * (q[1].unit ?? 1) : 1; };
 // A copy of a material (clones lose their shader patches) given the texels the same way
 export const pixelLike = (copy, source) => (PX.has(source) ? pixelate(copy, ...PX.get(source)) : copy);
 // A sprite's picture in texels (the fires' smoke: k texels a metre on Mild for a sprite a metre across, so a puff is a

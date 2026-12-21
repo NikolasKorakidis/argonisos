@@ -123,7 +123,7 @@ for (const [k, o] of Object.entries({ marble: [0.72, 0.28], paving: [0.7, 0.3], 
 for (const k of ['rock', 'dark']) stony(SMAT[k], { wet: false });
 stony(SMAT.crag, { wet: false, fine: 2.5 });   // (the boulders and cairns in the island's stone, as the streamed rocks are: rock.js)
 // the rest in texels as the trunks are (render/pixel.js), each its look (and whatever else a site is made of, mergeByMat)
-for (const [k, look] of Object.entries({ marble: 'stone', ivory: 'grain', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'grain', bronze: 'metal', wood: 'wood', plaster: 'grain', flags: 'stone', bone: 'grain',
+for (const [k, look] of Object.entries({ marble: 'marble', ivory: 'marble', stone: 'stone', moss: 'stone', tile: 'grain', frieze: 'plaster', bronze: 'metal', wood: 'wood', plaster: 'plaster', flags: 'stone', bone: 'grain',
   paving: 'stone', drip: 'stone', grit: 'stone', caveWood: 'wood', meat: 'hide', hide: 'hide', hide2: 'hide', hide3: 'hide', straw: 'wood', root: 'wood' })) pixelate(SMAT[k], look);
 // the water of Olympos's spring (mtnSpot): clear, dark and glossy over the basin's stone
 const SPRING = new THREE.MeshStandardMaterial({ color: 0x2c4a52, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82, envMapIntensity: 0.9 });

@@ -176,7 +176,7 @@ function labFall(mat) {
 }
 // (its texels twice as fine as the world's and gentler, as the summit's crag is (structures.js SMAT.crag, fine): at the
 // world's own the 'stone' look's patches came out as blotches a metre across over the ashlar)
-const PX_FINE = { dense: 2, j: 0.14, b: 0.12, blot: 3, edge: 0.12 };
+const PX_FINE = { map: 1.25, dense: 2, j: 0.14, b: 0.12, blot: 3, edge: 0.12 };
 const stoneMat = (map, o = {}) => labFall(pixelate(wettable(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.93, color: 0xbcb6aa, envMapIntensity: 0.45, ...o }), { dark: 0.66, gloss: 0.28 }), 'stone', PX_FINE));
 export const LMAT = {
   wall: stoneMat(wallTex),

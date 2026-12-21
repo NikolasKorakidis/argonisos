@@ -9,6 +9,7 @@ import { scene, camera, renderer, sun, hemi, CONTEXT } from '../render/core.js';
 import { clamp, lerp } from '../util/math.js';
 import { SKY_COL, SKY_HORIZON } from '../render/atmosphere.js';
 import { CAPS } from '../render/caps.js';
+import { PIXEL_U } from '../render/pixel.js';
 
 export const DAY_SECONDS = 32 * 60, DAY_FRACTION = 24 / 32;
 // The night's light (the reviewer, 16 Nov; Valheim's nights: deep blue-black, a silver moon, the land read by its cool
@@ -27,14 +28,14 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: SKY_COL.top }, hor: { value: SKY_COL.hor },   // (the very colours the player's mist takes: atmosphere.js)
     sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff0c8) },
-    night: { value: 0 }, uT: { value: 0 }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, aurora: { value: 0 }, dusk: { value: 0 }, glowCol: { value: new THREE.Color(0xff8a40) }, cover: { value: 0 } },
+    night: { value: 0 }, uT: { value: 0 }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, aurora: { value: 0 }, dusk: { value: 0 }, glowCol: { value: new THREE.Color(0xff8a40) }, cover: { value: 0 }, uTexel: PIXEL_U.uTexel },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 top, hor, sunDir, sunCol, moonDir, glowCol; uniform float night, uT, aurora, dusk, cover; varying vec3 vDir;
+  fragmentShader: `uniform vec3 top, hor, sunDir, sunCol, moonDir, glowCol; uniform float night, uT, aurora, dusk, cover, uTexel; varying vec3 vDir;
     ${SKY_HORIZON}
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     float stars(vec3 d, float scale, float thr){ vec2 uv = vec2(atan(d.z, d.x) * scale, asin(clamp(d.y, -1.0, 1.0)) * scale); vec2 id = floor(uv), f = fract(uv) - 0.5;
-      float h = h21(id); if (h < thr) return 0.0; vec2 o = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5; float r = length(f - o * 0.6);
+      float h = h21(id); if (h < thr) return 0.0; vec2 o = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5; vec2 w = abs(f - o * 0.6); float r = uTexel > 0.0 ? max(w.x, w.y) * 0.6 : length(w);   // (square ones, with the texels)
       float tw = 0.65 + 0.35 * sin(uT * (1.5 + h * 4.0) + h * 60.0); return smoothstep(0.09, 0.0, r) * tw * (h - thr) / (1.0 - thr); }
     void main(){
       vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
@@ -48,7 +49,10 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
       vec3 c = mix(hor, top, pow(h, 0.55));
       float s = max(dot(d, normalize(sunDir)), 0.0);
       // (under a heavy sky (cover) no disc, only a faint brightening where the sun is; the stars and the moon go too)
-      c += sunCol * (pow(s, 600.0) * 3.0 * (1.0 - cover) + pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7)) * (1.0 - night);
+      // (in squares with the texels, as the moon is: the sun's disc and the ring of glow about it in steps; the light round it smooth)
+      float sd = pow(s, 600.0);
+      if (uTexel > 0.0 && s > 0.98) { vec3 sf = normalize(sunDir), st = normalize(cross(sf, vec3(0.0, 1.0, 1e-3))), sb = cross(st, sf); vec2 sp = (floor(vec2(dot(d, st), dot(d, sb)) / 0.0075) + 0.5) * 0.0075; float r = length(sp); sd = r < 0.045 ? 1.0 : r < 0.062 ? 0.4 : r < 0.078 ? 0.14 : r < 0.094 ? 0.05 : 0.0; }
+      c += sunCol * (sd * 3.0 * (1.0 - cover) + pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7)) * (1.0 - night);
       // dawn and dusk: a glow gathered about the sun low on the horizon; opposite, the pink Belt of Venus over the
       // blue of the earth's shadow
       if (dusk > 0.01) {
@@ -59,17 +63,18 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
         c = mix(c, c * vec3(0.55, 0.62, 0.86), dusk * away * smoothstep(0.09, 0.0, d.y) * 0.5);
       }
       float sn = night * (1.0 - cover); if (sn > 0.01 && d.y > -0.05) {   // (sn: how much of the night sky shows through the cloud)
-        float up = smoothstep(-0.02, 0.25, d.y);
+        float up = smoothstep(-0.02, 0.25, d.y); vec3 d0 = d;
+        if (uTexel > 0.0) { vec2 q = (floor(vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 200.0) + 0.5) / 200.0; d = vec3(cos(q.x) * cos(q.y), sin(q.y), sin(q.x) * cos(q.y)); }   // (the Milky Way and the aurora)
         // Milky Way: a soft, mottled band across the sky with extra dense stars inside it
         vec3 N = normalize(vec3(0.35, 0.55, 0.76)); float band = exp(-pow(dot(d, N) / 0.2, 2.0));
         float neb = vn(d.xz * 9.0 + d.y * 4.0) * 0.6 + vn(d.xz * 23.0) * 0.4;
         c += vec3(0.55, 0.6, 0.85) * band * (0.08 + neb * 0.16) * sn * up;
         c -= vec3(0.03) * band * smoothstep(0.55, 0.8, vn(d.xz * 14.0)) * sn;                      // dust lanes
-        float st = stars(d, 160.0, 0.93) * 1.2 + stars(d, 320.0, 0.955) * 0.8 + stars(d, 320.0, 0.9) * band * 1.2;
+        float st = stars(d0, 160.0, 0.93) * 1.2 + stars(d0, 320.0, 0.955) * 0.8 + stars(d0, 320.0, 0.9) * band * 1.2;
         c += vec3(0.95, 0.97, 1.0) * st * sn * up;
         // moon: disc with maria, a tight glow and a wide halo
-        float m = dot(d, normalize(moonDir));
-        vec3 md = normalize(moonDir), mt = normalize(cross(md, vec3(0.0, 1.0, 0.0))), mb = cross(mt, md); vec2 mp = vec2(dot(d, mt), dot(d, mb)) / 0.028;
+        float m = dot(d0, normalize(moonDir));
+        vec3 md = normalize(moonDir), mt = normalize(cross(md, vec3(0.0, 1.0, 0.0))), mb = cross(mt, md); vec2 mp = vec2(dot(d0, mt), dot(d0, mb)) / 0.028; if (uTexel > 0.0) mp = (floor(mp * 7.0) + 0.5) / 7.0;
         float disc = smoothstep(1.0, 0.96, length(mp)) * step(0.0, m);
         float maria = vn(mp * 2.2 + 4.0) * 0.6 + vn(mp * 5.0) * 0.4;
         c = mix(c, vec3(0.92, 0.93, 0.88) * (0.78 + maria * 0.3), disc * sn);

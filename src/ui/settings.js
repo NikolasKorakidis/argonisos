@@ -19,14 +19,15 @@ import { SHAKE, FLASH } from '../render/fx.js';
 import { showPerf } from './perf.js';
 
 const KEY = SETTINGS_KEY;
-export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: true, subtitles: true, colour: 1, pixel: 'mild' };
+export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: false, subtitles: true, colour: 1, pixel: 'mild' };
 // (a colour of exactly a half kept from before 24 Nov, when that was the default, is the old default and not a choice:
-// every setting is stored whenever any one changes. colourSet marks a colour the player chose with the slider)
-try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (saved.colour === 0.5 && !saved.colourSet) delete saved.colour; Object.assign(SETTINGS, saved); } catch { /* defaults */ }
+// every setting is stored whenever any one changes. colourSet marks a colour the player chose with the slider, focusSet the same of the focus blur, on by default until
+// 21 Dec. The pixel texture is one look for everyone since then: an older choice of it is let go)
+try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (saved.colour === 0.5 && !saved.colourSet) delete saved.colour; if (!saved.focusSet) delete saved.focusBlur; delete saved.pixel; Object.assign(SETTINGS, saved); } catch { /* defaults */ }
 // (?gfx=… in the address picks one for this visit only, quality.js: what is stored stays the player's own choice, kept,
 // until they choose another in the settings. It was saved over by the visit's the next time any setting was stored.)
 let kept = STORED_GFX; SETTINGS.graphics = BOOT_GFX;
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...SETTINGS, graphics: kept })); } catch { /* private mode */ } };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...SETTINGS, graphics: kept, pixel: undefined })); } catch { /* private mode */ } };
 
 // Low: lower resolution, no post effects, hard small shadows near you only, a third of the grass. High: everything.
 // (shadow: the near shadow map's size; farShadow: the far one's, 0 for none; ao: the shade in corners and at the feet;
@@ -85,10 +86,11 @@ function applyColour() {
   renderer.domElement.style.filter = GFX.post || c >= 0.999 ? '' : `saturate(${c.toFixed(2)})`;
 }
 export function setColour(v) { SETTINGS.colour = v; SETTINGS.colourSet = true; store(); applyColour(); }
-// Pixel texture: the surfaces' own detail in texels, as Valheim's low-resolution textures (render/pixel.js), off, mild
-// (sixteen to the metre) or strong (eight), the light on them, the shadows and the bloom smooth; or pixel art (ten, with the
-// light, the shadows, the colours, the stone, the far trees and the mist in texels and steps too: PX_ART)
-export const PIXELS = [['off', 'Off'], ['mild', 'Mild'], ['strong', 'Strong'], ['art', 'Pixel art']];
+// The surfaces' own detail in texels, as Valheim's low-resolution textures (render/pixel.js): mild, sixteen to the metre and
+// growing with distance, the light on them, the shadows and the bloom smooth. The game's one look since 21 Dec (the user:
+// "I'd like to settle in one style… the mild one"), so it is no longer in the menu and never stored. The others it was
+// weighed against are kept for the tests and the dev menu (setPixel): off, strong (eight), and pixel art (ten, with the light, the
+// shadows, the colours, the stone, the far trees and the mist in texels and steps too: PX_ART)
 // (pixel art's picture 360 lines tall, or the nearest that is a whole number of the screen's: 640 × 360 on a 1080p screen,
 // each pixel three across; the focus blur off, as pixel art has none; its shaders built behind the scenes when it is
 // switched on or off. applyGraphics sets the rest, then this)
@@ -97,10 +99,11 @@ const applyPixel = () => {
   if (art) ATMO.focus.value = 0;
   if (GFX.art !== (art ? 360 : 0)) { GFX.art = art ? 360 : 0; setScale(); }
 };
-export function setPixel(v) { SETTINGS.pixel = v; store(); applyGraphics(); }
-// The focus blur at the edges of the view (the review of 20 Nov: on High it read as a low-resolution picture): on or off
+export function setPixel(v) { SETTINGS.pixel = v; applyGraphics(); }
+// The focus blur at the edges of the view (the review of 20 Nov: on High it read as a low-resolution picture): on or off, off until
+// chosen, since it smears the far texels
 export function setSubtitles(on) { SETTINGS.subtitles = on; store(); }
-export function setFocusBlur(on) { SETTINGS.focusBlur = on; store(); applyGraphics(); }
+export function setFocusBlur(on) { SETTINGS.focusBlur = on; SETTINGS.focusSet = true; store(); applyGraphics(); }
 // Reduce flashing (for the photosensitive): lightning softer and slower, and nothing blinds (lightning.js)
 export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = FLASH.soft = on; }
 // Camera shake: on as in Valheim (Patch 29: about twice what it was), reduced to about a third of that (a little under

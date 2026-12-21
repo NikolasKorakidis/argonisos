@@ -1,9 +1,9 @@
 # Pixel surfaces: realistic forms, pixel-art light
 
-Status: in trial (21 Dec 2026). The light in texels everywhere was tried in a Pixel lab (`?pixlab`) and dropped: at
-Mild and Strong the difference was too small to see. Built instead: the far ground in texels (`world/farmap.js`, tried
-at `?olympos`), the first step of "texels that grow with distance" below; then the Pixel texture setting's fourth
-choice, **Pixel art**, for the user to try in the game and keep or drop (see the end).
+Status: built (21 Dec 2026). **Mild is the game's one look**, with texels that grow with distance on everything: the
+asset audit below (`docs/reviews/2026-12-pixel-audit.md` has what each asset was and is). The far ground in texels
+(`world/farmap.js`) was the first step of it. The setting's other choices (Off, Strong, Pixel art) are out of the menu;
+their code stays, reached by `setPixel` for the tests, until the user says to delete it.
 
 ## Pixel art (the setting's fourth choice, 21 Dec)
 

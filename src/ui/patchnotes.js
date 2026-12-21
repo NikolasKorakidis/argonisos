@@ -5,7 +5,7 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '20 December 2026',
-    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair.',
+    intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair. Now the whole world follows, near and far.',
     sections: [
       { t: 'The lion', icon: 'fire', items: [
         '<b>The first phase is the lion\'s.</b> It is fast and fights up close: bite, claws, pounce and charge. The goat sleeps, and the serpent only guards its back.',
@@ -31,10 +31,15 @@ export const PATCHES = [
         '<b>Lightning</b> comes down as a jagged line of blocks with a white-hot core.',
         '<b>Marks on the ground</b> are pixelated too: scorch, glowing cracks, the warning glows of a boss\'s blows and the goat\'s runes. So are the sweeps of a boss\'s blows, its aura, and the gold it turns to when it falls.',
         '<b>Fireflies</b> are tiny glowing squares.',
-        '<b>Reflections in pixels too.</b> A fire\'s light on the ground around it, every glint of the sun and the firelight, the sky mirrored in wet ground and puddles, the river and the sea are all drawn in small squares, each one a single colour. Up close the squares lie on the ground and the water, the size of the flames\' own; further off they stay small on your screen, so a lake still mirrors its far bank and trees in full detail.',
+        '<b>Reflections in pixels too.</b> A fire\'s light on the ground around it, every glint of the sun and the firelight on stone, wood and metal, and the sky mirrored in wet ground and puddles are drawn in small squares, each one a single colour. Up close the squares lie on the ground, the size of the flames\' own; further off they stay small on your screen. The river and the sea keep their smooth, clear reflections.',
         '<b>Finer pixels.</b> The effects\' squares are smaller than at first, so the fires, the Minotaur\'s glows and sweeps, the Chimera\'s flames and a boss blowing away to gold keep more of their shape and beauty.',
         '<b>Far away, the land is drawn in pixels too.</b> Olympos shows its cliff bands, scree and snow from across the island, in squares that stay the same size on screen however far off they are, each lit as one. Before, the colours blurred into smooth slopes.',
-        '<b>New: Pixel art.</b> The Pixel texture setting (Settings) has a fourth choice that turns the whole game into pixel art: a low-resolution picture with crisp square pixels, light and shadow in a few hard steps (cooler in the shade, warmer in the sun), shadow edges that step square by square, and fewer, richer colours. Rocks and cliffs are hand-painted pixel stone: slabs lit on top, dark cracks with a lit edge, clumps of moss and lichen. The far trees and the mist come in steps too. Try it and tell us what you think. Off, Mild and Strong look exactly as before.',
+        '<b>Far off, squares stay squares.</b> Rocks, cliffs, trunks, roofs, walls and beasts used to turn smooth a few steps away from you. Now the squares grow with distance instead, so the whole view, from your feet to the horizon, is drawn in one style.',
+        '<b>Trees.</b> Bark is painted in short runs of squares up the trunk, a whole crown of leaves is painted as one instead of leaf by leaf, and the far woods are in squares too.',
+        '<b>The sky.</b> A square sun, moon and stars, clouds shaded in steps, and Zeus\'s storm wall in clusters of squares instead of a blur.',
+        '<b>Plaster and marble</b> have soft, quiet squares of their own: the temple, the statues and the town\'s painted walls.',
+        '<b>Skeleton warriors show their armour,</b> shield and bones properly, not one flat colour.',
+        '<b>One look for everyone.</b> The Pixel texture setting is gone: the game now has one style, the one that was called Mild. The focus blur is off unless you switch it on in the settings, as it smeared the far squares.',
       ] },
       { t: 'The fight', icon: 'fire', items: [
         '<b>A perfect parry stops a boss.</b> Raise your guard just as a boss\'s blow lands, as with any parry, and none of the blow gets through. If it was the beast\'s own body that struck (claws, horns, a bite, an axe, not a shockwave or something thrown), it reels and is open to your blows, as when it is spent. How long it reels grows with your Blocking skill: under a second when you start, over three at its best.',

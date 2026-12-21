@@ -141,6 +141,10 @@ const BARK = `#include <color_fragment>
     float m = smoothstep(1.0 - cover, 1.18 - cover, sc.b * 0.75 + sc.a * 0.35 + (1.0 - ridgeC) * 0.12) * bark;
     float mr = smoothstep(1.0 - cover, 1.18 - cover, s.b * 0.75 + s.a * 0.35 + (1.0 - ridge) * 0.12) * bark;   // (the same from the smooth look, for the relief: from the texels it would step, and the light with it)
     c = mix(c, vec3(l0) * vec3(0.62, 1.0, 0.34) * 1.05, m * 0.85);
+    if (uTexel > 0.0) {   // (each texel its own tone, in short runs up the trunk: the furrows alone read as long smooth smears)
+      vec3 fa = pxFace(cross(dFdx(vWdO), dFdy(vWdO))); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * uTexel; vec2 l = PX_REACH * uTexel; float g = pxGrowL(q, l.x, l.y);
+      c *= pxTone(q * g, g, 0.32, 0.34, 3.0, 0.3, 3.0);
+    }
     diffuseColor.rgb = c;
     wdRelief = (ridge * 0.9 + s.r * 0.25) * near * bark * (1.0 - mr * 0.6);
   }`;
@@ -154,7 +158,7 @@ const WOOD = `#include <color_fragment>
     // the grain: rings round a heart off the plank's middle (each plank its own), waving gently along the run, the late
     // wood a thin dark line (wdGrain); for the colour in texels, for the relief as it is
     float rr = length(L.yz) * 24.0; vec2 aa = vec2(1.0 - smoothstep(0.35, 0.8, fwidth(rr)), 1.0 - smoothstep(0.3, 0.9, fwidth(rr * 6.67)));
-    vec3 Ls = pixelSnap(L, uTexel); vec2 gc = wdGrain(Ls, H, aa), gs = wdGrain(L, H, aa);
+    vec3 Ls = pixelSnapL(L, uTexel, PX_REACH * uTexel); vec2 gc = wdGrain(Ls, H, aa), gs = wdGrain(L, H, aa);
     float late = gs.x, fib = gs.y, along = Ls.x;
     float tone = (1.0 - 0.32 * gc.x) * (0.92 + 0.16 * gc.y) / (1.0 - 0.32 * 0.14 * aa.x);   // (divided by its average: the plank keeps its colour)
     // the plank's edges: the distance to the nearest one on this face (on a face one of the three is nil: the next is it)
@@ -167,6 +171,10 @@ const WOOD = `#include <color_fragment>
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(c, vec3(l * 1.3) * vec3(1.06, 1.0, 0.9), wear * 0.55 * wood * near);   // (worn: paler and greyer)
     c *= 1.0 - 0.5 * seam * wood;
+    if (uTexel > 0.0) {   // (and each texel its own tone, in runs along the plank)
+      vec3 fa = pxFace(cross(dFdx(L), dFdy(L))); vec2 q = (fa.x > fa.y && fa.x > fa.z ? L.yz : fa.y > fa.z ? L.zx : L.yx) * uTexel + floor(hs * 97.0); vec2 l = PX_REACH * uTexel; float g = pxGrowL(q, l.x, l.y);
+      c *= mix(1.0, pxTone(q * g, g, 0.24, 0.22, 3.0, 0.18, 5.0), wood);
+    }
     diffuseColor.rgb = c;
     wdRelief = (late * 0.15 * (1.0 - smoothstep(0.0, 1.0, uTexel)) + (fib - 0.5) * 0.12 - seam * 0.9 - wearR * 0.3) * near * wood;   // (the grain's lines only faintly, and not at all in texels: a thin line's slopes lit up white where the texel's colour no longer darkened it)
   }`;

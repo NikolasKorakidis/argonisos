@@ -114,7 +114,7 @@ export const STONE_GLSL = `uniform sampler2D uStoneTex, uWoods; uniform float uW
   // the texture projected along a face's own normal (w: how much each way, from it); and the same in texels, k to one
   // unit of p (render/pixel.js), for the colour
   vec4 stoneTri(vec3 p, vec3 w) { return texture2D(uStoneTex, p.zy) * w.x + texture2D(uStoneTex, p.xz + 0.31) * w.y + texture2D(uStoneTex, p.xy + 0.67) * w.z; }
-  vec4 stoneTriP(vec3 p, vec3 w, float k) { return pixelTex(uStoneTex, p.zy, k) * w.x + pixelTex(uStoneTex, p.xz + 0.31, k) * w.y + pixelTex(uStoneTex, p.xy + 0.67, k) * w.z; }
+  vec4 stoneTriP(vec3 p, vec3 w, float k, vec2 l) { return pixelTexL(uStoneTex, p.zy, k, l) * w.x + pixelTexL(uStoneTex, p.xz + 0.31, k, l) * w.y + pixelTexL(uStoneTex, p.xy + 0.67, k, l) * w.z; }
   // The texels' own tones on stone (the reviewer, 26 Nov: no texels seen on the boulders): the stone's own texture is
   // smooth over a texel, its slabs a metre and more across, its grain faint, so snapped to texels it barely stepped; each
   // texel is given a tone of its own as the bark's and the gear's are (render/pixel.js pxSurface), over patches of three
@@ -123,15 +123,27 @@ export const STONE_GLSL = `uniform sampler2D uStoneTex, uWoods; uniform float uW
   // or two.
   float stH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float stV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(stH(i), stH(i + vec2(1.0, 0.0)), f.x), mix(stH(i + vec2(0.0, 1.0)), stH(i + vec2(1.0, 1.0)), f.x), f.y); }
-  float stoneTexelsK(vec3 p, vec3 fN, float tx) {
-    if (tx <= 0.0) return 1.0;
-    vec3 a = abs(fN); vec2 q = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71;
-    float s = pixelK(q, vec2(tx)); if (s <= 0.0) return 1.0;
-    vec2 cell = mod(floor(q * tx), 4096.0);
+  float stoneTone(vec2 cell) {
+    cell = mod(cell, 4096.0);
     float L = floor(stV((cell + 0.5) / 4.0) * 3.0), e = L != floor(stV((cell + vec2(1.5, 0.5)) / 4.0) * 3.0) || L != floor(stV((cell + vec2(0.5, 1.5)) / 4.0) * 3.0) ? 1.0 : 0.0;
-    return mix(1.0, (1.0 + 0.5 * (stH(cell + 7.7) - 0.5) + 0.44 * (L - 1.0) * 0.5) * (1.0 - 0.4 * e) / (1.0 - 0.4 * 0.25), s);
+    return (1.0 + 0.5 * (stH(cell + 7.7) - 0.5) + 0.44 * (L - 1.0) * 0.5) * (1.0 - 0.4 * e) / (1.0 - 0.4 * 0.25);
   }
-  float stoneTexels(vec3 p, vec3 fN) { return stoneTexelsK(p, fN, uTexel); }
+  // (once grown, a texel is some three pixels across and its edges crawled over a far cliff as the view
+  // turned: there each edge is shared by the two texels over the one pixel it crosses)
+  // (l: how far a pixel reaches along the face, across and down, in metres, taken from the place seen from the camera
+  // (vViewPosition): out on the island the place itself is a number so large that its last digit moved from frame to frame,
+  // and texels here and there switched size back and forth)
+  float stoneTexelsK(vec3 p, vec3 fN, float tx, vec2 l) {
+    if (tx <= 0.0) return 1.0;
+    vec3 a = pxFace(fN); vec2 q = a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71;
+    q *= tx; vec2 dx = dFdx(q), dy = dFdy(q); float g = pxGrowL(q, l.x * tx, l.y * tx); q *= g; vec2 c = floor(q); float t = stoneTone(c);
+    if (g < 0.75) {
+      vec2 f = q - c - 0.5, s = vec2(f.x < 0.0 ? -1.0 : 1.0, f.y < 0.0 ? -1.0 : 1.0), w = max((abs(dx) + abs(dy)) * g, 1e-4), k = clamp(0.5 - (0.5 - abs(f)) / w, 0.0, 0.5);
+      float x = k.x > 0.0 ? stoneTone(c + vec2(s.x, 0.0)) - t : 0.0, y = k.y > 0.0 ? stoneTone(c + vec2(0.0, s.y)) - t : 0.0; t += x * k.x + y * k.y;
+    }
+    return mix(1.0, t, pxEase(g));
+  }
+  float stoneTexels(vec3 p, vec3 fN, vec2 l) { return stoneTexelsK(p, fN, uTexel, l); }
 `;
 const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH; uniform float uStoneD;
   #ifdef STONE_EDGES
@@ -141,13 +153,14 @@ const FRAG_PARS = `varying vec3 vStoneP, vStoneN; varying float vStoneS, vStoneH
 const FRAG = `#include <color_fragment>
   float stoneRelief = 0.0;
   {
-    vec3 fN = normalize(cross(dFdx(vStoneP), dFdy(vStoneP))), bw = pow(abs(fN), vec3(8.0)); bw /= bw.x + bw.y + bw.z;   // (the facet's own face, flat)
+    vec3 fN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), bw = pow(abs(fN), vec3(8.0)); bw /= bw.x + bw.y + bw.z;   // (the facet's own face, flat)
     float sd = vStoneS, dist = length(vViewPosition), near = 1.0 - smoothstep(30.0, 90.0, dist);
     vec3 p = vStoneP + vec3(sd * 31.0, sd * 7.0, sd * 17.0);
     // (s, f: the slabs and the grain as they are, for the relief; sc, fc: in texels, for the colour)
     float tx = uTexel * uStoneD;   // (texels to the metre: the rock's own density, finer on what's seen up close: stony's fine)
-    vec4 s = stoneTri(p / 4.2, bw), f = stoneTri(p / 0.9 + 0.5, bw), sc = stoneTriP(p / 4.2, bw, tx * 4.2), fc = stoneTriP(p / 0.9 + 0.5, bw, tx * 0.9);
-    vec3 ps = pixelSnap(vStoneP, tx); float broad = pixelTex(uStoneTex, vStoneP.xz / 17.0 + sd, tx * 17.0).a;
+    vec2 rl = PX_REACH, pl = rl * tx;
+    vec4 s = stoneTri(p / 4.2, bw), f = stoneTri(p / 0.9 + 0.5, bw), sc = stoneTriP(p / 4.2, bw, tx * 4.2, pl), fc = stoneTriP(p / 0.9 + 0.5, bw, tx * 0.9, pl);
+    vec3 ps = pixelSnapL(vStoneP, tx, pl); float broad = pixelTexL(uStoneTex, vStoneP.xz / 17.0 + sd, tx * 17.0, pl).a;
     // bedding: thin dark seams a hand or two apart, dipping each rock its own way, wandering with the slabs
     vec3 dip = normalize(vec3(sin(sd * 6.283) * 0.3, 1.0, cos(sd * 6.283) * 0.3));
     float lay = dot(vStoneP, dip) / (0.45 + sd * 0.4) + (s.a - 0.5) * 3.0, bed = abs(fract(lay) - 0.5), seam = (1.0 - smoothstep(0.0, 0.04, bed)) * near;
@@ -173,7 +186,7 @@ const FRAG = `#include <color_fragment>
     float m = smoothstep(1.0 - cover, 1.16 - cover, sc.b * 0.6 + fc.b * 0.25 + broad * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (fc.b - 0.5) * 0.5);
     vec3 lich = vec3(l0 * (0.82 + 0.3 * fc.g)) * mix(vec3(1.2, 1.17, 0.96), vec3(0.52, 0.86, 0.28), wood);   // (over the cracks: it grows across them)
     c = mix(c, lich, m * mix(0.75, 1.0, wood));
-    c *= stoneTexelsK(p, fN, tx);   // (the moss and lichen in texels with the rest)
+    c *= stoneTexelsK(p, fN, tx, rl);   // (the moss and lichen in texels with the rest)
     float mr = smoothstep(1.0 - cover, 1.16 - cover, s.b * 0.6 + f.b * 0.25 + texture2D(uStoneTex, vStoneP.xz / 17.0 + sd).a * 0.15 + (up - 0.5) * 0.4 + (clamp(vStoneH, 0.0, 1.5) - 0.6) * 0.3) * smoothstep(0.0, 0.55, up + (f.b - 0.5) * 0.5);   // (the lichen from the smooth look, for the relief: from the texels it would step, and the light with it)
     stoneRelief = (s.g * 0.6 + f.g * 0.5 + seam * 0.4) * near * (1.0 - mr * 0.5);
     // Pixel art (render/pixel.js): none of the texture above, the stone painted texel by texel as a pixel artist would
@@ -182,8 +195,8 @@ const FRAG = `#include <color_fragment>
     // relief (the light is the facets' own, at the texels' middles). Each rock its own shade and hue, as above.
     #ifdef PXA_ON
     {
-      vec3 fa = abs(fN); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * tx;
-      float ks = pixelK(q, vec2(1.0)); pxaSet(q, ks);
+      vec3 fa = pxFace(fN); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * tx;
+      q *= pxGrowD(q, dFdx(q), dFdy(q)); float ks = 1.0; pxaSet(q, ks);
       vec3 b0 = diffuseColor.rgb * mix(vec3(1.05, 1.0, 0.93), vec3(0.95, 0.99, 1.06), fract(sd * 3.7)) * (0.86 + 0.26 * fract(sd * 7.3)); b0 = mix(vec3(dot(b0, PXA_LUM)), b0, 0.68) * 0.95;
       float t = pxaStone(floor(q) + 0.5, 9.0);
       #ifdef STONE_EDGES
