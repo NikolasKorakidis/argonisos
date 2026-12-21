@@ -19,6 +19,7 @@ const QUAD = new Set(['deer', 'fox', 'rabbit', 'hog', 'chimera']);   // bodies t
 import { makeBody, preloadBodies } from './models.js';
 import { Nav } from './nav.js';
 import { burst, dust, addShake } from '../render/fx.js';
+import { killFx } from '../render/killfx.js';
 import { stepFx, clawFx, fallFx } from '../render/bossblows.js';
 import { camera } from '../render/core.js';
 import { stormWallDepth } from '../world/stormwall.js';
@@ -226,7 +227,7 @@ export class Creatures {
     // (a giant doesn't flinch at every blow: only enough of them inside a few seconds stagger it, its poise, and never in
     // the middle of a move)
     if (!c.boss) c.hitT = Math.max(c.hitT, 0.25); else if ((c.poise = (c.poise || 0) + total) >= c.max * (c.T.poise ?? GIANT.poise) && !c.move) { c.poise = 0; c.hitT = 0.9; }
-    const at = c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
+    const at = c.low ? new THREE.Vector3(c.low.x, c.low.y + 0.6, c.low.z) : c.pos.clone().setY(c.pos.y + c.T.h * 0.6);
     burst(at, { color: c.T.blood ?? 0x8a1a10, n: 8 + Math.min(12, total), speed: 2.6, size: 0.06 });
     this.g.hud.damageNumber?.(at, total, { stagger: reeling });
     // (knocked back by the blow, by the weapon's chance of it: thrown back over a moment, not snapped there)
@@ -275,13 +276,19 @@ export class Creatures {
     if (!D.hit && u >= 1) { D.hit = true; const at = new THREE.Vector3(x, g(x, z) + 0.2, z); this.g.sound?.('slam', { at, big: true }); addShake(0.8 * near); fallFx(at, D.a, T.h * 0.9); }
   }
   kill(c, from) {
-    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton'); if (!c.boss && !c.crumble) this.falls(c, from);
+    c.dead = true; c.state = 'dead'; c.deadT = 0; c.hp = 0; this.g.sound?.('kill', { at: c.pos.clone(), type: c.type, boss: !!c.boss }); c.crumble = c.type.startsWith('skeleton'); if (!c.boss && !c.crumble) this.falls(c, from); if (!c.boss) this.splash(c, 0.35);   // (the last blow's own spray; the rest as the body goes: vanish, crumble)
     this.g.onKill?.(c);
+  }
+  // what flies out of it (render/killfx.js): blood, sap or dark, and its bones, from the middle of the body as it stands or lies
+  splash(c, k = 1) {
+    const h = c.T.h * (c.young ? 0.6 : 1), D = k < 1 ? null : c.down, x = c.pos.x + (D ? Math.sin(D.a) * h * 0.45 : 0), z = c.pos.z + (D ? Math.cos(D.a) * h * 0.45 : 0), y = this.groundAt(x, z, c.pos.y + 1);
+    killFx(c.type, new THREE.Vector3(x, y + (D ? Math.max(0.3, h * 0.12) : h * 0.55), z), y, { wide: D ? Math.max(c.T.r, h * 0.3) : c.T.r, tall: h, k });
   }
   // when a body has lain long enough: a small thunderclap, and it's gone, leaving its drops (a boss's has had Zeus's
   // bolt already, and its ashes are blowing away: trial.js presence)
   vanish(c) {
     const at = c.pos.clone().setY(c.pos.y + 0.5);
+    if (!c.boss && !c.crumble) this.splash(c);
     if (!c.ashen) { dust(at, c.T.thunder === 'big' ? 30 : 14, 0xe8e8ff, c.T.thunder === 'big' ? 0.8 : 0.4); burst(at, { color: 0xbfd0ff, n: 16, speed: 4, size: 0.05, grav: -2 });
       if (c.pos.distanceTo(this.g.player.pos) < 25) { addShake(c.T.thunder === 'big' ? 0.5 : 0.15); this.g.flashSky?.(c.T.thunder === 'big' ? 0.5 : 0.18); }
       this.g.sound?.('thunder', c.T.thunder === 'big' ? 1.2 : 0.6, { at }); }
@@ -711,11 +718,10 @@ export class Creatures {
     if (d < HOLD[0] - 1) return { face: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z), want: c.T.speed[1] * 0.5 * (c.pace ?? 1) };   // (too close: backing off first)
     return l > 0.8 ? { face: Math.atan2(dx, dz), want: Math.min(c.T.speed[1] * 0.8 * (c.pace ?? 1), l * 1.2) } : { face: Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z), want: 0 };
   }
-  // A skeleton's end: it falls apart, its bones and skull clattering down round where it stood, a puff of grave-dust
+  // A skeleton's end: it falls apart, its bones and skull flung out and clattering down, a dark breath and a puff of grave-dust
   crumble(c) {
     const at = c.pos.clone(); c.body.obj.visible = false;
-    for (const [y, n, s] of [[1.5, 6, 0.13], [1.1, 10, 0.1], [0.6, 12, 0.09], [0.2, 8, 0.12]]) burst(at.clone().setY(at.y + y), { color: 0xd9cdb0, n, speed: 2.2, size: s, life: 1.6, grav: 16, up: 1.5, spread: 0.6 });
-    burst(at.clone().setY(at.y + 1.7), { color: 0xe6dcc4, n: 1, speed: 1, size: 0.26, life: 1.8, grav: 14, up: 2 });   // (the skull)
+    this.splash(c);
     dust(at.clone().setY(at.y + 0.6), 10, 0xb8ab90, 0.4); this.g.sound?.('boneCrumble', { at });
   }
   // ---- a giant boss finding its way. Its body is a capsule along its heading (T.body: from how far behind its middle to
@@ -851,7 +857,8 @@ export class Creatures {
   // creatures in an arc in front of a point (for melee)
   inArc(from, yaw, reach, arc = 1.1) {
     const out = [];
-    for (const c of this.list) { if (c.dead) continue; const q = c.T.body ? this.gap(c, from.x, from.z) : c.pos, dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) - c.T.r; if (d > reach) continue; if (Math.abs(angDiff(Math.atan2(dx, dz), yaw)) > arc && d > 0.5) continue; if (Math.abs(c.pos.y - from.y) > c.T.h + 1.5) continue; out.push(c); }
+    // (the Chimera's serpent, its head on the ground, is met there: c.low, game/chimera-fight.js)
+    for (const c of this.list) { if (c.dead) continue; if (c.low) { const dx = c.low.x - from.x, dz = c.low.z - from.z, d = Math.hypot(dx, dz) - c.low.r; if (d <= reach && (d <= 0.5 || Math.abs(angDiff(Math.atan2(dx, dz), yaw)) <= arc)) { out.push(c); continue; } } const q = c.T.body ? this.gap(c, from.x, from.z) : c.pos, dx = q.x - from.x, dz = q.z - from.z, d = Math.hypot(dx, dz) - c.T.r; if (d > reach) continue; if (Math.abs(angDiff(Math.atan2(dx, dz), yaw)) > arc && d > 0.5) continue; if (Math.abs(c.pos.y - from.y) > c.T.h + 1.5) continue; out.push(c); }
     return out;
   }
   // ---- health bars over creatures that are hurt or hunting you

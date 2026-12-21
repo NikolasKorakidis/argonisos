@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { scene, camera } from '../render/core.js';
 import { WET_U, SHELTER } from './wetness.js';
 import { grassU } from './grass.js';
+import { groundAt } from './groundcut.js';
+import { waterAt } from './river.js';
 
 const N = 9000, BOX = 40, H = 24;
 export const RAIN_U = { uCam: { value: new THREE.Vector3() }, uTime: { value: 0 }, uAmount: { value: 0 }, uWind: { value: new THREE.Vector2(3, 1) },
@@ -47,9 +49,44 @@ const mat = new THREE.ShaderMaterial({
 });
 const rain = new THREE.Mesh(geo, mat); rain.frustumCulled = false; rain.visible = false; rain.renderOrder = 2; scene.add(rain);
 
+// Where the drops come down (the user, 21 Dec: "pixelated droplets… very simple… just splashing with 6 pixels max each,
+// small"): each splash three to six little squares thrown up and out of one place on the ground, the water or a roof, and
+// gone as they fall back. Round the camera, a little ahead of it. This side only picks each splash's place as the last one
+// there ends (some ten a frame at the most); the squares fly on the GPU, in steps of time and place, as pixels move.
+const SITES = 340, DROPS = 6, NEAR = 13, sg = new THREE.InstancedBufferGeometry();
+{ const pos = [], idx = []; for (let i = 0; i < DROPS; i++) { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pos.push(x, y, i); idx.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4)); } sg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sg.setIndex(idx); }
+const sites = new Float32Array(SITES * 4).fill(-1e3), born = new Float32Array(SITES).fill(-9), siteA = new THREE.InstancedBufferAttribute(sites, 4).setUsage(THREE.DynamicDrawUsage); sg.setAttribute('aSite', siteA); sg.instanceCount = SITES;   // (x, y, z and when it began)
+const LIFE = 0.56, _ahead = new THREE.Vector3();
+const splash = new THREE.Mesh(sg, new THREE.ShaderMaterial({ uniforms: { ...RAIN_U, ...WET_U }, transparent: true, depthWrite: false,
+  vertexShader: `${SHELTER}
+    uniform float uTime; attribute vec4 aSite; varying float vTone;
+    float sh(float n) { return fract(sin(n * 12.9898 + aSite.x * 3.17 + aSite.z * 7.31) * 43758.5453); }
+    void main() {
+      vTone = 0.0; gl_Position = vec4(0.0, 0.0, -2.0, 1.0);   // (hidden: behind the near plane)
+      float t = floor((uTime - aSite.w) * 30.0) / 30.0, i = position.z; if (t < 0.0 || t > ${LIFE.toFixed(2)} || i >= 3.0 + floor(sh(1.0) * 4.0)) return;
+      vec3 p = aSite.xyz; float roof = coverTop(uShelter, p.xz); if (roof > p.y) p.y = roof;   // (on the roof or the floor over it)
+      if (coverTop(uCanopy, p.xz) > p.y + 1.0 && sh(2.0) > 0.25) return;                        // (few get through a crown)
+      float a = (i + sh(i + 3.0) * 0.8) * 1.0472, up = 1.5 + 1.1 * sh(i + 11.0), out1 = 0.35 + 0.55 * sh(i + 19.0), y = up * t - 4.9 * t * t; if (y < 0.0) return;   // (fallen back: gone)
+      p += floor(vec3(cos(a) * out1 * t, y, sin(a) * out1 * t) * 40.0 + 0.5) / 40.0; p.y += 0.03;
+      vec4 v = viewMatrix * vec4(p, 1.0); float d = -v.z; if (d < 0.8 || d > 18.0) return;
+      v.xy += position.xy * max(0.02, d * 0.0017); vTone = 1.0 + 0.7 * sh(i + 29.0); gl_Position = projectionMatrix * v;
+    }`,
+  fragmentShader: 'uniform vec3 uColor; uniform float uLight; varying float vTone; void main() { gl_FragColor = vec4(uColor * uLight * vTone, 0.9); }' }));
+splash.frustumCulled = false; splash.visible = false; splash.renderOrder = 2; splash.name = 'splash'; scene.add(splash);
+export const SPLASH = { sites, born, mesh: splash, most: DROPS };   // (for the tests)
+function splashes(amount) {
+  splash.visible = true; const t = RAIN_U.uTime.value, C = camera.position, n = Math.ceil(SITES * Math.min(1, amount)); camera.getWorldDirection(_ahead); const l = Math.hypot(_ahead.x, _ahead.z) || 1; let any = false;
+  for (let i = 0; i < SITES; i++) {
+    if (t < born[i] + LIFE || i >= n) continue;
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * NEAR, x = C.x + (_ahead.x / l) * NEAR * 0.7 + Math.cos(a) * r, z = C.z + (_ahead.z / l) * NEAR * 0.7 + Math.sin(a) * r;
+    born[i] = t + Math.random() * 0.3; sites.set([x, Math.max(groundAt(x, z), waterAt(x, z)), z, born[i]], i * 4); any = true;
+  }
+  if (any) siteA.needsUpdate = true;
+}
+
 // amount 0..1, wind (m/s along x and z), light: how bright the air is (day, lightning)
 export function updateRain(dt, amount, wind, light) {
-  rain.visible = amount > 0.02; if (!rain.visible) return;
+  rain.visible = amount > 0.02; if (!rain.visible) { splash.visible = false; return; }
   RAIN_U.uTime.value += dt; RAIN_U.uAmount.value = amount; RAIN_U.uCam.value.copy(camera.position);
-  RAIN_U.uWind.value.set(wind.x, wind.y); RAIN_U.uLight.value = light;
+  RAIN_U.uWind.value.set(wind.x, wind.y); RAIN_U.uLight.value = light; splashes(amount);
 }

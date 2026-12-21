@@ -113,6 +113,16 @@ export default {
       t.check(`${k}: raised long before the blow, the guard only blocks: no stagger, a dull knock, a smaller kick, a step back, and single damage after`, !b.staggered && b.sounds.includes('block') && !b.sounds.includes('parry') && b.kicks[0] < p.kicks[0] && !b.stops.includes(0.14) && b.shoved > 0.5 && Math.abs(b.counter.got - b.counter.one) < 0.6, JSON.stringify(b));
     }
 
+    // (the user, 21 Dec: "it doesn't have to be super perfect… halfway there… should also count as a parry": 0.45 s of grace)
+    const grace = await t.eval(`${PARRY} clear(); kit('lightstoneSword', 'peltaShield'); P.stats.god = true; const T = (await import('/src/creatures/creatures.js')).TYPES.hog, out = {}; for (const lead of [0.38, 0.6]) { const c = place('hog', T.reach + T.r * 0.5 - 0.3); await ready(c); await frames(20); const r = await meet(c, lead); out[lead] = r && { staggered: r.staggered, sounds: r.sounds }; g.creatures.remove(c); await frames(5); } P.stats.god = false; return out;`);
+    t.check('the guard raised 0.38 s before a blow still parries it; 0.6 s before, it only blocks', grace['0.38']?.staggered && grace['0.6'] && !grace['0.6'].staggered && grace['0.6'].sounds.includes('block'), JSON.stringify(grace));
+
+    // ---- What flies out of a creature as it ends (render/killfx.js; the user, 21 Dec): each kind its own, and nothing left after
+    const ends = await t.eval(`${H} const K = await import('/src/render/killfx.js'), { TYPES } = await import('/src/creatures/creatures.js'), out = {}; clear(); const count = () => { let n = 0; AG.scene.traverse((o) => { if (o.isInstancedMesh && o.geometry.userData.bits) n += o.count; }); return n; };
+      out.none = Object.keys(TYPES).filter((k) => !TYPES[k].boss && !K.REMAINS[k]); await sleep(2500); out.before = count();
+      for (const k of ['hog', 'dryad', 'skeleton']) { const c = place(k, 4); await ready(c); g.creatures.hurt(c, [[9999, 'force']], P.pos.clone()); await until(() => c.fell || c.gone, 8000); await frames(2); out[k] = count(); await sleep(3500); out[k + 'After'] = count(); } return out;`);
+    t.check('every creature but the bosses has something of its own to fly out of it as it ends: a hog, a dryad and a skeleton throw more than 25 pieces each, and none is left three seconds after', !ends.none.length && ['hog', 'dryad', 'skeleton'].every((k) => ends[k] > ends.before + 25 && ends[k + 'After'] <= ends.before + 2), JSON.stringify(ends));
+
     // ---- The camera's shake (Patch 29, the player: "a lot more shaking"): the ladder of kicks (render/fx.js punch) from
     // the game's own blows: an axe in a trunk under a pickaxe on rock, your sword in a hog under a hog's blow taken, a block
     // under a parry; a boss's blow over them all. Off keeps the view still, Reduced turns it well down.
@@ -414,7 +424,7 @@ export default {
     t.metric('how much what you hold slows you', heft);
     t.check('a dagger hardly slows you, an axe some, a club and a shield a good deal, never past a quarter, and nothing once put away', heft.none === 0 && heft.crudeAxe < -0.04 && heft.crudeAxe > -0.1 && heft.crudeClub < heft.crudeAxe && heft.both < heft.crudeClub && heft.both >= -0.25 && heft.crudeDagger < 0 && heft.crudeDagger > -0.02 && heft.away === 0, JSON.stringify(heft));
     await t.step('RMB with the bow blocks: raised just as the blow comes it parries (all of a light blow, the beast staggered), held it soaks the bow\'s block value', `${BOWT} await frames(30); const c1 = foe(), c2 = foe();
-      input.rmb = true; input.clicks.push(2); await frames(2); const up = P.blocking; const r1 = g.combat.hitPlayer(c1, [6, 6, 'pierce']); await sleep(400); const r2 = g.combat.hitPlayer(c2, [10, 10, 'pierce']); input.rmb = false; await frames(10);
+      input.rmb = true; input.clicks.push(2); await frames(2); const up = P.blocking; const r1 = g.combat.hitPlayer(c1, [6, 6, 'pierce']); await sleep(700); const r2 = g.combat.hitPlayer(c2, [10, 10, 'pierce']); input.rmb = false; await frames(10);
       const want = 10 - ITEMS.crudeBow.block * P.stats.damageK('blocking') * g.combat.blessK();
       return (up && r1 === 'blocked' && c1.hitT > 0 && typeof r2 === 'number' && Math.abs(r2 - want) < 1.5 && c2.hitT === 0) || JSON.stringify({ up, r1, stagger: c1.hitT, r2, want });`);
     await t.eval(`const { input } = await import('/src/input.js'); input.rmb = true; await frames(30); return true;`); await t.shot('bow-block'); await t.eval(`const { input } = await import('/src/input.js'); input.rmb = false; await frames(20); return true;`);
@@ -447,7 +457,7 @@ export default {
       await until(() => P.swing <= 0, 3000); return seq.join() === 'slash,slash2,stab,slash' || JSON.stringify(seq);`);
     const pelta = await t.eval(`${GEAR} await home(); kit('lightstoneSword', 'peltaShield'); await frames(10); const o = { block: g.combat.blockValue(), parry: g.combat.parryBonus(), speed: +P.speedMod.toFixed(2), guard: P.guard };
       const c1 = foe(), c2 = foe(), c3 = foe(); input.rmb = true; input.clicks.push(2); await frames(2); o.up = P.blocking; o.r1 = g.combat.hitPlayer(c1, [14, 14, 'slash']); o.stagger = c1.hitT > 0;
-      await sleep(400); o.r2 = g.combat.hitPlayer(c2, [14, 14, 'slash']); o.held = c2.hitT === 0; input.rmb = false; await frames(10); o.r3 = g.combat.hitPlayer(c3, [14, 14, 'slash']);
+      await sleep(700); o.r2 = g.combat.hitPlayer(c2, [14, 14, 'slash']); o.held = c2.hitT === 0; input.rmb = false; await frames(10); o.r3 = g.combat.hitPlayer(c3, [14, 14, 'slash']);
       o.want = +(14 - 10 * P.stats.damageK('blocking') * g.combat.blessK()).toFixed(2); return o;`);
     t.metric('the pelta (block, parry bonus, speed with the sword; a 14 blow parried, blocked, taken)', pelta);
     t.check('the pelta holds 10 of a blow, and a parry 1.5 times that: a 14 blow parried whole (the beast staggered), blocked down to 4, taken whole with the guard down', pelta.block === 10 && pelta.parry === 1.5 && pelta.up && pelta.r1 === 'blocked' && pelta.stagger && typeof pelta.r2 === 'number' && Math.abs(pelta.r2 - pelta.want) < 0.6 && pelta.held && pelta.r3 > 13, JSON.stringify(pelta));

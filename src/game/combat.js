@@ -44,9 +44,9 @@ const HEFT = { dagger: 0.04, spear: 0.08, sword: 0.1, axe: 0.15, mace: 0.2, unar
 // A blow taken (hitPlayer): the view kicked away from whoever struck it and the camera jolted, by how much it hurt
 // (TAKEN: from base to most, a whole kick at full damage), a rumble under a big one, and a moment's hit-stop. On the guard:
 // a plain block kicks less (by how much it held) and shoves you back a step, dull, and costs the stamina the blow drew; a
-// parry (raised within PARRY_WINDOW of the blow, Valheim's quarter of a second) rings out, flashes and holds the world
+// parry (raised within PARRY_WINDOW of the blow: Valheim's quarter of a second was "way too difficult", the user, 21 Dec) rings out, flashes and holds the world
 // longest, and throws the one that struck back reeling (creatures.js stagger): open to a counter for double damage.
-const TAKEN = { base: 0.45, full: 30, most: 0.9 }, BLOCK = { base: 0.3, most: 0.45, shove: 2.2, stop: 0.04 }, PARRY = { kick: 0.65, stop: 0.14 }, PARRY_WINDOW = 0.25;
+const TAKEN = { base: 0.45, full: 30, most: 0.9 }, BLOCK = { base: 0.3, most: 0.45, shove: 2.2, stop: 0.04 }, PARRY = { kick: 0.65, stop: 0.14 }, PARRY_WINDOW = 0.45;
 // A stream rather than a blow (hitPlayer tick: the Chimera's fire, a quarter of a second at a time): no knock back, no
 // hit-stop, a light kick each (kick), the cry at most every voice seconds, the gear worn a share (wear) of a blow's
 const TICK = { kick: 0.18, shake: 0.12, voice: 0.7, wear: 0.25 };
@@ -124,7 +124,7 @@ export class Combat {
     const dmg = item?.dmg || (P.stats.has('claws') ? [[30, 'slash'], [10, 'poison']] : [[2, 'blunt']]), k = P.stats.damageK(kind) * this.blessK() * (move?.force ?? 1), more = struck && struck.size > targets.length;   // (more: the spin has struck another already: it's felt less, and trains no more)
     let felt = 0, kill = false;
     for (const c of targets) { const n = g.creatures.hurt(c, dmg, P.pos, { k, backstab: item?.backstab || 2, knock: item?.knock ?? 0.1, armed: item?.type === 'weapon' }); felt = Math.max(felt, n); kill ||= c.dead;
-      impact(c.pos.clone().setY(c.pos.y + c.T.h * 0.6).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), -Math.min(0.5, c.T.r ?? 0.4)), c.stone ? 'dull' : 'hide', clamp(felt / 40, 0.2, 1)); }
+      impact((c.low ? new THREE.Vector3(c.low.x, c.low.y + 0.5, c.low.z) : c.pos.clone().setY(c.pos.y + c.T.h * 0.6)).addScaledVector(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), -Math.min(0.5, c.T.r ?? 0.4)), c.stone ? 'dull' : 'hide', clamp(felt / 40, 0.2, 1)); }
     punch(Math.min(HIT_MAX, 0.26 + (HEFT[kind] ?? 0.08) + clamp(felt / 60, 0, 0.15) + (kill ? 0.15 : 0)), { x: Math.sin(P.yaw), z: Math.cos(P.yaw) });
     hitStop(kill ? STOP.kill : HEAVY.has(kind) ? STOP.heavy : more ? STOP.more : STOP.blow);
     // (its sound: an axe's, a blade's (a dagger, a spear, the Chimera's claws), or a blunt one's (a club, a fist))
@@ -155,9 +155,9 @@ export class Combat {
           parryFx(at, back, { wood }); punch(PARRY.kick, away); hitStop(PARRY.stop); g.sound?.('parry', { wood }); P.hero.parried?.(1);
           const stagger = !from && !c.boss && (!c.T.heavy || blk >= (dmg + soaked) * PARRY_FORCE); if (stagger && !g.creatures.stagger?.(c, P.pos)) { c.hitT = 1.8; c.atkCd = 2.2; }
           // (a boss: its body's blow parried, it reels the longer the better you guard)
-          const lv = clamp(((S.skills.blocking?.level ?? 1) - 1) / 99, 0, 1), secs = BOSS_PARRY.secs[0] + (BOSS_PARRY.secs[1] - BOSS_PARRY.secs[0]) * lv, reel = c.boss && (!from || body) && !!g.trial?.reel?.(c, secs);
+          const lv = clamp(((S.skills.blocking?.level ?? 1) - 1) / 99, 0, 1), secs = BOSS_PARRY.secs[0] + (BOSS_PARRY.secs[1] - BOSS_PARRY.secs[0]) * lv, reel = c.boss && (!from || body) && g.trial?.reel?.(c, secs);
           if (c.boss) this.lastGuard.reel = reel ? secs : 0;
-          g.hud.toast(reel ? `<b>Perfect parry!</b> ${c.T.name} reels` : c.boss ? '<b>Parried!</b> Not a scratch' : stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger', 'small');
+          g.hud.toast(reel === 'down' ? '<b>Parried!</b> The serpent goes down' : reel ? `<b>Parried!</b> ${c.T.name} reels` : c.boss ? '<b>Parried!</b> Not a scratch' : stagger || from ? '<b>Parry!</b>' : '<b>Parried</b>, but it is too heavy to stagger', 'small');
         } else {
           // (a plain block: a dull knock, a few splinters or grit, a smaller kick, and the blow shoves you back a step)
           if (tick) { if (this.tickFx(tick, 'guard')) { blockFx(at, back, { wood }); g.sound?.('block', { wood }); } punch(TICK.kick, away); }

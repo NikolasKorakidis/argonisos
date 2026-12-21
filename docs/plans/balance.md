@@ -175,6 +175,10 @@ fight's chokes and crashes into the next.
 Average lost a little against Patch 37 (43% against 57%, within what seven fights can tell), good is unchanged, and a
 fight now takes five to seven minutes. Hardest single blow after armour 23 to 29, as before.
 
+21 December: a parry has 0.45 s (it had 0.25), and the serpent's strike or lash parried throws it down for 3 s (`floored`),
+its head taking about twice a blow. The bot never guards, so it says only that nothing else moved: beginner 0 of 7, average
+5 of 7 (281 s), good 6 of 7 (315 s). How much easier the last phase is for one who parries is still to be played.
+
 **What it took:** with the strike at 58 to 66 and venom 6, nearly every loss was to it in the serpent's phase. A bot
 arrives there worn down, and the strike's spot was fixed only 0.35 s before the fangs came, a perfect roll. Now it locks
 0.45 s before (`MOVES.strike.lock` 0.75), hits for 44 to 52 with venom 2, and comes every 4.2 to 6 s; the lash 38 to 46,

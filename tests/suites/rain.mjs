@@ -64,6 +64,13 @@ export default {
       const seen = await until(() => W.SHELTER_MAPS.redraws > r0, 4000), roof = B.placed.find((q) => q.id === 'roof63' && Math.hypot(q.pos.x - P.pos.x, q.pos.z - P.pos.z) < 20), c = coverAt(roof.pos.x, roof.pos.z);
       return (!!seen && c[0] > roof.pos.y - 2 && roof.obj.parent === B.still) || JSON.stringify({ seen: !!seen, c: [...c], y: roof.pos.y });`);
 
+    // ---- where the drops come down (the user, 21 Dec: "pixelated droplets… 6 pixels max each"): one draw for them all, on the
+    // ground or the water, a few new ones a frame and no more, and none once the rain has gone
+    await t.step('the drops splash on the ground and on the water, six squares each at the most, in one draw, and stop with the rain', `const { SPLASH } = await import('/src/world/rain.js'), { waterAt, RIVER } = await import('/src/world/river.js'), { groundAt } = await import('/src/world/groundcut.js'), out = {}; AG.setWeather('heavyRain'); AG.snapWeather();
+      const look = async () => { await sleep(1500); let off = 0, wet = 0, n = 0; for (let i = 0; i < SPLASH.born.length; i++) { const [x, y, z] = SPLASH.sites.slice(i * 4, i * 4 + 3); if (x < -900 && y < -900) continue; n++; const w = waterAt(x, z), g0 = groundAt(x, z); off = Math.max(off, Math.abs(y - Math.max(w, g0))); if (w > g0) wet++; } return { n, wet, off: +off.toFixed(3) }; };
+      AG.teleport(-220, 360, 2.2, -0.12); out.land = await look(); const i = Math.floor(RIVER.n * 0.55); AG.teleport(RIVER.X[i] + 7, RIVER.Z[i] + 7, 0.8, -0.3); out.river = await look(); let most = 0, v0 = SPLASH.mesh.geometry.attributes.aSite.version; for (let k = 0; k < 60; k++) { const b = SPLASH.born.slice(); await frames(1); most = Math.max(most, SPLASH.born.reduce((a, v, j) => a + (v !== b[j]), 0)); } out.most = most; out.on = SPLASH.mesh.visible; AG.setWeather('clear'); AG.snapWeather(); await sleep(400); out.after = SPLASH.mesh.visible;
+      return (SPLASH.most === 6 && out.land.n > 250 && out.land.off < 0.01 && out.river.wet > 40 && out.river.off < 0.01 && out.on && !out.after && most < 80) || JSON.stringify(out);`);
+
     // ---- nothing left behind
     const round = `for (const [x, z] of [[40, -52], [500, 500], [-120, 140]]) { AG.teleport(x, z, 0.6, -0.1); await sleep(1200); ${key('keydown')} for (const w of ['heavyRain', 'thunder', 'clear']) { AG.setWeather(w); AG.snapWeather(); if (w === 'thunder') AG.WEATHER.boltT = 0.1; await sleep(1500); } ${key('keyup')} }
       AG.teleport(40, -52, 0, -0.1); ${settle} await sleep(5000); for (const c of [...g.creatures.list]) g.creatures.remove(c); await frames(3); return true;`;

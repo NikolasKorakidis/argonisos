@@ -88,6 +88,9 @@ export const MOVES = {
   // the ground (or in its own body: bitten) a moment after
   strike: { lock: 0.75, hit: 1.2, dur: 3.2, quick: 1.6, keys: { ty: [[0.7, 14], [1.02, 14.5]], tr: [[0.7, 2.6], [1.02, 2.2]], tk: [[0.98, 0], [1.18, 1, 'i'], [2.25, 1], [2.9, 0]], sj: [[0.5, 1.1], [1.1, 1.3], [1.2, 0.15, 'i'], [2.25, 0.15], [2.6, 0.5]], wave: [[0.4, 0], [2.6, 0], [3.2, 1]] } },
   bitten: { dur: 3.2, quick: 1.4, keys: { tk: [[0.01, 1], [2.3, 1], [2.9, 0]], sj: [[0.01, 0.1], [0.3, 0.45], [0.5, 0.1], [0.8, 0.5], [1, 0.1], [2.25, 0.2], [2.6, 1.3], [3.2, 0.5]], wave: [[0.01, 0], [2.6, 0]], ty: [[2.3, 4], [3, 12]], tl: [[0.01, 0.25], [2, 0.25], [2.6, 0]] } },
+  // its strike or its lash parried: the head knocked up and over, down on the ground by you (fall), and limp there until up,
+  // open to your blows; then it gathers itself and rears again
+  floored: { fall: 0.5, up: 3.5, dur: 4.4, quick: 1.6, keys: { tk: [[0.01, 1], [3.5, 1], [4.1, 0]], sj: [[0.05, 1.2], [0.5, 0.5], [3.2, 0.3], [3.8, 1.2], [4.4, 0.4]], wave: [[0.01, 0], [3.6, 0], [4.4, 1]], sl: [[0.05, 0], [3.5, 0], [4.2, 1]], tl: [[0.3, 0], [0.6, 0.8], [3.2, 0.8], [3.7, 0]], ty: [[3.5, 4], [4.3, 12]] } },
   // venom flung out in a fan from high over the body, three mouthfuls
   spray: { lock: 9, hit: [1, 1.3, 1.6], dur: 2.6, quick: 1.7, keys: { ty: [[0.6, 13.5], [1, 12], [1.3, 12.6], [1.6, 12], [2.4, 11]], tr: [[0.6, 2.4]], sj: [[0.5, 0.3], [0.95, 1.3], [1.1, 0.6], [1.25, 1.3], [1.4, 0.6], [1.55, 1.3], [2.2, 0.3]], wave: [[0.3, 0], [2.2, 0]] } },
   // its whole length swept round low over the ground from one side of the body to the other: jump it

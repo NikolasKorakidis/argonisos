@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { scene, over } from './core.js';
 import { airy } from './over.js';
 import { loadPack, bake } from '../assets.js';
+import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { pixelate } from './pixel.js';
 import { spawn } from './emit.js';
 import { pixFlat } from './pixfx.js';
@@ -14,7 +15,9 @@ import { LIGHT } from '../world/sky.js';
 
 const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips and the dust in texels, render/pixel.js)
 const make = (mt = mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mt, N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; };
-const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), MESHES = [chips, puffs, glints];
+const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), bones = make(), cubes = make(), MESHES = [chips, puffs, glints, bones, cubes], SHAPE = { bone: 3, cube: 4 };
+// (a bone a unit long, a shaft with a pair of knobs at each end; the drops of blood and sap plain cubes: killfx.js)
+bones.geometry.dispose(); bones.geometry = mergeGeometries([[0.18, 0.72, 0.18, 0, 0], ...[-1, 1].flatMap((e) => [[0.2, 0.2, 0.22, -0.11, e * 0.4], [0.2, 0.2, 0.22, 0.11, e * 0.4]])].map(([w, h, d, x, y]) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0)));
 // (a model's shape, a unit across, in place of the cube)
 for (const [m, f] of [[chips, 'fxShard'], [puffs, 'fxPuff']]) loadPack(f).then((gl) => { const g = bake(gl.scene); g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z).scale(s, s, s); m.geometry.dispose(); m.geometry = g; }).catch(() => {});
 const P = [], SPARE = [];   // { p, v, s, life, t, c, rot, grav, glow }: the bits flying, and those spent, kept to be used again (nothing made per bit)
@@ -32,8 +35,10 @@ export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, l
 function bit(x, y, z, vx, vy, vz, s, life, c, grav, glow = false) {
   if (P.length >= N) SPARE.push(P.shift());
   const b = SPARE.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3() }; b.p.set(x, y, z); b.v.set(vx, vy, vz);
-  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.grav = grav; b.glow = glow; P.push(b);
+  b.s = s; b.life = life; b.t = 0; b.c = c; b.rot = Math.random() * 6; b.spin = 6; b.grav = grav; b.glow = glow; b.shape = 0; b.floor = -1e9; P.push(b); return b;
 }
+// a piece thrown from p at v, that bounces on the ground (floor) and lies there till it has shrunk away (killfx.js)
+export function fling(p, v, { size = 0.1, life = 1.2, color = 0xffffff, floor = -1e9, shape } = {}) { const b = bit(p.x, p.y, p.z, v.x, v.y, v.z, size, life, color, 15); b.floor = floor + size * 0.3; b.shape = SHAPE[shape] || 0; b.spin = 5 + Math.random() * 9; }
 // ---- The dust the feet kick up (game.js, from the footfalls and landings, Valheim's way: by what's underfoot, its colour
 // col), soft puffs in the GPU pool (emit.js: drawn and compiled with the rest, nothing made per puff), a little lighter
 // than the ground and dimmed with the daylight (they are unlit). step: a running stride's puff, a couple of soft bits low
@@ -243,15 +248,15 @@ export function timeK(raw) {
 }
 export function updateFx(dt, camera) {
   updateArrival(dt); updateMarks(dt); updateLit(TIME.raw || dt);
-  const n = [0, 0, 0];
+  const n = [0, 0, 0, 0, 0];
   for (let i = P.length - 1; i >= 0; i--) {
     const b = P[i]; b.t += dt; if (b.t >= b.life) { P[i] = P[P.length - 1]; P.pop(); SPARE.push(b); continue; }   // (the last, already moved this frame, in its place)
-    b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * 6;
+    b.v.y -= b.grav * dt; b.v.multiplyScalar(1 - dt * (b.grav < 0 ? 2.5 : 0.6)); b.p.addScaledVector(b.v, dt); b.rot += dt * b.spin; if (b.p.y < b.floor) { b.p.y = b.floor; b.v.y = b.v.y < -1.5 ? b.v.y * -0.35 : 0; b.v.x *= 0.55; b.v.z *= 0.55; b.spin *= 0.35; }
     const k = 1 - Math.max(0, (b.t - b.life * 0.6) / (b.life * 0.4));
     _e.set(b.rot, b.rot * 0.7, 0); _q.setFromEuler(_e); _s.setScalar(b.s * k);
-    const k2 = b.glow ? 2 : b.grav < 0 ? 1 : 0, mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
+    const k2 = b.shape || (b.glow ? 2 : b.grav < 0 ? 1 : 0), mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
   }
   // (only the bits alive are sent to the card, and nothing when there are none: the buffers hold room for 600 each)
-  for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }
+  for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; mesh.geometry.userData.bits = true; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }
   applyShake(TIME.raw || dt, camera);
 }
