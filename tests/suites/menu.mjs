@@ -38,7 +38,7 @@ export default {
     t.page.once('dialog', (d) => d.accept());
     await Promise.all([t.page.waitForNavigation({ timeout: 120000 }), t.page.click('#tNew')]); await titleUp(t.page);
     await t.step('New Game from the title: a fresh trial offered, the old save gone', `return (!document.getElementById('tCont') && /Begin the Trial/.test(document.getElementById('tNew').textContent) && !localStorage.getItem('argonisos.world.v1')) || document.querySelector('#title nav').textContent;`);
-    await t.page.click('#tNew'); await t.until('AG.game.creator.open', 5000); await t.page.click('#cDone');
+    await t.page.click('#tNew'); await t.until('AG.game.creator.open', 5000); await t.page.click('#cDone'); if (await t.until(`document.querySelector('#film')`, 3000)) { await t.wait(600); await t.page.keyboard.press('KeyE'); }
     await t.step('…the creator, then the trial begins on the shore with an empty pack', `await until(() => AG.game.started, 60000); ${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.count('wood')) || JSON.stringify({ started: g.started, d, wood: inv.count('wood') });`);
   },
 };
