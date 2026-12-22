@@ -135,7 +135,7 @@ const FRAG = `
     vec3 c = vec3(0.085, 0.09, 0.105) * vK.y * (amb * (0.25 + 2.0 * floorK + (0.75 - 2.0 * floorK) * sky) * (0.3 + 0.7 * top) * 1.5 + sunCol * sun * top * 1.3 * vK.z) * (1.0 + day) + flashCol * vK.w * (0.12 + 0.2 * top);
     c += sunCol * smoothstep(0.3, 0.9, n.y) * sun * top * vK.z * 0.05 * day;   // (their sunlit tops a little silver)
     c = mix(mix(c, vHaze, vFog), vMistC, vMist) * gTint; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(mix(vec3(l), c, gSat), 0.0);
-    vec2 vu = (uv - 0.5) * vigOffset; c = mix(c, vec3(1.0 - vigDark), dot(vu, vu));
+    vec2 vu = (uv - 0.5) * vigOffset; c *= 1.0 - dot(vu, vu) * vigDark;
     // (and the faces seen side-on thin away, so a band's outline against the sky is soft, as the wall's is)
     gl_FragColor = vec4(c, vA * mix(0.45, 1.0, smoothstep(0.0, 0.3, top)) * mix(0.35, 1.0, smoothstep(0.05, 0.5, abs(dot(n, normalize(cameraPosition - vW))))));
     #include <colorspace_fragment>

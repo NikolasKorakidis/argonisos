@@ -205,6 +205,16 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   `creatures.hurt`. His poses there are made on his bones (`creatures/posture.js`); the stone, the cracks, the gold and the
   tearing away are one patch on his materials (`render/bossskin.js`). The end closes with its light going into the hero (`game/ascend.js`, an `acts.cine`: lifted in a T-pose, the light away and in, `stay`/`gather`/`taken` in bossfx.js, the blast, the ability card); nothing hurts them meanwhile, the loot is put down at the blast, and the power itself is given and saved at the kill (`onKill`), not at the offering. What a boss leaves is decided at the kill and saved
   (`trial.st.spoils`), then lies lit (`extra.lit`, `render/beacon.js`) until it is taken. `tests/suites/minotaur.mjs`.
+- **What is light is smooth, what is a thing is in pixels** (the user, 22 Dec 2026; `tests/suites/air.mjs`). Surfaces, flames, sparks,
+  smoke, blood, marks on the ground and reflections are in texels; the sun, moon and stars, fireflies, glows, halos, beams, blasts
+  of light, motes (`spawn(…, { glow: true })` in `emit.js`), the storm wall, mist and fog never are. The lightning's channel is
+  blocks, the light round it smooth. The river and the sea stay smooth too.
+- **The ground mist and the fires' glow are in the woods' haze march** (`HAZE_FRAG` in `atmosphere.js`, half resolution; `GM` its
+  numbers): `gmK` how thick by the hour, banks of it from a drifting tile (`drift`), lit through the far shadow map; the
+  nearest `FIRES_LIT` lights of the pool (`FIRES` in `lights.js`) glow in it by an exact integral. In the pass's shader the storm
+  wall is laid *before* the low fog and the haze, which hang between you and it. The vignette is a share of the light,
+  never an amount taken away: taken away, it cut nights and woods off in black. The depth it gave the woods
+  comes from a soft toe after it (`deep`: the darks sink, never to nothing); without that they went flat and grey.
 - **What glows and writes no depth goes in `over`, not `scene`** (`render/over.js`): the storm wall and the mist are laid over
   the scene by its depth, so an additive or see-through thing drawn with the scene is covered by whatever lies behind it.
   `over` is drawn after them, tested against the scene's depth. Its shaders thin themselves in the mist (`airy(mat)` for a

@@ -25,12 +25,26 @@ import { ULTRA } from './quality.js';
 import { CAPS, filterable } from './caps.js';
 import { moods } from './mood.js';
 import { PX_ART } from './pixel.js';
+import { tileNoise } from '../util/math.js';
 
 // (until the first shadow map is drawn: a texel at the far plane, so everything reads as lit; until the woods texture is
 // baked: no wood anywhere)
 const LIT = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); LIT.needsUpdate = true;
 const BARE = new THREE.DataTexture(new Float32Array([0, 0]), 1, 1, THREE.RGFormat, THREE.FloatType); BARE.needsUpdate = true;
+// (how thick the ground mist lies from place to place: a tile of soft noise, drifting with the wind: DRIFT_M metres across)
+const DRIFT_M = 96, DRIFT = (() => { const n = 128, f = tileNoise(n, 4, 4), d = new Uint8Array(n * n * 4); let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (let i = 0; i < n * n; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.round((f[i] - lo) / (hi - lo) * 255), d[i * 4 + 3] = 255;
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+export const FIRES_LIT = 4;   // (how many fires glow in the mist at once: the nearest of the pool, render/lights.js)
 export const ATMO = {
+  // the ground mist (the user, 22 Dec: "the fog feelings… I want to improve it"): a low air of its own, marched with the woods'
+  // haze: lying on the ground and on water, thick in some places and thin in others, drifting with the wind, lit through
+  // the shadow map, so the sun and the moon stand in it as beams; gmK per metre at the ground, gmH the height over which
+  // it thins to a third, gmLit how much of the sun it throws back, gmAmb its colour in the shade. And the fires' glow in it: where the
+  // nearest burn (w: how far their light goes), and their colour times how much the air shows it
+  gmK: { value: 0 }, gmH: { value: 3 }, gmLit: { value: 0.3 }, gmAmb: { value: new THREE.Color() }, gmOff: { value: new THREE.Vector2() }, tDrift: { value: DRIFT },
+  uFire: { value: Array.from({ length: FIRES_LIT }, () => new THREE.Vector4(0, 0, 0, 1)) }, uFireC: { value: Array.from({ length: FIRES_LIT }, () => new THREE.Color(0, 0, 0)) },
+  gOlive: { value: 0 },   // (how far the brightest greens are drawn towards olive: grade, below)
   uPxA: { value: PX_ART },   // (pixel art, render/pixel.js: the mists in steps)
   uLabP: { value: INDOOR.p },   // (the Labyrinth's plan and how far in under its roof you are: indoor.js)
   tDiffuse: { value: null }, tDepth: { value: null },
@@ -181,19 +195,26 @@ const LIGHT_PARS = `${SHELTER} uniform sampler2D tDepth, tShadow, tShadowN, tWoo
 // held under a soft ceiling so it can never wash the picture out. Each pixel starts its march at a different spot (a
 // fixed pattern, turned a little each frame), which the blend over frames and the depth-aware upsample smooth away.
 // Out: the light gathered (rgb) and how much of the scene shows through (a).
-const HAZE_FRAG = `${LIGHT_PARS} uniform float frame;
+const HAZE_FRAG = `${LIGHT_PARS} uniform float frame, gmK, gmH, gmLit; uniform vec3 gmAmb; uniform vec2 gmOff; uniform sampler2D tDrift; uniform vec4 uFire[${FIRES_LIT}]; uniform vec3 uFireC[${FIRES_LIT}];
+  // the ground mist's thickness over a place, banks of it with clear air between, moving with the wind
+  float drift(vec2 xz) { vec2 q = (xz - gmOff) / ${DRIFT_M}.0; return smoothstep(0.24, 0.8, textureLod(tDrift, q, 0.0).r * 0.66 + textureLod(tDrift, q * 2.7 - gmOff * 0.006, 0.0).r * 0.34); }
   void main() {
     float d = texture2D(tDepth, vUv).x; vec3 P = worldAt(vUv, min(d, dCap)); float dist = length(P - camPos);
     float L = min(dist, ${WOOD_LEN}.0), j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + frame * 0.618034);
-    vec3 rd = (P - camPos) / max(dist, 1e-3); float mu = dot(rd, lightDir), od = 0.0, lit = 0.0, amb = 0.0;
+    vec3 rd = (P - camPos) / max(dist, 1e-3); float mu = dot(rd, lightDir), od = 0.0, lit = 0.0, amb = 0.0, glit = 0.0, gamb = 0.0;
     for (int i = 0; i < ${WOOD_STEPS}; i++) { float u = (float(i) + j) / ${WOOD_STEPS}.0, ds = L * (2.0 * float(i) + 1.0) / ${WOOD_STEPS * WOOD_STEPS}.0;
-      vec3 s = camPos + rd * (L * u * u); vec2 w = woodsAt(s.xz); if (w.r < 0.01) continue;
+      vec3 s = camPos + rd * (L * u * u); vec2 w = woodsAt(s.xz); float gm = gmK * exp(-max(s.y - max(w.g, 0.0), 0.0) / gmH) * smoothstep(3.0, 18.0, L * u * u); if (gm > 2e-4) gm *= 0.12 + 1.5 * drift(s.xz); if (w.r < 0.01 && gm < 1e-5) continue;
       float under = smoothstep(s.y + 1.0, s.y + 4.0, coverTop(uCanopy, s.xz));
-      float den = woodK * w.r * exp(-max(s.y - w.g, 0.0) / 8.0) * mix(1.0, 0.55 + 0.6 * under, canopyK(s.xz)), dd = den * ds, tr = exp(-od);
-      lit += tr * dd * sunLit(s, 1.0 - 0.6 * w.r); amb += tr * dd; od += dd; }
+      float den = woodK * w.r * exp(-max(s.y - w.g, 0.0) / 8.0) * mix(1.0, 0.55 + 0.6 * under, canopyK(s.xz)), tr = exp(-od) * ds, sl = sunLit(s, 1.0 - 0.6 * w.r);
+      lit += tr * den * sl; amb += tr * den; glit += tr * gm * sl; gamb += tr * gm; od += (den + gm) * ds; }
     float g = 0.65, hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);   // (relative to scattering evenly: 13.5 straight towards the light, 0.34 across it)
-    vec3 c = lightCol * woodLit * hg * lit + woodAmb * amb;
+    vec3 c = lightCol * (woodLit * lit + gmLit * glit) * hg + woodAmb * amb + gmAmb * gamb;
     float cl = max(max(c.r, c.g), c.b); c *= 1.0 / (1.0 + cl / 0.45);   // (the ceiling: a soft knee towards 0.45)
+    // the fires' glow in the air: the light each scatters towards the eye along the line of sight as far as what is seen
+    // there, worked out exactly (the integral of one over the distance squared), so it is a soft ball round the flame that
+    // a trunk or the hero before it cuts out of; gone at the end of the fire's own reach
+    for (int i = 0; i < ${FIRES_LIT}; i++) { if (uFireC[i].r <= 0.0) continue; vec3 q = camPos - uFire[i].xyz; float b = dot(rd, q), h2 = max(dot(q, q) - b * b, 0.0), s = inversesqrt(h2 + 0.12), Lf = min(dist, ${WOOD_LEN}.0);
+      c += uFireC[i] * s * (atan((Lf + b) * s) - atan(b * s)) * pow(max(1.0 - sqrt(h2) / uFire[i].w, 0.0), 3.0); }
     gl_FragColor = vec4(c, exp(-od));
   }`;
 // The march blended over the frames before: last frame's blend, looked up where this pixel's line of sight was then, held
@@ -289,7 +310,7 @@ export class AtmospherePass extends Pass {
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
       fragmentShader: `${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
-        uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, cloudCover, cloudK;
+        uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, gOlive, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
         ${MIST_TONE}
         ${LAB_IN}
@@ -315,15 +336,12 @@ export class AtmospherePass extends Pass {
         // the storm wall spread back over the screen: the four texels of its march round the pixel, each counted as much as
         // the depth it was marched against (that of one pixel of the patch it stands for) is the same as this pixel's, so
         // a tree's edge in front of the storm stays crisp
-        // (in squares, the march's own, and its light in steps, as everything far off is: render/pixel.js pxSteps)
-        vec3 pxStep(vec3 c, float n, float o) { float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5); return c * exp2(floor(log2(l) * n + 0.5 + o) / n) / l; }
+        // (smooth: the storm is air and light, and in squares with its light in steps it lay in bands over half the sky)
         vec4 stormAt(vec2 uv, float d0) { float z0 = linD(d0); vec2 h = (uv / texel - 0.5) / stormScale, i0 = floor(h), f = h - i0; vec4 acc = vec4(0.0); float tot = 0.0;
           for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec2 ih = clamp(i0 + vec2(float(x), float(y)), vec2(0.0), stormRes - 1.0);
-            float zt = linD(texture2D(tDepth, (ih * stormScale + 0.5) * texel).x), w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y); w = w * w * w * w + 1e-4;   // (the nearest nearly alone: a square of it each, unless it was marched against another depth)
-            w = w / (1.0 + abs(zt - z0) * 40.0 / (0.03 * z0 + 0.3)) + 1e-8;
+            float zt = linD(texture2D(tDepth, (ih * stormScale + 0.5) * texel).x), w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) / (1.0 + abs(zt - z0) * 4.0 / (0.03 * z0 + 0.3)) + 1e-6;
             acc += texture2D(tStorm, (ih + 0.5) / stormRes) * w; tot += w; }
-          acc /= tot; float al = max(acc.a, 1e-3), dc; vec3 sd = normalize(worldAt((floor(h + 0.5) * stormScale + 0.5) * texel, 0.5) - camPos);   // (the dice by where in the sky the square is, not where on the screen, or the clusters swam over the storm as the view turned)
-          dc = fract(sin(dot(floor(vec2(atan(sd.z, sd.x), sd.y) * 86.0), vec2(12.9898, 78.233))) * 43758.5453) - 0.5; acc.rgb = al * pxStep(acc.rgb / al, 7.0, dc * 0.5); return acc; }
+          return acc / tot; }
         // the shockwave's rim (boom): where the line of sight grazes its shell it runs longest through the squeezed air, and
         // what lies beyond is seen pushed outward there; everything after reads the frame from where that leaves it (sUv)
         uniform float drain; uniform vec4 boom; uniform vec2 boomK, boomUV; vec2 sUv; float rimK = 0.0;
@@ -405,11 +423,23 @@ export class AtmospherePass extends Pass {
             if (fogHide.z > 0.0) col.rgb = mix(col.rgb, drawn, fogHide.z * smoothstep(fogHide.x, fogHide.y, linD(d)));
           }
           col.rgb = mix(mix(col.rgb, pre, seaFar), inner, indoor);
+          // the storm wall, over what lies behind it (with the player's mist on its foot already: stormwall.js, so none is laid on it
+          // again below: sA). Before the low fog and the woods' haze, which hang between you and it: laid over them, it showed
+          // through every gap in a misty wood as a hard dark hole
+          float sA = 0.0;
+          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = stormAt(vUv, d); s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.0, 0.92, 0.84), deadSky * 0.85);   // (from the Dead Lands as leaden as the rest of the sky)
+            sA = s.a; col.rgb = col.rgb * (1.0 - s.a) + s.rgb;
+            // (an edge against it: the antialiasing has mixed the bright sky behind into the pixel's colour while its depth
+            // says leaf or roof, so it stood out as a pale fringe round every crown against the dark wall; as much of the
+            // wall over it as the share of sky round it)
+            if (d < 0.99999) { float sk = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; sk += step(0.99999, texture2D(tDepth, vUv + o).x); }
+              if (sk > 0.0) { vec4 e = stormAt(vUv, 1.0); float f = sk * 0.125; col.rgb = col.rgb * (1.0 - e.a * f) + e.rgb * f; } } }
           // the low fog: as the mist above, but its foot the ground under the point seen (so a trunk's foot is lost in it
           // while its crown, twenty metres up, stands out darker), lit a little towards the sun. The sky too, as seen up
           // through the whole of it (the line of sight to the far plane): pale low down, clearer overhead
-          if (lowAmt > 0.001) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
+          if (lowAmt > 0.001) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0, ge = woodsAt(camPos.xz).g, e0 = max(camPos.y - ge, 0.0), e1 = max(P.y - ge, 0.0), de = e1 - e0;
             float la = abs(dl) < 0.05 ? exp(-l0 / lowH) : lowH * (exp(-l0 / lowH) - exp(-l1 / lowH)) / dl;
+            la = 0.5 * (la + (abs(de) < 0.05 ? exp(-e0 / lowH) : lowH * (exp(-e0 / lowH) - exp(-e1 / lowH)) / de));   // (half the way over the ground there, half over the ground here: by the ground there alone, a tree down in a valley stood clear of the fog that hid the nearer ones)
             float lk = max((1.0 - exp(-lowDen * la * dist)) * lowAmt, lowSky * 0.9 * (d < 0.99999 ? smoothstep(120.0, 400.0, dist) : 1.0));
             col.rgb = mix(col.rgb, lowCol + sunCol * pow(max(dot(normalize(P - camPos), sunDir), 0.0), 8.0) * 0.12, clamp(lk, 0.0, 0.97) * (1.0 - indoor)); }
           // the woods' haze (marched at half resolution: see HAZE_FRAG)
@@ -427,18 +457,10 @@ export class AtmospherePass extends Pass {
           if (dead > 0.002) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
             float la = abs(dl) < 0.05 ? exp(-l0 / 8.0) : 8.0 * (exp(-l0 / 8.0) - exp(-l1 / 8.0)) / dl;
             col.rgb = mix(col.rgb, ashCol + mzSun * pow(max(dot(rd, mzSunDir), 0.0), 5.0) * 0.5, dead * min(0.5, 1.0 - exp(-0.006 * la * max(dist - 12.0, 0.0)))); }
-          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - 0.7 * dead) * (1.0 - indoor); if (uPxA[0] > 0.5) mistK = floor(mistK * 6.0 + 0.5) / 6.0; col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK);   // (pixel art: in bands)
+          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - 0.7 * dead) * (1.0 - indoor); if (uPxA[0] > 0.5) mistK = floor(mistK * 6.0 + 0.5) / 6.0; col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK * (1.0 - sA));   // (pixel art: in bands)
           // (the sky over it, and what lies far off under that sky, the clouds and the sea: leaden, as through smoke)
-          float dz = deadSky * (1.0 - indoor) * (d < 0.99999 ? smoothstep(90.0, 420.0, dist) * (1.0 - dead) : 1.0);
+          float dz = deadSky * (1.0 - indoor) * (d < 0.99999 ? smoothstep(90.0, 420.0, dist) * (1.0 - dead) : 1.0) * (1.0 - sA);
           if (dz > 0.001) { float ls = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); ls *= 1.0 - 0.42 * smoothstep(0.3, 0.95, ls); col.rgb = mix(col.rgb, mix(ls * vec3(0.98, 0.93, 0.86), ashCol, 0.55 * (1.0 - smoothstep(0.0, 0.45, rd.y))), dz * 0.78); }
-          // the storm wall, over what lies behind it (with the player's mist on its foot already: stormwall.js)
-          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = stormAt(vUv, d); s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.0, 0.92, 0.84), deadSky * 0.85);   // (from the Dead Lands as leaden as the rest of the sky)
-            col.rgb = col.rgb * (1.0 - s.a) + s.rgb;
-            // (an edge against it: the antialiasing has mixed the bright sky behind into the pixel's colour while its depth
-            // says leaf or roof, so it stood out as a pale fringe round every crown against the dark wall; as much of the
-            // wall over it as the share of sky round it)
-            if (d < 0.99999) { float sk = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; sk += step(0.99999, texture2D(tDepth, vUv + o).x); }
-              if (sk > 0.0) { vec4 e = stormAt(vUv, 1.0); float f = sk * 0.125; col.rgb = col.rgb * (1.0 - e.a * f) + e.rgb * f; } } }
           // shafts of sun (blurred outward from the sun at a quarter of the resolution: see MASK_FRAG and BLUR_FRAG); light
           // scattered by the air between you and what you see, so the hero and the trunk beside you take little of it, and
           // the open sky (which has the sun's own glow) only a little
@@ -455,19 +477,26 @@ export class AtmospherePass extends Pass {
           float l0 = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)), glow = max(smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b))), night * smoothstep(0.004, 0.04, col.r - col.b));
           col.rgb *= gTint * mix(vec3(1.0), vec3(0.90, 0.84, 0.79), max(dead, dz) * (1.0 - night)); float l = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
           col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * (1.0 - 0.26 * dead * (1.0 - glow)) * mix(colour, 1.0, max(glow, mix(d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0, 1.0, seaFar) * colourSky))), 0.0);
+          // (the greens: the sunlit grass's lime drawn towards a dry olive, Valheim's meadow, as far as it is greener than anything else)
+          if (gOlive > 0.001 && d < 0.99999) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(0.97, 0.84, 0.23), gOlive * (1.0 - glow) * smoothstep(0.12, 0.7, (col.g - max(col.r, col.b)) / max(lk, 1e-3))); }
           // (the ash's land has no cool colours: what the sky's light turns green or teal there goes to a warm grey; reds and fire stay)
           if (dead > 0.002) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(1.05, 1.0, 0.92), 0.9 * dead * (1.0 - glow) * (1.0 - 0.5 * night) * smoothstep(0.0, 0.12, (max(col.g, col.b) - col.r) / max(lk, 1e-3))); }
           // (and with the colour gone, more contrast in its place, the more the less colour: the shade and the midtones
           // deeper, the brightly sunlit about as it was, so the muted world reads by its light and shade as Valheim's does,
           // not pale and washed out like an old photograph; by day: the night is as dark as the moon makes it)
           if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK) * (1.0 - seaFar)) * (1.0 - glow) + glow;
+          // (and a gentle curve on the light alone, the shade a little deeper and the lit a little brighter: the mist and the soft
+          // vignette left the day flat; not under the Labyrinth's roof, where what a torch lights is all there is to see by)
+          if (d < 0.99999) col.rgb *= mix(1.0, pow(clamp(l, mix(0.015, 0.003, night), 1.0) / mix(0.36, 0.06, night), 0.22), (1.0 - mistK) * (1.0 - glow) * (1.0 - seaFar) * (1.0 - uLabP[0] * uLabP[14]));
           col.rgb += mix(gShadow, vec3(dot(gShadow, vec3(0.3333))) * vec3(1.1, 0.95, 0.85), 0.8 * max(dead, dz)) * (1.0 - smoothstep(0.0, 0.35, l)) * 0.06 * (1.0 - indoor);
           if (drain > 0.001) { float gl = max(smoothstep(0.8, 1.6, max(col.r, col.g)) * smoothstep(0.1, 0.5, col.r - col.b), 0.0); col.rgb = mix(col.rgb, vec3(dot(col.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.86, 0.93, 1.06), drain * (1.0 - gl)); }   // (what burns gold keeps its colour)
           col.rgb *= 1.0 + rimK * 0.35;
-          // the vignette (under the Labyrinth's roof a share of the light rather than so much taken from it: the stone there is
-          // as dark as what it takes, so it cut everything off in a round hole, and the faintest light stood as a pale disc
-          // in the middle of the screen, wherever you looked)
-          vec2 vu = (vUv - 0.5) * vigOffset; col.rgb = mix(mix(col.rgb, vec3(1.0 - vigDark), dot(vu, vu)), col.rgb * (1.0 - dot(vu, vu)), uLabP[0] * uLabP[14]);
+          // the vignette: a share of the light, more towards the corners. (It took so much light away instead, the same by night
+          // as by day: a wood or a night, as dark as what it took, was cut off in pure black for a third of the picture)
+          vec2 vu = (vUv - 0.5) * vigOffset; col.rgb *= 1.0 - dot(vu, vu) * mix(vigDark + 0.55 * night, 1.0, uLabP[0] * uLabP[14]);
+          // (and a soft toe, the darks a little deeper and richer in colour, most towards the corners: what is dark sinks but never
+          // reaches black, which is what gave the woods their depth before, without the third of the picture it cost; the sky by its light alone, or a fire's glow on the night goes red)
+          vec3 deep = max(col.rgb, 0.0), toe = d < 0.99999 ? deep : vec3(dot(deep, vec3(0.2126, 0.7152, 0.0722))); col.rgb = deep * toe / (toe + (mix(0.014, 0.0022, night) + dot(vu, vu) * mix(0.1, 0.012, night)) * (1.0 - uLabP[0] * uLabP[14]) * (1.0 - glow) + 1e-5);
           gl_FragColor = col;
         }`,
     });
@@ -524,12 +553,13 @@ const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _vp = new THREE.Matrix
 // (its shadows a green teal, as Valheim's Black Forest), amber at sunrise and sunset; by night almost untouched, a
 // little less colour as the eye sees by moonlight: the night's darkness and its silver-blue are the moon's light
 // (sky.js), not a tint laid over the picture (the reviewer, 16 Nov)
-const G = { pedias: [1.04, 1.0, 0.93, 1.08, [0.02, 0.0, -0.02]], yleos: [0.94, 1.01, 0.98, 0.93, [-0.03, 0.02, 0.025]], dusk: [1.1, 0.97, 0.84, 1.12, [0.03, -0.01, -0.03]], night: [0.98, 1.0, 1.02, 0.86, [0.0, 0.0, 0.0]], giant: [0.92, 1.03, 0.94, 0.94, [-0.03, 0.02, 0.0]] };
+const G = { pedias: [1.04, 1.0, 0.93, 1.08, [0.02, 0.0, -0.02]], yleos: [0.94, 1.01, 0.98, 0.93, [-0.03, 0.02, 0.025]], dusk: [1.1, 0.975, 0.86, 1.12, [0.024, -0.004, -0.012]], night: [0.98, 1.0, 1.02, 0.86, [0.0, 0.0, 0.0]], giant: [0.92, 1.03, 0.94, 0.94, [-0.03, 0.02, 0.0]] };
 // Under a grey sky and in the rain the colour drains, the picture cools and dims a little and the blacks lift (the review
 // of 20 Nov: a downpour left the meadow sunny lime): laid over the place's and the hour's look by how overcast it is
 const LEAFY = new THREE.Color(0.9, 1.0, 0.82);
 const WET_G = [0.9, 0.94, 0.99, 0.72, [0.25, 0.3, 0.38]];
 const _t = new THREE.Color(), _sh = new THREE.Vector3();
+const OLIVE = 0.55;   // (the meadows' greens towards olive; the woods keep most of theirs)
 const CONTRAST = 0.3;   // (the contrast the grade adds as the colour goes: at none, the luminance's exponent this much over one, by day)
 function grade(o) {
   ATMO.gContrast.value = CONTRAST * (1 - o.night) * (1 - 0.5 * o.overcast);
@@ -540,6 +570,7 @@ function grade(o) {
   const k = sstep(0.3, 0.95, o.overcast) * (1 - 0.6 * o.night), [r, g, b, sw, sh] = WET_G;
   if (k > 0) { ATMO.gTint.value.lerp(_t.setRGB(r, g, b), k); ATMO.gSat.value += (sw - ATMO.gSat.value) * k; ATMO.gShadow.value.lerp(_t.setRGB(...sh), k); }
   for (const [L, a] of moods()) { ATMO.gTint.value.lerp(_t.setRGB(...L.tint), a); ATMO.gSat.value += (L.sat - ATMO.gSat.value) * a; ATMO.gShadow.value.lerp(_t.setRGB(...L.shadow), a); ATMO.gContrast.value += (L.contrast - ATMO.gContrast.value) * a; }   // (the Chimera's fight: mood.js)
+  ATMO.gOlive.value = OLIVE * (1 - 0.7 * Math.min(1, o.wy + o.giant)) * (1 - 0.5 * o.dusk) * (1 - o.night) * (1 - 0.6 * o.overcast);
   const H = GRADE.hold; if (H) { ATMO.gTint.value.setRGB(...H.tint); ATMO.gSat.value = H.sat; ATMO.gShadow.value.setRGB(...H.shadow); ATMO.gContrast.value = H.contrast; }
 }
 // A look held whatever the place and the hour (the title on the summit, ui/summit.js): { tint: [r, g, b], sat, shadow:
@@ -551,6 +582,9 @@ export const BLUR = { hold: null };
 // per metre at the ground in a full wood, by day and by night; how much sun and moonlight it scatters; how much of the
 // sky's light round it (by night a moonlit blue haze among the trunks, so a wood reads by night as Valheim's do, gone
 // under cloud, dimmer since the night was darkened, 23 Nov); and the shafts of sun
+// The ground mist's numbers: per metre at the ground, by the hour's mist, in the woods, and with a low sun; its height (m); how much of the
+// sun and of the moon it throws back, and of the sky's light round it by day and by night; and how strong a fire's glow is
+export const GM = { hour: 0.02, woods: 0.006, low: 0.004, h: 2.6, lit: 0.5, litNight: 0.4, amb: 0.5, ambNight: 0.6, fire: 0.0009 };
 export const AIR = { ap: 0.00025, apSun: 0.005, apFog: 0.6, woodDay: 0.004, woodNight: 0.009, lit: 0.25, litNight: 0.1, amb: 0.15, ambNight: 0.65, shafts: 1.2, ao: 0.8, woodsDark: 0.3 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 // how much of the aerial perspective there is for the sun's height: less with a low sun, when the warm haze already fills
@@ -589,8 +623,18 @@ export function updateAtmosphere(camera, o) {
   const low = 1 - sstep(0.15, 0.6, o.sunDir.y), wet = o.wetAir || 0;
   ATMO.woodK.value = (AIR.woodDay * (1 + 0.4 * low) * o.day + AIR.woodNight * o.night) * (1 + wet * 0.8) * (1 - 0.85 * ATMO.fogHide.value.z) * (1 - 0.7 * ATMO.lowSky.value);   // (in a thick fog the fog itself is the air: its haze would show the hidden trunks)
   ATMO.woodLit.value = AIR.lit * o.day + AIR.litNight * o.night;
+  // the ground mist: thick at first light and in a fog, thinner at dusk and by night, a little under the trees at any hour; blown
+  // by the wind; none in the Dead Lands (whose air is ash) nor in a fog that is the whole air already, and less in the rain
+  const thick = (o.mist * GM.hour + o.wy * GM.woods + low * o.day * GM.low) * (1 - 0.75 * ATMO.fogHide.value.z) * (1 - 0.85 * ATMO.lowSky.value) * (1 - 0.5 * o.overcast * (1 - o.mist)) * (1 - deadAir(camera.position.x, camera.position.z)) * (1 - (o.inside || 0));
+  ATMO.gmK.value = thick; ATMO.gmH.value = GM.h * (1 + 0.5 * o.mist); ATMO.gmLit.value = GM.lit * o.day + GM.litNight * o.night;
+  ATMO.gmAmb.value.copy(o.fogCol).lerp(o.sunCol, 0.12 * o.day).multiplyScalar(GM.amb * o.day + GM.ambNight * o.night);
+  if (!o.still && o.wind) { ATMO.gmOff.value.x += o.wind.x * o.dt; ATMO.gmOff.value.y += o.wind.y * o.dt; }
+  // the fires' glow: by how dark it is and how much there is in the air to show it, each fading with distance as a fog hides it
+  const air = (GM.fire + 1.6 * GM.fire * Math.min(1, o.mist + (o.wetAir || 0))) * (0.12 + 0.88 * Math.max(o.night, o.dusk * 0.6, o.overcast * 0.3)), far = Math.min(75, (o.fogFar || 1e3) * 1.2);
+  for (let i = 0; i < FIRES_LIT; i++) { const L = o.fires?.[i], c = ATMO.uFireC.value[i]; if (!L || L.intensity <= 0) { c.setRGB(0, 0, 0); continue; }
+    ATMO.uFire.value[i].set(L.position.x, L.position.y, L.position.z, Math.min(L.distance || 18, 12)); c.copy(L.color).multiplyScalar(Math.min(L.intensity, 60) * air * (1 - sstep(far * 0.5, far, L.position.distanceTo(camera.position)))); }
   ATMO.woodAmb.value.copy(o.fogCol).lerp(o.sunCol, 0.3 * o.day + 0.6 * o.night).multiplyScalar(AIR.amb * o.day + AIR.ambNight * o.night * (1 - o.overcast * 0.85));
-  ATMO.woodAmb.value.multiply(_t.setRGB(1, 1, 1).lerp(LEAFY, o.day));   // (by day the light under the leaves is green: the meadow's blue air over brown trunks made them lilac)
+  ATMO.woodAmb.value.multiply(_t.setRGB(0.72, 0.88, 1.2).lerp(LEAFY, o.day));   // (by night the moon's blue; by day the light under the leaves is green: the meadow's blue air over brown trunks made them lilac)
   ATMO.deadOut.value = 1 - (o.inside || 0); ATMO.deadSky.value = deadAir(camera.position.x, camera.position.z) * ATMO.deadOut.value;
   ATMO.fleckK.value = o.day * (1 - o.overcast * 0.85);
   // the shade in corners: a little stronger by night (Valheim's grows towards night), when there's no sun to soften it;

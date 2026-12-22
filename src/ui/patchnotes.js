@@ -4,6 +4,30 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-39', name: 'Patch 39', title: 'Light and Mist', date: '22 December 2026',
+    intro: 'Everything you can touch keeps its pixels. Everything that is light is smooth and soft again, and the air has come alive: mist that drifts, catches the sun and glows round your fire.',
+    sections: [
+      { t: 'Light', icon: 'fire', items: [
+        '<b>Fireflies</b> are soft, round sparks again, each with a small hot heart and a wide glow.',
+        '<b>The moon, the stars, the Milky Way and the aurora</b> are smooth again. The moon has its dark seas back, and a soft ring of light round it.',
+        '<b>Zeus\'s pillar of light</b> over the temple is a smooth shaft with veils of light rising in it, and the motes round you while his blessing lasts are soft.',
+        '<b>The Roar\'s blast, and a boss going to gold,</b> are light now, not squares.',
+        '<b>Lightning</b> keeps its jagged line of blocks, but the light round it is smooth.',
+        '<b>Still in pixels:</b> the world itself, flames, sparks, smoke, blood and reflections.',
+      ] },
+      { t: 'Mist', icon: 'fire', items: [
+        '<b>A living mist lies on the ground.</b> It is thickest at first light, gathers in banks with clear air between them, and drifts with the wind. Sun and moonlight fall through it.',
+        '<b>Fires glow in the air.</b> At night a campfire, a brazier or your torch has a warm haze of light round it, and the mistier it is the more it glows.',
+        '<b>The forest\'s deep fog</b> no longer hides the near trees while the far ones stand clear.',
+        '<b>Zeus\'s storm</b> is a smooth, heavy sky instead of bands, and no longer shows through a misty wood as dark holes between the leaves.',
+      ] },
+      { t: 'Colour', icon: 'fire', items: [
+        '<b>Nights are blue and can be read to the corners.</b> The edges of the screen used to be cut off in pure black. It is still dark, and a fire is still what you want.',
+        '<b>Meadow grass is a dry, sunlit olive</b> instead of a bright lime, and the woods are deep and rich in shade.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '21 December 2026',
     intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair. Now the whole world follows, near and far.',
     sections: [

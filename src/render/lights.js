@@ -16,8 +16,9 @@ import { FIGURE } from './figure.js';
 
 // (On Ultra, for high-end PCs, twice the pool, and fires light the land from further off: a camp of several fires at
 // night is lit by all of them, and a town's braziers are seen across the square)
+export const FIRES = [];   // (the pool's lights, for their glow in the mist: atmosphere.js)
 const N = ULTRA ? 6 : 3, REACH = ULTRA ? 120 : 70, pool = [], asks = [];
-for (let i = 0; i < N; i++) { const L = new THREE.PointLight(0xffa050, 0, 18, 1.6); L.castShadow = false; scene.add(L); pool.push(L); }
+for (let i = 0; i < N; i++) { const L = new THREE.PointLight(0xffa050, 0, 18, 1.6); L.castShadow = false; scene.add(L); pool.push(L); FIRES.push(L); }
 // the shadow-casting one: its cube map's faces SHADOW_N texels square, a little bias for the rough ground and logs. It
 // draws again while something that moves (the hero, a creature: a skinned body) is within its reach and the camera within
 // SHADOW_NEAR metres of it (further off its shadows can't be told apart), or while you are near enough (SWAY) to see the

@@ -23,7 +23,7 @@ import { updateClouds } from './world/clouds.js';
 import { setHeightTexture, updateWater } from './world/water.js';
 import { setFarHeights, updateFarLight, farGround } from './world/farlight.js';
 import { buildRiverWater, updateRiverWater, riverWarm, RIVER_GFX } from './world/river-water.js';
-import { FIRE_SHADOW, warmFireShadow } from './render/lights.js';
+import { FIRE_SHADOW, FIRES, warmFireShadow } from './render/lights.js';
 import { buildStormWall, updateStormWall, STORM_WALL } from './world/stormwall.js';
 import { updateLightning } from './world/lightning.js';
 import { SPECIES, STRIDE } from './world/flora.js';
@@ -46,7 +46,7 @@ import { introFilm, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
-import { updateWindLines } from './world/wind.js';
+import { updateWindLines, WIND } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
 import { COST, timeCard, stopCard, costBefore, costAfter } from './ui/cost.js';
 import { SETTINGS, setPerfOverlay } from './ui/settings.js';
@@ -254,7 +254,7 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log,
   rain: WEATHER.k.rain, wet: WET.value, shelter: SHELTER_MAPS.redraws, built: game.build?.placed.length ?? 0 });
 const LOW_FOG = 720;
-const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
+const _look = new THREE.Vector3(), _gust = new THREE.Vector2(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
 // island shows below through clear air: ui/summit.js)
 function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
@@ -330,7 +330,7 @@ function loop() {
   // it doesn't jump, and never lower than a few metres over the ground you stand on
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
   mistTop += (mistAim - mistTop) * (S.still || SUMMIT.on ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests and the title's summit: settled at once)
-  updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
+  updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)), fires: FIRES, wind: _gust.copy(WIND.dir).multiplyScalar(0.25 + WIND.speed * 0.12),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
   lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)

@@ -9,7 +9,6 @@ import { scene, camera, renderer, sun, hemi, CONTEXT } from '../render/core.js';
 import { clamp, lerp } from '../util/math.js';
 import { SKY_COL, SKY_HORIZON } from '../render/atmosphere.js';
 import { CAPS } from '../render/caps.js';
-import { PIXEL_U } from '../render/pixel.js';
 
 export const DAY_SECONDS = 32 * 60, DAY_FRACTION = 24 / 32;
 // The night's light (the reviewer, 16 Nov; Valheim's nights: deep blue-black, a silver moon, the land read by its cool
@@ -22,20 +21,21 @@ export const DAY_SECONDS = 32 * 60, DAY_FRACTION = 24 / 32;
 // The Greek reviewer (23 Nov) found that too bright: the moon's and the sky's light now little more than half, so a clear
 // night reads about a third darker on screen (with the woods' night air, atmosphere.js AIR), the land still dark against
 // the lighter air and the fires all the brighter for it
-export const MOON = { k: 0.6, col: 0xb0bccf, sky: 3.0, skyCol: 0x40547e, ground: 0x2a3242, air: 0x142240, horizon: 0x2a3a5a, exposure: 0.62 };
+// (and a fifth less again since 22 Dec, when the vignette stopped cutting a night's corners off in black: as dark as it was, but all of it to be seen)
+export const MOON = { k: 0.48, col: 0xb0bccf, sky: 2.2, skyCol: 0x40547e, ground: 0x2a3242, air: 0x142240, horizon: 0x2a3a5a, exposure: 0.62 };
 
 export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { top: { value: SKY_COL.top }, hor: { value: SKY_COL.hor },   // (the very colours the player's mist takes: atmosphere.js)
     sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff0c8) },
-    night: { value: 0 }, uT: { value: 0 }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, aurora: { value: 0 }, dusk: { value: 0 }, glowCol: { value: new THREE.Color(0xff8a40) }, cover: { value: 0 }, uTexel: PIXEL_U.uTexel },
+    night: { value: 0 }, uT: { value: 0 }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, aurora: { value: 0 }, dusk: { value: 0 }, glowCol: { value: new THREE.Color(0xff8a40) }, cover: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform vec3 top, hor, sunDir, sunCol, moonDir, glowCol; uniform float night, uT, aurora, dusk, cover, uTexel; varying vec3 vDir;
+  fragmentShader: `uniform vec3 top, hor, sunDir, sunCol, moonDir, glowCol; uniform float night, uT, aurora, dusk, cover; varying vec3 vDir;
     ${SKY_HORIZON}
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     float stars(vec3 d, float scale, float thr){ vec2 uv = vec2(atan(d.z, d.x) * scale, asin(clamp(d.y, -1.0, 1.0)) * scale); vec2 id = floor(uv), f = fract(uv) - 0.5;
-      float h = h21(id); if (h < thr) return 0.0; vec2 o = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5; vec2 w = abs(f - o * 0.6); float r = uTexel > 0.0 ? max(w.x, w.y) * 0.6 : length(w);   // (square ones, with the texels)
+      float h = h21(id); if (h < thr) return 0.0; vec2 o = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5; float r = length(f - o * 0.6);
       float tw = 0.65 + 0.35 * sin(uT * (1.5 + h * 4.0) + h * 60.0); return smoothstep(0.09, 0.0, r) * tw * (h - thr) / (1.0 - thr); }
     void main(){
       vec3 d = normalize(vDir); float h = clamp(d.y, 0.0, 1.0);
@@ -49,7 +49,7 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
       vec3 c = mix(hor, top, pow(h, 0.55));
       float s = max(dot(d, normalize(sunDir)), 0.0);
       // (under a heavy sky (cover) no disc, only a faint brightening where the sun is; the stars and the moon go too)
-      // (a round, soft disc, never in squares as the moon and the stars are: the user, 21 Dec, "I really like the sun how it was before")
+      // (the sky's lights are round and soft, never in squares: the user, 21 Dec of the sun and 22 Dec of the moon, "I want to bring it back to how it was")
       c += sunCol * (pow(s, 600.0) * 3.0 * (1.0 - cover) + pow(s, 12.0) * 0.25 * (1.0 - cover * 0.7)) * (1.0 - night);
       // dawn and dusk: a glow gathered about the sun low on the horizon; opposite, the pink Belt of Venus over the
       // blue of the earth's shadow
@@ -61,22 +61,21 @@ export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), ne
         c = mix(c, c * vec3(0.55, 0.62, 0.86), dusk * away * smoothstep(0.09, 0.0, d.y) * 0.5);
       }
       float sn = night * (1.0 - cover); if (sn > 0.01 && d.y > -0.05) {   // (sn: how much of the night sky shows through the cloud)
-        float up = smoothstep(-0.02, 0.25, d.y); vec3 d0 = d;
-        if (uTexel > 0.0) { vec2 q = (floor(vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * 200.0) + 0.5) / 200.0; d = vec3(cos(q.x) * cos(q.y), sin(q.y), sin(q.x) * cos(q.y)); }   // (the Milky Way and the aurora)
+        float up = smoothstep(-0.02, 0.25, d.y);
         // Milky Way: a soft, mottled band across the sky with extra dense stars inside it
         vec3 N = normalize(vec3(0.35, 0.55, 0.76)); float band = exp(-pow(dot(d, N) / 0.2, 2.0));
         float neb = vn(d.xz * 9.0 + d.y * 4.0) * 0.6 + vn(d.xz * 23.0) * 0.4;
         c += vec3(0.55, 0.6, 0.85) * band * (0.08 + neb * 0.16) * sn * up;
         c -= vec3(0.03) * band * smoothstep(0.55, 0.8, vn(d.xz * 14.0)) * sn;                      // dust lanes
-        float st = stars(d0, 160.0, 0.93) * 1.2 + stars(d0, 320.0, 0.955) * 0.8 + stars(d0, 320.0, 0.9) * band * 1.2;
+        float st = stars(d, 160.0, 0.93) * 1.2 + stars(d, 320.0, 0.955) * 0.8 + stars(d, 320.0, 0.9) * band * 1.2;
         c += vec3(0.95, 0.97, 1.0) * st * sn * up;
-        // moon: disc with maria, a tight glow and a wide halo
-        float m = dot(d0, normalize(moonDir));
-        vec3 md = normalize(moonDir), mt = normalize(cross(md, vec3(0.0, 1.0, 0.0))), mb = cross(mt, md); vec2 mp = vec2(dot(d0, mt), dot(d0, mb)) / 0.028; if (uTexel > 0.0) mp = (floor(mp * 7.0) + 0.5) / 7.0;
+        // moon: a disc with its maria, a little darker towards its limb; a tight glow, a halo, and a wide faint one in the air
+        float m = dot(d, normalize(moonDir));
+        vec3 md = normalize(moonDir), mt = normalize(cross(md, vec3(0.0, 1.0, 0.0))), mb = cross(mt, md); vec2 mp = vec2(dot(d, mt), dot(d, mb)) / 0.028;
         float disc = smoothstep(1.0, 0.96, length(mp)) * step(0.0, m);
         float maria = vn(mp * 2.2 + 4.0) * 0.6 + vn(mp * 5.0) * 0.4;
-        c = mix(c, vec3(0.92, 0.93, 0.88) * (0.78 + maria * 0.3), disc * sn);
-        c += vec3(0.55, 0.62, 0.8) * (pow(max(m, 0.0), 900.0) * 0.8 + pow(max(m, 0.0), 40.0) * 0.12) * sn;
+        c = mix(c, vec3(0.96, 0.96, 0.9) * (0.74 + maria * 0.42) * (0.72 + 0.28 * sqrt(max(1.0 - dot(mp, mp), 0.0))) * 0.8, disc * sn);
+        c += vec3(0.55, 0.62, 0.8) * (pow(max(m, 0.0), 900.0) * 0.35 + pow(max(m, 0.0), 120.0) * 0.16 + pow(max(m, 0.0), 14.0) * 0.07) * sn;
         // aurora: layered curtains over the northern horizon (-z), green at the foot, violet at the top
         if (aurora > 0.01 && d.z < 0.2) {
           float az = atan(d.x, -d.z), alt = d.y;
@@ -144,7 +143,7 @@ export const sunDir = new THREE.Vector3(0, 1, 0), moonDir = new THREE.Vector3(0,
 // (-830, 865), so the mountain-to-storm line points (-0.53, 0.85) in x, z. The sun rises square to it, on the left of
 // someone facing the storm, and leans at noon towards the mountain)
 const SUN_RISE = new THREE.Vector2(0.848, 0.53), SUN_LEAN = new THREE.Vector2(0.53, -0.848);
-const skyDay = new THREE.Color(0xa9cfe8), skyDusk = new THREE.Color(0xf0a070), skyNight = new THREE.Color(0x09111f);   // (night: a deep blue-black, a shade over the land, so trees and hills stand dark against it)
+const skyDay = new THREE.Color(0xa9cfe8), skyDusk = new THREE.Color(0xe6a88c), skyNight = new THREE.Color(0x09111f);   // (night: a deep blue-black, a shade over the land, so trees and hills stand dark against it)
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 export const LIGHT = { day: 1, dusk: 0, night: 0, elev: 1 };   // shared with water, weather, fog
 export function isNight(t) { return t >= DAY_FRACTION; }

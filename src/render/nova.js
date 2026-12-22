@@ -1,6 +1,6 @@
 // A blast of light round the hero (the user, 21 Dec: "a bright explosion all around my hero, 10 times bigger than it is right
 // now"): the Minotaur's Roar given him (trial.js usePower), and the end of the power going into him (game/ascend.js). A shell
-// of fire in texels racing out from him, white at its birth, gold, then torn to red rags as it thins; sparks flung out along
+// of light racing out from him, white at its birth, gold, then torn to red rags as it thins; sparks flung out along
 // the ground and up; the place lit. One shell and one light, made at load and kept unseen (render/over.js); the sparks are
 // the pool's (emit.js). The bending of the air, the ring on the ground and the grass laid flat are bossfx.js boom's.
 import * as THREE from 'three';
@@ -18,13 +18,13 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
     float nN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
       return mix(mix(mix(nH(i), nH(i + vec3(1, 0, 0)), f.x), mix(nH(i + vec3(0, 1, 0)), nH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(nH(i + vec3(0, 0, 1)), nH(i + vec3(1, 0, 1)), f.x), mix(nH(i + vec3(0, 1, 1)), nH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
     void main() {
-      vec3 d = normalize(vD); float la = asin(clamp(d.y, -1.0, 1.0)), n = 72.0, row = floor(la / 3.14159 * n) + 0.5, wide = max(6.0, floor(n * 2.0 * cos(row / n * 3.14159))), col = floor((atan(d.z, d.x) / 6.28319 + 0.5) * wide) + 0.5;   // (squares over the ball, as many round it as each row has room for)
-      float a = (col / wide - 0.5) * 6.28319, l = row / n * 3.14159; vec3 q = vec3(cos(a) * cos(l), sin(l), sin(a) * cos(l));
+      vec3 q = normalize(vD);
       float m = nN(q * 4.0 + vec3(uSeed, -uRise, 0.0)) * 0.62 + nN(q * 10.0 + vec3(0.0, -uRise * 1.7, uSeed)) * 0.38, k = m + 0.62 - uU * 1.32;   // (torn away from its thin places first)
-      if (k < 0.12) discard;
-      vec3 c = k < 0.26 ? vec3(0.8, 0.13, 0.02) : k < 0.42 ? vec3(1.0, 0.36, 0.05) : k < 0.62 ? vec3(1.0, 0.68, 0.2) : vec3(1.0, 0.92, 0.66);
-      vec3 cw = vC + q * vR; float far = length(cameraPosition - vW), rim = 1.0 - abs(dot(q, normalize(cameraPosition - cw))); if (rim > 0.8 + 0.12 * nH(q * 91.0) && length(cameraPosition - vC) > vR) discard;   // (seen through where it faces you, thick at its rim, all worked out at each square's middle, and the outermost squares left out, or its outline would be a smooth circle; gone as it passes the eye)
-      float b = (0.28 + 0.9 * floor(rim * 5.0) / 4.0) * smoothstep(1.0, 7.0, far) * uK * vAir; if (b < 0.004) discard; gl_FragColor = vec4(c * b, 1.0); }` });
+      if (k < 0.08) discard;
+      vec3 c = mix(mix(mix(vec3(0.75, 0.1, 0.02), vec3(1.0, 0.36, 0.05), smoothstep(0.1, 0.36, k)), vec3(1.0, 0.68, 0.2), smoothstep(0.32, 0.56, k)), vec3(1.0, 0.92, 0.66), smoothstep(0.52, 0.8, k));
+      // (seen through where it faces you, thick towards its rim and melting away right at it, so it has no outline; gone as it passes the eye)
+      vec3 cw = vC + q * vR; float far = length(cameraPosition - vW), rim = 1.0 - abs(dot(q, normalize(cameraPosition - cw))), out1 = length(cameraPosition - vC) > vR ? 1.0 - smoothstep(0.72, 1.0, rim) : 1.0;
+      float b = (0.2 + 1.1 * rim * rim) * out1 * smoothstep(0.08, 0.3, k) * smoothstep(1.0, 7.0, far) * uK * vAir; if (b < 0.004) discard; gl_FragColor = vec4(c * b, 1.0); }` });
 const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat); shell.visible = false; shell.frustumCulled = false; shell.renderOrder = 6; over.add(shell);
 export const NOVA = { n: 0, r: 0, on: false };   // (for the tests)
 const N = { t: 0, secs: 1, r: 10, k: 1, at: new THREE.Vector3() }, _p = new THREE.Vector3(), _v = new THREE.Vector3();
