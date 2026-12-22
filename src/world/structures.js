@@ -30,7 +30,6 @@ import { DeadLands } from './deadlands.js';
 import { Lair } from './lair.js';
 import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
-import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
 import { topOf } from './colliders.js';
 
@@ -222,13 +221,14 @@ function mergeByMat(P, stores = []) {
 // there were up to a hundred. Pieces too small to cover a pixel or two there (under PX_R across) are left out; the fires,
 // the glows and whatever moves (the statues, the instanced columns, already one draw each) stay as they are. Its
 // shapes are only on the card: nothing aims at or walks on it (the near meshes stay for that, hidden), so its copies in
-// memory are let go once sent.
-const FAR_SITE = ULTRA ? 450 : 350, PX_R = 0.4, PX_K = 1 / 600, FAR_MIN = 8;   // (PX_K: a merged part whose radius is under this share of its distance is about two pixels across at 720p, four at 1440p)
+// memory are let go once sent. It is made a few milliseconds a frame (cull): the Labyrinth's in one go held the game up
+// for a tenth of a second and more.
+const FAR_SITE = ULTRA ? 450 : 350, PX_R = 0.4, PX_K = 1 / 600, FAR_MIN = 8, MAKE_MS = 3;   // (PX_K: a merged part whose radius is under this share of its distance is about two pixels across at 720p, four at 1440p)
 const plainMat = (m) => m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || pxPlain(m);
 const matKey = (m) => (plainMat(m) ? [pxPlain(m), m.type, m.map?.uuid, m.normalMap?.uuid, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.side, m.alphaTest, m.flatShading, m.fog].join('|') : m.uuid);
 // (what the far version stands in for, as one thing to send)
 const nearOf = (g) => ({ traverse: (f) => g.userData.far?.from.forEach((m) => m.traverse(f)), traverseVisible() {} });
-function farVersion(grp) {
+function* farVersion(grp) {
   grp.updateMatrixWorld(true);   // (before its inverse is taken: a site made in the same frame hasn't been placed yet)
   const by = new Map(), from = [], todo = [], extra = [], inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), seen = (o) => { for (let p = o; p && p !== grp; p = p.parent) if (!p.visible) return false; return true; };
   // (first what goes in and how it groups: a site whose every piece has a look of its own, the temple's each with its own
@@ -247,7 +247,7 @@ function farVersion(grp) {
   if (from.length < FAR_MIN || by.size > todo.length * 0.6) { grp.userData.far = null; return; }
   const mm = new THREE.Matrix4();
   for (const [m, parts] of todo) {
-    const geo = m.geometry, flat = parts[0].gr ? geo.toNonIndexed() : null, src = flat || geo; mm.multiplyMatrices(inv, m.matrixWorld);
+    yield; const geo = m.geometry, flat = parts[0].gr ? geo.toNonIndexed() : null, src = flat || geo; mm.multiplyMatrices(inv, m.matrixWorld);
     for (const { gr, mt, want, key } of parts) {
       const g = new THREE.BufferGeometry(), i0 = gr ? gr.start : 0, cnt = gr ? gr.count : src.attributes.position.count;
       for (const n of want) { const a = src.attributes[n], k = a.itemSize; let f;
@@ -261,7 +261,11 @@ function farVersion(grp) {
   }
   const group = new THREE.Group(); group.visible = false; for (const m of extra) { m.userData.r = m.geometry.boundingSphere.radius; group.add(m); }
   for (const { mt, cast, recv, gs } of by.values()) {
-    const g = mergeGeometries(gs); for (const x of gs) x.dispose(); if (!g) continue; g.computeBoundingSphere(); g.computeBoundingBox();
+    // (laid one after another into arrays of the whole's size, as mergeGeometries does, but a piece at a time)
+    const g = new THREE.BufferGeometry(), names = Object.keys(gs[0].attributes), all = gs.reduce((s, x) => s + x.attributes.position.count, 0), idx = new Uint32Array(gs.reduce((s, x) => s + x.index.count, 0)); let v = 0, n = 0;
+    for (const k of names) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(all * gs[0].attributes[k].itemSize), gs[0].attributes[k].itemSize)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    for (const x of gs) { yield; for (const k of names) g.attributes[k].array.set(x.attributes[k].array, v * x.attributes[k].itemSize); const I = x.index.array; for (let i = 0; i < I.length; i++) idx[n++] = v + I[i]; v += x.attributes.position.count; }
+    yield; g.computeBoundingSphere(); yield; g.computeBoundingBox();
     for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; });   // (on the card only, see above)
     const mesh = new THREE.Mesh(g, mt); mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.raycast = () => {}; mesh.userData.r = g.boundingSphere.radius; group.add(mesh);
   }
@@ -331,7 +335,9 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
+    this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam;
+    if (this.making) { const t0 = performance.now(); let r; do r = this.making.next(); while (!r.done && performance.now() - t0 < MAKE_MS); if (r.done) { const F = this.makingOf.userData.far; this.making = null; if (F) sendAhead(F.group); } }   // (a far version on its way)
+    this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5;
     // (and what stands in Skotos and at the Chimera's lair, long before you are there)
     for (const [P, o, r] of [[SITES.labyrinth, this.dead.g, 1150], [SITES.chimera, this.chimera.g, 1000]]) if (!o.userData.ahead && Math.hypot(P.x - cam.x, P.z - cam.z) < r) { o.userData.ahead = true; sendAhead(o); }
     for (const g of this.groups) {
@@ -339,7 +345,7 @@ export class Structures {
       // (a little before it comes in sight: its far version made, and sent to the card with its pictures and shaders, a few
       // frames' work spread out, render/ahead.js; what is near is sent as you come nearer, before it takes over)
       if (d < R * 1.25 + 60) {
-        if (U.far === undefined && d > FAR_SITE - 60 && !made) { made = true; farVersion(g); if (U.far) sendAhead(U.far.group); }
+        if (U.far === undefined && d > FAR_SITE - 60 && !this.making) { this.making = farVersion(g); this.makingOf = g; }
         if (!U.nearAhead && (U.far === null || d < FAR_SITE + 200)) { U.nearAhead = U.far ? nearOf(g) : g; sendAhead(U.nearAhead); }
       }
       const F = U.far; g.visible = d < R && (near || !!(F ? sent(F.group) : sent(g)));   // (one far off waits for that, some tenths of a second; near you nothing does)
@@ -348,7 +354,7 @@ export class Structures {
       if (F.on) for (const m of F.group.children) m.visible = m.userData.r > d * PX_K; }   // (and what is under a couple of pixels across from here left out)
   }
   // a site broken (or put back) drops its far version, made again when next wanted from what stands then
-  dropFar(g) { const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = g.userData.nearAhead = undefined; }
+  dropFar(g) { if (this.makingOf === g) this.making = null; const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = g.userData.nearAhead = undefined; }
   // the top of the tallest site building within r of pos (for the mist's ceiling), or -Infinity
   // (measured to the site's edge, not its middle: the Labyrinth's outer wall stands 96 m from its middle, and measured
   // from there its walls were left out from 30 m off them, the mist's ceiling under their tops: half each wall misted
