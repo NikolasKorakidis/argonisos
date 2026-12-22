@@ -4,6 +4,35 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-42', name: 'Patch 42', title: 'Three Heads', date: '22 December 2026',
+    intro: 'The Chimera is a new beast: bigger, darker, and with a viper worth fearing. What lies on the ground, from a boss\'s warning to the light under its spoils, now looks like it belongs there.',
+    sections: [
+      { t: 'The Chimera', icon: 'goal', items: [
+        '<b>A new body, sculpted from nothing.</b> A scarred lion under a black mane, a goat with ringed horns, and a tail that is a horned viper, scale by scale, with fangs that swing down as it opens its mouth.',
+        '<b>It is a seventh bigger</b>, and its colours have gone to ash, bone and shadow. Its eyes are what you see first.',
+        '<b>The lion follows through.</b> Its claws may run straight on into a bite.',
+        '<b>The goat sets the sky on fire.</b> It screams a column of flame over the lair and it comes down around you. The ground glows where each will land, so keep turning.',
+        '<b>The serpent strikes twice</b> once it is half beaten.',
+        '<b>As it burns, the fire shows through cracks in its hide.</b> Embers fall from the goat\'s jaws and venom from the serpent\'s fangs.',
+        '<b>Its head on your trophy stand</b> is the new one.',
+      ] },
+      { t: 'On the ground', icon: 'fire', items: [
+        '<b>No more flat glowing circles.</b> Shockwaves, warnings and the light under a boss\'s spoils now lie on the real ground, over its bumps and stones. A blow about to land splits the earth with heat.',
+        '<b>Dust is dust.</b> A falling tree, a landing giant or a sweeping tail raises a soft cloud you can see through, where it used to throw pale lumps.',
+        '<b>Gold and blessings rise as light</b>, not as little yellow stones.',
+      ] },
+      { t: 'What you look at', icon: 'sun', items: [
+        '<b>The way ahead stays in focus.</b> With your eye on the path, everything from the crosshair to a quarter of the screen above it is sharp too, so you see where you are going. The sides and the sky stay soft.',
+      ] },
+      { t: 'Small things', icon: 'bow', items: [
+        '<b>Strike a tree with birds in it</b> and they burst out of the crown.',
+        '<b>Your map markers</b> stand on the compass, with how far they are.',
+        '<b>Blood washes off</b> in the river at once, and sooner in the rain.',
+        '<b>Each of the first steps</b> is ticked off before the next appears.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-41', name: 'Patch 41', title: 'Skotos', date: '22 December 2026',
     intro: 'A patch from our testers\' own list. The dead country round the Labyrinth has a name and a red sky, the game no longer stops for breath when you reach somewhere new, and E does exactly what you aim at.',
     sections: [
