@@ -1,6 +1,7 @@
-// Small effects: bursts of chips, splinters and dust, and the camera's shake. Three instanced meshes do it all: chips that
-// fall (rock shards from the team's particle pack, tools/assets), dust that floats (soft puffs), and sparks, unlit and
-// bright enough for the bloom to catch; little cubes until the pack's shapes load.
+// Small effects: bursts of chips, splinters and dust, and the camera's shake. Instanced meshes do what is solid: chips that
+// fall (rock shards from the team's particle pack, tools/assets) and sparks, unlit and bright enough for the bloom to catch;
+// little cubes until the pack's shape loads. What floats is in the GPU pool (emit.js): dust in soft clouds, gold as light.
+// (Dust was a mesh too, a low lump of the pack's: a boss's looked like a field of pale boulders.)
 import * as THREE from 'three';
 import { scene } from './core.js';
 import { loadPack, bake } from '../assets.js';
@@ -15,25 +16,26 @@ import { askLight } from './lights.js';
 import { lerp } from '../util/math.js';
 import { LIGHT } from '../world/sky.js';
 
-const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips and the dust in texels, render/pixel.js)
+const N = 600, mat = pixelate(new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), 'grain');   // (the chips in texels, render/pixel.js)
 const make = (mt = mat) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mt, N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; };
-const chips = make(), puffs = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), bones = make(), cubes = make(), MESHES = [chips, puffs, glints, bones, cubes], SHAPE = { bone: 3, cube: 4 };
+const chips = make(), glints = make(new THREE.MeshBasicMaterial({ toneMapped: false })), bones = make(), cubes = make(), MESHES = [chips, glints, bones, cubes], SHAPE = { bone: 2, cube: 3 };
 // (a bone a unit long, a shaft with a pair of knobs at each end; the drops of blood and sap plain cubes: killfx.js)
 bones.geometry.dispose(); bones.geometry = mergeGeometries([[0.18, 0.72, 0.18, 0, 0], ...[-1, 1].flatMap((e) => [[0.2, 0.2, 0.22, -0.11, e * 0.4], [0.2, 0.2, 0.22, 0.11, e * 0.4]])].map(([w, h, d, x, y]) => new THREE.BoxGeometry(w, h, d).translate(x, y, 0)));
 // (a model's shape, a unit across, in place of the cube)
-for (const [m, f] of [[chips, 'fxShard'], [puffs, 'fxPuff']]) loadPack(f).then((gl) => { const g = bake(gl.scene); g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z).scale(s, s, s); m.geometry.dispose(); m.geometry = g; }).catch(() => {});
+loadPack('fxShard').then((gl) => { const g = bake(gl.scene); g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(...b.getSize(new THREE.Vector3()).toArray()), c = b.getCenter(new THREE.Vector3()); g.translate(-c.x, -c.y, -c.z).scale(s, s, s); chips.geometry.dispose(); chips.geometry = g; }).catch(() => {});
 const P = [], SPARE = [];   // { p, v, s, life, t, c, rot, grav, glow }: the bits flying, and those spent, kept to be used again (nothing made per bit)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _c = new THREE.Color();
 // A burst of n bits at pos: colour, speed, size, how long they last, gravity (dust floats, chips fall)
 // (glow: a spark, drawn unlit at several times its colour)
 export function burst(pos, { color = 0x8a6a48, n = 10, speed = 3, size = 0.07, life = 0.9, grav = 14, up = 2.5, spread = 1, glow = false } = {}) {
+  if (grav < 0 && !glow) { drift(pos, color, n, speed, size, life, grav, up, spread); return; }
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.283, sp = speed * (0.4 + Math.random() * 0.8);
     bit(pos.x + (Math.random() - 0.5) * 0.3 * spread, pos.y + Math.random() * 0.3, pos.z + (Math.random() - 0.5) * 0.3 * spread, Math.cos(a) * sp * spread, up * (0.5 + Math.random()), Math.sin(a) * sp * spread,
       size * (0.6 + Math.random() * 0.8), life * (0.7 + Math.random() * 0.6), _c.set(color).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12).getHex(), grav, glow);
   }
 }
-// one bit: where, how fast, how big, how long, its colour (hex), gravity (below zero it floats: a puff), a spark or not
+// one bit: where, how fast, how big, how long, its colour (hex), gravity a spark or not
 function bit(x, y, z, vx, vy, vz, s, life, c, grav, glow = false) {
   if (P.length >= N) SPARE.push(P.shift());
   const b = SPARE.pop() || { p: new THREE.Vector3(), v: new THREE.Vector3() }; b.p.set(x, y, z); b.v.set(vx, vy, vz);
@@ -72,7 +74,21 @@ export function landDust(at, col, k = 0.5) {
   }
 }
 
-export function dust(pos, n = 14, color = 0xb8a684, size = 0.35) { burst(pos, { color, n, speed: 1.6, size, life: 1.4, grav: -0.6, up: 0.7, spread: 1.6 }); }
+// Dust thrown up by whatever comes down or is struck: a low bank of it rolling out along the ground and hanging, each soft
+// cloud thin, so you see through it to what raised it; its size (metres) that of the lumps it is raised from
+export function dust(pos, n = 14, color = 0xb8a684, size = 0.35) {
+  const m = Math.min(40, Math.ceil(n * 1.2)), big = Math.sqrt(Math.min(3, size / 0.35));
+  for (let i = 0; i < m; i++) { const a = Math.random() * 6.283, sp = 2.6 * big * (0.3 + Math.random()), r = Math.random() * 0.5 * big;
+    puff(pos.x + Math.cos(a) * r, pos.y + Math.random() * 0.3 * big, pos.z + Math.sin(a) * r, Math.cos(a) * sp, 0.9 * big * (0.3 + Math.random()), Math.sin(a) * sp, size * (1.1 + Math.random() * 1.1), (1.1 + Math.random() * 0.9) * big, color, size > 0.2 ? 0.34 : 0.5, 2.4); }
+}
+// what floats up out of a burst: gold and anything as bright is light, in soft motes; the rest (a leaf, ash) small bits on the air
+const _dl = new THREE.Color();
+function drift(pos, color, n, speed, size, life, grav, up, spread) {
+  const { r, g, b } = _dl.set(color), light = r * 0.3 + g * 0.6 + b * 0.1 > 0.55;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, sp = speed * (0.4 + Math.random() * 0.8) * spread;
+    spawn(_dp.set(pos.x + (Math.random() - 0.5) * 0.3 * spread, pos.y + Math.random() * 0.3, pos.z + (Math.random() - 0.5) * 0.3 * spread), _dv.set(Math.cos(a) * sp, up * (0.5 + Math.random()), Math.sin(a) * sp),
+      { life: life * (0.7 + Math.random() * 0.6), size: size * (light ? 1.5 : 1) * (0.6 + Math.random() * 0.8), col: _dl, k: light ? 2.6 : 0.3 + 0.7 * LIGHT.day, cover: light ? 0 : 1, grav, drag: 0.8, turb: 0.3, wind: 0.2, flick: light ? 0.3 : 0, near: true }); }
+}
 // ---- The camera's shake (tester, 14 Nov: "like Valheim"; the player, 29 Nov: "a lot more shaking", Patch 29). Two kinds,
 // both moving the camera a little after it has been placed (player.js), so nothing carries over into the next frame's
 // follow and the view never drifts or wobbles:
@@ -252,7 +268,7 @@ export function updateFx(dt, camera) {
     const k = 1 - Math.max(0, (b.t - b.life * 0.6) / (b.life * 0.4));
     if (b.trail && b.p.y > b.floor + 0.02 && (b.drip -= dt) <= 0) { b.drip = 0.022; spawn(b.p, _dv.copy(b.v).multiplyScalar(0.12), { life: 0.35 + Math.random() * 0.3, size: b.s * (0.35 + Math.random() * 0.35), grav: 9, col: _dc.set(b.trail).multiplyScalar(0.35 + 0.65 * LIGHT.day), near: true }); }   // (dripping as it goes)
     _e.set(b.rot, b.rot * 0.7, 0); _q.setFromEuler(_e); _s.setScalar(b.s * k);
-    const k2 = b.shape || (b.glow ? 2 : b.grav < 0 ? 1 : 0), mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
+    const k2 = b.shape || (b.glow ? 1 : 0), mesh = MESHES[k2]; mesh.setMatrixAt(n[k2], _m.compose(b.p, _q, _s)); _c.set(b.c); if (b.glow) _c.multiplyScalar(4 * k); mesh.setColorAt(n[k2], _c); n[k2]++;
   }
   // (only the bits alive are sent to the card, and nothing when there are none: the buffers hold room for 600 each)
   for (const [k2, mesh] of MESHES.entries()) { mesh.count = n[k2]; mesh.geometry.userData.bits = true; if (!n[k2]) continue; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n[k2] * w); a.needsUpdate = true; } }

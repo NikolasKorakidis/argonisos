@@ -31,7 +31,8 @@ export function splatter(dx, dz, y, yaw, color, k) {
   GORE_U.uGore.value[i].set((dx * c - dz * s) / l, y, (dx * s + dz * c) / l, k); GORE_U.uGoreCol.value[i].set(_g.r, _g.g, _g.b, 1);
 }
 const _g = new THREE.Color();
-export function stepGore(dt) { for (let i = 0; i < GORE; i++) if (gone[i] < LASTS) { gone[i] += dt; GORE_U.uGoreCol.value[i].w = Math.min(1, (LASTS - gone[i]) / 2); if (gone[i] >= LASTS) GORE_U.uGore.value[i].w = 0; } }
+// (wash: how much faster water takes it off: rain a little, the river at once)
+export function stepGore(dt, wash = 0) { for (let i = 0; i < GORE; i++) if (gone[i] < LASTS) { gone[i] += dt * (1 + wash); GORE_U.uGoreCol.value[i].w = Math.min(1, (LASTS - gone[i]) / 2); if (gone[i] >= LASTS) GORE_U.uGore.value[i].w = 0; } }
 export const goreOn = () => GORE_U.uGore.value.reduce((n, g) => n + (g.w > 0 ? 1 : 0), 0);   // (for the tests)
 
 const VERT_PARS = 'attribute vec4 aRest; attribute vec3 aRestN; varying vec4 vRest; varying vec3 vRestN;';

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { renderer, scene, camera, sceneTarget } from './core.js';
 
 const BUDGET = 1.5e6, queue = [], SENT = new WeakSet(), DONE = new WeakSet(), LINKED = new WeakSet();   // (bytes of shapes a frame; and what of geometries and textures, objects and programs is there)
-export const AHEAD = { bytes: 0, objects: 0, shaders: 0, most: 0 };   // (counted for the tests and the overlay)
+export const AHEAD = { bytes: 0, objects: 0, shaders: 0, most: 0, waiting: () => queue.length };   // (counted for the tests and the overlay)
 // (a scene and target of their own to send shapes by: drawing nothing of them, a draw range of none, sends all of them)
 const stage = new THREE.Scene(), stub = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false })), dot = new THREE.WebGLRenderTarget(1, 1), eye = new THREE.Camera(); stub.frustumCulled = false; stage.add(stub);
 

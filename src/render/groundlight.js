@@ -14,7 +14,7 @@
 // is no depth to read: the same light is laid on a flat sheet.
 import * as THREE from 'three';
 import { Pass } from '../../vendor/three/jsm/postprocessing/Pass.js';
-import { over, camera, composer, GFX } from './core.js';
+import { renderer, over, camera, composer, GFX } from './core.js';
 import { AIR_GLSL, AIR_U, OVER } from './over.js';
 import { ATMO } from './atmosphere.js';
 import { heightAt } from '../world/gen.js';
@@ -87,4 +87,5 @@ class GroundPass extends Pass {
   }
 }
 composer.insertPass(new GroundPass(), composer.passes.indexOf(OVER.pass));
-export const groundScene = own;   // (for the warm-up: main.js)
+// its one shader made and drawn once, of nothing, before play (main.js warmUp): it stalled the first blow that threw a wave
+export function warmGround(draw) { const { m } = LIGHTS[0] || groundLight('wave'), v = m.visible, s = m.parent; m.visible = true; renderer.compile(s, camera); if (draw && s === own) renderer.render(own, camera); m.visible = v; }

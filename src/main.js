@@ -58,6 +58,7 @@ import { fadeAhead } from './render/occlusion.js';
 import { updateMusic, MUSIC } from './audio/music.js';
 import { AUDIO } from './audio/sound.js';
 import { timeK } from './render/fx.js';
+import { warmGround } from './render/groundlight.js';
 import { warmPixel } from './render/pixel.js';
 import { warmBuild } from './build/build.js';
 import { warmBossFx } from './render/bossfx.js';
@@ -200,7 +201,7 @@ const warmUp = (ahead = false) => { if (warmed) return; if (!ahead) warmed = 2; 
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
-  try { renderer.compile(scene, camera); renderer.compile(over, camera); warmClouds(); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
+  try { renderer.compile(scene, camera); renderer.compile(over, camera); warmClouds(); warmGround(!ahead); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
   for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } if (o.userData.culled) { o.frustumCulled = true; delete o.userData.culled; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
   fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)

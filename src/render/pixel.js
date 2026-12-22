@@ -196,6 +196,8 @@ export const PX_LOOK = {
   plant: { j: 0.24, b: 0.34, blot: 2, edge: 0.3, hue: 0.2 },                 // (the shrubs, ground cover and pickups)
   fur: { j: 0.5, b: 0.2, blot: 3, edge: 0.16, hue: 0.08, streak: 3 },        // (the animals' coats: short streaks of hair)
   hide: { j: 0.34, b: 0.4, blot: 4, edge: 0.4, hue: 0.08 },                  // (the giants and the bosses: a cracked, leathery hide)
+  // (the Chimera's, sculpted and painted finely already: a grain over it, not patches that would break up what is drawn)
+  coat: { j: 0.3, b: 0.12, blot: 3, edge: 0.06, hue: 0.03, streak: 4, dense: 2 }, scales: { j: 0.2, b: 0.08, blot: 2, edge: 0.05, hue: 0.03, dense: 2 }, wet: { j: 0.14, b: 0.06, blot: 2, edge: 0.04, hue: 0.02, dense: 2 },
   flame: { j: 0.5, b: 0.3, blot: 2, edge: 0, hue: 0.16 },                    // (a fire's flames and embers: flickering squares)
   // (gear: weapons, tools and shields, in the hand or on the ground. Small things, a blade a few centimetres across, so
   // at the hero's density, twice the world's, as his armour is (hero-look.js), and as strong as the bark's furrows: the

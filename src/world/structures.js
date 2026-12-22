@@ -432,8 +432,8 @@ export class Structures {
     if (glow) R.glow = { m: sheet[1], p: this.w(R.ctx, cx, cz, 1.2) };
     for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + ruinDice(seed + i) * 0.3, d = 3.6 + ruinDice(seed + i * 3) * 2.2, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, w = 0.9 + ruinDice(seed + i * 5) * 0.8;
       R.debris.push([uvBox(w, 0.22, 0.7 + ruinDice(seed + i * 7) * 0.5).rotateX(-(0.35 + ruinDice(seed + i * 9) * 0.6)).rotateY(-a + Math.PI / 2).translate(x, 0.22, z), glow ? GMAT.darkFlags : SMAT.flags]);   // (heaved up, leaning out)
-      if (i % 2) boulder(R.debris, cx + Math.cos(a + 0.17) * (d + 0.7), 0.05, cz + Math.sin(a + 0.17) * (d + 0.7), 0.45 + ruinDice(seed + i * 11) * 0.3, SMAT.dark, 1.4, 0.55, 1.2); }
-    for (let i = 0; i < 6; i++) { const a = ruinDice(seed + 50 + i) * 6.283, d = 1 + ruinDice(seed + 60 + i) * 2; boulder(R.debris, cx + Math.cos(a) * d, -0.1, cz + Math.sin(a) * d, 0.5 + ruinDice(seed + 70 + i) * 0.4, SMAT.dark, 1.2, 0.5, 1.1); }
+      if (i % 2) boulder(R.debris, cx + Math.cos(a + 0.17) * (d + 0.7), 0.05, cz + Math.sin(a + 0.17) * (d + 0.7), 0.45 + ruinDice(seed + i * 11) * 0.3, glow ? GMAT.basalt : SMAT.dark, 1.4, 0.55, 1.2); }
+    for (let i = 0; i < 6; i++) { const a = ruinDice(seed + 50 + i) * 6.283, d = 1 + ruinDice(seed + 60 + i) * 2; boulder(R.debris, cx + Math.cos(a) * d, -0.1, cz + Math.sin(a) * d, 0.5 + ruinDice(seed + 70 + i) * 0.4, glow ? GMAT.basalt : SMAT.dark, 1.2, 0.5, 1.1); }
   }
   // a part down: dust along where it landed, its crash, the ground jolting if you're near
   fell(R, f) {
@@ -979,7 +979,7 @@ export class Structures {
     }
     into(RU.walls, () => this.solid(ctx, 0, 0, 1.9, 4.6));
     // what is left of the altar, low in the cracked rock: nothing a man or the beast can be caught on
-    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? SMAT.dark : B, 1.5, 0.6, 1.2); }
+    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? GMAT.basalt : B, 1.5, 0.6, 1.2); }
     this.uses.push({ kind: 'summon', boss: 'chimera', at: this.w(ctx, 0, 1.6), r: 3.4, center: this.w(ctx, 0, 0), land: this.w(ctx, 0, -9) });
     this.crater(RU, [0, -9], 19, 4243, true); this.finishRuin(RU);
     this.finish(ctx, { r: 36 });

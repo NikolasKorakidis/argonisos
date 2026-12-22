@@ -18,7 +18,7 @@ import { Guide } from './guide.js';
 import { BuildMenu } from '../ui/buildmenu.js';
 import { Occlusion } from '../render/occlusion.js';
 import { save, load, Graves, SAVE_LOST, savePart, freshenFog } from './save.js';
-import { sound, updateAmbience, listen, fires, birds, waters, GAIT } from '../audio/sound.js';
+import { sound, updateAmbience, listen, fires, takeWing, birds, waters, GAIT } from '../audio/sound.js';
 import { riverSounds } from '../world/river.js';
 import { WIND } from '../world/wind.js';
 import { LIGHT, DAY_FRACTION } from '../world/sky.js';
@@ -41,6 +41,7 @@ import { extraOf } from './inventory.js';
 import { crosshair } from './crosshair.js';
 import { Quest } from './quest.js';
 import { stepGore } from '../player/hero-look.js';
+import { flushBirds, updateFlush } from '../render/flush.js';
 import { BIRDS, BIRD_R } from '../world/bird-points.js';
 import { CONDITIONS, CORPSE_RUN } from '../player/stats.js';
 
@@ -49,6 +50,8 @@ export function installGame(g) {
   const { player, inv, hud } = g;
   g.pickups = new Pickups(g.scene, g.pool);
   g.birdsNear = [];
+  // a tree struck: if birds sing in it (world/bird-points.js) they are out of it, and it is quiet for a minute and a half
+  g.flushed = new Map(); g.startle = ({ cx, cz, i }) => { const id = `${cx},${cz},${i}`, b = BIRDS.find((q) => q[3] === cx && q[4] === cz && q[5] === i); if (!b || g.flushed.get(id) > performance.now()) return; g.flushed.set(id, performance.now() + 9e4); g.birdsNear = g.birdsNear.filter((q) => q.id !== id); flushBirds(b[0], b[1], b[2], g.player.pos.x, g.player.pos.z); takeWing({ x: b[0], y: b[1], z: b[2] }); };
   g.harvest = new Harvest(g);
   g.build = new Build(g);
   g.crafting = new Crafting(g);
@@ -286,7 +289,7 @@ export function installGame(g) {
       const rel = _a.set(q.x * c - q.z * s, q.y, q.x * s + q.z * c), ease = fresh ? 1 : 1 - Math.exp(-dt / (0.15 + 1.1 * going)); torchRel.on = true; torchRel.p.lerp(rel, ease); torchRel.yaw += Math.atan2(Math.sin(yaw - torchRel.yaw), Math.cos(yaw - torchRel.yaw)) * (fresh ? 1 : 1 - Math.exp(-dt / 0.22)); torchRel.y = fresh || Math.abs(player.pos.y - torchRel.y) > 1.5 ? player.pos.y : torchRel.y + (player.pos.y - torchRel.y) * (1 - Math.exp(-dt / 0.12));
       { const c2 = Math.cos(torchRel.yaw), s2 = Math.sin(torchRel.yaw), r = torchRel.p; torchAt.set(player.pos.x + r.x * c2 + r.z * s2, torchRel.y + r.y, player.pos.z - r.x * s2 + r.z * c2); }
       const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
-    stepGore(dt); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
+    stepGore(dt, player.swimming ? 14 : player.stats.has('underRoof') ? 0 : 1.5 * WEATHER.k.rain); updateFlush(dt); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open) { hud.prompt(null); return; }
     if (hit('KeyM') || (hit('Escape') && g.map.open)) g.map.toggle();
@@ -301,7 +304,7 @@ export function installGame(g) {
         // torches, and the sites' own (the temple's, the Giants' caves')
         const near = []; for (const f of g.build.placed) if ((f.def.fire || f.def.torch) && f.state.lit && f.pos.distanceTo(P) < 25) near.push({ id: f.uid, x: f.pos.x, y: f.pos.y + 0.4, z: f.pos.z, k: f.def.fire ? 0.6 + Math.min(1, f.state.fuel / 3) * 0.4 : 0.3, d: f.pos.distanceTo(P) });
         (g.structures.lights || []).forEach((l, i) => { const d = l.distanceTo(P); if (d < 25) near.push({ id: 'site' + i, x: l.x, y: l.y, z: l.z, k: 1, d }); });
-        g.birdsNear = BIRDS.filter((b) => Math.hypot(b[0] - P.x, b[2] - P.z) < BIRD_R + 6 && !g.veg.removed.has(`${b[3]},${b[4]},${b[5]}`)).map((b) => ({ id: b[3] + ',' + b[4] + ',' + b[5], x: b[0], y: b[1], z: b[2] }));
+        g.birdsNear = BIRDS.filter((b) => Math.hypot(b[0] - P.x, b[2] - P.z) < BIRD_R + 6 && !g.veg.removed.has(`${b[3]},${b[4]},${b[5]}`) && !(g.flushed.get(`${b[3]},${b[4]},${b[5]}`) > performance.now())).map((b) => ({ id: b[3] + ',' + b[4] + ',' + b[5], x: b[0], y: b[1], z: b[2] }));
         g.fires = near.sort((a, b) => a.d - b.d).slice(0, 3); } g.ambT -= dt;
       // (under a roof you hear the rain drum on it; with walls round you as well, you're inside: the world comes muffled)
       const roof = player.stats.has('underRoof'), inside = (roof && g.amb.walled) || !!g.structures.inCave?.(player.pos);

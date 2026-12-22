@@ -210,9 +210,9 @@ export default {
     // ---- the balance sheet. A level-0 grown hog, at skill 1, aware (no sneak attack): four or five crude-axe blows, at
     // either end of its health and for a few rolled at random
     const hog = await t.eval(`${H} clear(); const S = P.stats.skills.axe, out = [];
-      for (const hp of [50, 65, 0, 0, 0, 0, 0, 0]) {
+      for (const hp of [63, 81, 0, 0, 0, 0, 0, 0]) {
         const c = place('hog', 1.2); if (hp) c.hp = c.max = hp; const h0 = c.hp; let hits = 0;
-        if (c.young || c.level || h0 < 50 || h0 > 65) return 'not a grown level-0 hog of 50-65: ' + JSON.stringify({ young: c.young, level: c.level, hp: h0 });
+        if (c.young || c.level || h0 < 63 || h0 > 81) return 'not a grown level-0 hog of 63-81: ' + JSON.stringify({ young: c.young, level: c.level, hp: h0 });
         while (!c.dead && hits < 20) { S.level = 1; S.xp = 0; c.aware = true; c.pos.set(P.pos.x + Math.sin(P.yaw) * 1.2, c.pos.y, P.pos.z + Math.cos(P.yaw) * 1.2); if (!g.combat.strike(g.ITEMS.crudeAxe)) return 'the axe missed'; hits++; }
         out.push({ hp: +h0.toFixed(1), hits }); g.creatures.remove(c);
       }

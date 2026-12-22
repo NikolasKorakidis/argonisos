@@ -58,7 +58,7 @@ TYPES.minotaur = { name: 'The Minotaur', boss: true, moves: true, hp: [4500, 450
   weak: ['pierce'], resist: ['slash', 'blunt'], drops: [['sharpBone', 20, 30, 1], ['minotaurHide', 12, 12, 1], ['minotaurHead', 1, 1, 1]], thunder: 'big', helpers: 'skeleton', helpAt: 1500, help: [1, 3], stone: 0.5, bolt: 175 };
 // (Patch 37: the Chimera's fight is its own, chimera-fight.js: moves, phases, what it takes and gives. Its body as long as it
 // was but the reach of a blade found by its ribs rather than by the tail (body, r); it walks you down at 4.2 m/s)
-TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, reel: chimeraReel, hp: [4600, 4600], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 6.2, r: 2.6, h: 8.9, size: 3.8, body: [-4.5, 5], mob: [1, 1], heavy: true, poise: 9,
+TYPES.chimera = { name: 'The Chimera', boss: true, moves: true, think: chimeraThink, reel: chimeraReel, hp: [4600, 4600], block: 40, speed: [2.4, 5.6], turn: [0.6, 0.8], acc: [3.5, 7], sight: 100, dmg: [45, 56, 'pierce'], reach: 7.1, r: 2.8, h: 10.2, size: 3.8, body: [-5.2, 5.8], mob: [1, 1], heavy: true, poise: 9,
   weak: ['poison'], resist: ['slash', 'fire'], drops: [['dryadHeart', 20, 30, 1], ['chimeraHide', 1, 1, 1], ['chimeraHead', 1, 1, 1]], thunder: 'big', helpers: 'dryad', help: [1, 2], bossCam: true };
 // a boss's coming, in seconds from the tribute (Trial.stage): the pillar of light rises (light), the beast drops into it
 // from high metres up (drop) and lands (land), roars a while before it comes for you (roar), and the camera is yours again (done)
@@ -707,12 +707,17 @@ export class Trial {
 // boss is (models.js) and sat upright on the stand, looking out the way the stand faces. Loaded once, the first time one is shown.
 // (cut: which way the neck's cut is turned: down under the Minotaur's head; behind the Chimera's, a beast's head lying on
 // its jaw looking out)
-const HEAD = { minotaur: { file: 'pack/minotaur', head: 'Head', neck: 'Neck', h: 3.2, cut: [0, -1, 0] }, chimera: { file: 'pack/chimera', head: 'head', neck: 'neck', len: 6, cut: [0, 0, -1] } };
+const HEAD = { minotaur: { file: 'pack/minotaur', head: 'Head', neck: 'Neck', h: 3.2, cut: [0, -1, 0] }, chimera: { file: 'pack/chimera', head: 'head', neck: 'neck', len: 6, cut: [0, 0, -1], own: 'pack/chimeraHead', wide: 1.5 } };
 const NECK = 0.6, KEEP = 0.5;   // (how much of the neck's own pull counts as the head's, and how much a vertex needs to be kept)
 const TROPHY = 1.4;   // (a little bigger than the boss wore it, so it reads as a trophy on the stand)
 const heads = {};
+// (own: a head made for the stand, with its own neck closed: wide metres at its longest, its lowest point on the tray)
+const ownHead = (H) => loadGLB(H.own).then((gl) => { const o = gl.scene, b = new THREE.Box3().setFromObject(o), q = b.getSize(new THREE.Vector3()), k = H.wide / Math.max(q.x, q.y, q.z), c = b.getCenter(new THREE.Vector3()), out = new THREE.Group(); o.scale.setScalar(k); o.position.set(-c.x * k, 0.02 - b.min.y * k, -c.z * k); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return out.add(o); });
 function bossHead(kind) {
-  return (heads[kind] ||= loadGLB(HEAD[kind].file).then((gl) => {
+  const H0 = HEAD[kind], cut = () => cutHead(kind); return (heads[kind] ||= H0.own ? ownHead(H0).catch(cut) : cut());
+}
+function cutHead(kind) {
+  return (loadGLB(HEAD[kind].file).then((gl) => {
     const H = HEAD[kind], root = gl.scene; root.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()), k = (H.len ? H.len / Math.max(size.x, size.z) : H.h / size.y) * TROPHY;
     let sm = null; root.traverse((o) => { if (o.isSkinnedMesh && !sm) sm = o; }); if (!sm) return null;

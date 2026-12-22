@@ -4,7 +4,7 @@
 import { SITES } from '../world/sites.js';
 import { icon } from '../ui/icons.js';
 
-const K = (k) => `<span class="kbd">${k}</span>`, LAST = 16;   // (seconds the last line stays)
+const K = (k) => `<span class="kbd">${k}</span>`, LAST = 16, DONE_FOR = 1.3;   // (seconds the last line stays, and a step done stands ticked before the next)
 const steps = (g) => {
   const seen = (id) => g.inv.seen.has(id), n = (id) => g.inv.count(id), of = (id, k) => () => `<b>${Math.min(k, n(id))} / ${k}</b>`;
   return [
@@ -31,7 +31,7 @@ export class Quest {
     if (show !== this.shown) { this.shown = show; this.el.classList.toggle('hidden', !show); }
     if (!show) return; if (st.i === S.length - 1 && (this.left -= dt) <= 0) { this.finish(); return; }
     this.t -= dt; const s = S[st.i], did = s.done?.();   // (the two menus are asked every frame: one opened and shut at once still counts)
-    if (did) { st.i++; this.t = 0; g.sound?.('chime'); } if (this.t > 0) return; this.t = 0.3;
+    if (did) { st.i++; this.t = DONE_FOR; g.sound?.('chime'); if (!this.el.classList.contains('did')) this.el.querySelector('h4')?.insertAdjacentHTML('afterbegin', '<i>✓</i> '); this.el.classList.add('did'); this.last = null; } if (this.t > 0) return; this.t = 0.3; this.el.classList.remove('did');
     const q = S[st.i], html = `<div class="gh">${icon('goal')}<span>First steps</span><em>${Math.min(st.i + 1, S.length - 1)} / ${S.length - 1}</em></div><h4>${q.t}</h4>${q.h ? `<p>${typeof q.h === 'function' ? q.h() : q.h}</p>` : ''}`;
     if (html !== this.last) { this.last = html; this.el.innerHTML = html; }
   }

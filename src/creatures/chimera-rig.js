@@ -1,7 +1,7 @@
 // The Chimera's body in motion (chimera.js wears it, game/chimera-fight.js drives it). Nothing here is a clip: each frame
 // the whole beast is posed from a few dozen numbers (POSE: where its hips and chest are, how its back, its three necks and
 // its jaws bend, where each paw is), and those come from what it is doing: standing, going, turning, or one of its moves
-// (chimera-moves.js: keys in time for each number). That is what lets a beast of 23 metres keep its feet where they come
+// (chimera-moves.js: keys in time for each number). That is what lets a beast of 26 metres keep its feet where they come
 // down, look at you while it walks, and land a blow at the moment the game says, at any pace and from any place.
 //   feet    a planted paw is held where it came down, in the world; it lifts only to step, by the gait for the pace it is
 //           going (walk, trot, gallop) or one at a time as it turns or settles, and comes down where its leg will want it.
@@ -13,7 +13,11 @@
 // how the pack's rig has its axes. Metres and radians; x its left, y up, z ahead. Nothing here knows the game.
 import * as THREE from 'three';
 
-export const UNIT = 0.0588;                     // (metres to one of the model's units: 23 m from its jaws to its tail)
+// (how much bigger it stands than its poses and moves are written for: the user, 22 Dec, "a bit bigger". Every length in POSE,
+// in the moves and in the gaits is in the metres of a beast of 23; it stands 26 and a half from its jaws to its tail)
+export const BIG = 1.15;
+const MU = 0.0588;                              // (a metre of those poses, in the model's units)
+export const UNIT = MU * BIG;                   // (metres to one of the model's units, as it stands)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a)), Y = V(0, 1), Z = V(0, 0, 1);
@@ -56,7 +60,7 @@ export class ChimeraRig {
     this.p = { ...POSE }; this.want = { ...POSE }; this.t = Math.random() * 20; this.ph = Math.random(); this.v = 0; this.w = 0; this.heat = 0; this.falls = []; this.slip = 0; this.off = 0;
     this.legs = LEGS.map((n, i) => { const f = i < 2, N = f ? ['F1', 'F2', 'F3', 'F4', 'F5'] : ['B', 'B1', 'B2', 'B4', 'B5'], nm = (x) => (f ? `Leg_${n}${x.slice(1)}` : `Leg_${n}${x.slice(1)}`), b = N.map(nm), r = b.map((x) => this.R[x].p), hip = f ? 'spine3' : 'hips';
       const toe = V(r[4].x, 0, r[4].z), l1 = r[0].distanceTo(r[1]), l2 = r[1].distanceTo(r[2]), ln = V().subVectors(r[2], r[0]).normalize(), pole = V().subVectors(r[1], r[0]); pole.addScaledVector(ln, -pole.dot(ln)).normalize(); if (f) pole.set(Math.sign(r[0].x) * 0.25, 0, -1).addScaledVector(ln, 0).normalize(); else pole.set(Math.sign(r[0].x) * 0.2, 0, 1).normalize();
-      return { i, fore: f, b, mid: f ? null : `Leg_${n}3`, hip, r, toe, l1, l2, pole, home: V(toe.x * UNIT * (f ? 1 : 1.02), 0, toe.z * UNIT + (f ? 0.15 : -0.55)), at: V(), from: V(), to: V(), yaw: 0, yaw0: 0, sw: -1, T: 0.4, k: 0, lift: 0.8, pos: V(), q: Q(), pitch: 0, air: 0, set: false }; });
+      return { i, fore: f, b, mid: f ? null : `Leg_${n}3`, hip, r, toe, l1, l2, pole, home: V(toe.x * UNIT * (f ? 1 : 1.02), 0, toe.z * UNIT + (f ? 0.15 : -0.55) * BIG), at: V(), from: V(), to: V(), yaw: 0, yaw0: 0, sw: -1, T: 0.4, k: 0, lift: 0.8, pos: V(), q: Q(), pitch: 0, air: 0, set: false }; });
     this.len = TAIL.map((n, i) => this.R[n].p.distanceTo(this.R[TAIL[i + 1] || (this.has.snake ? 'snakeHead' : 'tail11')].p)); if (!this.has.snake) this.len[10] = 20; this.long = this.len.reduce((a, b) => a + b, 0) * UNIT;
     this.grow = 1; this.gS = 1; this.S = TAIL.map(() => 1); this.lenS = [...this.len]; this.longS = this.long;   // (grow: how many times its size the serpent's head is, the tail swelling to it: the Chimera's last phase)
     this.tip = V(); this.tipV = V(); this.tipSet = false; this.pts = Array.from({ length: 12 }, () => V()); this.curve = Array.from({ length: 41 }, () => V());
@@ -66,7 +70,7 @@ export class ChimeraRig {
   jolt(part, k = 1, side = Math.random() < 0.5 ? -1 : 1) { const s = this.s; if (part === 'head') { s.ux -= 5 * k; s.uy += 6 * k * side; } else if (part === 'goat') { s.vx -= 7 * k; s.vz += 5 * k * side; } else if (part === 'tail') this.tipV.add(_a.set(6 * k * side, 5 * k, 0)); s.vp -= 0.5 * k; s.vr += 0.9 * k * side; }
   ground(x, z, y) { return this.groundAt ? this.groundAt(x, z, y) : this.body.position.y; }
   // where a paw wants to be standing (in the world) when the body will be at heading yaw, moved on by (dx, dz)
-  homeAt(L, yaw, dx, dz, out) { const c = Math.cos(yaw), s = Math.sin(yaw), p = this.body.position, h = L.home; const x = h.x + (L.fore ? this.p.cx * 0.5 : this.p.hx * 0.3); out.set(p.x + x * c + h.z * s + dx, 0, p.z - x * s + h.z * c + dz); out.y = this.ground(out.x, out.z, p.y); return out; }
+  homeAt(L, yaw, dx, dz, out) { const c = Math.cos(yaw), s = Math.sin(yaw), p = this.body.position, h = L.home; const x = h.x + (L.fore ? this.p.cx * 0.5 : this.p.hx * 0.3) * BIG; out.set(p.x + x * c + h.z * s + dx, 0, p.z - x * s + h.z * c + dz); out.y = this.ground(out.x, out.z, p.y); return out; }
   // all four put down under it at once (it has just come, or been moved)
   plant() { for (const L of this.legs) { this.homeAt(L, this.body.rotation.y, 0, 0, L.at); L.yaw = this.body.rotation.y; L.sw = -1; L.set = true; L.pos.copy(L.at); } }
   // ---- one frame. st: { v: how fast it goes ahead (m/s), w: how fast it turns (rad/s), air: how high it is off the ground, quick: how
@@ -92,7 +96,7 @@ export class ChimeraRig {
     const sx = p.hx + Math.sin(c1) * G.sway * go * (1 - run), hy = p.hy + bob + this.low[1], cy = p.cy + bob + br * bl + this.low[0] + (run ? -0.1 * run : 0), LT = 5.15;
     const pitch = Math.asin(clamp((hy - cy) / LT, -0.7, 0.7)) + p.hp + rock + s.bp, roll = p.hr + Math.sin(c1) * G.roll * go + s.br, lean = clamp(-this.w * av * 0.02, -0.12, 0.12);
     const D = this.D, P = this.P, R = this.R, curl = clamp(this.w * 0.32, -0.28, 0.28);
-    euler(D.hips, pitch, p.hw, roll + lean); P.hips.copy(R.hips.p).add(_a.set(sx / UNIT, hy / UNIT, p.hz / UNIT));
+    euler(D.hips, pitch, p.hw, roll + lean); P.hips.copy(R.hips.p).add(_a.set(sx / MU, hy / MU, p.hz / MU));
     const turn = (n, par, a, b, c) => { const r = R[n], q = R[par]; D[n].copy(D[par]).multiply(euler(_q, a, b, c)); P[n].copy(r.p).sub(q.p).applyQuaternion(D[par]).add(P[par]); };
     const sp = p.sp + flex, sw = p.sw + curl, across = Math.atan2(p.cx, LT);
     turn('spine2', 'hips', sp * 0.3 - rock * 0.5, sw * 0.3 + across, p.sr * 0.3); turn('spine3', 'spine2', sp * 0.45 - rock * 0.5, sw * 0.4, p.sr * 0.4); turn('spine4', 'spine3', sp * 0.25, sw * 0.3, p.sr * 0.3);
@@ -121,7 +125,7 @@ export class ChimeraRig {
   feet(dt, going, av, v, st, yaw, air) {
     const G = this.gait, p = this.p, vx = Math.sin(yaw) * v, vz = Math.cos(yaw) * v; let up = 0; for (const L of this.legs) if (L.sw >= 0) up++;
     if (!this.legs[0].set) this.plant();
-    const start = (L, T, lift) => { L.sw = 0; L.T = T; L.from.copy(L.pos); L.yaw0 = L.yaw; L.lift = lift; L.flew = true; };
+    const start = (L, T, lift) => { L.sw = 0; L.T = T; L.from.copy(L.pos); L.yaw0 = L.yaw; L.lift = lift * BIG; L.flew = true; };
     for (const L of this.legs) {
       const a = clamp(p[PAW[L.i][0]], 0, 1), held = Math.max(a, air > 0.02 ? 1 : 0); L.air += (held - L.air) * Math.min(1, dt * (held > L.air ? 14 : 18)); if (held > 0.5) { L.free = true; L.sw = -1; }
       else if (L.free) { L.free = false; L.air = Math.min(L.air, 1); this.homeAt(L, yaw, vx * 0.05, vz * 0.05, L.at); L.yaw = yaw; L.down = true; }   // (set down: from now on it belongs to the ground)
@@ -132,8 +136,8 @@ export class ChimeraRig {
         const f = (this.ph - G.at[L.i] + 2) % 1;   // (0: it comes down; its duty over, it lifts)
         if (going && f >= G.duty && f < G.duty + 0.5 * (1 - G.duty) && !L.down) start(L, swT, G.lift);
         else if (!going && !st.still && up < 1 && !L.down) {   // (standing: a paw too far from where its leg wants it steps there, the worst first)
-          this.homeAt(L, yaw, 0, 0, _a); const off = Math.hypot(_a.x - L.at.x, _a.z - L.at.z) + Math.abs(ang(yaw - L.yaw)) * 1.2; if (off > 0.5 && this.legs.every((q) => q === L || q.free || Math.hypot(this.homeAt(q, yaw, 0, 0, _a).x - q.at.x, _a.z - q.at.z) <= off + 0.02)) { start(L, 0.42, 0.55); up++; } }
-        else if (going) { this.homeAt(L, yaw, 0, 0, _a); if (Math.hypot(_a.x - L.at.x, _a.z - L.at.z) > 2.6 && up < 3) start(L, 0.22, 0.6); }   // (left behind: it catches up)
+          this.homeAt(L, yaw, 0, 0, _a); const off = Math.hypot(_a.x - L.at.x, _a.z - L.at.z) + Math.abs(ang(yaw - L.yaw)) * 1.2; if (off > 0.5 * BIG && this.legs.every((q) => q === L || q.free || Math.hypot(this.homeAt(q, yaw, 0, 0, _a).x - q.at.x, _a.z - q.at.z) <= off + 0.02)) { start(L, 0.42, 0.55); up++; } }
+        else if (going) { this.homeAt(L, yaw, 0, 0, _a); if (Math.hypot(_a.x - L.at.x, _a.z - L.at.z) > 2.6 * BIG && up < 3) start(L, 0.22, 0.6); }   // (left behind: it catches up)
       }
       if (L.sw >= 0) {
         L.sw += dt / L.T; const left = Math.max(0, 1 - L.sw) * L.T, ah = left + (going ? hT : 0), wy = yaw + st.w * ah; this.homeAt(L, wy, vx * ah, vz * ah, L.to);
@@ -148,7 +152,7 @@ export class ChimeraRig {
     const { D, P, R } = this, n = PAW[L.i], p = this.p, [a, b, c, f4, f5] = L.b, hip = L.hip, yaw = this.body.rotation.y;
     if (L.fore) { const sh = a.slice(0, -1); D[sh].copy(D[hip]); P[sh].copy(R[sh].p).sub(R[hip].p).applyQuaternion(D[hip]).add(P[hip]); P[a].copy(R[a].p).sub(R[sh].p).applyQuaternion(D[sh]).add(P[sh]); } else P[a].copy(R[a].p).sub(R[hip].p).applyQuaternion(D[hip]).add(P[hip]);
     const g = _a.copy(L.pos).applyMatrix4(this.inv), k = sm(L.air); euler(L.q, L.pitch, ang(L.yaw - yaw), 0);
-    if (k > 0.001) { const h = _b.copy(L.toe).sub(R[hip].p).add(_c.set(p[n[1]] / UNIT, p[n[2]] / UNIT, p[n[3]] / UNIT)).applyQuaternion(D[hip]).add(P[hip]); if (this.body.userData.floor !== false) h.y = Math.max(h.y, 0.5); g.lerp(h, k); euler(_q, p[n[4]], 0, 0).premultiply(D[hip]); L.q.slerp(_q, k); }
+    if (k > 0.001) { const h = _b.copy(L.toe).sub(R[hip].p).add(_c.set(p[n[1]] / MU, p[n[2]] / MU, p[n[3]] / MU)).applyQuaternion(D[hip]).add(P[hip]); if (this.body.userData.floor !== false) h.y = Math.max(h.y, 0.5); g.lerp(h, k); euler(_q, p[n[4]], 0, 0).premultiply(D[hip]); L.q.slerp(_q, k); }
     // (toe: the paw's point on the ground; the wrist over it)
     const W = _c.copy(R[c].p).sub(L.toe).applyQuaternion(L.q).add(g), S = P[a], to = _b.subVectors(W, S), d0 = to.length(), most = (L.l1 + L.l2) * 0.992, d = clamp(d0, Math.abs(L.l1 - L.l2) + 1, most);
     L.over = d0 - most; { const hh = Math.hypot(to.x, to.z), s0 = -to.y, can = Math.sqrt(Math.max(0, most * most * 0.985 - hh * hh)); L.need = s0 - can; } if (d0 > 1e-4) to.divideScalar(d0); const pole = _e.copy(L.pole).applyQuaternion(D[hip]); pole.addScaledVector(to, -pole.dot(to)).normalize(); const po = L.po ||= V(); po.copy(pole);
@@ -163,24 +167,46 @@ export class ChimeraRig {
     const { D, P, R } = this, p = this.p; if (Math.abs(this.grow - this.gS) > 1e-4) this.swell(this.grow); const S = this.S;
     P.tail1.copy(R.tail1.p).sub(R.hips.p).applyQuaternion(D.hips).add(P.hips); const root = _a.copy(P.tail1).applyMatrix4(M), lng = this.longS, tl = clamp(p.tl, 0, 1), wv = p.wave;
     // where the serpent's head wants to be: round the root, or at a place in the world; weaving, and trailing behind as it turns
-    const t = this.t, sway = wv * (0.32 * Math.sin(t * 0.8) + 0.12 * Math.sin(t * 1.9 + 1)) - clamp(this.w * 0.6, -0.6, 0.6), h = yaw + Math.PI + p.ta + sway, gy = this.ground(root.x - Math.sin(yaw) * 6, root.z - Math.cos(yaw) * 6, this.body.position.y) + (st.air || 0);
-    const T = this.aim ||= V(); T.set(root.x + Math.sin(h) * p.tr, gy + p.ty + wv * 0.35 * Math.sin(t * 1.3 + 0.7) - this.go * 0.4, root.z + Math.cos(h) * p.tr); if (p.tk > 0.001) T.lerp(this.tailAt, p.tk);
+    const t = this.t, sway = wv * (0.32 * Math.sin(t * 0.8) + 0.12 * Math.sin(t * 1.9 + 1)) - clamp(this.w * 0.6, -0.6, 0.6), h = yaw + Math.PI + p.ta + sway, gy = this.ground(root.x - Math.sin(yaw) * 6 * BIG, root.z - Math.cos(yaw) * 6 * BIG, this.body.position.y) + (st.air || 0);
+    const T = this.aim ||= V(); T.set(root.x + Math.sin(h) * p.tr * BIG, gy + (p.ty + wv * 0.35 * Math.sin(t * 1.3 + 0.7) - this.go * 0.4) * BIG, root.z + Math.cos(h) * p.tr * BIG); if (p.tk > 0.001) T.lerp(this.tailAt, p.tk);
     if (!this.tipSet || this.tip.distanceTo(T) > 30) { this.tip.copy(T); this.tipSet = true; }
     const K = mix(38, 900, clamp((st.whip || 0) + p.tk, 0, 1)), C = 2 * Math.sqrt(K) * (p.tk > 0.3 || st.whip ? 1 : 0.55); for (let n = 0, q = dt / 3; n < 3; n++) { _b.subVectors(T, this.tip).multiplyScalar(K).addScaledVector(this.tipV, -C); this.tipV.addScaledVector(_b, q); this.tip.addScaledVector(this.tipV, q); }
-    const fl = this.ground(this.tip.x, this.tip.z, this.body.position.y) + 0.45; if (this.tip.y < fl) { this.tip.y = fl; this.tipV.y = Math.max(0, this.tipV.y); }
+    const fl = this.ground(this.tip.x, this.tip.z, this.body.position.y) + 7.6 * UNIT * this.gS;   // (its head on the ground, not in it, however big it has grown)
+    if (this.tip.y < fl) { this.tip.y = fl; this.tipV.y = Math.max(0, this.tipV.y); }
     _b.subVectors(this.tip, root); const far = _b.length(), max = lng * 0.985; if (far > max) this.tip.copy(root).addScaledVector(_b, max / far);
     // in its own frame: out of the hips along the tail's way, and into the head from behind it (the head looks at you, or along its strike)
     const A = P.tail1, E = _c.copy(this.tip).applyMatrix4(I), d0 = V(0, -0.1 - 0.2 * tl, -1).applyQuaternion(_q.copy(D.hips)).normalize(), d1 = V().subVectors(_d.copy(this.look).applyMatrix4(I), E); d1.y *= 0.5; d1.normalize(); _e.subVectors(E, A).normalize(); d1.lerp(_e, clamp(p.tk * 1.2 + (1 - p.sl), 0, 1)).normalize(); if (d1.lengthSq() < 0.5) d1.copy(_e);
     const want = lng / UNIT, C1 = V(), C2 = V(), pt = (u, out) => { const a = 1 - u; return out.copy(A).multiplyScalar(a * a * a).addScaledVector(C1, 3 * a * a * u).addScaledVector(C2, 3 * a * u * u).addScaledVector(E, u * u * u); };
-    const N = this.curve.length - 1, build = (q) => { C1.copy(A).addScaledVector(d0, q); C2.copy(E).addScaledVector(d1, -q * 0.9); C2.y = Math.max(C2.y, 8); let l = 0; for (let i = 0; i <= N; i++) { pt(i / N, this.curve[i]); this.curve[i].y = Math.max(this.curve[i].y, 6.5); if (i) l += this.curve[i].distanceTo(this.curve[i - 1]); } return l; };
+    const N = this.curve.length - 1, build = (q) => { C1.copy(A).addScaledVector(d0, q); C2.copy(E).addScaledVector(d1, -q * 0.9); C2.y = Math.max(C2.y, 8 * this.gS); let l = 0; for (let i = 0; i <= N; i++) { pt(i / N, this.curve[i]); this.curve[i].y = Math.max(this.curve[i].y, 9 * mix(1, this.gS, i / N)); if (i) l += this.curve[i].distanceTo(this.curve[i - 1]); } return l; };
     let lo = 2, hi = want * 1.3; for (let i = 0; i < 9; i++) { const q = (lo + hi) / 2; if (build(q) > want) hi = q; else lo = q; } build((lo + hi) / 2);
     // along it, a bone at a time; a slow wave running down it
     const pts = this.pts; pts[0].copy(A); let i = 0, l = 0; for (let j = 0, s = 0; j < 11; j++) { s += this.lenS[j]; while (i < N && l + this.curve[i].distanceTo(this.curve[i + 1]) < s) { l += this.curve[i].distanceTo(this.curve[i + 1]); i++; } const a = this.curve[Math.min(i, N)], b = this.curve[Math.min(i + 1, N)], q = a.distanceTo(b); pts[j + 1].copy(a); if (q > 1e-4) pts[j + 1].lerp(b, clamp((s - l) / q, 0, 1)); const am = wv * (1 - p.tk) * (1 - tl) * 4.5 * Math.sin((j / 10) * Math.PI) * Math.sin(t * 2.1 - j * 0.75); pts[j + 1].x += am; }
+    this.ease(pts, E, 9);
     let par = 'hips'; for (let j = 0; j < 11; j++) { const n = TAIL[j], nx = TAIL[j + 1] || (this.has.snake ? 'snakeHead' : null); if (j) P[n].copy(R[n].p).sub(R[par].p).multiplyScalar(S[j - 1]).applyQuaternion(D[par]).add(P[par]); const rest = _d.copy(nx ? R[nx].p : _e.copy(R[n].p).addScaledVector(Z, -20)).sub(R[n].p).applyQuaternion(D[par]).normalize(); _f.subVectors(pts[j + 1], P[n]); if (_f.lengthSq() < 1) _f.copy(rest); D[n].copy(D[par]).premultiply(_q.setFromUnitVectors(rest, _f.normalize())); par = n; }
     if (this.has.snake) {   // the serpent's head: level, and looking where it looks, as far as its neck lets it turn from the tail's end
       const n = 'snakeHead'; P[n].copy(R[n].p).sub(R[par].p).multiplyScalar(S[10]).applyQuaternion(D[par]).add(P[par]); const along = _d.set(0, 0, -1).applyQuaternion(D[par]).normalize(), see = _e.copy(this.look).applyMatrix4(I).sub(P[n]).normalize(), dir = V().copy(along).lerp(see, clamp(p.sl, 0, 1) * (1 - p.tk) * 0.75).normalize(); if (dir.lengthSq() < 0.5) dir.copy(along);
       const up = V(0, 1, 0).addScaledVector(dir, -dir.y); if (up.lengthSq() < 0.02) up.set(0, 0, 1); carry(D[n], _a.set(0, 0, -1), Y, dir.clone(), up.normalize()); if (tl > 0.01) D[n].slerp(_s.copy(D[par]), tl * 0.6);
-      P.snakeJaw.copy(R.snakeJaw.p).sub(R[n].p).multiplyScalar(S[10]).applyQuaternion(D[n]).add(P[n]); D.snakeJaw.copy(D[n]).multiply(euler(_q, -clamp(p.sj, 0, 1.3) * 0.8, 0, 0)); }
+      this.mouthful(dt, S[10], sm((p.sj - 0.22) / 0.55)); P.snakeJaw.copy(R.snakeJaw.p).sub(R[n].p).multiplyScalar(S[10]).applyQuaternion(D[n]).add(P[n]); D.snakeJaw.copy(D[n]).multiply(euler(_q, -clamp(p.sj, 0, 1.3) * 0.8, 0, 0)); }
+  }
+  // Where the curve folds sharply (the tail thrown round to its own front) the bend is let run out along it, as a snake's
+  // does: over one joint its belly tore open. Each point drawn towards the middle of its neighbours, then the lengths put
+  // right again from the head back and from the root out, a few times over; its root and its head stay where they were.
+  ease(pts, E, floor) {
+    let sharp = 0; for (let j = 1; j < 11; j++) sharp = Math.max(sharp, _a.subVectors(pts[j], pts[j - 1]).angleTo(_b.subVectors(pts[j + 1], pts[j]))); this.sharp = sharp; const w = clamp((sharp - 0.45) / 0.35, 0, 1); if (!w) return;
+    const Q = this.soft ||= pts.map(() => V()), L = this.lenS; Q.forEach((q, j) => q.copy(pts[j])); _d.copy(Q[0]); _e.copy(E);
+    for (let n = 0; n < 14; n++) {
+      for (let j = 1; j < 11; j++) { Q[j].lerp(_a.addVectors(Q[j - 1], Q[j + 1]).multiplyScalar(0.5), 0.55); Q[j].y = Math.max(Q[j].y, floor * mix(1, this.gS, j / 11)); }
+      Q[11].copy(_e); for (let j = 10; j >= 0; j--) Q[j].sub(Q[j + 1]).setLength(L[j]).add(Q[j + 1]);
+      Q[0].copy(_d); for (let j = 0; j < 11; j++) Q[j + 1].sub(Q[j]).setLength(L[j]).add(Q[j]);
+    }
+    for (let j = 1; j <= 11; j++) pts[j].lerp(Q[j], w);
+  }
+  // the serpent's fangs, folded along the roof of its mouth and swung down as it opens (open, 0 to 1); and its tongue, out and
+  // in again through the notch of its lip every few seconds while its mouth is shut
+  mouthful(dt, k, open) {
+    const { D, P, R, B } = this, n = 'snakeHead'; if (R.snakeFang) { P.snakeFang.copy(R.snakeFang.p).sub(R[n].p).multiplyScalar(k).applyQuaternion(D[n]).add(P[n]); D.snakeFang.copy(D[n]).multiply(euler(_q, 1.4 * open, 0, 0)); }
+    const b = B.snakeTongue; if (!b) return; const T = this.flick ||= { t: 1, at: b.position.clone(), q: b.quaternion.clone(), f: V(0, 0, -1).applyQuaternion(_s.copy(R[n].q).invert()) }; T.t -= dt; if (T.t < -0.75) T.t = 1.2 + Math.random() * 3.5;
+    const u = T.t < 0 ? -T.t / 0.75 : 0, out = u ? sm(Math.min(u * 4, (1 - u) * 4)) * (1 - open) : 0; b.scale.setScalar(Math.max(0.001, out)); b.position.copy(T.at).addScaledVector(T.f, out * 19); b.quaternion.copy(T.q).multiply(euler(_q, Math.sin(u * 34) * 0.16 * out, 0, 0));
   }
   // the serpent grown to G times its size at the head: the tail's bones from the third on each a share of it bigger, so the
   // tail swells and lengthens towards the head and its root still fits the hips (S: how big each bone is in the world)
@@ -192,9 +218,9 @@ export class ChimeraRig {
   write() {
     const { D, R, B } = this; for (const n of this.order) { const r = R[n], par = r.par; if (n !== 'hips' && !this.moved(n)) continue; _q.copy(D[n]).multiply(r.q); if (n === 'hips' || !par) { _q.premultiply(this.topQ); B[n].position.copy(this.P[n]).applyMatrix4(this.top); } else _q.premultiply(_r.copy(D[par]).multiply(R[par].q).invert()); B[n].quaternion.copy(_q); }
     // (how far each end of the trunk must come down for its planted legs to reach, and how fast that is growing: taken at once, given back slowly)
-    const N = this.needs ||= [0, 0]; let off = 0; for (const e of [0, 1]) { let n = -9, o = -9; for (const L of [this.legs[e * 2], this.legs[e * 2 + 1]]) if (L.air < 0.5) { n = Math.max(n, L.need * UNIT); o = Math.max(o, L.over * UNIT); } const want = this.low[e] - n - Math.max(0, n - N[e]) * 1.2 - 0.02; N[e] = n; this.low[e] = clamp(want < this.low[e] ? want : Math.min(want, this.low[e] + 0.012), -1.7, 0); off = Math.max(off, o); }
+    const N = this.needs ||= [0, 0]; let off = 0; for (const e of [0, 1]) { let n = -9, o = -9; for (const L of [this.legs[e * 2], this.legs[e * 2 + 1]]) if (L.air < 0.5) { n = Math.max(n, L.need * MU); o = Math.max(o, L.over * UNIT); } const want = this.low[e] - n - Math.max(0, n - N[e]) * 1.2 - 0.02; N[e] = n; this.low[e] = clamp(want < this.low[e] ? want : Math.min(want, this.low[e] + 0.012), -1.7, 0); off = Math.max(off, o); }
     this.off = off;   // (how far short a planted leg falls of its paw, for the tests)
     this.root.updateWorldMatrix(false, true);
   }
-  moved(n) { return (this.mv ||= new Set(['hips', 'spine2', 'spine3', 'spine4', 'neck', 'head', 'mouth', 'tongue', 'tongue2', 'tongue3', 'tongue4', 'tongue5', 'tongue6', 'goat1', 'goat2', 'goat3', 'goatHead', 'goatJaw', 'snakeHead', 'snakeJaw', ...TAIL, ...this.legs.flatMap((L) => [...L.b, ...(L.mid ? [L.mid] : [])])])).has(n); }
+  moved(n) { return (this.mv ||= new Set(['hips', 'spine2', 'spine3', 'spine4', 'neck', 'head', 'mouth', 'tongue', 'tongue2', 'tongue3', 'tongue4', 'tongue5', 'tongue6', 'goat1', 'goat2', 'goat3', 'goatHead', 'goatJaw', 'snakeHead', 'snakeJaw', 'snakeFang', ...TAIL, ...this.legs.flatMap((L) => [...L.b, ...(L.mid ? [L.mid] : [])])])).has(n); }
 }

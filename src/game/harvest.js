@@ -225,7 +225,7 @@ export class Harvest {
     this.hp.delete(id); this.fell(c, sp, dir); return true;
   }
   // the tree shakes with every blow, its crown swaying away from you (vegetation.js shake)
-  wobble(c, dir) { this.g.veg.shake(c.ref.cx, c.ref.cz, c.ref.i, dir.x, dir.z); }
+  wobble(c, dir) { this.g.veg.shake(c.ref.cx, c.ref.cz, c.ref.i, dir.x, dir.z); this.g.startle(c.ref); }
   // The last blow: the tree comes away from its stump and falls (topple). o.chain: knocked down by another falling tree,
   // so it can't knock down another itself (and isn't the player's doing: no skill, no kick); o.w: how fast it starts to turn
   fell(c, sp, dir, o = {}) {

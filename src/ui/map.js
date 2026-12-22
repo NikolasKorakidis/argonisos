@@ -116,6 +116,8 @@ export class WorldMap {
     for (const s of this.sites()) if (this.isKnown(s) && !this.done(s)) { const b = ((Math.atan2(s.x - P.x, s.z - P.z) * 180) / Math.PI + 360) % 360, dist = Math.hypot(s.x - P.x, s.z - P.z); if (dist > 15) put(b, `${icon(ICON[s.kind])}<small>${dist > 999 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm'}</small>`, 'poi'); }
     const sp = this.g.S.bed; if (sp) { const b = ((Math.atan2(sp.x - P.x, sp.z - P.z) * 180) / Math.PI + 360) % 360, dist = Math.hypot(sp.x - P.x, sp.z - P.z); if (dist > 8) put(b, `${icon('roof')}<small>${dist > 999 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm'}</small>`, 'poi spawn'); }
     for (const q of this.g.graves?.list || []) { const b = ((Math.atan2(q.x - P.x, q.z - P.z) * 180) / Math.PI + 360) % 360, dist = Math.hypot(q.x - P.x, q.z - P.z); if (dist > 4) put(b, `${icon('bone')}<small>${dist > 999 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm'}</small>`, 'poi grave'); }
+    // (and your own marks: one within 15 m is under your feet)
+    for (const [k, x, z] of this.st.marks) { const b = ((Math.atan2(x - P.x, z - P.z) * 180) / Math.PI + 360) % 360, dist = Math.hypot(x - P.x, z - P.z); if (dist > 15) put(b, `${icon(MARKS[k]?.[0] || 'mkPillar')}<small>${dist > 999 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm'}</small>`, 'poi mark'); }
     const gt = this.guideTarget; if (gt) { const b = ((Math.atan2(gt.x - P.x, gt.z - P.z) * 180) / Math.PI + 360) % 360, dist = Math.hypot(gt.x - P.x, gt.z - P.z); if (dist > 6) put(b, `${icon('goal')}<small>${dist > 999 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist) + 'm'}</small>`, 'poi guide'); }
     if (html !== this.lastC) { this.lastC = html; this.strip.innerHTML = html; }
   }

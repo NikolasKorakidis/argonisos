@@ -1,0 +1,25 @@
+// What the Chimera's three suites share (tests/suites/chimera-moves, chimera-body and chimera-phases): split so that they
+// can be run side by side.
+export const CALL = `const A = g.arena, T = g.trial; A.set('god', true); A.set('freeze', false); if (!A.fight('chimera')) return 'not called'; const came = await until(() => T.boss && !T.arrival && !(T.boss.intro > 0), 60000); if (!came) return 'it never came'; await until(() => T.boss.body.rig, 20000);
+  { const a = T.boss.arena; window._rocks = []; for (const k of [...g.colliders.near(a.x, a.z, 42)]) if (!k.low && k.ref?.sp === undefined && Math.hypot(k.x - a.x, k.z - a.z) < 42) { g.colliders.removeOne(k); window._rocks.push(k); } }   // (open ground: the rocks it is tried with are the test's own)
+  T.storm = () => {}; T.calm(); T.help = () => {}; return (T.boss.type === 'chimera' && !!T.boss.body.bones.goatHead && !!T.boss.body.bones.snakeHead) || 'not the three-headed body';`;
+// the page's own tools for it: stage(k, f, s, o) puts the beast at the arena's middle facing north, you f metres ahead of it
+// and s to its left, and has it make the move k; play(secs, each) runs the world that long; blows are written down in hits
+export const PARRY = `const { input: pin } = await import('/src/input.js'); const parry = async (c, blow, o = {}, lv = 1) => { Object.assign(P.stats.skills.blocking, { level: lv, xp: 0 }); const yaw = Math.atan2(c.pos.x - P.pos.x, c.pos.z - P.pos.z); P.camYaw = yaw + Math.PI; P.yaw = yaw; pin.rmb = false; await frames(2); pin.rmb = true; await frames(2); P.yaw = yaw;
+    const hp = P.stats.health, r = g.combat.hitPlayer(c, blow, o), m = c.move; pin.rmb = false; Object.assign(P.stats.skills.blocking, { level: 1, xp: 0 }); return { r, lost: +(hp - P.stats.health).toFixed(2), k: m?.k, reel: !!m?.reel, secs: +(m?.secs ?? m?.t ?? 0).toFixed(2), guard: +g.combat.blockT.toFixed(2) }; };`;
+export const TOOLS = `const { chimeraMove, threats } = await import('/src/game/chimera-fight.js'), { MOVES } = await import('/src/creatures/chimera-moves.js'), { input } = await import('/src/input.js'); const T = g.trial, K = (window._ch ||= { hits: [] });
+  if (!K.on) { K.on = true; const h0 = g.combat.hitPlayer.bind(g.combat); g.combat.hitPlayer = (c, d, o) => { const r = h0(c, d, o); K.hits.push({ k: c.blowName || c.type || 'bolt', r, t: K.e?.() ?? 0 }); return r; }; }
+  K.keys = (o = {}) => { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft']) input.keys[k] = !!o[k]; input.rmb = false; };
+  K.stage = async (k, f, s, o = {}) => { const c = T.boss; T.cancelMove(c); K.keys(); P.dodge = null; P.hv.set(0, 0, 0); for (const n of ['stunned', 'poisoned', 'burning']) P.stats.remove(n); P.stats.stamina = P.stats.maxStamina; c.hp = c.max; c.state = 'chase'; c.hitT = 0; c.speed = 0; c.tired = 0; Object.assign(c.ch, { phase: o.phase || (['bite', 'pounce', 'charge'].includes(k) ? 1 : 2), rest: 99, big: 0, fell: false, circle: 0, prowl: 99, beaten: false, slain: false, rising: false, grow: 1 }); c.floor = 0; c.ward = false; c.body.slain = false; c.ch.out = { goat: 0, snake: 0 }; c.ch.wound = { lion: 0, snake: 0, goat: 0 }; for (const q of ['pools', 'lobs', 'vents', 'rings']) c.ch[q].length = 0; T.helperT = 99;
+    const put = () => { c.pos.x = c.arena.x; c.pos.z = c.arena.z; c.yaw = 0; c.speed = 0; c.body.obj.rotation.y = 0; }; put(); P.spawn(c.arena.x + s, c.arena.z + f); P.camYaw = P.yaw + Math.PI; for (let i = 0; i < 25; i++) { put(); c.ch.rest = 99; P.pos.x = c.arena.x + s; P.pos.z = c.arena.z + f; await frames(1); } c.body.rig.plant(); K.hits.length = 0; c.ch.rest = 99; chimeraMove(T, c, k); K.m = c.move; K.e = () => K.m.e; return c; };
+  K.rock = (f, s = 0) => { const a = T.boss.arena, x = a.x + s, z = a.z + f; g.colliders.addGroup('testrock', [{ x, z, r: 1.6, y: g.creatures.groundAt(x, z, a.y + 3) - 1, h: 5, ref: { site: 'test' } }]); };
+  K.rocks = () => { for (const k of window._rocks.splice(0)) g.colliders.addOne(k); g.colliders.removeGroup('testrock'); };   // (the lair's own rocks put back, for its phases)
+  K.hurt = () => K.hits.filter((h) => typeof h.r === 'number' && h.r > 0);`;
+// how each of its suites begins: called in the arena, the world at its own pace, the shaders linked counted from here on
+export async function begin(t) {
+  await t.page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0 && AG.game.arena, null, { timeout: 240000 });
+  await t.eval(`window._links = 0; const P0 = WebGL2RenderingContext.prototype, link = P0.linkProgram; P0.linkProgram = function (p) { window._links++; return link.call(this, p); }; AG.S.timeScale = 0; return true;`);
+  await t.step('called in the arena: a lion, a goat and a serpent in one body', CALL);
+  await t.eval(`${TOOLS} await sleep(2500); window._l0 = window._links; return true;`);
+}
+export const noLinks = async (t) => { const n = await t.eval('return window._links - window._l0;'); await t.step('and no shader was linked through any of it', `return ${n} === 0 || '${n} linked';`); };

@@ -531,7 +531,8 @@ export function buildLabyrinth(St, ctx, K) {
   // (those who came this far, turned to stone where they stood: one at the foot of every column without a fire, and four out on the
   // floor, no two alike: tools/assets/stone-men.py. They go with the walls when it falls: propsG, below)
   const caught = []; for (let i = 0; i < COLS.n; i += 2) { const a = ((i + 0.5) / COLS.n) * TAU + M.door.at + 0.06, r = COLS.r - 3.1; if (!DOOR(a, 6)) caught.push([Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)) + (hash(i, 91) - 0.5) * 1.4]); }
-  for (const [a, r, t] of [[1.9, 18, 2.4], [3.4, 17, 0.4], [4.9, 18.5, 3.6], [0.4, 16.5, 5]]) caught.push([Math.cos(a) * r, Math.sin(a) * r, t]);
+  const CLEARWAY = (x, z) => { const c = Math.cos(M.door.at), s = Math.sin(M.door.at); return x * c + z * s > -2 && Math.abs(x * s - z * c) < 3.2; };   // (none on the straight way from the door to the altar: his, and yours)
+  for (const [a, r, t] of [[1.9, 18, 2.4], [3.4, 17, 0.4], [4.9, 18.5, 3.6], [0.4, 16.5, 5]]) if (!CLEARWAY(Math.cos(a) * r, Math.sin(a) * r)) caught.push([Math.cos(a) * r, Math.sin(a) * r, t]);
   St.crater(RU, [0, -7], 28, 9091);
 
   // ---- the roof: over every cell of the maze its slab, on beams across the corridor, each ring's a step higher than the

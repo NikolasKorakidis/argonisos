@@ -28,7 +28,8 @@ export default {
     // a lightning strike (lightning.js, docs/plans/lightning.md), frame by frame: the leader before the first stroke, 2 to 4
     // return strokes, the afterimage, and the bolt gone; no shader made for it; Reduce flashing far softer on the world,
     // the bolt still plain to see
-    await t.step('a lightning strike: the leader, 2 to 4 return strokes, the afterimage, then gone; no program made; Reduce flashing softens the flash, not the bolt', `const Lg = await import('/src/world/lightning.js'); AG.STORM_WALL.quiet = true; AG.WEATHER.boltT = 999; const p0 = AG.renderer.info.programs.length;
+    await t.step('a lightning strike: the leader, 2 to 4 return strokes, the afterimage, then gone; no program made; Reduce flashing softens the flash, not the bolt', `const Lg = await import('/src/world/lightning.js'); AG.STORM_WALL.quiet = true; AG.WEATHER.boltT = 999; const { AHEAD } = await import('/src/render/ahead.js'); await until(() => !AHEAD.waiting(), 20000); const p0 = AG.renderer.info.programs.length;   // (once what is sent ahead for the places near by is through: its shaders are not the lightning's)
+     
       const run = async (soft) => { Lg.LIGHTNING.soft = soft; const x = P.pos.x + 200, z = P.pos.z, gy = AG.heightAt(x, z); Lg.strike({ at: new V(x + 20, gy + 230, z), ground: new V(x, gy, z), impact: false });   // (no scorch and smoke left about for the pictures below)
         const r = { strokes: 0, lead: false, first: 0, k: 0, after: 0 }; let last = 0;
         const gone = await until(() => { const A = Lg.BOLT_U.boltA.value, B = Lg.BOLT_U.boltB.value, y = Math.max(...A.map((a) => a.y));

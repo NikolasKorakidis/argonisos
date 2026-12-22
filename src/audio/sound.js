@@ -734,6 +734,12 @@ export function fires(list) {
 // from far metres; by how far the hero is, across the ground, not the camera. As the hour, the weather and the place let
 // them (SONG.k, from updateAmbience). Without a recording, calls of their own from there
 const SINGERS = new Map(), SONG = { k: 0, near: 0 }; let callT = 0;
+// a tree's birds taking wing (render/flush.js): a dozen soft beats, quick and overlapping, thinning out as they go, and a few cries
+export function takeWing(at) {
+  if (!ctx) return; const s = spatial(at, 6, 45), o = { bus: ambBus, pan: s.pan, wet: 0.2 };
+  for (let i = 0; i < 26; i++) noise(0.05, { ...o, freq: rnd(700, 1500), q: 0.8, slide: -300, vol: 0.09 * s.k * (1 - i / 32), attack: 0.012, delay: i * 0.045 + rnd(0, 0.03) });
+  for (let i = 0; i < 4; i++) { const f = rnd(2600, 3800); tone(f, 0.07, { ...o, vol: 0.02 * s.k, slide: -700, delay: i * rnd(0.1, 0.2) }); } AUDIO.log?.push({ k: 'takeWing', i: -1, t: now(), bus: 'amb' });
+}
 export function birds(list, me, far) {
   if (!ctx) return; const by = (b) => { const k = Math.max(0, Math.min(1, (far - Math.hypot(b.x - me.x, b.z - me.z)) / (far - 4))); return k * k * (3 - 2 * k) * SONG.k; }, kind = META.bedBirds ? 'bedBirds' : META.loopBirds ? 'loopBirds' : null;
   SONG.near = 0; for (const b of list) SONG.near = Math.max(SONG.near, by(b));
