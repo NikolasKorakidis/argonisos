@@ -72,7 +72,7 @@ export default {
 
     // the old chest in the farmhouse: as before, the guide's step reads it
     await t.step('the farmhouse\'s old chest still opens: Search the old chest, rope inside, kept as looted', `const u = g.structures.uses.find((q) => q.kind === 'loot' && q.id === 'houseChest'); P.spawn(u.at.x, u.at.z + 0.6); P.pos.y = u.at.y; P.yaw = Math.PI;
-      const tr = g.trial.interactable(P.pos); if (!tr || !/Search the old chest/.test(tr.label)) return 'chest: ' + tr?.label; const r0 = inv.count('rope'); g.interact();
+      const tr = g.trial.interactable(P.pos); if (!tr || !/Search the old chest/.test(tr.label)) return 'chest: ' + tr?.label; const r0 = inv.count('rope'); await gaze(u.at.x, u.at.y + 0.3, u.at.z); g.interact();
       return (inv.count('rope') >= r0 + 6 && g.trial.st.looted.includes('houseChest') && g.trial.interactable(P.pos)?.label === 'Empty') || 'rope ' + (inv.count('rope') - r0);`);
 
     // what isn't a store: the roadside shrine's offerings, a bench in the town

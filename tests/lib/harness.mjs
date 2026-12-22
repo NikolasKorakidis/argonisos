@@ -36,7 +36,7 @@ export async function openGame(browser, base, { w = 1100, h = 620, setup = true,
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1]?.trim() || ''}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300)); });
+  page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300) + (/Failed to load/.test(m.text()) ? ' ' + (m.location()?.url || '') : '')); });
   try {   // (a page that never loads is closed, so a second try starts clean: run.mjs)
     await page.goto(`${base}/?${query}`);
     await page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });

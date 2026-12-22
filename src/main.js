@@ -42,6 +42,10 @@ import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosp
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
+import { sendAhead, stepAhead } from './render/ahead.js';
+import { pieceStandIns } from './build/batch.js';
+import { heldModel } from './player/held.js';
+import { warmKinds } from './creatures/models.js';
 import { studioLogos, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
@@ -258,6 +262,14 @@ const _look = new THREE.Vector3(), _gust = new THREE.Vector2(), clock = new THRE
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
 // island shows below through clear air: ui/summit.js)
 function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
+// Once you are in the world and it is drawn: the shaders, pictures and shapes of what comes later, a little a frame (render/
+// ahead.js): what you first hold and build, then every creature. The first of each stalled the frame it came in.
+let ahead = false;
+async function comingUp() {
+  sendAhead(pieceStandIns(['workbench', 'wall', 'floor', 'door', 'roof63', 'chest', 'bed', 'campfire', 'fence'].map((id) => game.build.piece(id)).filter(Boolean)));
+  for (const id of ['hammer', 'crudeAxe', 'crudeDagger', 'crudeClub', 'torch', 'crudeBow', 'crudeShield', 'crudePickaxe']) { try { const m = await heldModel(id); if (m) sendAhead(m); } catch { /* when it is first held */ } }
+  warmKinds();
+}
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
   warming();   // (also when the title screen is skipped)
@@ -337,6 +349,7 @@ function loop() {
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
   lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); drawClouds(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
+  if (warmed === 2 && game.started && !FILM_UP.on) { if (!ahead) { ahead = true; comingUp(); } stepAhead(); }
   adaptResolution(raw, terrain.pending > 12 || !game.started);   // (real time: a moment of slow motion isn't a quick frame)
   endFrame(); perfEnd(renderer.info.render, perfMore);
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }

@@ -15,7 +15,8 @@ import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
 import { rockGround } from './terrain.js';
-import { groundDetail, SHADOW, renderer } from '../render/core.js';
+import { groundDetail, SHADOW } from '../render/core.js';
+import { sendAhead, sent } from '../render/ahead.js';
 import { dust, burst, addShake } from '../render/fx.js';
 import { clamp, seeded } from '../util/math.js';
 import { propGeo, propMat, leafMat } from './trees.js';
@@ -225,6 +226,8 @@ function mergeByMat(P, stores = []) {
 const FAR_SITE = ULTRA ? 450 : 350, PX_R = 0.4, PX_K = 1 / 600, FAR_MIN = 8;   // (PX_K: a merged part whose radius is under this share of its distance is about two pixels across at 720p, four at 1440p)
 const plainMat = (m) => m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || pxPlain(m);
 const matKey = (m) => (plainMat(m) ? [pxPlain(m), m.type, m.map?.uuid, m.normalMap?.uuid, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.side, m.alphaTest, m.flatShading, m.fog].join('|') : m.uuid);
+// (what the far version stands in for, as one thing to send)
+const nearOf = (g) => ({ traverse: (f) => g.userData.far?.from.forEach((m) => m.traverse(f)), traverseVisible() {} });
 function farVersion(grp) {
   grp.updateMatrixWorld(true);   // (before its inverse is taken: a site made in the same frame hasn't been placed yet)
   const by = new Map(), from = [], todo = [], extra = [], inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), seen = (o) => { for (let p = o; p && p !== grp; p = p.parent) if (!p.visible) return false; return true; };
@@ -328,29 +331,24 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
-    for (const g of this.groups) { const d = g.position.distanceTo(cam); g.visible = d < g.userData.viewR * (1 + Math.max(0, cam.y - 60) / 200);
-      if (!g.userData.texAhead && d < (g.userData.far === null ? g.userData.viewR * 1.25 + 60 : FAR_SITE + 200)) this.texAhead(g);
-      const F = g.userData.far; if (F === null || !g.visible) continue;   // (null: too small a site for one)
-      if (!F && d > FAR_SITE - 60 && !made) { made = true; farVersion(g); continue; }
-      if (F && F.on !== d > FAR_SITE) { F.on = d > FAR_SITE; F.group.visible = F.on; for (const m of F.from) m.visible = !F.on; }
-      if (F?.on) for (const m of F.group.children) m.visible = m.userData.r > d * PX_K; }   // (and what is under a couple of pixels across from here left out)
-  }
-  // A site's textures sent to the card ahead of its near version coming into view, one a frame (upload, from cull): a
-  // texture goes to the card the first time something is drawn with it, and the pack's are 1024 px with all their mips, so
-  // a site coming into sight (in a boss fight, the camera swung round the ruin) sent some thirty at once, a frame of half a
-  // second (the user, 4 Dec: the Minotaur's fight "way too laggy"). The pack's atlases are shared, so each goes only once.
-  texAhead(g) {
-    g.userData.texAhead = true; const q = (this.texQ ||= []), seen = (this.texSeen ||= new Set());
-    g.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t?.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); q.push(t); } } });
-  }
-  upload() {
-    const q = this.texQ; if (!q?.length) return;
-    for (let n = q.length; n > 0; n--) { const t = q.shift(), img = t.image; if (!img || img.complete === false || (img.width ?? img.data?.length ?? 0) === 0) { if ((t.userData.aheadTries = (t.userData.aheadTries || 0) + 1) < 600) q.push(t); continue; }   // (its picture still loading: later)
-      try { renderer.initTexture(t); } catch { /* sent when first drawn, as before */ } return; }
+    this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
+    // (and what stands in Skotos and at the Chimera's lair, long before you are there)
+    for (const [P, o, r] of [[SITES.labyrinth, this.dead.g, 1150], [SITES.chimera, this.chimera.g, 1000]]) if (!o.userData.ahead && Math.hypot(P.x - cam.x, P.z - cam.z) < r) { o.userData.ahead = true; sendAhead(o); }
+    for (const g of this.groups) {
+      const U = g.userData, d = g.position.distanceTo(cam), R = U.viewR * (1 + Math.max(0, cam.y - 60) / 200), near = d < FAR_SITE;
+      // (a little before it comes in sight: its far version made, and sent to the card with its pictures and shaders, a few
+      // frames' work spread out, render/ahead.js; what is near is sent as you come nearer, before it takes over)
+      if (d < R * 1.25 + 60) {
+        if (U.far === undefined && d > FAR_SITE - 60 && !made) { made = true; farVersion(g); if (U.far) sendAhead(U.far.group); }
+        if (!U.nearAhead && (U.far === null || d < FAR_SITE + 200)) { U.nearAhead = U.far ? nearOf(g) : g; sendAhead(U.nearAhead); }
+      }
+      const F = U.far; g.visible = d < R && (near || !!(F ? sent(F.group) : sent(g)));   // (one far off waits for that, some tenths of a second; near you nothing does)
+      if (!F || !g.visible) continue;   // (null: too small a site for one)
+      const far = d > FAR_SITE || (d > FAR_SITE - 120 && !sent(U.nearAhead)); if (F.on !== far) { F.on = far; F.group.visible = far; for (const m of F.from) m.visible = !far; }
+      if (F.on) for (const m of F.group.children) m.visible = m.userData.r > d * PX_K; }   // (and what is under a couple of pixels across from here left out)
   }
   // a site broken (or put back) drops its far version, made again when next wanted from what stands then
-  dropFar(g) { const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = undefined; }
+  dropFar(g) { const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = g.userData.nearAhead = undefined; }
   // the top of the tallest site building within r of pos (for the mist's ceiling), or -Infinity
   // (measured to the site's edge, not its middle: the Labyrinth's outer wall stands 96 m from its middle, and measured
   // from there its walls were left out from 30 m off them, the mist's ceiling under their tops: half each wall misted

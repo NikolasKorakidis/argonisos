@@ -15,7 +15,7 @@ import { pixelate } from '../render/pixel.js';
 import { bossSkin, newSkin } from '../render/bossskin.js';
 import { applyPosture, newPosture } from './posture.js';
 import { ChimeraBody } from './chimera.js';
-import { renderer, scene, camera, sceneTarget } from '../render/core.js';
+import { sendAhead } from '../render/ahead.js';
 
 const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o });
 // When a creature goes, free what its body put on the GPU: the geometry built for it, its own materials and its
@@ -478,14 +478,15 @@ export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 
 // out of sight, compiled for the buffer the scene is drawn into and with the scene's lights, each new program linked, and
 // then let go, its material kept (KEPT) and the programs with it. Without it the first wave of the Minotaur's dead stalled
 // the frame they rose in, some 250 ms.
-export function warmKind(kind) {
+// (render/ahead.js: asked for, then looked at once the browser has made them, its pictures and shapes sent a little a frame)
+export function warmKind(kind, first = true) {
   const b = makeBody(kind); let tries = 0;
   const go = () => {
     if (!b.mats.length) { if (++tries < 150) setTimeout(go, 200); else b.dispose(); return; }   // (its model still loading)
-    const rt = renderer.getRenderTarget(), had = new Set(renderer.info.programs);
-    try { scene.add(b.obj); b.obj.updateMatrixWorld(true); renderer.setRenderTarget(sceneTarget()); renderer.compile(b.obj, camera, scene); for (const p of renderer.info.programs) if (!had.has(p)) p.getUniforms(); } catch { /* a warm-up only */ }
-    scene.remove(b.obj); renderer.setRenderTarget(rt); b.dispose();
+    b.obj.updateMatrixWorld(true); sendAhead(b.obj, { first, then: () => b.dispose() });
   };
   go();
 }
+// every kind you may meet, once you are in the world, one after another
+export function warmKinds() { for (const k of ['deer', 'hog', 'rabbit', 'fox', 'dryad', 'dryadling', 'skeleton', 'skeletonArcher', 'giant']) warmKind(k, false); }
 export function preloadBodies() { for (const k of ['calf', 'rabbitCub']) packTemplate(k); rigTemplate('dryad'); rigTemplate('dryadling'); }
