@@ -21,7 +21,8 @@ const H = `const until = async (f, ms) => { const t0 = performance.now(); while 
 // How each blow's moment is found in its clip: which bone strikes, and by what (stop: where it stops dead after its
 // fastest; fwd: furthest forward; low: lowest; peak: fastest, a throw letting go). [kind, level, move, clip, bone, by]
 // The least wind-up each blow has (s from the move's start to the blow, Patch 29): long enough to read and parry by
-const WIND = { hog: 0.75, dryadling: 0.75, dryad: 0.85, skeleton: 0.8, giant: 1.3 };
+// (a sixth less since Patch 40: the user, 22 Dec, wanted every regular enemy quicker, SWIFT in creatures/models.js)
+const WIND = { hog: 0.62, dryadling: 0.62, dryad: 0.7, skeleton: 0.66, giant: 1.08 };
 const MEASURE = [
   ['hog', 1, 'attack', 'Attack', 'mouth_1', 'stop'],
   ['dryad', 0, 'attack', 'attack', 'mixamorigRightHand', 'stop'], ['dryad', 0, 'throw', 'throw', 'mixamorigRightHand', 'peak'],

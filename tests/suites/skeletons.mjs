@@ -154,8 +154,8 @@ export default {
     t.metric('a wall between (s till its first blow landed round it, swings begun through the wall, all blows in the suite)', wall);
     t.check('with a wall between, it never swings at you through it, but comes round and strikes from your side', wall.walledStart === 0 && wall.landed >= 1 && wall.side < 0, JSON.stringify(wall));
     t.check('no blow in all of this landed through a wall or from beyond reach', wall.bad.length === 0 && wall.all > 0, JSON.stringify(wall.bad));
-    const unread = await t.eval(`return window._blows.filter((b) => b.type === 'skeleton' && (!b.tense || b.e < 0.8));`);
-    t.check('…and every skeleton\'s blow came after its held wind-up (0.8 s at least)', unread.length === 0, JSON.stringify(unread.slice(0, 4)));
+    const unread = await t.eval(`return window._blows.filter((b) => b.type === 'skeleton' && (!b.tense || b.e < 0.66));`);   // (0.8 before Patch 40's quicker enemies)
+    t.check('…and every skeleton\'s blow came after its held wind-up (0.66 s at least)', unread.length === 0, JSON.stringify(unread.slice(0, 4)));
 
     // ---- the shield: between its blows, once it's raised (plain to see), it takes every blow from in front; none just
     // after its swing (open), none from behind; a heavy blow breaks its guard and it reels
