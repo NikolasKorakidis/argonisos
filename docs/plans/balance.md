@@ -179,6 +179,11 @@ fight now takes five to seven minutes. Hardest single blow after armour 23 to 29
 its head taking about twice a blow. The bot never guards, so it says only that nothing else moved: beginner 0 of 7, average
 5 of 7 (281 s), good 6 of 7 (315 s). How much easier the last phase is for one who parries is still to be played.
 
+22 December (Patch 42: the beast some 15% bigger, its blows reaching as much further, the rain of fire, claws running on into
+a bite, a second strike at once when half beaten): beginner 0 of 7, average 3 of 7 (346 s), good 22 of 28 over three runs
+(3 of 7, 6 of 7, 13 of 14; about 370 s). Seven fights say little: the first run looked like a fault in the serpent's phase,
+and the Patch 39 fight played beside it by the same bot came out the same (6 of 7, one of 600 s).
+
 **What it took:** with the strike at 58 to 66 and venom 6, nearly every loss was to it in the serpent's phase. A bot
 arrives there worn down, and the strike's spot was fixed only 0.35 s before the fangs came, a perfect roll. Now it locks
 0.45 s before (`MOVES.strike.lock` 0.75), hits for 44 to 52 with venom 2, and comes every 4.2 to 6 s; the lash 38 to 46,
