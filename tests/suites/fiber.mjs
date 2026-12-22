@@ -4,7 +4,7 @@ export default {
   async run(t) {
     await t.page.waitForFunction(() => AG.game.pickups.visible.length > 20, null, { timeout: 60000 });
     await t.step('fiber bushes grow near the start (and other kinds keep their ids)', `const b = g.pickups.visible.filter((v) => v.kind === 'bush'); const st = g.pickups.visible.filter((v) => v.kind === 'stone').length; return (b.length >= 5 && st > 5) || 'bushes ' + b.length + ' stones ' + st;`);
-    await t.step('walk up to the nearest bush', `const v = g.pickups.visible.filter((v) => v.kind === 'bush').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; window._b = v; P.spawn(v.x, v.z - 0.9); P.yaw = 0; P.camYaw = Math.PI; P.camPitch = -0.35; return true;`);
+    await t.step('walk up to the nearest bush', `const v = g.pickups.visible.filter((v) => v.kind === 'bush').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; window._b = v; P.spawn(v.x, v.z - 0.9); return (await gaze(v.x, v.y + 0.3, v.z)) || 'could not look at it';`);
     await t.wait(700);
     await t.step('…(the prompt reads Gather Fiber Bush, +3 fiber)', `const t = document.getElementById('prompt').textContent; return /Gather Fiber Bush/.test(t) && /\\+3 fiber/.test(t) || t;`);
     await t.shot('bush');

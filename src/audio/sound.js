@@ -706,24 +706,39 @@ function synth(name, v, tc = 0.6, freq, dt = 1 / 60, bus = ambW) {
 }
 // (for the tests and the mix: each bed's level now, and the synthesised beds')
 AUDIO.buses = () => ({ sfx: sfxBus, amb: ambBus, music: recBus });
-AUDIO.levels = () => ({ beds: Object.fromEntries(Object.entries(BEDS).filter(([, b]) => b.s.length).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])), synth: Object.fromEntries(Object.entries(amb).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) });
+AUDIO.levels = () => ({ beds: { bedBirds: +Math.max(0, ...[...SINGERS.values()].map((s) => s.g.gain.value)).toFixed(3), ...Object.fromEntries(Object.entries(BEDS).filter(([, b]) => b.s.length).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) }, synth: Object.fromEntries(Object.entries(amb).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) });
 
 // ---- the fires burning near you (game.js: the nearest few lit within 25 m, { id, x, y, z, k: how big it burns }): each
 // crackles and roars where it stands, its own loop (which of the recordings by its id, so the temple's and the caves'
 // differ), faded in as it's lit and out as it dies; a short recording as two copies, as the beds are
 const FIRES = new Map();
-export function fires(list) {
-  if (!ctx || !META.bedFire) return false; const t = now(), seen = new Set();
+// sounds that stand somewhere and go on: each of the list has its own loop of kind (the same variant each time, by its id),
+// placed; at(f) says how loud, and how it is heard (spatial). One that leaves the list fades out and is let go
+function standing(map, kind, list, at) {
+  const t = now(), seen = new Set();
   for (const f of list) {
-    seen.add(f.id); let s = FIRES.get(f.id);
-    if (!s) { const i = hashStr(String(f.id)) % META.bedFire.n; s = { g: ctx.createGain(), p: ctx.createStereoPanner(), lp: ctx.createBiquadFilter(), i, src: [] }; s.g.gain.value = 0; s.lp.type = 'lowpass'; s.lp.connect(s.g).connect(s.p).connect(ambBus); FIRES.set(f.id, s);
-      fetchOne('bedFire', i).then((buf) => { if (!buf || s.gone) return; const r = rnd(0.95, 1.05);
+    seen.add(f.id); let s = map.get(f.id);
+    if (!s) { const i = hashStr(String(f.id)) % META[kind].n; s = { g: ctx.createGain(), p: ctx.createStereoPanner(), lp: ctx.createBiquadFilter(), i, src: [] }; s.g.gain.value = 0; s.lp.type = 'lowpass'; s.lp.connect(s.g).connect(s.p).connect(ambBus); map.set(f.id, s);
+      fetchOne(kind, i).then((buf) => { if (!buf || s.gone) return; const r = rnd(0.95, 1.05);
         if (buf.duration < 20) { const ga = ctx.createGain(), gb = ctx.createGain(); ga.gain.value = gb.gain.value = Math.SQRT1_2; ga.connect(s.lp); gb.connect(s.lp); s.src = [loopOf(buf, r * 0.97, ga), loopOf(buf, r * 1.03, gb)]; } else s.src = [loopOf(buf, r, s.lp)];
-        AUDIO.log?.push({ k: 'bedFire', i, t: now(), fire: f.id, bus: 'amb' }); }); }
-    const sp = spatial(f, 2, 30); ease(s.g.gain, 0.75 * Math.min(1, f.k) * sp.k, 0.25, t); ease(s.p.pan, sp.pan, 0.1, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
+        AUDIO.log?.push({ k: kind, i, t: now(), fire: f.id, bus: 'amb' }); }); }
+    const [v, sp] = at(f); s.v = v; ease(s.g.gain, v, 0.25, t); ease(s.p.pan, sp.pan, 0.1, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
   }
-  for (const [id, s] of FIRES) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.4); FIRES.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 2500); }
-  return true;
+  for (const [id, s] of map) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.4); map.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 2500); }
+}
+export function fires(list) {
+  if (!ctx || !META.bedFire) return false;
+  standing(FIRES, 'bedFire', list, (f) => { const sp = spatial(f, 2, 30); return [0.75 * Math.min(1, f.k) * sp.k, sp]; }); return true;
+}
+// the birds singing near you, each in its own tree (world/bird-points.js): full under it, less and less as you walk off, silent
+// from far metres; by how far the hero is, across the ground, not the camera. As the hour, the weather and the place let
+// them (SONG.k, from updateAmbience). Without a recording, calls of their own from there
+const SINGERS = new Map(), SONG = { k: 0, near: 0 }; let callT = 0;
+export function birds(list, me, far) {
+  if (!ctx) return; const by = (b) => { const k = Math.max(0, Math.min(1, (far - Math.hypot(b.x - me.x, b.z - me.z)) / (far - 4))); return k * k * (3 - 2 * k) * SONG.k; }, kind = META.bedBirds ? 'bedBirds' : META.loopBirds ? 'loopBirds' : null;
+  SONG.near = 0; for (const b of list) SONG.near = Math.max(SONG.near, by(b));
+  if (kind) { standing(SINGERS, kind, list, (b) => [by(b), spatial(b, 4, 60)]); return; }
+  if (now() > callT && SONG.near > 0.02) { callT = now() + rnd(1.2, 4); const b = list.reduce((a, q) => (by(q) > by(a) ? q : a)); bird(by(b) * 1.6, spatial(b, 4, 60).pan); }
 }
 // ---- the river (Patch 24, river.js riverSounds): the water near you, each from where it is, { id, kind, x, y, z, k: how
 // loud it runs }. A stream: the babble of bubbles bursting as the water tumbles over the stones (made here once: Minnaert
@@ -786,7 +801,7 @@ function sizzles(dt) {
 // { wind 0..1, gust 0..1, windDir {x, z}, rain 0..1, night 0..1, dusk 0..1, fire 0..1, inside 0/1 (walls round you), roof
 //   0/1, forest 0..1 (trees round you), deep 0..1 (trees just where you stand), marsh 0..1, sea 0..1, pedias, yleos 0..1
 //   (how much each land it is where you stand), lair 0..1 (how near the Chimera's flames you are) }, and PLACE (music.js: caves, halls, height, fog, the morning)
-let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, birdT = 2, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
+let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
 const MODE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0];   // D Dorian over two octaves
 // how near the storm wall you are (0..1, stormwall.js): its roar and the gale blowing into it
 let stormK = 0, shut = 0;
@@ -860,11 +875,9 @@ export function updateAmbience(dt, w = {}) {
   // again as it stops; nor do the owls call.
   const calm = (1 - rain * 0.85) * open * (1 - (PLACE.dead || 0)), low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
   const crick = Math.min(1, night * 1.2 + (PLACE.morning ? 0 : dusk * 0.6)) * Math.max(0, 1 - rain / 0.3) * (1 - deep * 0.55) * low, light = sstep(0.1, 0.6, 1 - night);
-  const birds = calm * dry * light * 0.42 * (1 - marsh * 0.6) * (1 + 0.4 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);
-  const recBirds = bed('bedBirds', birds, dt, { tc: 2 }); bed('loopBirds', recBirds ? dawn * calm * dry * 0.32 * (1 - 0.6 * fog) * low : birds, dt, { tc: recBirds ? 3 : 0.8 });   // (the dawn chorus, or the old chorus all day without the team's)
+  SONG.k = calm * dry * light * 0.95 * (1 - marsh * 0.6) * (1 + 0.3 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);   // (heard only near the trees they sing in: birds())
   const recCrick = bed('bedCricketsP', calm * crick * 0.38 * Math.min(1, pedias * 1.4), dt, { tc: 2 }); bed('bedCricketsY', calm * crick * 0.42 * Math.min(1, yleos * 1.4), dt, { tc: 2 });
   if (!recCrick) L1('loopCrickets', calm * crick * 0.24);
-  birdT -= dt; if (birdT <= 0) { birdT = rnd(1.5, 6) / (1 + forest * 0.6) * (recBirds || META.loopBirds ? 3 : 1); if (light > 0.5 && calm > 0.2 && dry > 0.5 && !recBirds) bird(calm * dry * light * low); }   // (calls of their own over the first pack's chorus too, now and then)
   // a cricket singing near you: a few chirps from one side, then quiet (bouts of them over the old chorus, or on their own)
   crickT -= dt; if (crickT <= 0 && !recCrick) { crickT = META.loopCrickets ? rnd(0.8, 3) : rnd(0.25, 0.7);
     if (crick > 0.2 && calm > 0.2) { const f = rnd(4200, 4900), p = rnd(-0.8, 0.8), n = 2 + Math.floor(Math.random() * 4), v = 0.016 * calm * crick;
@@ -922,8 +935,8 @@ const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'a
 // (the filter that makes the gale hollow: made once, the first time it is wanted)
 let hollowF = null;
 function hollow() { if (!hollowF) { hollowF = ctx.createBiquadFilter(); hollowF.type = 'lowpass'; hollowF.frequency.value = 520; hollowF.Q.value = 1.2; hollowF.connect(deepBus); } return hollowF; }
-function bird(k) {
-  const p = rnd(-0.9, 0.9), kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
+function bird(k, p) {
+  const kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
   if (kind === 0) for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(base * rnd(0.95, 1.08), 0.09, { ...o, vol: 0.022 * k, slide: rnd(400, 900), delay: i * 0.12 });   // chirps
   else if (kind === 1) { const n = 6 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) tone(base * (1 + 0.05 * Math.sin(i)), 0.04, { ...o, vol: 0.018 * k, delay: i * 0.045 }); }   // a trill
   else if (kind === 2) { tone(base * 0.8, 0.22, { ...o, vol: 0.022 * k, slide: -300 }); tone(base * 0.66, 0.3, { ...o, vol: 0.02 * k, slide: -200, delay: 0.3 }); }   // a two-note call

@@ -19,7 +19,8 @@ const QUAD = new Set(['deer', 'fox', 'rabbit', 'hog', 'chimera']);   // bodies t
 import { makeBody, preloadBodies, SWIFT } from './models.js';
 import { Nav } from './nav.js';
 import { burst, dust, addShake } from '../render/fx.js';
-import { killFx, killCloud } from '../render/killfx.js';
+import { splatter } from '../player/hero-look.js';
+import { goreOf, killFx, killCloud } from '../render/killfx.js';
 import { spawn } from '../render/emit.js';
 import { stepFx, clawFx, fallFx } from '../render/bossblows.js';
 import { camera } from '../render/core.js';
@@ -47,12 +48,13 @@ export const STAGGER = { secs: 1.8, push: 0.8, heavyPush: 0.4, k: 2 };
 // fury: once you hurt it, or its family, it fights through fire until the fight is over (c.angered); torchShy: your torch
 // is no fire to it, but at its first sight of it in a fight it backs off that many seconds (c.torchSeen). (Patch 25, the
 // Greek reviewer: the deer's health 10-14 → 50-65, the hog's since Patch 21, so a deer takes as many blows as a hog; a fawn,
-// YOUNG_K, and a stag, by level, keep their shares of it.)
+// YOUNG_K, and a stag, by level, keep their shares of it. The tester, 22 Dec: hares a quarter faster, and off from a quarter
+// further away; hogs a quarter tougher and hitting a quarter harder.)
 export const TYPES = {
-  rabbit: { name: 'Rabbit', hp: [3, 5], speed: [3 * FT, 15 * FT], passive: true, flee: 8, r: 0.3, h: 0.6, hops: true, mob: [1, 3], drops: [['rawMeat', 1, 1, 1], ['leather', 1, 1, 0.5], ['sharpBone', 1, 1, 0.2]] },
+  rabbit: { name: 'Rabbit', hp: [3, 5], speed: [3.75 * FT, 18.75 * FT], passive: true, flee: 10, r: 0.3, h: 0.6, hops: true, mob: [1, 3], drops: [['rawMeat', 1, 1, 1], ['leather', 1, 1, 0.5], ['sharpBone', 1, 1, 0.2]] },
   fox: { name: 'Fox', hp: [7, 9], speed: [8 * FT, 20 * FT], passive: true, flee: 10, r: 0.4, h: 0.6, mob: [1, 2], drops: [['rawMeat', 1, 2, 1], ['foxHide', 1, 2, 0.5], ['sharpBone', 1, 1, 0.2]] },
   deer: { name: 'Deer', hp: [50, 65], speed: [5 * FT, 25 * FT], passive: true, flee: 18, r: 0.6, h: 1.4, mob: [1, 2], drops: [['rawMeat', 3, 4, 1], ['leather', 4, 4, 1], ['sharpBone', 1, 2, 0.2], ['deerHide', 1, 2, 1]] },
-  hog: { name: 'Hog', hp: [50, 65], speed: [8 * FT, 25 * FT], aggro: 10 * FT, retaliate: true, dmg: [8, 12, 'pierce'], reach: 1.6, fearFire: true, fury: true, r: 0.6, h: 0.9, mob: [1, 3], drops: [['rawMeat', 1, 3, 1], ['leather', 3, 3, 1], ['sharpBone', 1, 1, 0.2]] },
+  hog: { name: 'Hog', hp: [63, 81], speed: [8 * FT, 25 * FT], aggro: 10 * FT, retaliate: true, dmg: [10, 15, 'pierce'], reach: 1.6, fearFire: true, fury: true, r: 0.6, h: 0.9, mob: [1, 3], drops: [['rawMeat', 1, 3, 1], ['leather', 3, 3, 1], ['sharpBone', 1, 1, 0.2]] },
   dryadling: { name: 'Dryadling', hp: [15, 25], speed: [3 * FT, 15 * FT], sight: 18, dmg: [4, 6, 'slash'], reach: 1.4, fearFire: true, torchShy: 2, r: 0.35, h: 1.1, mob: [1, 3], weak: ['fire'], resist: ['poison'], drops: [['resin', 1, 2, 1], ['wood', 2, 4, 0.5]], blood: 0x6a8a3a },
   dryad: { name: 'Dryad', hp: [36, 44], block: 14, speed: [5 * FT, 12 * FT], sight: 24, dmg: [6, 8, 'slash'], ranged: { dmg: [4, 6, 'pierce'], range: 16, every: 4.5 }, reach: 1.7, r: 0.45, h: 2, mob: [2, 4], weak: ['fire'], resist: ['poison'], drops: [['resin', 1, 4, 1], ['wood', 2, 4, 1], ['dryadHeart', 1, 1, 0.2]], blood: 0x6a8a3a },
   giant: { name: 'Giant', hp: [550, 650], speed: [4 * FT, 18 * FT], sight: 30, dmg: [50, 70, 'blunt'], reach: 3.6, r: 1.2, h: 6, mob: [1, 1], weak: ['pierce'], resist: ['blunt'], heavy: true, drops: [['log', 1, 2, 1], ['stone', 2, 4, 1], ['giantHide', 1, 2, 1]], thunder: 'big' },
@@ -290,6 +292,8 @@ export class Creatures {
   splash(c) {
     const h = c.T.h * (c.young ? 0.6 : 1), D = c.down, x = c.pos.x + (D ? Math.sin(D.a) * h * 0.45 : 0), z = c.pos.z + (D ? Math.cos(D.a) * h * 0.45 : 0), y = this.groundAt(x, z, c.pos.y + 1);
     killFx(c.type, new THREE.Vector3(x, y + (D ? Math.max(0.3, h * 0.12) : h * 0.55), z), y, { wide: D ? Math.max(c.T.r, h * 0.3) : c.T.r, tall: h, young: c.young, ground: (gx, gz) => this.groundAt(gx, gz, y + 0.6), wet: waterAt(x, z) > y + 0.05 });
+    // (and on the hero, if near enough to be caught by it: hero-look.js)
+    { const P = this.g.player, dx = x - P.pos.x, dz = z - P.pos.z, near = Math.hypot(dx, dz) - c.T.r, reach = 2.2 + 1.1 * h, col = goreOf(c.type); if (col && near < reach && Math.abs(y - P.pos.y) < 3) splatter(dx, dz, 0.75 + Math.random() * 0.6, P.yaw, col[0], Math.min(1, 0.35 + 0.65 * (1 - near / reach))); }
   }
   // when a body has lain long enough: a small thunderclap, and it's gone, leaving its drops (a boss's has had Zeus's
   // bolt already, and its ashes are blowing away: trial.js presence)
@@ -301,6 +305,8 @@ export class Creatures {
       this.g.sound?.('thunder', c.T.thunder === 'big' ? 1.2 : 0.6, { at }); }
     // (what it leaves; the young less of each, but never none; not what fell already, c.dropped: a boss's head, at the kill, trial.js)
     if (!c.summoned) for (const [id, a, b, ch] of c.T.drops) if (!c.dropped?.has(id) && Math.random() < ch) { const n0 = ri(a, b) * (1 + 0.25 * c.level), n = c.young ? Math.max(1, Math.round(n0 * c.dropK)) : Math.round(n0); if (n > 0) this.g.pickups.drop(id, n, c.pos.x + rr(-0.6, 0.6), c.pos.z + rr(-0.6, 0.6), { auto: true }, c.pos.y); }
+    // (and the arrows still whole in it: combat.js ARROW.KEEP)
+    { const n = {}; for (const id of c.arrows || []) n[id] = (n[id] || 0) + 1; for (const id in n) this.g.pickups.drop(id, n[id], c.pos.x + rr(-0.6, 0.6), c.pos.z + rr(-0.6, 0.6), { auto: true }, c.pos.y); }
     this.remove(c);
   }
   remove(c) { c.gone = true; this.g.scene.remove(c.body.obj); c.body.dispose(); this.list.splice(this.list.indexOf(c), 1); this.plates.get(c)?.remove(); this.plates.delete(c); }

@@ -20,8 +20,23 @@ export const KIND = { skin: '0.0', cloth: '1.0', leather: '2.0', metal: '3.0', h
 // figure under 2 m tall; the hero's 3 cm, a weave still made out from the play camera (6 cm on Strong)
 const DENSER = 2;
 
+// What a kill throws on the hero (the tester, 22 Dec: the blood should paint the player too where it hits them, for ten
+// seconds). GORE splashes at once, each from one side (a direction in the hero's own frame) and at one height, in drops
+// and runs of the hero's own texels; the last two seconds they go, a texel at a time. Shared by every material they wear.
+const GORE = 3, LASTS = 10, GORE_U = { uGore: { value: Array.from({ length: GORE }, () => new THREE.Vector4(0, 0, 0, 0)) }, uGoreCol: { value: Array.from({ length: GORE }, () => new THREE.Vector4()) } }, gone = new Float32Array(GORE).fill(LASTS);
+let nextGore = 0;
+// from (x, z), at a height of y on them (metres, of the body as it was modelled), k how much of it (0..1), yaw the hero's
+export function splatter(dx, dz, y, yaw, color, k) {
+  const i = nextGore++ % GORE, l = Math.hypot(dx, dz) || 1, c = Math.cos(yaw), s = Math.sin(yaw); gone[i] = 0; _g.set(color);
+  GORE_U.uGore.value[i].set((dx * c - dz * s) / l, y, (dx * s + dz * c) / l, k); GORE_U.uGoreCol.value[i].set(_g.r, _g.g, _g.b, 1);
+}
+const _g = new THREE.Color();
+export function stepGore(dt) { for (let i = 0; i < GORE; i++) if (gone[i] < LASTS) { gone[i] += dt; GORE_U.uGoreCol.value[i].w = Math.min(1, (LASTS - gone[i]) / 2); if (gone[i] >= LASTS) GORE_U.uGore.value[i].w = 0; } }
+export const goreOn = () => GORE_U.uGore.value.reduce((n, g) => n + (g.w > 0 ? 1 : 0), 0);   // (for the tests)
+
 const VERT_PARS = 'attribute vec4 aRest; attribute vec3 aRestN; varying vec4 vRest; varying vec3 vRestN;';
 const FRAG_PARS = `${PIXEL_GLSL}
+  uniform vec4 uGore[${GORE}], uGoreCol[${GORE}];
   varying vec4 vRest; varying vec3 vRestN;
   float hKind = 5.0;   // (what this fragment is: KIND in hero-look.js)
   float hBronze = 0.0, hLit = 0.0;   // (metal that is bronze, not gold; how lit by the lights this fragment is, 0 to 1)
@@ -75,6 +90,12 @@ const FRAG_PARS = `${PIXEL_GLSL}
     } else if (hKind < 4.5) {   // hair: streaks down it (each texel column its own, in runs of six), its clumps' crevices dark
       c *= mix(1.0, 0.72 + 0.45 * hHash(vec2(cell.x, floor(cell.y / 6.0))), fine) * (1.0 - 0.65 * fold) * (1.0 + 0.2 * ridge);
     }
+    for (int i = 0; i < ${GORE}; i++) if (uGore[i].w > 0.0) {   // (what a kill has thrown on them: blots three texels across and single drops, most on the side it came from and at its height)
+      float side = dot(normalize(vRestN * vec3(1.0, 0.4, 1.0) + 1e-4), vec3(uGore[i].x, 0.0, uGore[i].z)), up = 1.0 - smoothstep(0.1, 0.95, abs(vRest.y - uGore[i].y));
+      float fi = float(i) * 17.0, blot = 0.6 * hNoise((cell + fi) / 3.4) + 0.28 * hNoise(vec2(cell.x + fi, cell.y / 3.0) / 1.7) + 0.12 * hHash(cell + fi);
+      float on = step(1.0 - (0.22 + 0.3 * uGore[i].w) * smoothstep(-0.35, 0.6, side) * (0.35 + 0.65 * up), blot) * step(hHash(cell + 5.7 + fi), uGoreCol[i].w);
+      c = mix(c, uGoreCol[i].rgb * (0.75 + 0.5 * hHash(cell + 9.2)), 0.92 * on);
+    }
     return c;
   }`;
 // The light, painted: the ramp, the warm edge on skin, metal's band (the rest of three's lighting, shadows and the sky's
@@ -106,7 +127,7 @@ const SKY = `if ( hKind > 2.5 && hKind < 3.5 ) reflectedLight.indirectSpecular +
 export function heroMaterial({ map, color = 0xffffff, key, U = {}, pars = '', sort, side = THREE.FrontSide }) {
   const m = new THREE.MeshStandardMaterial({ map, color, roughness: 1, metalness: 0, side });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, PIXEL_U);
+    Object.assign(s.uniforms, U, PIXEL_U, GORE_U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_PARS}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aRest; vRestN = aRestN;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${pars}\n${FRAG_PARS}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n{ vec2 q = vMapUv; ${sort} }\ndiffuseColor.rgb = hPaint(diffuseColor.rgb);`)

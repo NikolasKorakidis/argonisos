@@ -804,7 +804,7 @@ export function buildLabyrinth(St, ctx, K) {
 // passage and in time), for what has no place of its own: the lens, the picture's edges, the dust in the air (main.js).
 // FAINT: the share of the sky's light left everywhere under the roof, even, so that the dark is black stone and not a
 // blank screen. All of it gone once the Minotaur has brought the roof down (lab.broken).
-const FAINT = 0.012, POOL_BACK = 0.9;
+const FAINT = 0.006, POOL_BACK = 0.55;   // (half of what they were: the tester, 22 Dec, "darker, horror")
 export const LAB_DARK = { k: 0, lab: null };
 const LAB_SEEN = LAB_R + 260;   // (further off than this nobody can tell how its inside is lit, and no material asks)
 export function updateLabDark(dt, cam, still = false) {

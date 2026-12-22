@@ -53,16 +53,17 @@ export class Loot {
   get looted() { return this.g.trial.st.looted; }
   // The store you're facing within reach (its spot a little ahead of you, as for the things on the ground), and what E
   // does there: nothing once it has been searched, so the prompt goes quiet as Valheim's do
-  interactable(pos, f) {
+  // (X: the crosshair, and then only the one it is on: crosshair.js)
+  interactable(pos, f, X) {
     const list = this.g.structures.stores; if (this.n !== list.length) this.sync();   // (the caves' come later, from a worker)
     const fx = pos.x + f.x * 0.9, fz = pos.z + f.z * 0.9; let best = null, bd = 1e9;
     for (const st of list) {
       if (st.emptied || Math.abs(st.at.y - pos.y) > 2.2) continue;
-      const d = Math.hypot(st.at.x - fx, st.at.z - fz); if (d < st.r && d < bd && !this.walled(pos, st.at)) { bd = d; best = st; }
+      const d = Math.hypot(st.at.x - fx, st.at.z - fz), t = X ? X.post(st.at.x, st.at.y, st.at.z, Math.min(0.6, st.r * 0.4), 0.9) : d; if (d < st.r + (X ? 0.6 : 0) && t !== null && t < bd && !this.walled(pos, st.at)) { bd = t; best = st; }
     }
     if (!best) return null; const K = KINDS[best.kind];
-    if (K.take) { const [[id, n]] = lootOf(best); return { kind: 'store', st: best, label: `Take the ${ITEMS[id].name.toLowerCase()} (${n})`, sub: best.sub || '', use: () => this.search(best) }; }
-    return { kind: 'store', st: best, label: `Search the ${K.name}`, sub: best.sub || '', use: () => this.search(best) };
+    if (K.take) { const [[id, n]] = lootOf(best); return { t: bd, kind: 'store', st: best, label: `Take the ${ITEMS[id].name.toLowerCase()} (${n})`, sub: best.sub || '', use: () => this.search(best) }; }
+    return { t: bd, kind: 'store', st: best, label: `Search the ${K.name}`, sub: best.sub || '', use: () => this.search(best) };
   }
   // a site's wall between you and it (structures.js marks its posts): not through a wall
   walled(a, b) {

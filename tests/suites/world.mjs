@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from '../lib/server.mjs';
 
 const FINGERPRINT = {
-  heights: '9239519b', biomes: '7cf08545', rock: 'eb69c241', colours: 'f79a21da', sites: 'db2b796a', flora: '16308910', pickups: '402c48d3',
+  heights: '9239519b', biomes: '7cf08545', rock: 'eb69c241', colours: 'f79a21da', sites: 'db2b796a', flora: '16308910', pickups: '4416f3f3',
 };
 
 // FNV-1a over numbers rounded to a fixed precision (so the hash doesn't depend on the last float bit)
@@ -41,6 +41,9 @@ export default {
     let items = 0; for (const [cx, cz] of cells) { const it = F.layoutCell(cx, cz); items += it.length / F.STRIDE; for (const v of it) H.flora.add(v); }
     for (const [cx, cz] of cells) for (const p of PK.layoutPickups(cx, cz)) { H.pickups.add(p.id + p.kind); for (const v of [p.x, p.z, p.y, p.rot]) H.pickups.add(v); }
     for (const k of Object.keys(FINGERPRINT)) got[k] = H[k].hex();
+    // (the trees birds sing in, baked in bird-points.js: every fifth looked at, it's slow)
+    const { BIRDS } = await mod('src/world/bird-points.js'), lost = BIRDS.filter((b, n) => n % 5 === 0).filter(([x, , z, cx, cz, i]) => { const it = F.layoutCell(cx, cz), o = i * F.STRIDE; return !(F.SPECIES[it[o]]?.res === 'tree' && it[o + 6] > 0 && Math.hypot(it[o + 2] - x, it[o + 4] - z) < 0.2); });
+    t.check('the ninety trees birds sing in are still trees (else: node tools/bird-points.mjs)', BIRDS.length === 90 && !lost.length, JSON.stringify(lost));
     t.metric('fingerprint', got); t.metric('flora items sampled', items);
     if (flags.has('--update')) { console.log('\n  new fingerprint: ' + JSON.stringify(got).replace(/"(\w+)":/g, '$1: ').replace(/,/g, ', ') + '\n'); return; }
     for (const k of Object.keys(FINGERPRINT)) t.check(`${k}: exactly as before`, got[k] === FINGERPRINT[k], `fingerprint ${got[k]}, recorded ${FINGERPRINT[k]}`);

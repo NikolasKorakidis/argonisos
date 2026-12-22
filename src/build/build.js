@@ -180,7 +180,8 @@ const inRect = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.r
 // (and how far outside it the point lies: 0 inside)
 const rectOut = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - r.hx), Math.max(0, Math.abs(dx * s + dz * c) - r.hz)); };
 // (the room round a piece kept bare of what grows, how high over the ground it still clears, and the grass's own room)
-const CLEAR_M = 0.5, CLEAR_H = 2.2, GRASS_M = 0.15;
+// (the tester, 22 Dec: all of it gone where you build: the grass half a metre back, as its blades lean, and whatever reaches in at all)
+const CLEAR_M = 0.6, CLEAR_H = 2.2, GRASS_M = 0.5;
 // (a piece with no solid parts or surfaces, as a cooking stand: its carved shape's box, [x0, x1, y0, y1, z0, z1])
 const boxOf = (def) => { const b = new THREE.Box3(); for (const { geo } of def.carved()) { geo.computeBoundingBox(); b.union(geo.boundingBox); } return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; };
 // How far a point is from a piece placed at pos, rot: for a flat piece (a floor, a beam laid level) from the nearest point
@@ -696,7 +697,7 @@ export class Build {
     const veg = this.g.veg; let col = false; if (!R.length && !veg.covered.size) return false;
     for (let i = 0; i < items.length / STRIDE; i++) {
       const o = i * STRIDE, sp = SPECIES[items[o]]; if (sp.res === 'tree' || sp.res === 'rock' || !(items[o + 6] > 0)) continue;
-      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.7; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
+      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.95; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
       if (veg.cover(cx, cz, i, R.some((r) => r.y0 < y + CLEAR_H && Math.abs(x - r.x) < r.hx + r.hz + s && Math.abs(z - r.z) < r.hx + r.hz + s && rectOut(r, x, z) <= s)) && sp.col) col = true;
     }
     return col;
@@ -996,7 +997,7 @@ export class Build {
     if (fx) { dust(c, 16, 0xa08060, 0.5); burst(c, { color: 0x8a6440, n: 14, speed: 3.5, size: 0.1 }); this.g.sound?.('break', { at: c }); }
     this.remove(p, false); if (recompute) this.recompute();
   }
-  damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
+  damage(p, n, at) { if (p.gone) return; p.hp -= n; this.g.hud.damageNumber?.(at || p.pos.clone().setY(p.pos.y + 1), n, { thing: true }); burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
     const on = this.hammer;
     for (const p of this.placed) this.glow(p, on ? supportColor(p.support, p.grounded) : 0, on ? 0.2 : 0);
@@ -1057,15 +1058,27 @@ export class Build {
     const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
     const f1 = fireBundle({ seed: fireSeed(p.pos.x, p.pos.z), w: big ? 1.1 : 0.26, h: big ? 1.3 : 0.4, tongues: big ? 4 : 1 }, lift); f1.position.y = big ? -0.04 : -0.02; g.add(f1); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;   // (in texels, as the lair's: render/pixfx.js)
   }
-  interactable(pos, fwd) {
-    let best = null, bd = 2.6;
+  // (X: the crosshair, and then only the piece it is on: crosshair.js. By its own shape, a door's as it hangs, or its box)
+  interactable(pos, fwd, X) {
+    const u = this.usable(pos, fwd, X); if (!u) return null; const o = this.does(u[0]); if (o) o.t = u[1]; return o;
+  }
+  usable(pos, fwd, X) {
+    let best = null, bd = X ? Infinity : 2.6;
     for (const p of this.near(pos.x, pos.z, 4)) {
       const d = p.def; if (!(d.door || d.fire || d.torch || d.bed || d.chest || d.station || d.cook)) continue;
       const c = p.boxes[0] ? p.boxes[0].getCenter(new THREE.Vector3()) : p.pos, dist = Math.hypot(c.x - pos.x, c.z - pos.z) - 0.4;
+      if (X) {
+        if (dist > 2.8) continue; let t = null; _ray.set(X.origin, X.dir); _ray.far = 20; const h = _ray.intersectObjects(p.inner.children, false)[0]; if (h) t = h.distance;
+        if (t === null && !d.door) { for (const b of p.boxes) { const q = X.box(b, 0.06); if (q !== null && (t === null || q < t)) t = q; } if (t === null && !p.boxes.length) { const m = p.mid || p.pos; t = X.post(m.x, p.pos.y, m.z, 0.45, d.cook ? 1.4 : 0.9); } }
+        if (t !== null && t < bd) { bd = t; best = p; } continue;
+      }
       if ((c.x - pos.x) * fwd.x + (c.z - pos.z) * fwd.z < -0.3) continue;
       if (dist < bd) { bd = dist; best = p; }
     }
-    if (!best) return null;
+    return best && [best, bd];
+  }
+  // what E does at a piece
+  does(best) {
     // a cooking stand over a fire: E goes to the stand only when it has something to do (food to take off, or meat to put
     // on over a burning fire); otherwise to the fire, so you can always light it or feed it, meat in your pack or not
     const stand = best.def.cook ? best : best.def.fire ? [...this.near(best.pos.x, best.pos.z, 2)].find((q) => q.def.cook && q.pos.distanceTo(best.pos) < 1.5) : null;

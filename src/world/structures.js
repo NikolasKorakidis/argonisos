@@ -531,6 +531,7 @@ export class Structures {
       const hi = (zz) => Math.max(gy(-WW, zz), gy(0, zz), gy(WW, zz)), y0 = hi(z), y1 = hi(z + 2), a = Math.atan2(y0 - y1, 2), L = Math.hypot(2, y1 - y0) + 0.08, seg = (g) => g.rotateX(a).translate(0, (y0 + y1) / 2 + 0.06, z + 1);
       P.push([seg(uvBox(2 * WW, 0.3, L, 1 / 2.4).translate(0, -0.15, 0)), SMAT.flags]);
       for (const sx of [-1, 1]) P.push([seg(uvBox(0.4, 0.5, L, 1 / 2).translate(sx * (WW + 0.2), -0.12, 0)), GMAT.ashlar]);
+      const sz = (y1 - y0) / 2; this.top(ctx, -WW - 0.4, WW + 0.4, z, z + 2, y0 + 0.06 - z * sz, false, { sz });   // (you walk on the slabs, not on the land under them: the hero stood in them to the ankles, the tester, 22 Dec)
     }
     { const c = this.w(ctx, 0, (PF + WE) / 2); clearGrass('templeWay', { x: c.x, z: c.z, hw: WW + 0.8, hd: (WE - PF) / 2 + 1, rot: ctx.rot }); }
     // its gateway at the foot: two marble columns and a lintel over the way, and a pair of marble lions outside, looking out

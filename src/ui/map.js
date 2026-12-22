@@ -12,6 +12,11 @@ const EXT = 3200, N = 1024, FOG = 1024, SEEN_R = 70;
 const LABEL = { temple: 'Ancient Temple', house: 'Abandoned House', labyrinth: 'The Labyrinth', chimera: "Chimera's Shrine", olive: 'Ancient Olive', cave: 'Giant Cave' };
 const ICON = { temple: 'temple', house: 'roof', labyrinth: 'goal', chimera: 'goal', olive: 'olivebranch', cave: 'stone' };
 
+// What you can mark the map with (the tester, 22 Dec): a double click puts down the one chosen, the right button chooses it,
+// or over a mark already there changes it or takes it away. Kept with the map (S.map.marks: [kind, x, z] each)
+export const MARKS = [['mkPillar', 'Parthenon pillar'], ['mkSword', 'Greek sword'], ['helmet', 'Greek helmet'], ['mkDrop', 'Water'], ['mkBoulder', 'Boulder']];
+const MARKS_MAX = 200;
+
 export class WorldMap {
   constructor(g) {
     this.g = g; this.open = false; this.zoom = 1; this.cx = 0; this.cz = 0; this.img = null;
@@ -26,21 +31,38 @@ export class WorldMap {
     document.body.appendChild(p); this.panel = p; this.cv = p.querySelector('#mapCanvas');
     p.querySelector('#mapX').onclick = () => this.toggle(false);
     this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom = Math.max(1, Math.min(6, this.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2))); this.draw(); }, { passive: false });
-    let drag = null; this.cv.addEventListener('pointerdown', (e) => (drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz }));
+    let drag = null; this.cv.addEventListener('pointerdown', (e) => e.button === 0 && (drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz }));
     addEventListener('pointermove', (e) => { if (!drag) return; const k = EXT / this.zoom / this.cv.clientWidth; this.cx = drag.cx - (e.clientX - drag.x) * k; this.cz = drag.cz - (e.clientY - drag.y) * k; this.draw(); });
     addEventListener('pointerup', () => (drag = null));
+    // your own marks
+    st.marks ||= []; st.mark ||= 0;
+    this.cv.addEventListener('dblclick', (e) => { this.unpick(); const [x, z] = this.under(e); if (this.markAt(x, z) >= 0 || st.marks.length >= MARKS_MAX) return; st.marks.push([st.mark, Math.round(x), Math.round(z)]); g.sound?.('ui', { open: true, kind: 'map' }); this.draw(); });
+    this.cv.addEventListener('contextmenu', (e) => { e.preventDefault(); this.pick(e); }); this.cv.addEventListener('pointerdown', (e) => { if (e.button === 0) this.unpick(); });
     // compass
     const mm = document.createElement('div'); mm.id = 'minimap'; mm.innerHTML = '<canvas width="240" height="240"></canvas><div id="biomeLabel"></div>'; document.getElementById('hud').appendChild(mm); this.mini = mm.querySelector('canvas'); this.biomeEl = mm.querySelector('#biomeLabel');
     const c = document.createElement('div'); c.id = 'compass'; c.innerHTML = '<div id="compassStrip"></div><i></i>'; document.getElementById('hud').appendChild(c); this.strip = c.querySelector('#compassStrip');
     this.know(SITES.house);   // the temple is found by exploring
   }
+  // where on the island the pointer is, and the mark under it (-1: none)
+  under(e) { const r = this.cv.getBoundingClientRect(), k = EXT / this.zoom / r.width; return [this.cx + (e.clientX - r.left - r.width / 2) * k, this.cz + (e.clientY - r.top - r.height / 2) * k]; }
+  markAt(x, z) { const near = (14 * EXT) / this.zoom / this.cv.clientWidth; let best = -1, bd = near; this.st.marks.forEach(([, mx, mz], i) => { const d = Math.hypot(mx - x, mz - z); if (d < bd) { bd = d; best = i; } }); return best; }
+  // the row of marks to choose from, at the pointer
+  pick(e) {
+    this.unpick(); const st = this.st, i = this.markAt(...this.under(e)), at = i >= 0 ? st.marks[i] : null, el = document.createElement('div'); el.id = 'mapPick';
+    el.innerHTML = MARKS.map(([n, t], k) => `<button data-k="${k}" title="${t}"${(at ? at[0] : st.mark) === k ? ' class="on"' : ''}>${icon(n)}</button>`).join('') + (at ? `<button data-k="x" title="Remove this marker">${icon('close')}</button>` : '');
+    el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    el.onclick = (ev) => { const k = ev.target.closest('button')?.dataset.k; if (k === undefined) return; if (k === 'x') st.marks.splice(i, 1); else { if (at) at[0] = +k; st.mark = +k; } this.unpick(); this.draw(); };
+    document.body.appendChild(el); el.style.left = Math.min(innerWidth - el.offsetWidth - 8, e.clientX + 6) + 'px'; el.style.top = Math.min(innerHeight - el.offsetHeight - 8, e.clientY + 6) + 'px'; this.picker = el;
+  }
+  unpick() { this.picker?.remove(); this.picker = null; }
+  drawMark(c, k, x, y, r) { const im = iconImg(MARKS[k]?.[0] || 'mkPillar'); c.fillStyle = 'rgba(244,230,196,.92)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = '#a8401f'; c.lineWidth = r > 10 ? 2 : 1.5; c.stroke(); if (im.complete) c.drawImage(im, x - r * 0.74, y - r * 0.74, r * 1.48, r * 1.48); }
   know(s) { if (s && !this.st.known.includes(s.x.toFixed(0) + ',' + s.z.toFixed(0))) this.st.known.push(s.x.toFixed(0) + ',' + s.z.toFixed(0)); }
   isKnown(s) { return this.st.known.includes(s.x.toFixed(0) + ',' + s.z.toFixed(0)); }
   reveal(s) { this.know(s); this.uncover(s.x, s.z, 90); }
   uncover(x, z, r) { const k = FOG / EXT, f = this.fctx; f.globalCompositeOperation = 'destination-out'; const g = f.createRadialGradient((x + EXT / 2) * k, (z + EXT / 2) * k, 0, (x + EXT / 2) * k, (z + EXT / 2) * k, r * k); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); f.fillStyle = g; f.beginPath(); f.arc((x + EXT / 2) * k, (z + EXT / 2) * k, r * k, 0, 7); f.fill(); f.globalCompositeOperation = 'source-over'; }
   done(s) { const st = this.g.trial?.st; if (!st) return false; const i = SITES.olives.indexOf(s); if (i >= 0) return st.scraps.includes('olive' + i); const k = SITES.caves.indexOf(s); return k >= 0 && st.carvings.includes('cave' + k); }
   sites() { return [SITES.temple, SITES.house, SITES.labyrinth, SITES.chimera, ...SITES.olives, ...SITES.caves].filter(Boolean); }   // (the abandoned town isn't marked: it's there to be come upon)
-  toggle(on = !this.open) { if (on !== this.open) this.g.sound?.('ui', { open: on, kind: 'map' }); this.open = on; this.panel.classList.toggle('hidden', !on); input.uiOpen = on || this.g.hud.open; if (on) { unlock(); this.cx = this.g.player.pos.x; this.cz = this.g.player.pos.z; this.zoom = 2; this.fit(); this.draw(); } else if (!this.g.hud.open) lock(); }
+  toggle(on = !this.open) { if (on !== this.open) this.g.sound?.('ui', { open: on, kind: 'map' }); this.open = on; this.unpick(); this.panel.classList.toggle('hidden', !on); input.uiOpen = on || this.g.hud.open; if (on) { unlock(); this.cx = this.g.player.pos.x; this.cz = this.g.player.pos.z; this.zoom = 2; this.fit(); this.draw(); } else if (!this.g.hud.open) lock(); }
   fit() { const s = Math.min(innerWidth - 80, innerHeight - 140, 900); this.cv.width = this.cv.height = s; this.cv.style.width = this.cv.style.height = s + 'px'; }
   draw() {
     if (!this.open) return; const c = this.cv.getContext('2d'), W = this.cv.width, span = EXT / this.zoom, k = W / span, x0 = this.cx - span / 2, z0 = this.cz - span / 2;
@@ -52,11 +74,12 @@ export class WorldMap {
     const P = (x, z) => [(x - x0) * k, (z - z0) * k];
     for (const s of this.sites()) { if (!this.isKnown(s)) continue; const [px, py] = P(s.x, s.z); const im = iconImg(ICON[s.kind]); const done = this.done(s); c.globalAlpha = done ? 0.55 : 1; c.fillStyle = 'rgba(244,230,196,.85)'; c.beginPath(); c.arc(px, py, 13, 0, 7); c.fill(); c.strokeStyle = '#211610'; c.lineWidth = 1.5; c.stroke(); if (im.complete) c.drawImage(im, px - 10, py - 10, 20, 20);
       c.font = '600 13px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(244,230,196,.9)'; const lb = LABEL[s.kind] + (done ? (s.kind === 'olive' ? ' (copied)' : ' (taken)') : ''); c.strokeText(lb, px, py + 27); c.fillStyle = '#2b1c0f'; c.fillText(lb, px, py + 27); c.globalAlpha = 1; }
+    for (const [k, x, z] of this.st.marks) this.drawMark(c, k, ...P(x, z), 13);
     const gt = this.guideTarget; if (gt) { const [gx, gy] = P(gt.x, gt.z); c.strokeStyle = '#c9973a'; c.lineWidth = 3; c.setLineDash([6, 4]); c.beginPath(); c.arc(gx, gy, 22, 0, 7); c.stroke(); c.setLineDash([]); }
     const b = this.g.S.bed; if (b) { const [px, py] = P(b.x, b.z); this.spawnMark(c, px, py, 1); c.font = '600 12px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(244,230,196,.9)'; c.strokeText('Spawn point', px, py + 24); c.fillStyle = '#7a2614'; c.fillText('Spawn point', px, py + 24); }
     const gr = this.g.graves?.list || []; for (const q of gr) { const [px, py] = P(q.x, q.z); this.graveMark(c, px, py, 1); c.font = '600 12px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(244,230,196,.9)'; c.strokeText('Your grave', px, py + 24); c.fillStyle = '#2b1c0f'; c.fillText('Your grave', px, py + 24); }
     const pl = this.g.player, [px, py] = P(pl.pos.x, pl.pos.z); c.save(); c.translate(px, py); c.rotate(-pl.yaw + Math.PI); c.fillStyle = '#a8401f'; c.strokeStyle = '#fff4dc'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill(); c.stroke(); c.restore();
-    document.getElementById('mapLegend').innerHTML = `<span>${icon('you')} You</span>${b ? `<span>${icon('roof')} Spawn point</span>` : ''}${gr.length ? `<span>${icon('bone')} Your grave</span>` : ''}<span class="dim">Wheel to zoom · drag to pan · <span class="kbd">M</span> close</span>`;
+    document.getElementById('mapLegend').innerHTML = `<span>${icon('you')} You</span>${b ? `<span>${icon('roof')} Spawn point</span>` : ''}${gr.length ? `<span>${icon('bone')} Your grave</span>` : ''}<span class="dim">Double click: marker ${icon(MARKS[this.st.mark]?.[0] || 'mkPillar')} · Right click: choose or remove · Wheel to zoom · drag to pan · <span class="kbd">M</span> close</span>`;
   }
   // your grave (save.js Graves): a dark stone with bones on it, until you've emptied it
   graveMark(c, x, y, k) { const r = 11 * k, im = iconImg('bone'); c.fillStyle = '#3a3430'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.strokeStyle = '#f4e6c4'; c.lineWidth = 2; c.stroke(); if (im.complete) { c.save(); c.filter = 'invert(1)'; c.drawImage(im, x - r * 0.75, y - r * 0.75, r * 1.5, r * 1.5); c.restore(); } }
@@ -71,6 +94,7 @@ export class WorldMap {
     c.globalAlpha = 0.96; c.drawImage(this.fog, (sx / N) * FOG, (sz / N) * FOG, (sw / N) * FOG, (sw / N) * FOG, 0, 0, W, W); c.globalAlpha = 1;
     const at = (x, z) => [(x - x0) * k, (z - z0) * k], inside = ([x, y]) => Math.hypot(x - W / 2, y - W / 2) < W / 2 - 8;
     for (const s of this.sites()) { if (!this.isKnown(s)) continue; const q = at(s.x, s.z); if (!inside(q)) continue; const im = iconImg(ICON[s.kind]); c.globalAlpha = this.done(s) ? 0.5 : 1; c.fillStyle = 'rgba(244,230,196,.9)'; c.beginPath(); c.arc(q[0], q[1], 9, 0, 7); c.fill(); if (im.complete) c.drawImage(im, q[0] - 7, q[1] - 7, 14, 14); c.globalAlpha = 1; }
+    for (const [k, x, z] of this.st.marks) { const q = at(x, z); if (inside(q)) this.drawMark(c, k, q[0], q[1], 9); }
     const gt = this.guideTarget; if (gt) { const q = at(gt.x, gt.z); if (inside(q)) { c.strokeStyle = '#c9973a'; c.lineWidth = 2; c.setLineDash([4, 3]); c.beginPath(); c.arc(q[0], q[1], 11, 0, 7); c.stroke(); c.setLineDash([]); } }
     const rim = (q) => { if (inside(q)) return q; const a = Math.atan2(q[1] - W / 2, q[0] - W / 2); return [W / 2 + Math.cos(a) * (W / 2 - 12), W / 2 + Math.sin(a) * (W / 2 - 12)]; };
     for (const q of this.g.graves?.list || []) { const p = rim(at(q.x, q.z)); this.graveMark(c, p[0], p[1], 0.8); }   // (your grave too, on the rim while it's further off)

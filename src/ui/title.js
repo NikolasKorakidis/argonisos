@@ -5,7 +5,7 @@ import { PATCHES, notesPanel, notesUnread } from './patchnotes.js';
 import { characterCreator } from './creator.js';
 import { summitScene } from './summit.js';
 import { introsPanel } from './intros.js';
-import { backToTitle } from './film.js';
+import { backToTitle, introFilm } from './film.js';
 import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setSubtitles, setColour, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
 // which build this is (the commit and date the deploy stamps into index.html), so we can tell what GitHub Pages is serving
 const BUILD = document.querySelector('meta[name=build]')?.content || '';
@@ -51,8 +51,9 @@ export function titleScreen(g, ready, local = false) {
   // was and the land round him comes in (main.js arrival); then it fades out and the game begins. (The pointer is taken
   // now, while the click still counts as the player's: the browser lets a page take it only then.)
   let going = false;
-  const start = () => {
+  const start = async () => {
     if (going) return; going = true; lock(); el.classList.add('out'); setTimeout(() => el.remove(), 900);
+    if (!g.loaded) await introFilm();   // (a new trial: the story first, then the river)
     const L = loadingScreen(g.loaded ? 'You come down from the mountain…' : 'You wake up by a river in Argonisos…');
     L.shown(() => {
       scene.end(); const arrived = g.arrival(), rouse = g.loaded ? null : g.acts.rouse();   // (a new trial: he wakes in the grass, game/acts.js)

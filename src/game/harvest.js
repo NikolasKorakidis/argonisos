@@ -207,12 +207,14 @@ export class Harvest {
   // (a toast for the wrong tool, once in a while; a blow with it only clinks, and the strike says so, 'clink', so the tool
   // isn't worn by it: game.js)
   warn(key, msg) { if (this[key]) return; this.g.hud.toast(msg); this[key] = true; setTimeout(() => (this[key] = false), 6000); }
+  // (what a blow took off a tree, a log, a rock, said where it landed: hud.js damageNumber)
+  told(at, n) { this.g.hud.damageNumber?.(at, n, { thing: true }); }
   dmg(item, kind) { const d = item?.dmg?.find(([, k]) => k === kind)?.[0] ?? 0; return d; }
   hitTree(c, sp, item, at, dir) {
     const { player } = this.g, id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`;
     if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.1, dir); this.g.sound?.('clink', true); this.warn('warned', 'You need an <b>axe</b> to fell trees'); return 'clink'; }
     const max = treeHP(sp.name, c.ref.s), hp = (this.hp.get(id) ?? max) - this.dmg(item, 'slash') * player.stats.damageK('axe');
-    player.stats.train('axe', 12.5);
+    player.stats.train('axe', 12.5); this.told(at, this.dmg(item, 'slash') * player.stats.damageK('axe'));
     // (a sapling's blow is a light one, a great trunk's a heavy one; every one a solid thud that holds the swing a moment
     // where the axe bites, a great trunk's longer; it rings lower too. The kick: render/fx.js punch's ladder)
     const size = Math.min(2, max / 70), k = clamp(0.16 + 0.1 * size, 0.18, 0.36);
@@ -376,6 +378,7 @@ export class Harvest {
     o.gone = true; f.broke = true; const c = this.live(o.c);
     if (!c) return;
     const bx = c.x - f.x, bz = c.z - f.z, bl = Math.hypot(bx, bz) || 1, sn = Math.sin(f.th), at = new THREE.Vector3(c.x, f.y + CUT + clamp(o.t / Math.max(sn, 0.05), 1, f.tall) * Math.cos(f.th), c.z);
+    this.told(at, this.hp.get(`${c.ref.cx},${c.ref.cz},${c.ref.i}`) ?? treeHP(SPECIES[c.ref.sp].name, c.ref.s));   // (all it had left)
     this.fell(c, SPECIES[c.ref.sp], { x: f.dx + bx / bl, z: f.dz + bz / bl }, { chain: true, w: Math.max(0.5, f.w * 0.9) });
     f.w *= 0.55;
     impact(at, 'wood', 1); impact(at, 'leaves', 1); this.g.sound?.('chop', 0.6); this.g.sound?.('creak');   // (the crack of it going)
@@ -613,7 +616,7 @@ export class Harvest {
   hitLog(c, item, at) {
     const log = c.ref.log, { player } = this.g;
     if (!item?.chop) { burst(at, { color: 0x7a5236, n: 3, speed: 1.5 }); punch(0.1); this.g.sound?.('clink', true); this.warn('warned', 'Split logs with an <b>axe</b>'); return 'clink'; }
-    log.hp -= this.dmg(item, 'slash') * player.stats.damageK('axe'); player.stats.train('axe', 12.5);
+    { const n = this.dmg(item, 'slash') * player.stats.damageK('axe'); log.hp -= n; this.told(at, n); } player.stats.train('axe', 12.5);
     burst(at, { color: 0xd9b07a, n: 10, speed: 3, size: 0.06 }); impact(at, 'wood', 0.3); punch(0.4); player.hitStop(0.04); this.g.sound?.('chop', 0.95);
     if (log.asleep) { log.kick = 0; log.y0 ??= log.mesh.position.y; }   // (the log jumps under the blow, update; one rolling has other things to do)
     if (log.hp > 0) return true;
@@ -633,6 +636,7 @@ export class Harvest {
     const max = rockHP(sp.name, c.ref.s), hp = (this.hp.get(id) ?? max) - this.dmg(item, 'pierce') * 2.5 * player.stats.skillK('gathering');
     // (rock doesn't give: the hardest kick of all the everyday blows, jarring, with a shudder after it, and the swing held a
     // few frames where the pick bites: Valheim's pickaxe on stone)
+    this.told(at, this.dmg(item, 'pierce') * 2.5 * player.stats.skillK('gathering'));
     const big = sp.name === 'boulder' || c.ref.s > 1.6; impact(at, 'stone', big ? 0.7 : 0.5); punch(big ? 0.85 : 0.75, dir); addShake(big ? 0.14 : 0.1); player.hitStop(0.08); this.g.sound?.('mine', big ? 0.9 : 1.05);
     if (Math.random() < 0.5) this.g.give('stone', 1);
     if (hp > 0) { this.hp.set(id, hp); return true; }
@@ -695,15 +699,15 @@ export class Harvest {
     return true;
   }
   // E on a fruit tree in reach: pick its fruit (again a day after it was last picked: FRUIT_REGROW)
-  fruitTree() {
+  fruitTree(X) {
     const P = this.g.player, dir = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
     for (const c of this.g.colliders.near(P.pos.x, P.pos.z, 3)) {
       if (!c.ref || c.ref.sp === undefined) continue; const name = SPECIES[c.ref.sp].name; if (!FRUIT[name]) continue;
       const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z) - c.r; if (d > 1.6) continue;
-      const fx = (c.x - P.pos.x) * dir.x + (c.z - P.pos.z) * dir.z; if (fx < -0.5) continue;
+      const fx = (c.x - P.pos.x) * dir.x + (c.z - P.pos.z) * dir.z; if (fx < -0.5) continue; const t = X ? X.post(c.x, c.y, c.z, c.r + 0.15, 6) : 0; if (t === null) continue;   // (X: only the one the crosshair is on)
       const id = `${c.ref.cx},${c.ref.cz},${c.ref.i}`, S = this.g.S, at = this.picked.get(id), ready = at === undefined || S.day + S.time - at >= FRUIT_REGROW;
       if (ready && at !== undefined) this.picked.delete(id);   // (grown back: forgotten, so the save doesn't keep every tree ever picked)
-      return { c, name, id, ready, fruit: FRUIT[name] };
+      return { t, c, name, id, ready, fruit: FRUIT[name] };
     }
     return null;
   }
@@ -714,15 +718,15 @@ export class Harvest {
     burst(new THREE.Vector3(t.c.x, t.c.y + 2.2, t.c.z), { color: 0x5d8a34, n: 8, speed: 1.2, size: 0.07, grav: 6 });
   }
   // E on a tomato bush within reach in front of you: { cx, cz, i, id, x, y, z, ready }, or null
-  tomatoBush() {
+  tomatoBush(X) {
     const P = this.g.player, veg = this.g.veg, sp = SP_TOMATO, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let best = null;
     for (let cz = Math.floor((P.pos.z - 3) / CELL); cz <= Math.floor((P.pos.z + 3) / CELL); cz++) for (let cx = Math.floor((P.pos.x - 3) / CELL); cx <= Math.floor((P.pos.x + 3) / CELL); cx++) {
       const it = veg.near.get(cx + ',' + cz)?.items; if (!it) continue;
       for (let o = 0, i = 0; o < it.length; o += STRIDE, i++) {
         if (it[o] !== sp || !(it[o + 6] > 0)) continue;
-        const ox = it[o + 2] - P.pos.x, oz = it[o + 4] - P.pos.z, d = Math.hypot(ox, oz) - 0.45 * it[o + 6]; if (d > 1.5 || ox * fx + oz * fz < -0.3 || Math.abs(it[o + 3] - P.pos.y) > 2) continue;
+        const ox = it[o + 2] - P.pos.x, oz = it[o + 4] - P.pos.z, d = Math.hypot(ox, oz) - 0.45 * it[o + 6]; if (d > 1.5 || ox * fx + oz * fz < -0.3 || Math.abs(it[o + 3] - P.pos.y) > 2) continue; const t = X ? X.post(it[o + 2], it[o + 3], it[o + 4], 0.4, 1) : 0; if (t === null) continue;
         const id = `${cx},${cz},${i}`; if (veg.gone(id) || (best && best.d < d)) continue;
-        best = { cx, cz, i, id, x: it[o + 2], y: it[o + 3], z: it[o + 4], d, ready: !this.bare.has(id) };
+        best = { t, cx, cz, i, id, x: it[o + 2], y: it[o + 3], z: it[o + 4], d, ready: !this.bare.has(id) };
       }
     }
     return best;

@@ -54,8 +54,8 @@ const fogData = (g, wait) => { if (FOG.url && (FOG.v === fogV(g) || !wait)) retu
 // field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground; 12: the
 // Labyrinth moved to the Dead Lands in the far eastern hills, its old field meadow again: resettle.js; 13: the Chimera's shrine become a lair on the
 // island's southern end, the southern Giants' cave in the far north, the old places of both forest again) an older save keeps
-// everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 14;
+// everything else but lets the trees and pickups come back. 15: half as many fiber bushes again.
+const WORLD_LAYOUT = 15;
 // Save now. auto: the minute's save, which takes the map's fog as last made (freshenFog) rather than making it here
 export function save(g, { auto = false } = {}) {
   const P = g.player, S = g.S;
@@ -69,7 +69,7 @@ export function save(g, { auto = false } = {}) {
   const stats = P.stats.toJSON(); if (dead) Object.assign(stats, { health: BASE.health, stamina: BASE.stamina, food: [], cond: { zeusBuff: CONDITIONS.zeusBuff.time, noSkillDrain: CONDITIONS.noSkillDrain.time } });
   const data = {
     v: 1, world: WORLD_LAYOUT, at: Date.now(),
-    S: { time: S.time, day: S.day, tier: S.tier || 0, bed: dead && S.bed && !bed ? null : S.bed, trial: S.trial, map: S.map, owl: S.owl, guide: S.guide, held: g.lastHeld || [] },
+    S: { time: S.time, day: S.day, tier: S.tier || 0, bed: dead && S.bed && !bed ? null : S.bed, trial: S.trial, map: S.map, owl: S.owl, guide: S.guide, quest: S.quest, held: g.lastHeld || [] },
     player: { x: wake ? wake.x : P.pos.x, y: wake ? wake.y : P.pos.y, z: wake ? wake.z : P.pos.z, yaw: P.yaw, cam: P.camYaw, stats, look: P.hero.look },
     inv: g.inv.toJSON(), build: g.build.toJSON(), harvest: g.harvest.toJSON(), pickups: g.pickups.toJSON(),
     fog: fogData(g, !auto), graves: g.graves?.toJSON() || [], offered: g.trial.st.offered,
@@ -134,6 +134,7 @@ function loadSave(g, d) {
   });
   part('the map', () => { if (d.S.map) Object.assign(g.map.st, d.S.map); });
   part('the Owl', () => { if (d.S.owl) Object.assign(g.owl.st, d.S.owl); if (d.S.guide) Object.assign(g.guide.st, d.S.guide); });
+  part('the first steps', () => { if (d.S.quest) Object.assign(g.quest.st, d.S.quest); else g.quest.finish(); });   // (a game from before there were any is well past them)
   // the pack and the hero
   part('your pack', () => {
     g.inv.load({ slots: regrid(d.inv.slots || [], d.inv.cols || 8), seen: d.inv.seen || [] });   // (seen keeps more than items: '@workbench'; inventory.js leaves out unknown slots; a save without cols is from the 8-wide pack, before Patch 25)
@@ -202,7 +203,7 @@ export class Graves {
   }
   // on death: put everything you carry in a grave, each thing with its slot and whether it was worn (inventory.js graveOf)
   fall() { const P = this.g.player, slots = graveOf(this.g.inv.slots); if (!slots.length) return; this.make(P.pos.x, P.pos.y, P.pos.z, slots); this.g.inv.slots.fill(null); this.g.inv.onChange?.(); }
-  interactable(pos) { for (const gr of this.list) if (Math.hypot(gr.x - pos.x, gr.z - pos.z) < 2.2) return { label: 'Take back your belongings', sub: 'Your grave', use: () => this.recover(gr) }; return null; }
+  interactable(pos, X) { for (const gr of this.list) { const t = X ? X.post(gr.x, gr.y ?? pos.y, gr.z, 0.6, 1) : 0; if (Math.hypot(gr.x - pos.x, gr.z - pos.z) < 2.6 && t !== null) return { t, label: 'Take back your belongings', sub: 'Your grave', use: () => this.recover(gr) }; } return null; }
   // taking it all back: into the pack as it was, the gear you fell in worn again (inventory.js regain), what won't fit at
   // your feet; and a short Corpse Run to carry it home (Valheim's: stats.js)
   recover(gr) {

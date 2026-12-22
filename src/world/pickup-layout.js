@@ -16,7 +16,7 @@ function counts(w, x, z) {
     stone: 3.5 * w.p + 4 * w.y, branch: (1.6 + tree * 4) * w.p + 6 * w.y,   // starter materials: easy to come by
     lightstone: 0.15 * w.p + 1.2 * w.y,
     dandelion: 3 * w.p, moonflower: 0.6 * w.y, feather: 0.4 * w.p + 0.3 * w.y, bones: 0.25 * w.y,
-    bush: 2.2 * w.p + 1.6 * w.y,                // fiber for early rope; last, so the ids of the kinds above don't shift
+    bush: 3.3 * w.p + 2.4 * w.y,                // fiber for early rope (half as many again since 22 Dec: the tester); last, so the ids of the kinds above don't shift
   };
 }
 // (what the Dead Lands have none of: dead-form.js)

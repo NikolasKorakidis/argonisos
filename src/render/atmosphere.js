@@ -94,7 +94,7 @@ export const ATMO = {
   tWoods: { value: BARE }, woodsExt: { value: 4096 },
   // the Dead Lands' air (world/dead-form.js): how much of it there is round the eye, for the sky over it (deadSky; what is
   // seen goes by how dead the land is where it stands, the woods texture's blue)
-  deadSky: { value: 0 }, deadOut: { value: 1 },   // (deadOut: 0 under the Labyrinth's roof, whose dark is its own)
+  deadSky: { value: 0 }, deadRed: { value: 0 }, deadOut: { value: 1 },   // (deadOut: 0 under the Labyrinth's roof, whose dark is its own)
   uCanopy: WET_U.uCanopy, uShelter: WET_U.uShelter, uShelterBox: WET_U.uShelterBox, uShelterNF: WET_U.uShelterNF,
   // the haze as marched at half resolution (its light, and how much of the scene shows through), the size of one of its
   // texels, and the camera's near and far (to tell, as it's spread back over the screen, which of it lies at what depth);
@@ -313,7 +313,7 @@ export class AtmospherePass extends Pass {
     const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader: lod0(fragmentShader) }));
     this.material = new THREE.ShaderMaterial({
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
-      fragmentShader: lod0(`${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts, tEye; uniform float glare; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
+      fragmentShader: lod0(`${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts, tEye; uniform float glare; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadRed, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, gOlive, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
@@ -431,7 +431,7 @@ export class AtmospherePass extends Pass {
           // again below: sA). Before the low fog and the woods' haze, which hang between you and it: laid over them, it showed
           // through every gap in a misty wood as a hard dark hole
           float sA = 0.0;
-          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = stormAt(vUv, d); s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.0, 0.92, 0.84), deadSky * 0.85);   // (from the Dead Lands as leaden as the rest of the sky)
+          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = stormAt(vUv, d); s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * mix(vec3(1.0, 0.92, 0.84), vec3(0.4, 0.1, 0.08), deadRed), deadSky * mix(0.85, 0.96, deadRed));   // (from the Dead Lands as leaden as the rest of the sky)
             sA = s.a; col.rgb = col.rgb * (1.0 - s.a) + s.rgb;
             // (an edge against it: the antialiasing has mixed the bright sky behind into the pixel's colour while its depth
             // says leaf or roof, so it stood out as a pale fringe round every crown against the dark wall; as much of the
@@ -457,14 +457,14 @@ export class AtmospherePass extends Pass {
           // and the mist itself thinner, so the place stands open before you: by where the thing seen stands, not where you do)
           float dead = d < 0.99999 ? texture2D(tWoods, P.xz / woodsExt + 0.5).b * deadOut * (1.0 - indoor) : 0.0;   // (nor under the Labyrinth's roof)
           dead *= mix(1.0 - smoothstep(300.0, 750.0, dist), 1.0, deadSky);   // (from far outside, its crest is one more hill in the distance's blue, not a pink one)
-          vec3 ashCol = dot(mzCol, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.9, 0.8, 0.71);
+          vec3 ashCol = dot(mzCol, vec3(0.2126, 0.7152, 0.0722)) * mix(vec3(0.9, 0.8, 0.71), vec3(0.4, 0.1, 0.075), deadRed);   // (seen from within, Skotos's air is a dark dried red)
           if (dead > 0.002) { float gy = woodsAt(P.xz).g, l0 = max(camPos.y - gy, 0.0), l1 = max(P.y - gy, 0.0), dl = l1 - l0;
             float la = abs(dl) < 0.05 ? exp(-l0 / 8.0) : 8.0 * (exp(-l0 / 8.0) - exp(-l1 / 8.0)) / dl;
-            col.rgb = mix(col.rgb, ashCol + mzSun * pow(max(dot(rd, mzSunDir), 0.0), 5.0) * 0.5, dead * min(0.5, 1.0 - exp(-0.006 * la * max(dist - 12.0, 0.0)))); }
-          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - 0.7 * dead) * (1.0 - indoor); if (uPxA[0] > 0.5) mistK = floor(mistK * 6.0 + 0.5) / 6.0; col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK * (1.0 - sA));   // (pixel art: in bands)
+            col.rgb = mix(col.rgb, ashCol + mzSun * pow(max(dot(rd, mzSunDir), 0.0), 5.0) * 0.5, dead * min(mix(0.5, 0.86, deadRed), 1.0 - exp(-mix(0.006, 0.018, deadRed) * la * max(dist - 12.0, 0.0)))); }
+          float mistK = mzAmt * smoothstep(mzR0, mzR1, mh) * mistUp(mp) * (1.0 - mix(0.7, 0.1, deadRed) * dead) * (1.0 - indoor); if (uPxA[0] > 0.5) mistK = floor(mistK * 6.0 + 0.5) / 6.0; col.rgb = mix(col.rgb, mix(mistTone(rd), ashCol, 0.75 * max(dead, deadSky * 0.8)), mistK * (1.0 - sA));   // (pixel art: in bands)
           // (the sky over it, and what lies far off under that sky, the clouds and the sea: leaden, as through smoke)
           float dz = deadSky * (1.0 - indoor) * (d < 0.99999 ? smoothstep(90.0, 420.0, dist) * (1.0 - dead) : 1.0) * (1.0 - sA);
-          if (dz > 0.001) { float ls = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); ls *= 1.0 - 0.42 * smoothstep(0.3, 0.95, ls); col.rgb = mix(col.rgb, mix(ls * vec3(0.98, 0.93, 0.86), ashCol, 0.55 * (1.0 - smoothstep(0.0, 0.45, rd.y))), dz * 0.78); }
+          if (dz > 0.001) { float ls = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); ls *= 1.0 - 0.42 * smoothstep(0.3, 0.95, ls); col.rgb = mix(col.rgb, mix(ls * mix(vec3(0.98, 0.93, 0.86), vec3(0.34, 0.085, 0.07), deadRed), ashCol, 0.55 * (1.0 - smoothstep(0.0, 0.45, rd.y))), dz * mix(0.78, 0.94, deadRed)); }
           // shafts of sun (blurred outward from the sun at a quarter of the resolution: see MASK_FRAG and BLUR_FRAG); light
           // scattered by the air between you and what you see, so the hero and the trunk beside you take little of it, and
           // the open sky (which has the sun's own glow) only a little
@@ -601,7 +601,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const
 // the distance and a blue veil over it greyed the gold (main.js pushes the scene's fog back by the same share)
 export const apShare = (sunY) => 0.15 + 0.85 * sstep(0.06, 0.35, sunY);
 export function updateAtmosphere(camera, o) {
-  MOOD.place = lairAir(camera.position.x, camera.position.z) * (1 - 0.6 * o.night); grade(o); ATMO.night.value = o.night;
+  MOOD.place = lairAir(camera.position.x, camera.position.z) * (1 - 0.6 * o.night); MOOD.dead = deadAir(camera.position.x, camera.position.z) * (1 - 0.35 * o.night) * (1 - (o.inside || 0)); MOOD.maze = o.inside || 0; ATMO.deadRed.value = deadAir(camera.position.x, camera.position.z); grade(o); ATMO.night.value = o.night;
   ATMO.cloudOff.value.x += o.dt * (3 + o.overcast * 9); ATMO.cloudOff.value.y += o.dt * 1.2;
   ATMO.cloudCover.value = 0.5 - o.overcast * 0.25; ATMO.cloudK.value = 0.28 * o.day * clamp01((o.sunDir.y - 0.05) / 0.2) * (1 - o.overcast * 0.7);
   ATMO.camNF.value.set(camera.near, camera.far);

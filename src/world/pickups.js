@@ -226,12 +226,6 @@ export class Pickups {
     this.patch.count = np; send(this.patch.instanceMatrix, np);
     const gg = this.glint.geometry; gg.setDrawRange(0, ng); send(gg.attributes.position, ng); send(gg.attributes.aDat, ng);
   }
-  // The nearest thing to pick up within reach of a point
-  nearest(p, reach = 2.4) {
-    let best = null, bd = reach;
-    for (const v of this.visible) { const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd && Math.abs(v.y - p.y) < 2.5) { bd = d; best = v; } }
-    return best;
-  }
   // Take it: returns [itemId, count]
   take(v) {
     this.dirty = true;

@@ -135,6 +135,8 @@ for (const [r0, r1, k] of [[0.5, 6, 0.35], [0.18, 2.2, 0.7]]) {
   m.frustumCulled = false; m.onBeforeRender = () => { const t = (performance.now() - beamT0) / 1000; m.material.opacity = k * Math.min(1, t * 4) * (1 - Math.min(1, Math.max(0, (t - 1.8) / 2.6))); if (t > 4.6) BEAM.visible = false; }; BEAM.add(m);
 }
 const skyBeam = (at) => { BEAM.position.copy(at); beamT0 = performance.now(); BEAM.visible = true; };
+// how big each of the trial's places is to the crosshair: its radius and height, metres (an altar on its steps, a trunk, a rock face, a chest)
+const BODY = { altar: [1.3, 1.8], olympos: [1.2, 1.8], offering: [0.9, 2.8], summon: [1.6, 2.6], scrap: [1.3, 3], carving: [1.7, 3], loot: [0.65, 0.7], warning: [0.8, 2.2] };
 export class Trial {
   constructor(g) {
     this.g = g; const st = (g.S.trial ||= { scraps: [], carvings: [], revealed: {}, down: {}, offered: {}, prayDay: -1, looted: [], power: null, powerCd: 0, guards: {}, olympos: false });
@@ -149,10 +151,15 @@ export class Trial {
   after(secs, fn) { this.timers.push({ t: secs, fn }); }
   tick(dt) { for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; if ((q.t -= dt) <= 0) { this.timers.splice(i, 1); q.fn(); } } }
   // ---- what E does at the trial's places
-  interactable(pos) {
+  // (X: the crosshair, and then only what it is on: crosshair.js; without it the nearest in reach)
+  interactable(pos, X) {
     const S = this.g.structures; if (!S) return null;
-    let best = null, bd = 99; for (const u of S.uses) { const d = Math.hypot(u.at.x - pos.x, u.at.z - pos.z); if (d < u.r && d < bd && Math.abs(u.at.y - pos.y) < 4) { bd = d; best = u; } }
-    if (!best) return null; const u = best, st = this.st, inv = this.g.inv;
+    let best = null, bd = Infinity; for (const u of S.uses) { const d = Math.hypot(u.at.x - pos.x, u.at.z - pos.z); if (!(d < u.r) || Math.abs(u.at.y - pos.y) > 4) continue; const c = u.center || u.at, [r, h] = BODY[u.kind] || [0.8, 1.6], t = X ? X.post(c.x, u.at.y, c.z, r, h) : d; if (t !== null && t < bd) { bd = t; best = u; } }
+    if (!best) return null; const o = this.does(best); if (o) o.t = bd; return o;
+  }
+  // what E does at one of them
+  does(u) {
+    const st = this.st, inv = this.g.inv;
     if (u.kind === 'altar') return { label: st.prayDay === this.g.S.day ? 'Zeus has heard you today' : 'Pray to Zeus', sub: 'Altar of Zeus', use: () => this.pray(u) };
     if (u.kind === 'olympos') return st.olympos ? { label: 'The island already lies open before you', sub: 'Altar of Zeus on Olympos', use: () => this.g.hud.toast('Zeus has already opened your eyes: the whole island is on your map (<span class="kbd">M</span>).') }
       : { label: 'Pray to Zeus', sub: 'Altar of Zeus on Olympos', use: () => this.prayOlympos(u) };
@@ -213,7 +220,7 @@ export class Trial {
     }
     if (this.st.revealed[boss]) return;
     this.st.revealed[boss] = true;
-    g.hud.region(boss === 'labyrinth' ? 'The Labyrinth' : "The Chimera's Shrine", boss === 'labyrinth' ? 'The pieces fit: far in the east, in the Dead Lands. The way is marked on your map' : 'The carvings fit: the Chimera\'s lair is marked on your map');
+    g.hud.region(boss === 'labyrinth' ? 'The Labyrinth' : "The Chimera's Shrine", boss === 'labyrinth' ? 'The pieces fit: far in the east, in Skotos. The way is marked on your map' : 'The carvings fit: the Chimera\'s lair is marked on your map');
     g.sound?.('reveal'); g.map?.reveal(SITES[boss]);
   }
   // The clue sites not yet done, by distance from the player

@@ -103,6 +103,11 @@ export const ICONS = {
   donkey: beast({ len: 26, h: 13, leg: 12, neck: 9, neckA: -0.8, head: 10, tail: 'thin', ears: 'long' }),
   alpaca: beast({ len: 22, h: 14, leg: 13, neck: 17, neckA: -1.4, head: 7, tail: 'curl', ears: 'long' }),
   dog: beast({ len: 24, h: 10, leg: 10, neck: 7, neckA: -0.8, head: 8, tail: 'curl', ears: 'point' }),
+  // the map's markers (map.js MARKS)
+  mkPillar: `<rect x="14" y="54" width="36" height="6" fill="${K}"/><rect x="18" y="49" width="28" height="5" fill="${K}"/>` + fill('M22 18 H42 L43.5 49 H20.5z') + fill('M16 12 H48 V8 H16z M18 12 q2 6 6 6 h16 q4 0 6 -6z') + `<rect x="14" y="3" width="36" height="6" fill="${K}"/>` + inc('M27 21 L26.4 47 M32 21 V47 M37 21 L37.6 47', 1.8),
+  mkSword: fill('M32 2 q8 12 5 24 q-2 8 0 14 h-10 q2 -6 0 -14 q-3 -12 5 -24z') + inc('M32 9 V38', 1.6) + fill('M20 40 h24 v5 h-24z', R) + ln('M32 45 V56', K, 6) + circ(32, 58, 4.5),
+  mkDrop: fill('M32 4 q20 24 20 36 a20 20 0 1 1 -40 0 q0 -12 20 -36z', '#2f6f94') + ln('M21 42 a11 11 0 0 0 9 11', '#d9edf5', 3.4),
+  mkBoulder: fill('M6 50 L10 32 L22 16 L38 12 L52 24 L59 44 L54 54 L12 56z') + inc('M22 16 L28 32 L12 40 M28 32 L46 34 L52 24 M46 34 L44 54 M28 32 L26 55', 1.7),
   wolf: beast({ len: 28, h: 11, leg: 12, neck: 8, neckA: -0.6, head: 10, tail: 'down', ears: 'point' }),
 };
 

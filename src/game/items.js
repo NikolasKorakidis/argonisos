@@ -46,8 +46,9 @@ export const ITEMS = {
   pomegranate: F('Pomegranate', 8, 25, 1, 900, { icon: 'pomegranate', effect: { cond: 'swift', time: 60 } }),
   tomato: F('Tomato', 7, 23, 1, 900, { icon: 'tomato' }),   // (picked from the meadows' tomato bushes, harvest.js)
   // (food doesn't spoil yet: the spoiled kinds wait for it)
-  rawMeat: F('Raw Meat', -10, -10, 0, 0, { icon: 'meat', cook: { to: 'cookedMeat', time: 30 } }),
-  cookedMeat: F('Cooked Meat', 40, 30, 2, 1200, { icon: 'cookedMeat' }),
+  // (their pictures the other way round from their files' names: the tester, 22 Dec, took each for the other)
+  rawMeat: F('Raw Meat', -10, -10, 0, 0, { icon: 'cookedMeat', cook: { to: 'cookedMeat', time: 30 } }),
+  cookedMeat: F('Cooked Meat', 40, 30, 2, 1200, { icon: 'meat' }),
   spoiledMeat: F('Spoiled Meat', -25, -25, 0, 0, { icon: 'spoiledMeat' }),
   rawFish: F('Raw Fish', -15, -15, 0, 0, { icon: 'fish', cook: { to: 'cookedFish', time: 20 } }),
   cookedFish: F('Cooked Fish', 45, 25, 2, 1200, { icon: 'cookedFish' }),

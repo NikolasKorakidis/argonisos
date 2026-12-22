@@ -42,7 +42,7 @@ import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosp
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
-import { introFilm, backToTitle, FILM_UP } from './ui/film.js';
+import { studioLogos, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
@@ -140,7 +140,7 @@ let regionNow = -1;
 function updateRegion() {
   const w = biomeWeights(player.pos.x, player.pos.z), b = biomeAt(player.pos.x, player.pos.z), k = [w.p, w.y, w.v][b];
   // (the country round the Labyrinth: by its own name, never by what stands in it)
-  const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('The Dead Lands', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
+  const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('Skotos', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
   // (and the burnt shoulder in the far south by its own, which says nothing of the beast either)
   const burnt = burntAt(player.pos.x, player.pos.z); if (burnt > 0.9 && regionNow !== 'burnt') { regionNow = 'burnt'; hud.region('The Undying Fire', 'Flames that stand out of the bare rock, and never go out'); return; } if (burnt > 0.05) return;
   if (b !== regionNow && k > 0.75) { regionNow = b; hud.region(BIOME_NAMES[b], REGION_SUB[b]); }
@@ -246,7 +246,7 @@ CONTEXT.restored.push(() => { veg.bakeImpostors(); warmed = 0; gpuNote.classList
 pauseMenu(game); devMenu(game);
 if (S.arena) { game.started = true; import('./dev/arena.js').then((m) => m.arena(game)); }   // (no title, no creator, no owl: straight into the fight)
 else if (S.olympos) { game.started = true; import('./dev/olympos.js').then((m) => m.olympos(game)); }   // (straight to a lookout on Olympos, for the far ground: dev/olympos.js)
-else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); if (!QUERY.has('nofilm')) introFilm(); }   // (the film first, every time, over the title as it loads; ?nofilm leaves it out, for the tests)
+else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); studioLogos(); }   // (the studios first, every time, over the title as it loads; ?nofilm leaves them out, for the tests)
 const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_FRACTION) * 15 : (21 + ((t - DAY_FRACTION) / (1 - DAY_FRACTION)) * 9) % 24; return `Day ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 
 // ---- Loop
@@ -302,7 +302,9 @@ function loop() {
   if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
   const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
   const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
-  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still, LAB_DARK.k); updateLabDark(dt, camera.position, S.still); lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
+  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still, LAB_DARK.k); updateLabDark(dt, camera.position, S.still);
+  { const q = 0.5 * deadAir(camera.position.x, camera.position.z) * (1 - 0.5 * LIGHT.night); if (q > 0) { sun.intensity *= 1 - q; hemi.intensity *= 1 - q; scene.environmentIntensity *= 1 - q; } }   // (over Skotos half the sky's light comes down: the tester, 22 Dec; by night, dark enough already, three quarters)
+  lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);

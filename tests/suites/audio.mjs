@@ -68,7 +68,7 @@ export default {
       if (!rk) return 'no rock near'; P.spawn(rk.x, rk.z - rk.r - 0.7); P.yaw = Math.atan2(rk.x - P.pos.x, rk.z - P.pos.z); A.log = []; g.harvest.strike(It.pickaxe);
       return got('mineHit').length === 1 || JSON.stringify(A.log);`);
     await t.page.waitForFunction(() => AG.game.pickups.visible.length > 5, null, { timeout: 60000 });
-    await t.step('picking something up', `${A} const v = g.pickups.visible[0]; P.spawn(v.x, v.z - 0.9); P.yaw = 0; A.log = []; g.interact(); return got('pickupItem').length === 1 || JSON.stringify(A.log.map((e) => e.k));`);
+    await t.step('picking something up', `${A} const v = g.pickups.visible[0]; P.spawn(v.x, v.z - 0.9); await gaze(v.x, v.y + 0.15, v.z); A.log = []; g.interact(); return got('pickupItem').length === 1 || JSON.stringify(A.log.map((e) => e.k));`);
     await t.step('building a piece (a campfire: it\'s lit as it\'s laid)', `${A} AG.S.freeBuild = true; g.give('hammer'); const h = inv.slots.findIndex((s) => s?.id === 'hammer' && !s.worn); if (!inv.slots[h].worn) g.useSlot(h);
       B.select('campfire'); P.camPitch = -0.55; P.camDist = 4; await wait(300); const r = B.placeGhost(); if (!r || r.why) return 'cannot place: ' + r?.why;
       A.log = []; In.clicks.push(0); B.update(0.016); In.clicks.length = 0; B.sel = null; if (B.ghost) { g.scene.remove(B.ghost); B.ghost = null; } g.useSlot(h);

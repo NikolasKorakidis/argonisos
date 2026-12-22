@@ -249,7 +249,7 @@ export class Player {
         // no harm. Coming down fast, the hero passes the swimming depth within a frame, onto the floor the water makes for
         // him there, the swimming depth under its surface, which counted as a hard landing)
         const dive = w2 > g2 && fl === w2;
-        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) S.damage((fall - 13) * 2); H.landed(fall); } }
+        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) { S.damage((fall - 13) * 2); this.onFall?.((fall - 13) * 2); } H.landed(fall); } }
         this.pos.y = fl; this.vel.y = 0; this.onGround = true; this.jumped = false;
       } else if (this.pos.y > fl + 0.05) this.onGround = false;
     }

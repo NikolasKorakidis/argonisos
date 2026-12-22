@@ -98,10 +98,13 @@ export class HUD {
     e.style.setProperty('--d', (RETICLE[0] + (RETICLE[1] - RETICLE[0]) * (1 - (1 - f) ** 2)).toFixed(1) + 'px');   // (closing in quickly at first, settling into the full draw)
   }
   // A number that pops off a creature when you hit it
-  // (stagger: struck while reeling from a parry, for double: the number bigger, gold, marked ×2)
-  damageNumber(world, n, { stagger } = {}) {
+  // (stagger: struck while reeling from a parry, for double: the number bigger, gold, marked ×2; you: health you lost, red;
+  // thing: what is no creature, a tree, a rock, a wall of yours, pale. Whatever does damage shows how much, where it landed:
+  // the tester, 22 Dec)
+  damageNumber(world, n, { stagger, you, thing } = {}) {
+    if (!(n >= 0.5)) return;
     const v = world.clone().project(this.camera || window.AG?.camera); if (v.z > 1) return;
-    const e = el('div', stagger ? 'dmgn x2' : 'dmgn', Math.max(1, Math.round(n)) + (stagger ? '<i>×2</i>' : '')); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
+    const e = el('div', stagger ? 'dmgn x2' : you ? 'dmgn you' : thing ? 'dmgn thing' : 'dmgn', Math.max(1, Math.round(n)) + (stagger ? '<i>×2</i>' : '')); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
     document.getElementById('hud').appendChild(e); setTimeout(() => e.remove(), 900);
   }
   // which way a blow came from: a red glow at that edge of the screen (x: to the right of the view, y: ahead of it), held a
@@ -215,7 +218,7 @@ export class HUD {
       if (drag === null) return; ghost?.remove(); ghost = null;
       const s = document.elementFromPoint(e.clientX, e.clientY)?.closest('#invGrid .slot');
       if (s) this.inv.move(drag, +s.dataset.i);
-      else if (!e.target.closest?.('#invPanel')) this.confirmDrop(drag);              // dragged outside the panel: ask, then throw it on the ground
+      else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('#packPnl')) this.confirmDrop(drag);   // let go anywhere but on the pack itself, over the hero's panel or the crafting too (the tester, 22 Dec): ask, then throw it on the ground
       drag = null; this.drawGrid();
     });
     g.addEventListener('contextmenu', (e) => e.preventDefault());

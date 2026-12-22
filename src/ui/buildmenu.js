@@ -24,7 +24,7 @@ export class BuildMenu {
     const grid = el.querySelector('.bmgrid');
     grid.addEventListener('pointerover', (e) => { const t = e.target.closest('.bmtile'); if (t) { this.hover = t.dataset.id; this.drawInfo(); } });
     grid.addEventListener('click', (e) => { const t = e.target.closest('.bmtile'); if (t) this.pick(t.dataset.id); });
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); this.toggle(false); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());   // (only that: Windows sends it as the button is let go, so closing on it shut the menu the same click had opened, unless RMB was held; the tester, 22 Dec. RMB pressed again closes it: update)
     // (each tile's picture asked for as it comes into view, or nearly: ui/thumbs.js draws a few a frame, update)
     this.io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) ask(this.g.build.piece(e.target.dataset.id)); }, { root: grid, rootMargin: '160px 0px' });
   }
