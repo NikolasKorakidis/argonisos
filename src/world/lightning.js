@@ -26,7 +26,7 @@ import { askLight } from '../render/lights.js';
 import { skyDome, clouds, stormClouds, LIGHT } from './sky.js';
 import { heightAt } from './gen.js';
 import { sound } from '../audio/sound.js';
-import { addShake } from '../render/fx.js';
+import { addShake } from '../render/shake.js';
 import { PIXFX_U, PX_BLOCK_GLSL } from '../render/pixfx.js';
 
 // (impact: what blasts the ground where a bolt lands, set by bossblows.js, which draws the bosses' blows too; it is
