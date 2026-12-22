@@ -79,8 +79,6 @@ def stone(o, name, tall, neck, chips, voxel, faces, lean=0.0, courses=3, wide=5.
 
 X, Y, Z = 'X', 'Y', 'Z'
 arm, me = fresh(); B = [b.name for b in arm.data.bones]; sn = lambda *k: {n for n in B if any(n.lower().startswith(q) for q in k)}
-for n in ('goatHead', 'snakeHead', 'head', 'neck', 'tail4', 'tail11', 'mouth1', 'goat1'): print('##', n, [round(x, 2) for x in (arm.matrix_world @ arm.pose.bones[n].matrix).translation])
-print('## whole', box(part(arm, me, set(B), 0)))
 # (the lion's neck stood upright, as a bust's is, its face turned back level, so the mane hangs round it and down into the plinth)
 turn(arm, 'mouth1', X, 20); turn(arm, 'head', X, 52)
 o = part(arm, me, {'neck', 'head', 'eyeL', 'eyeR', 'spine4', 'spine3'} | sn('mouth', 'tongue', 'cheeck', 'eye', 'tusk'), 0.5); o.data.transform(Matrix.Rotation(math.radians(-58), 4, 'X'))
