@@ -229,7 +229,7 @@ export function ring(at, { reach = 15, time = 0.6, k = 0.9, color = 0xffb458, gr
 // or shrunk with r2), done() lets it go. Left alone it fades out after life seconds.
 export function mark(at, { r = 3, color = 0xff8040, shadow = false, life = 6 } = {}) {
   const L = spot(shadow ? 'shade' : 'heat', at, r, color); let R = r;
-  const h = { L, m: { position: L.U.uAt.value }, k: 0, t: 0, life, set: (k, r2) => { h.k = k; if (r2) R = r2; }, done: () => { h.life = Math.min(h.life, h.t + 0.25); h.out = true; } };
+  const h = { L, m: { position: L.U.uAt.value }, get r() { return R; }, k: 0, t: 0, life, set: (k, r2) => { h.k = k; if (r2) R = r2; }, done: () => { h.life = Math.min(h.life, h.t + 0.25); h.out = true; } };
   live.push({ L, t: 0, life: 99, f: (_, t, e) => { h.t = t; const fade = h.out || t > h.life ? Math.max(0, 1 - (t - h.life + 0.25) / 0.25) : 1; L.set(R, h.k, Math.min(1, h.k * 2.5) * fade); if (fade <= 0) e.life = 0; } });
   return h;
 }
