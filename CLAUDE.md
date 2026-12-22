@@ -54,7 +54,7 @@ edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `gam
   Asset Browser under "Kind/Group"). Manifest entries
   with `compose` or `house` are put together in Blender from Ancient Empire pieces (`compose.py`: each material slot keeps
   its prefab's texture as `tex:<key>`; houses from a recipe on the kit's 2.5 m grid); the game places them with
-  `site-pack.js` `piece()`. Sounds: `node tools/assets/sounds.mjs [key…]` → `assets/sounds/pack/` (also git-ignored),
+  `site-pack.js` `piece()`. Made in Blender by scripts of our own (into `pack/`, so git-ignored too): `boulders.py` the rocks, `stone-men.py` twelve people turned to stone, `stonework.py`, `lair-heads.py` the lair's three heads. Sounds: `node tools/assets/sounds.mjs [key…]` → `assets/sounds/pack/` (also git-ignored),
   from the manifest's `sounds` (the first packs' lists, and the team's `incoming assets/audio` by `soundGroups`: each
   group's loudness, blows cut from a file of several, beds looped with a crossfaded seam) and `music` (`pack/music/`,
   stereo MP3), described in `sounds.json`; played by `sound.js` where it has a recording (map: `docs/plans/audio.md`). Without the pack files the
@@ -231,6 +231,22 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   palettes dark (see `MARBLE` in `vegetation.js`).
 - The GPU timer is unreliable on ANGLE/Metal; resolution scaling decides on frame time only.
 - `pickups.visible` is rebuilt on the next frame after a pickup is taken; checks right after `interact()` must wait.
+- **What is about to be seen is sent to the card before it is** (`render/ahead.js`, `sendAhead(obj)`, `sent(obj)`; stepped once a
+  frame from `main.js`): its shaders asked for, then its pictures and arrays a little a frame. Sites (`structures.cull`, whose
+  far versions are made `MAKE_MS` a frame), Skotos and the lair, creatures (`warmKinds`), first tools and pieces
+  (`pieceStandIns`) all go through it: give it anything big or new that first appears in play. `tests/suites/ahead.mjs` counts.
+- **E goes by the crosshair** (`game/crosshair.js`, one ray a frame; `game.target` takes the nearest thing on it within `REACH`): an
+  `interactable(pos, X)` given `X` offers only what the ray meets, without it what is near (older tests). A test that calls
+  `g.interact()` or presses E or F must `await gaze(x, y, z)` first.
+- **The eye's focus is kept on the card** (`render/focus.js`: `EYE`, one pixel, distance looked at and how much of the sun is
+  seen, eased a little each frame): never read it back. `FOCUS.k` its strength (0 for Pixel art); under `S.still` it settles at once.
+- **Passes over the whole picture read textures through `lod0`** (`render/lod0.js`), for Windows, below. The automatic
+  resolution holds to the screen's own refresh, to 120 (`ADAPT.hz`, core.js), and takes back a step that didn't help.
+- **Ordinary creatures strike by `HASTE`** (creatures.js: 1.5, mostly off the wait) **and `SWIFT`** (models.js, off the blow);
+  the bosses don't. Their wind-ups' least lengths are held in `combat` and `skeletons`.
+- **Where you are has a mood** (`MOOD.place`/`dead`/`maze` and `LOOKS` in `render/mood.js`): the lair's pall, Skotos (the players' name
+  for the Dead Lands: half the sky's light, `deadRed` in atmosphere.js) and the maze; the fights' moods lie over them.
+- **Yleos has trails** (`trailOff`, `TRAIL` in gen.js, a distance from a noise's zero line): whatever grows or lies there asks it.
 - **Hitches come from shader compiles and uploads** (`docs/plans/perf-audit.md`). A material disposed takes its program
   with it: keep materials you will make again (the fader's copies are pooled), give patched copies a program key shared
   by every copy with the same shader (not their uuid), and put anything that first appears later into `warmUp`
@@ -284,20 +300,20 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   our rig's rest pose); a base layer blending walk/run/sprint, backwards, strafes and sneak by speed and direction; the
   action API `hero.action(name, {...})` for one-shots and loops (strikes, hits, deaths, actions); footsteps from the clips'
   foot contacts (`footfalls`); the stance widened in motion (`STANCE`); `floorLift` keeps feet-off poses out of the floor · `cape.js` the worn cape (Synty's, fitted to the body, a short rope sim) · `footik.js` foot placement · `stats.js` ·
-  `held.js` · `hero-look.js` the hero's painted shader (skin, cloth, leather, metal, hair: one program per kind, the Pixel texture in rest-pose space).
+  `held.js` · `hero-look.js` the hero's painted shader and the blood a kill leaves on them (`splatter`) (skin, cloth, leather, metal, hair: one program per kind, the Pixel texture in rest-pose space).
 - `src/game`: `game.js` wires the systems onto `game` · `acts.js` the hero's timed actions (praying, eating, sitting, sleeping,
   kick, emotes) and what cancels them; in and out of bed off its clear side (`wakeSpot`, the mirrored clips) · `night.js`
   the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
-  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `chimera-fight.js` the Chimera's fight, a phase for each head (`PHASES`: the lion; the burn, nothing hurting it (`c.ward`) behind waves of fire; the goat, whose fire breaks three of the lair's rocks, `Lair.crack`/`shatter`/`mend`; the fall and its silence (`MUSIC.hush`); the serpent over the body lying slain, grown by `ChimeraRig.swell`, killed by its own fangs, or thrown down by a parry for three seconds, `floored`; `c.low` is where its head lies within a sword's reach, creatures.js `inArc`), each with its sky (`render/mood.js`, in the grade and the fog); `FIGHT` its numbers, `ZONE` where each blow falls, `threats()` the same for the tests and the bot: keep them in step; its fire, venom and claws in `render/chimerafx.js`; after changing any of it run `node tests/run.mjs chimera` and `node tests/bot/chimera.mjs --fights 7`, which plays it through the controls as three kinds of player · `guide.js` the guided steps · `owl.js` · `save.js` (`resettle.js`: what an older save left where the ground has since changed).
+  `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `chimera-fight.js` the Chimera's fight, a phase for each head (`PHASES`: the lion; the burn, nothing hurting it (`c.ward`) behind waves of fire; the goat, whose fire breaks three of the lair's rocks, `Lair.crack`/`shatter`/`mend`; the fall and its silence (`MUSIC.hush`); the serpent over the body lying slain, grown by `ChimeraRig.swell`, killed by its own fangs, or thrown down by a parry for three seconds, `floored`; `c.low` is where its head lies within a sword's reach, creatures.js `inArc`), each with its sky (`render/mood.js`, in the grade and the fog); `FIGHT` its numbers, `ZONE` where each blow falls, `threats()` the same for the tests and the bot: keep them in step; its fire, venom and claws in `render/chimerafx.js`; after changing any of it run `node tests/run.mjs chimera` and `node tests/bot/chimera.mjs --fights 7`, which plays it through the controls as three kinds of player · `guide.js` the guided steps · `quest.js` the first steps, at the side of the screen (`S.quest`; a save from before it counts as finished) · `owl.js` · `save.js` (`resettle.js`: what an older save left where the ground has since changed).
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
-  AI and spawning · `models.js` bodies · the Chimera's: `chimera.js` its body (`chimera3.glb`, made by `tools/assets/chimera.py`), `chimera-rig.js` its bones and planted paws, `chimera-moves.js` its moves as keys (`MOVES`: its poses and its damage both read them, so what is seen is what hurts). `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map and compass, `title.js` the title and pause menu, `film.js` the two studios' logos and then the intro film, played over it at every start (any key or click skips: during the logos both, on to the film; during the film, on to the title; the videos are in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
+  AI and spawning · `models.js` bodies · the Chimera's: `chimera.js` its body (`chimera3.glb`, made by `tools/assets/chimera.py`), `chimera-rig.js` its bones and planted paws, `chimera-moves.js` its moves as keys (`MOVES`: its poses and its damage both read them, so what is seen is what hurts). `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map, its markers (`MARKS`, `S.map.marks`) and the compass, `title.js` the title and pause menu, `film.js` the two studios' logos at every start (`studioLogos`; any key or click skips) and the intro film after Begin the Trial (`introFilm`; only E skips, offered at ten seconds; `?nofilm` leaves both out; the videos are in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
   tools (+ `script.js`, the trial's script they show), `perf.js` the performance overlay (F3; F4 copies a full report for players to paste), `icons.js` (+ the black-figure
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world
   loads): effects, ambience and music each on a bus (the settings' sliders); `play()` picks a variant (never the last),
   varies pitch and volume, places a sound with `at` (pan and fall-off from the camera, `listen()`; muffled indoors) and
-  skips a repeat in the same instant; beds load when first wanted (`bed()`), fires crackle where they burn (`fires()`);
+  skips a repeat in the same instant; beds load when first wanted (`bed()`), fires crackle where they burn (`fires()`); birds sing only from ninety trees (`birds()`, `world/bird-points.js`, baked by `node tools/bird-points.mjs`: again after any change to the trees);
   `AUDIO.log` and `AUDIO.meters()` for the tests (`tests/suites/audio.mjs`). `src/audio/music.js`: the music, Valheim's
   way (a land's track on coming into it, at dawn and dusk, then minutes of quiet; home by your fire; the bosses' fights;
   the title's and the story's), streamed from `<audio>` when it first plays.

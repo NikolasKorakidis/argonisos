@@ -4,6 +4,77 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-41', name: 'Patch 41', title: 'Skotos', date: '22 December 2026',
+    intro: 'A patch from our testers\' own list. The dead country round the Labyrinth has a name and a red sky, the game no longer stops for breath when you reach somewhere new, and E does exactly what you aim at.',
+    sections: [
+      { t: 'Smoother', icon: 'sprint', items: [
+        '<b>What froze the game on reaching a new place is fixed.</b> The town, the Labyrinth and Skotos used to be handed to your graphics card all at once as they came into view. Now they are sent a little at a time, before you can see them.',
+        '<b>The first dryad, the first skeleton and the first wall you build</b> no longer cost a stutter either: they are made ready shortly after you start playing.',
+      ] },
+      { t: 'Skotos', icon: 'moon', items: [
+        '<b>The dead lands are now called Skotos.</b> The sky gives half the light it did, with a deep red in it, and a heavy fog lies over the whole country.',
+        '<b>Inside the Labyrinth it is darker still.</b> Between the fires you see very little. Bring a torch.',
+      ] },
+      { t: 'First steps', icon: 'goal', items: [
+        '<b>New players are shown the way:</b> your first hammer, the building menu, stone, wood and rope, then the Temple of Zeus. After that the island is yours. A game you have already begun is not bothered with it.',
+        '<b>The film now plays after "Begin the Trial"</b>, before you wake by the river. After ten seconds you can skip it with E.',
+      ] },
+      { t: 'Hands and tools', icon: 'hammer', items: [
+        '<b>E works on what the crosshair is on</b>, and nothing else. Aim at the chest and you open the chest, however close the workbench is.',
+        '<b>The building menu stays open</b> when you press the right mouse button. You no longer have to hold it.',
+        '<b>Drop an item anywhere outside your pack</b> to throw it down.',
+        '<b>Grass, flowers and bushes vanish</b> where you build, so nothing grows through your floor.',
+        '<b>Half as many fiber bushes again</b> across the island.',
+        '<b>Raw and cooked meat</b> had each other\'s pictures. Fixed.',
+      ] },
+      { t: 'Map markers', icon: 'temple', items: [
+        '<b>Double-click the map</b> to put down a marker. Right-click to choose which: a pillar, a sword, a helmet, a water drop or a boulder.',
+        '<b>Right-click a marker</b> to change it or take it away. They show on the small map too.',
+      ] },
+      { t: 'The hunt and the fight', icon: 'bow', items: [
+        '<b>Half your arrows survive.</b> Pull them out of whatever they hit with E. Those still whole in a beast lie with what it leaves.',
+        '<b>Every hurt is shown where it lands</b>, yours included: falls, blows, and a tree coming down on someone\'s head.',
+        '<b>Blood splashes you too</b> when you kill something up close. It is gone after ten seconds.',
+        '<b>Rabbits</b> run a quarter faster and take fright from further away.',
+        '<b>Hogs</b> are a quarter tougher and hit a quarter harder.',
+      ] },
+      { t: 'The island', icon: 'tree', items: [
+        '<b>Birds sing from trees of their own</b>, ninety of them across the island. A song grows as you come near its tree and is lost twenty metres off. Between them it is quiet. Fell the tree and its bird is gone.',
+        '<b>The temple\'s paved road</b> carries you on top of its stones, not up to your ankles in them.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-40', name: 'Patch 40', title: 'The Eye', date: '22 December 2026',
+    intro: 'The world comes into focus where you look. Both bosses have a darker, bigger home, the forest of Yleos has closed in, and enemies no longer wait politely for their turn.',
+    sections: [
+      { t: 'What you look at', icon: 'sun', items: [
+        '<b>Your eye has a focus.</b> What the crosshair rests on is sharp, and what is nearer or further goes softly out of focus. Look at the far mountain and it clears after a moment. You can turn it off in the settings.',
+        '<b>Look into the sun</b> and it floods your sight with light, while everything round you sinks into shade.',
+        '<b>The clouds are soft again</b>, with bright towers over darker, bluer bases, and a crowd of them melts together instead of piling up like stones.',
+        '<b>The Minotaur\'s lights, embers and glows</b> are soft, round lights, not squares.',
+      ] },
+      { t: 'The bosses\' lairs', icon: 'bull', items: [
+        '<b>The Chimera\'s lair is bigger and much darker</b>, under a brown pall of smoke, with far more fires round its edge.',
+        '<b>Three great heads of stone stand over it:</b> a lion, a goat and a serpent, worn and cracked.',
+        '<b>The Minotaur\'s arena is grim now:</b> soot on the altar, heaps of bones, old blood dragged across the floor.',
+        '<b>The people turned to stone</b> in both lairs are no longer copies of one statue. There are twelve.',
+      ] },
+      { t: 'Yleos', icon: 'tree', items: [
+        '<b>The forest is thicker</b>, with more trees and thickets of bushes taller than you.',
+        '<b>Trails wind through it</b>, clear of trees and brush. Follow one, or push your way in.',
+        '<b>New rocks and boulders</b> with real cracks and layers, in more shapes, sitting properly in the ground.',
+      ] },
+      { t: 'The fight', icon: 'sword', items: [
+        '<b>Every enemy but the bosses attacks half as often again.</b> Dryads, skeletons, hogs and Giants leave you far less time between blows, and the blows come a little quicker.',
+      ] },
+      { t: 'Speed', icon: 'gear', items: [
+        '<b>The game now aims for your screen\'s own speed.</b> It used to settle for sixty frames a second on every screen and spend the rest on a bigger picture.',
+        '<b>Ultra no longer draws more than your screen can show.</b> It was drawing over twice the pixels.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-39', name: 'Patch 39', title: 'Light and Mist', date: '22 December 2026',
     intro: 'Everything you can touch keeps its pixels. Everything that is light is smooth and soft again, and the air has come alive: mist that drifts, catches the sun and glows round your fire.',
     sections: [
