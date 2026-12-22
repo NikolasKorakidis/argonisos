@@ -42,7 +42,7 @@ const LOOKS = {
   tree: { of: [...['02', '03'].map((k) => 'all/polygongeneric/sm-gen-env-tree-dead-' + k), 'all/pnb-swamp-marshland/sm-env-tree-dead-01', 'all/polygonnature/sm-tree-pine-dead-01'] },
   snag: { of: ['all/polygongeneric/sm-gen-env-tree-dead-01', ...['01', '02', '03'].map((k) => 'all/polygonnature/sm-tree-dead-' + k)] },
   ladder: { of: ['all/rpgpp-ag/rpgpp-ag-ladder-tower-01-4m'] },
-  stoneMan: { h: 2.3, tris: 2400, of: ['sStatue01', 'sStatue07'] },
+  stoneMan: { of: Array.from({ length: 12 }, (_, i) => 'stoneMan' + i) },   // (twelve men, no two alike: tools/assets/stone-men.py)
   torso: { of: ['sBroken1', 'sBroken4'] },
   drum: { of: ['twDrum', 'twColumnBase'] }, pile: { of: ['twMarblePile', 'twRubbleA', 'twRubbleB'] }, column: { of: ['plColumnHalf'] }, logs: { of: ['twLogs'] },
   vulture: { of: ['all/pnb-arid-desert/fx-vulture-01'] },
@@ -176,8 +176,8 @@ function dress(b, St) {
     const dir = Math.atan2(-Math.sin(DEAD.gate), -Math.cos(DEAD.gate)) + to;
     for (let i = 0; i < n; i++) { const a = b.d() * TAU, r = R * Math.sqrt(b.d()), [x, z] = P(u + Math.cos(a) * r, v + Math.sin(a) * r * 0.6); if (!clear(x, z)) continue; spear(b, x, z, { lean: b.r(0.22, 0.6), to: dir + b.r(-0.3, 0.3), keep: 175, s: b.r(1, 1.2) }); if (b.d() < 0.28) shield(b, x + b.r(-1, 1), z + b.r(-1, 1)); if (b.d() < 0.16) body(b, x + b.r(-1.4, 1.4), z + b.r(-1.4, 1.4)); if (b.d() < 0.14) helmet(b, x + b.r(-1.4, 1.4), z + b.r(-1.4, 1.4)); } }
   // ---- the turned to stone: up either side of the avenue and before the stair, the last who ran for the gate
-  for (const [u, v, s, l] of [[-8.6, 158, 1, 0.05], [8.8, 166, 1.04, 0.1], [-9.4, 174, 1, 0.5], [9.8, 178, 1.05, 0.08], [-7.6, 143, 1.02, 0.12], [8, 148, 1, 0.03], [-13.5, 166, 1.1, 0.07], [14, 157, 1, 1.35], [-17, 180, 1.05, 0.1], [13, 190, 1, 0.16], [-22, 152, 1, 1.4], [20, 172, 1.08, 0.04], [-5.5, 186, 1, 0.06], [-11, 200, 1.02, 0.2]]) {
-    const [x, z] = P(u, v); if (!clear(x, z)) continue; const down = l > 1; b.put('stoneMan', x, z, { yaw: GATE_YAW + b.r(-0.35, 0.35) + (b.d() < 0.18 ? Math.PI : 0), s, lean: l, to: DEAD.gate + Math.PI + b.r(-0.5, 0.5), flat: down, look: 'stone', sink: down ? 0.2 : b.r(0.1, 0.35), dim: b.r(0.95, 1.25), solid: 0.5, high: down ? 0.8 : 2.2 }); }
+  let man = 0; for (const [u, v, s, l] of [[-8.6, 158, 1, 0.05], [8.8, 166, 1.04, 0.1], [-9.4, 174, 1, 0.5], [9.8, 178, 1.05, 0.08], [-7.6, 143, 1.02, 0.12], [8, 148, 1, 0.03], [-13.5, 166, 1.1, 0.07], [14, 157, 1, 1.35], [-17, 180, 1.05, 0.1], [13, 190, 1, 0.16], [-22, 152, 1, 1.4], [20, 172, 1.08, 0.04], [-5.5, 186, 1, 0.06], [-11, 200, 1.02, 0.2]]) {
+    const [x, z] = P(u, v); if (!clear(x, z)) continue; const down = l > 1; b.put('stoneMan', x, z, { i: down ? 11 : [0, 6, 3, 9, 1, 4, 8, 10, 2, 7, 5, 3][man++ % 12], yaw: GATE_YAW + b.r(-0.35, 0.35) + (b.d() < 0.18 ? Math.PI : 0), s: s * 1.22, lean: down ? 0 : Math.min(l, 0.14), to: DEAD.gate + Math.PI + b.r(-0.5, 0.5), look: 'stone', sink: b.r(0.1, 0.22), dim: b.r(0.95, 1.35), solid: 0.5, high: down ? 0.8 : 2.2 }); }
   for (const [u, v] of [[-24, 172], [26, 186], [-40, 140]]) { const [x, z] = P(u, v); b.put('torso', x, z, { look: 'stone', s: 1.3, lean: 0.3, sink: 0.2, solid: 0.6, high: 1.2 }); }
   for (const [u, v] of [[36, 158], [-30, 148], [-52, 190], [58, 188], [100, 190]]) { const [x, z] = P(u, v); const col = b.d() < 0.5; b.put(col ? 'column' : 'pile', x, z, { lay: col ? Math.PI / 2 : 0, slope: true, flat: true, up: 0.7, look: 'stone', s: 1.15, sink: 0.25, solid: 1, high: 1 }); }
   // ---- standards over the field, most by the road and where the lines were

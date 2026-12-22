@@ -55,7 +55,7 @@ const fogData = (g, wait) => { if (FOG.url && (FOG.v === fogV(g) || !wait)) retu
 // Labyrinth moved to the Dead Lands in the far eastern hills, its old field meadow again: resettle.js; 13: the Chimera's shrine become a lair on the
 // island's southern end, the southern Giants' cave in the far north, the old places of both forest again) an older save keeps
 // everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 13;
+const WORLD_LAYOUT = 14;
 // Save now. auto: the minute's save, which takes the map's fog as last made (freshenFog) rather than making it here
 export function save(g, { auto = false } = {}) {
   const P = g.player, S = g.S;

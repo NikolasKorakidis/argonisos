@@ -159,7 +159,7 @@ function digCave(c, i) {
     Object.assign(OLD_CAVE, { x: c.x, z: c.z, y: c.y, r: c.r, rot: c.rot, form: c.form }); Object.assign(OLD_SHRINE, { x: s.x, z: s.z, y: s.y, r: s.r });
     removePad(c.pad); removeCave(c.form); near(c, 50); removePad(s.pad); near(s, 50);
     c.x = NORTH.x; c.z = NORTH.z; digCave(pad(c, 7, 13, 'cave', heightAt(c.x, c.z)), 1);
-    layLair(heightAt); Object.assign(s, { x: LAIR.x, z: LAIR.z, y: LAIR.y, r: 46, gate: LAIR.gate }); delete s.pad; clears.push([s.x, s.z, 48]); for (let v = 44; v < 112; v += 8) clears.push([...lairWorld(0, v), 17]);
+    layLair(heightAt); Object.assign(s, { x: LAIR.x, z: LAIR.z, y: LAIR.y, r: 57.5, gate: LAIR.gate }); delete s.pad; clears.push([s.x, s.z, 60]); for (let v = 56; v < 124; v += 8) clears.push([...lairWorld(0, v), 17]);
     for (const p of WAY.pts) clears.push([p[0], p[1], 4.2]); }
 }
 // Where a new trial wakes you (main.js; the bed's place once you have one): the reviewer, 30 Nov, "the first spawn should be

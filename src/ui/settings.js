@@ -5,6 +5,7 @@
 // and you hold Esc for two seconds to leave fullscreen; and the game's keys the browser would take with Ctrl held (Ctrl+W
 // closing the tab mid-sneak: input.js BROWSER_KEYS). Where it doesn't (Safari, Firefox), Esc leaves fullscreen and the
 // game puts it back on your next click.
+import { FOCUS } from '../render/focus.js';
 import * as THREE from 'three';
 import { renderer, bloom, sun, sunFar, SHADOW, shadowSoftness, camera, GFX, ADAPT, setScale, setSamples, rewarm } from '../render/core.js';
 import { SETTINGS_KEY, BOOT_GFX, STORED_GFX, ULTRA } from '../render/quality.js';
@@ -19,7 +20,7 @@ import { SHAKE, FLASH } from '../render/fx.js';
 import { showPerf } from './perf.js';
 
 const KEY = SETTINGS_KEY;
-export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: false, subtitles: true, colour: 1, pixel: 'mild' };
+export const SETTINGS = { graphics: 'high', res: 1, volume: 0.8, sfx: 1, ambience: 1, music: 0.5, sens: 1, fullscreen: false, look: null, calmFlash: false, shake: 'on', perf: false, focusBlur: true, subtitles: true, colour: 1, pixel: 'mild' };
 // (a colour of exactly a half kept from before 24 Nov, when that was the default, is the old default and not a choice:
 // every setting is stored whenever any one changes. colourSet marks a colour the player chose with the slider, focusSet the same of the focus blur, on by default until
 // 21 Dec. The pixel texture is one look for everyone since then: an older choice of it is let go)
@@ -34,15 +35,16 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...SETTIN
 // fireShadow: the nearest fire casts shadows)
 // Ultra, for high-end PCs (an RTX 4080 or so), goes as far as the browser allows, docs/plans/ultra-plan.md: the world
 // drawn about twice as far (reach.js and what follows it, built in at load, so it comes after a reload), the screen at
-// its own full resolution and above it when there is room (adapt: the automatic resolution's range; scale 3: no cap
-// below the screen's own), 8× antialiasing, 4096² shadows over wider boxes, the shade in corners at full resolution with
+// its own full resolution (adapt: the automatic resolution's range, never above the screen's own since 22 Dec: half as
+// much again each way was over twice the pixels, on top of 8× antialiasing, and left nothing over for a fight; scale 3: no
+// cap below the screen's own), 8× antialiasing, 4096² shadows over wider boxes, the shade in corners at full resolution with
 // twice the looks, the sun's shafts at half resolution, and a little more of the blur at the edges of the view (focus:
 // its radius in pixels at the screen's edge; 1.25 on Medium and High, never on the sky, and off with the Focus blur setting).
 export const PRESETS = {
   low: { name: 'Low', scale: 1, post: false, bloom: false, shadow: 1024, farShadow: 0, soft: false, grass: 0.35, flowers: 0.4, far: 4000 },
-  medium: { name: 'Medium', scale: 1.5, post: true, bloom: false, shadow: 2048, farShadow: 1024, ao: true, soft: false, grass: 0.65, flowers: 0.7, far: 5000, focus: 1.25 },
-  high: { name: 'High', scale: 2, post: true, bloom: true, shadow: 2048, farShadow: 2048, ao: true, soft: true, grass: 1, flowers: 1, far: 6000, focus: 1.25, fireShadow: true },
-  ultra: { name: 'Ultra', scale: 3, post: true, bloom: true, shadow: 4096, farShadow: 4096, ao: true, soft: true, grass: 1, flowers: 1, far: 6000, fireShadow: true, msaa: 8, adapt: [0.8, 1.5], aoFull: true, shaftsHalf: true, focus: 1.5 },
+  medium: { name: 'Medium', scale: 1.5, post: true, bloom: false, shadow: 2048, farShadow: 1024, ao: true, soft: false, grass: 0.65, flowers: 0.7, far: 5000, focus: 0.85 },
+  high: { name: 'High', scale: 2, post: true, bloom: true, shadow: 2048, farShadow: 2048, ao: true, soft: true, grass: 1, flowers: 1, far: 6000, focus: 1, fireShadow: true },
+  ultra: { name: 'Ultra', scale: 3, post: true, bloom: true, shadow: 4096, farShadow: 4096, ao: true, soft: true, grass: 1, flowers: 1, far: 6000, fireShadow: true, msaa: 8, adapt: [0.7, 1], aoFull: true, shaftsHalf: true, focus: 1 },
 };
 export const ULTRA_NOTE = 'Ultra is meant for high-end PCs (a recent graphics card such as an RTX 4080). It draws the world twice as far and sharper; its view distance comes in after a reload.';
 export const RES = [[0.6, '60%'], [0.75, '75%'], [0.85, '85%'], [1, '100%']];
@@ -59,7 +61,7 @@ export function applyGraphics() {
   const fresh = (L, n) => { if (renderer.shadowMap.type === type && L.shadow.mapSize.x === n) return; L.shadow.mapSize.set(n, n); L.shadow.map?.dispose(); L.shadow.map = null; };
   fresh(sun, Q.shadow); if (Q.farShadow) fresh(sunFar, Q.farShadow); renderer.shadowMap.type = type; SHADOW.far = !!Q.farShadow; shadowSoftness();
   setFireShadow(!!Q.fireShadow);   // (the nearest fire's shadows: render/lights.js)
-  ATMO.ao.value = Q.ao ? 1 : 0; ATMO.focus.value = SETTINGS.focusBlur ? Q.focus ?? 1.25 : 0; AQ.aoFull = !!Q.aoFull; AQ.shaftsHalf = !!Q.shaftsHalf;
+  ATMO.ao.value = Q.ao ? 1 : 0; FOCUS.k = SETTINGS.focusBlur ? Q.focus ?? 0 : 0; AQ.aoFull = !!Q.aoFull; AQ.shaftsHalf = !!Q.shaftsHalf;
   applyColour(); applyPixel();
   setSamples(Q.msaa || 4); [ADAPT.min, ADAPT.max] = Q.adapt || [0.7, 1]; if (ADAPT.k > ADAPT.max || ADAPT.k < ADAPT.min) { ADAPT.k = Math.min(ADAPT.max, Math.max(ADAPT.min, ADAPT.k)); setScale(); }
   if (GRASS.mesh) GRASS.mesh.count = Math.floor(GRASS.mesh.instanceMatrix.count * Q.grass);
@@ -96,7 +98,7 @@ export function setColour(v) { SETTINGS.colour = v; SETTINGS.colourSet = true; s
 // switched on or off. applyGraphics sets the rest, then this)
 const applyPixel = () => {
   const art = SETTINGS.pixel === 'art'; PIXEL_U.uTexel.value = PIXEL[SETTINGS.pixel] ?? PIXEL.mild; if (setPixelArt(art)) rewarm();
-  if (art) ATMO.focus.value = 0;
+  if (art) FOCUS.k = 0;
   if (GFX.art !== (art ? 360 : 0)) { GFX.art = art ? 360 : 0; setScale(); }
 };
 export function setPixel(v) { SETTINGS.pixel = v; applyGraphics(); }

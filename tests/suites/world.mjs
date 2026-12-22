@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from '../lib/server.mjs';
 
 const FINGERPRINT = {
-  heights: '35d05771', biomes: '7cf08545', rock: '672bcb73', colours: '5c86114a', sites: '5e0b3755', flora: '7dcb57c4', pickups: '2733d79d',
+  heights: '9239519b', biomes: '7cf08545', rock: 'eb69c241', colours: 'f79a21da', sites: 'db2b796a', flora: '16308910', pickups: '402c48d3',
 };
 
 // FNV-1a over numbers rounded to a fixed precision (so the hash doesn't depend on the last float bit)

@@ -40,15 +40,13 @@ export default {
       const f = (a) => (a[0] ? a[1] / a[0] : NaN); const tr = f(c.tree), rk = f(c.rock), sm = f(c.small);
       return (Math.abs(tr - 0.5) < 0.08 && rk < 0.18 && (isNaN(sm) || sm === 0) && c.tree[0] > 100) || JSON.stringify({ tree: c.tree, rock: c.rock, small: c.small });`);
     await t.step('far tree cards end at 600 m, so far fewer far blocks are kept', `const n = AG.veg.far.size; return (n > 4 && n < 45) || n + ' far blocks (about 85 were kept with the old 1 km reach)';`);
-    // the focus blur, switched on (it is off until a player asks for it): sharp in the middle, softer at the edges
-    await t.eval(`for (const e of document.querySelectorAll('body > *')) if (e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; return true;`);   // (the HUD isn't part of the picture)
-    await t.eval(`const S = await import('/src/ui/settings.js'); window._blur = S.SETTINGS.focusBlur; S.setFocusBlur(true); return true;`); await t.wait(200);
-    const sharp = read(await t.page.screenshot());
-    await t.eval(`const A = (await import('/src/render/atmosphere.js')).ATMO; window._focus = A.focus.value; A.focus.value = 0; return true;`); await t.wait(200);
-    const flat = read(await t.page.screenshot());
-    await t.eval(`(await import('/src/render/atmosphere.js')).ATMO.focus.value = window._focus; (await import('/src/ui/settings.js')).setFocusBlur(window._blur); return true;`);
-    const mid = differ(sharp, flat, 0.44, 0.44, 0.56, 0.56), edge = differ(sharp, flat, 0.02, 0.6, 0.14, 0.95);
-    t.metric('change made by the focus blur (middle / edge of the screen, 0-255)', `${mid.toFixed(1)} / ${edge.toFixed(1)}`);
-    t.check('the focus blur leaves the middle sharp and softens the edges', mid < 1 && edge > 6, `middle ${mid.toFixed(1)}, edge ${edge.toFixed(1)}`);
+    // the focus: what is under the crosshair sharp, what lies much nearer or further soft (render/focus.js; more in focus.mjs)
+    await t.eval(`for (const e of document.querySelectorAll('body > *')) if (e.tagName !== 'CANVAS') e.style.visibility = 'hidden'; (await import('/src/render/focus.js')).FOCUS.k = 1; return true;`); await t.wait(200);   // (the HUD isn't part of the picture)
+    const soft = read(await t.page.screenshot());
+    await t.eval(`(await import('/src/render/focus.js')).FOCUS.k = 0; return true;`); await t.wait(200);
+    const flat = read(await t.page.screenshot()); await t.eval(`(await import('/src/ui/settings.js')).applyGraphics(); return true;`);
+    const mid = differ(soft, flat, 0.47, 0.47, 0.53, 0.53), edge = differ(soft, flat, 0.02, 0.6, 0.14, 0.95);
+    t.metric('change made by the focus (middle / edge of the screen, 0-255)', `${mid.toFixed(1)} / ${edge.toFixed(1)}`);
+    t.check('the focus leaves the middle sharp and softens the edges', mid < 1.5 && edge > 2, `middle ${mid.toFixed(1)}, edge ${edge.toFixed(1)}`);
   },
 };

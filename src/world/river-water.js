@@ -73,12 +73,13 @@ export const RIVER_U = {
   mzC: ATMO.mzC, mzR0: ATMO.mzR0, mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.mzSunDir,
 };
 const SHADOW_GLSL = `uniform sampler2D tShadow, tShadowN; uniform mat4 shadowMat, shadowMatN; uniform vec2 shNSize; uniform float uShadowOn;
+  #define tex0(t, uv) textureLod(t, uv, 0.0)
   float unpackD(vec4 v) { return dot(v, vec4(255.0 / 256.0) / vec4(16777216.0, 65536.0, 256.0, 1.0)); }
   // how much sun reaches a point (1 lit, 0 in shade): the near shadow map, filtered over four texels, eased into the far
   // one towards its edge, and that into lit towards its own (as atmosphere.js nearLit, so the water's shade matches the land's)
   float farLit(vec3 p) { vec4 s = shadowMat * vec4(p, 1.0); s.xyz /= s.w; float k = smoothstep(0.0, 0.12, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0);
-    return k <= 0.0 ? 1.0 : mix(1.0, step(s.z - 0.0015, unpackD(texture2D(tShadow, s.xy))), k); }
-  float tapN(vec2 uv, float z) { return step(z, unpackD(texture2D(tShadowN, uv))); }
+    return k <= 0.0 ? 1.0 : mix(1.0, step(s.z - 0.0015, unpackD(tex0(tShadow, s.xy))), k); }
+  float tapN(vec2 uv, float z) { return step(z, unpackD(tex0(tShadowN, uv))); }
   float sunLit(vec3 p) { if (uShadowOn < 0.5) return 1.0; vec4 s = shadowMatN * vec4(p, 1.0); s.xyz /= s.w;
     float k = smoothstep(0.0, 0.1, min(min(s.x, 1.0 - s.x), min(s.y, 1.0 - s.y))) * step(s.z, 1.0), far = farLit(p); if (k <= 0.0) return far;
     vec2 q = s.xy * shNSize - 0.5, f = fract(q), t = 1.0 / shNSize, b = (floor(q) + 0.5) * t; float z = s.z - 0.0008;
@@ -127,7 +128,7 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}
   // the mirror never ends in a line. The ripples move what is found only a little across the screen (rip), so a tree's
   // reflection wavers but stays one tree.
   vec3 ssrTap(vec2 u, float r, float jit) { vec2 o = r / uRes; vec3 c = vec3(0.0); float ang = jit * 6.2832;
-    for (int k = 0; k < 8; k++) { float a = ang + float(k) * 0.7854, q = 0.45 + 0.55 * fract(float(k) * 0.618 + jit); c += texture2D(tGrab, clamp(u + vec2(cos(a), sin(a)) * o * q, vec2(0.001), vec2(0.999))).rgb; }
+    for (int k = 0; k < 8; k++) { float a = ang + float(k) * 0.7854, q = 0.45 + 0.55 * fract(float(k) * 0.618 + jit); c += tex0(tGrab, clamp(u + vec2(cos(a), sin(a)) * o * q, vec2(0.001), vec2(0.999))).rgb; }
     return c * 0.125; }
   float edgeK(vec2 u) { vec2 e = smoothstep(vec2(0.0), vec2(0.22, 0.14), u) * smoothstep(vec2(1.0), vec2(0.78, 0.86), u); return e.x * e.y; }
   vec4 ssr(vec3 W, vec3 R, vec2 rip, float camD) {
@@ -135,17 +136,17 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}
     float s = 0.25 + 0.35 * jit, s0 = 0.0, hit = 0.0, fi = 0.0; vec2 u = vec2(0.5);
     for (int i = 0; i < SSR_N; i++) { vec4 q = uVP * vec4(W + R * s, 1.0); if (q.w <= 0.0) break; vec2 uu = q.xy / q.w * 0.5 + 0.5;
       if (uu.x < 0.0 || uu.x > 1.0 || uu.y < 0.0 || uu.y > 1.0) break; u = uu; fi = float(i);
-      float sd = texture2D(tGrabD, u).x, zs = linD(sd); if (sd < 0.99999 && q.w > zs && q.w - zs < max(0.6, s * 0.15)) { hit = 1.0; break; }
+      float sd = tex0(tGrabD, u).x, zs = linD(sd); if (sd < 0.99999 && q.w > zs && q.w - zs < max(0.6, s * 0.15)) { hit = 1.0; break; }
       s0 = s; s = s * SSR_G + 0.3 * (0.75 + 0.5 * jit); }
     float b = s, w = 0.0; vec3 c = vec3(0.0);
     if (hit > 0.5) {
-      float a = s0; for (int k = 0; k < 6; k++) { float m = 0.5 * (a + b); vec4 q = uVP * vec4(W + R * m, 1.0); if (q.w > linD(texture2D(tGrabD, q.xy / q.w * 0.5 + 0.5).x)) b = m; else a = m; }
+      float a = s0; for (int k = 0; k < 6; k++) { float m = 0.5 * (a + b); vec4 q = uVP * vec4(W + R * m, 1.0); if (q.w > linD(tex0(tGrabD, q.xy / q.w * 0.5 + 0.5).x)) b = m; else a = m; }
       vec4 q = uVP * vec4(W + R * b, 1.0); u = q.xy / q.w * 0.5 + 0.5 + rip;
       c = ssrTap(u, 2.5 + b * 0.06 + camD * 0.01, jit); w = edgeK(u) * (1.0 - smoothstep(0.7, 1.0, fi / float(SSR_N)));
     }
     if (w < 0.999) {   // (the stand-in: what lies that way some tens of metres off, where the copy has it)
       float pd = clamp(camD * 0.6, 12.0, 45.0); vec4 q = uVP * vec4(W + R * pd, 1.0);
-      if (q.w > 0.0) { vec2 pu = clamp(q.xy / q.w * 0.5 + 0.5 + rip, vec2(0.0), vec2(1.0)); float pk = edgeK(pu) * step(texture2D(tGrabD, pu).x, 0.99999) * 0.65;
+      if (q.w > 0.0) { vec2 pu = clamp(q.xy / q.w * 0.5 + 0.5 + rip, vec2(0.0), vec2(1.0)); float pk = edgeK(pu) * step(tex0(tGrabD, pu).x, 0.99999) * 0.65;
         c = mix(ssrTap(pu, 4.0 + pd * 0.08, jit), c, w); w = max(w, pk); b = mix(pd, b, step(0.5, hit)); }
     }
     // (and the player's mist over it, as over the thing itself where it stands: the copy is taken before the mist is laid)
@@ -171,11 +172,11 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}
     vec3 scat = mix(vec3(0.028, 0.085, 0.075), vec3(0.025, 0.075, 0.06), calm) * (amb * 0.9 + uSunCol * 0.35 * lit * sunUp);
     #ifdef GRAB
     vec2 suv = gl_FragCoord.xy / uRes; float zS = linD(gl_FragCoord.z);
-    float d0 = texture2D(tGrabD, suv).x, thick0 = max(linD(d0) - zS, 0.0);
+    float d0 = tex0(tGrabD, suv).x, thick0 = max(linD(d0) - zS, 0.0);
     vec2 ruv = clamp(suv + n.xz * vec2(0.9, 1.0) * 0.05 * smoothstep(0.0, 1.5, thick0) / max(1.0, zS * 0.06), vec2(0.001), vec2(0.999));
-    float dR = texture2D(tGrabD, ruv).x; if (linD(dR) < zS) { ruv = suv; dR = d0; }   // (never what stands in front of the water)
+    float dR = tex0(tGrabD, ruv).x; if (linD(dR) < zS) { ruv = suv; dR = d0; }   // (never what stands in front of the water)
     vec3 B = worldAt(ruv, min(dR, 0.99999)); float len = dR >= 0.99999 ? 60.0 : min(distance(B, vW), 60.0), dep = max(vW.y - B.y, 0.0);
-    vec3 bed = texture2D(tGrab, ruv).rgb;
+    vec3 bed = tex0(tGrab, ruv).rgb;
     // the caustics, where the sun reaches the bed through the water (the bed's own shade from the shadow map there)
     bed *= 1.0 + caustic(B.xz + n.xz * 0.6, t) * 1.1 * sunUp * uDay * sunLit(B) * exp(-dep * 0.45) * smoothstep(0.03, 0.4, dep) * (1.0 - far);
     vec3 T = exp(-sigma * len);
@@ -192,7 +193,7 @@ const FRAG = `${RIPPLES}${SHADOW_GLSL}
     vec3 refl = sky;
     #ifdef GRAB
     { vec4 q = uVP * vec4(vW + R * 4000.0, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5;   // (the sky as it is drawn behind, where it shows on screen there)
-      if (q.w > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 && texture2D(tGrabD, u).x >= 0.99999) refl = mix(sky, texture2D(tGrab, u).rgb, smoothstep(0.0, 0.05, min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y)))); }
+      if (q.w > 0.0 && u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0 && tex0(tGrabD, u).x >= 0.99999) refl = mix(sky, tex0(tGrab, u).rgb, smoothstep(0.0, 0.05, min(min(u.x, 1.0 - u.x), min(u.y, 1.0 - u.y)))); }
     #endif
     #ifdef SSR_N
     // (marched along the still water's line, the ripples only bending it a touch and shifting what it finds a little across

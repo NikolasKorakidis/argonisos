@@ -436,11 +436,22 @@ export function meadowPath(x, z, w = biomeWeights(x, z, _mw)) {
   const n = Math.abs(noise(wx * 0.0045 + 17, wz * 0.0045 - 3) - 0.5), line = smooth(0.0085, 0.004, n);
   return line > 0 ? line * smooth(0.42, 0.55, noise(x * 0.006 - 30, z * 0.006 + 12)) * smooth(0.3, 0.6, w.p) : 0;
 }
+// The trails through the forest of Yleos (the user, 22 Dec: "a little bit more thick, the forest… still having nice paths around"): two
+// families of long winding lines, each where a warped noise crosses its middle, that meet and part, some 60 to 150 m between
+// them; nothing grows on one or within arm's reach of it (flora.js), and the floor is trodden to bare earth. How far (x, z) lies
+// from the middle of the nearest, in metres (99: none near, or not in the forest): TRAIL.w half its width.
+export const TRAIL = { w: 1.25, soft: 1.1 };
+const lineOff = (x, z, f, a, b) => { const n = noise(x * f + a, z * f + b), gx = noise((x + 1.5) * f + a, z * f + b) - n, gz = noise(x * f + a, (z + 1.5) * f + b) - n; return Math.abs(n - 0.5) / Math.max(Math.hypot(gx, gz) / 1.5, 0.0009); };
+export function trailOff(x, z, w = biomeWeights(x, z, _mw)) {
+  if (w.y < 0.4 || w.v > 0.35) return 99;
+  const wx = x + (noise(x * 0.045 + 3, z * 0.045) - 0.5) * 9, wz = z + (noise(x * 0.045, z * 0.045 - 7) - 0.5) * 9;
+  return Math.min(lineOff(wx, wz, 0.0052, 217.3, -91.7), lineOff(wx, wz, 0.0041, -63.1, 148.9)) + smooth(0.55, 0.4, w.y) * 3;   // (closing up as the forest ends)
+}
 // ---- Ground colour (linear-ish RGB 0..1), from biome weights, height, slope and a few noise layers
 const C = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 const PAL = {
   meadow: C(0x5b8a32), meadow2: C(0x6f9a3a), golden: C(0xb0a24e), dry: C(0x8f8a42), sunlit: C(0x86a23c), path: C(0x8a7650),
-  forest: C(0x2a2a1b), moss: C(0x2f4a24), needles: C(0x4f3520), humus: C(0x1f1b13), fern: C(0x34431f),
+  forest: C(0x2a2a1b), moss: C(0x2f4a24), needles: C(0x4f3520), humus: C(0x1f1b13), fern: C(0x34431f), trail: C(0x6d5a42), trail2: C(0x33291c),
   mud: C(0x2f2a1d), marshMoss: C(0x3a4424), reedy: C(0x4f5833), pool: C(0x1d2018),
   soil: C(0x6b5a3f), sand: C(0xd9c48e), wetSand: C(0xb8a272), seabed: C(0x9c8c62), rock: C(0x7f786d), rock2: C(0x6a645b), snow: C(0xbcc4ce), scree: C(0x7d776d), track: C(0x6f6655),
   maquis: C(0x3f4d24), maquis2: C(0x55482c), lime: C(0x64635f), lime2: C(0x9a9890), ochre: C(0x7d6342), rust: C(0x6e4a36), darkRock: C(0x3c3a36), scree2: C(0x9d968a), alpine: C(0x6c6f45), pines: C(0x2f3b22), track2: C(0x877c64),   // (Olympos)   // (snow a little blue-grey: pure white burned out in the sun)
@@ -463,6 +474,7 @@ export function groundColor(x, z, h, slope, w = biomeWeights(x, z, _gw), out = [
   const yc = PAL.forest.slice(); mix3(yc, PAL.humus, smooth(0.45, 0.7, fbm(x * 0.09 - 3, z * 0.09 + 11, 2)) * 0.7);
   mix3(yc, PAL.moss, smooth(0.42, 0.68, fbm(x * 0.04 + 5, z * 0.04, 2)) * 0.85); mix3(yc, PAL.needles, smooth(0.5, 0.68, fbm(x * 0.03, z * 0.03 + 8, 2)) * 0.75);
   mix3(yc, PAL.fern, smooth(0.6, 0.75, fbm(x * 0.018 + 70, z * 0.018 - 40, 2)) * 0.6);
+  if (w.y > 0.4) { const t = trailOff(x, z, w); if (t < 4) { mix3(yc, PAL.trail2, smooth(4, 1.6, t) * 0.55); mix3(yc, PAL.trail, smooth(TRAIL.w + TRAIL.soft, TRAIL.w * 0.6, t) * (0.62 + 0.3 * noise(x * 0.35, z * 0.35))); } }   // (the trails, darker and damp along their edges)
   // Valtos: wet mud, dark green-brown, marsh moss and reedy tussocks, and darker sodden hollows where water stands
   const vc = PAL.mud.slice(); mix3(vc, PAL.marshMoss, fbm(x * 0.06, z * 0.06, 2)); mix3(vc, PAL.reedy, smooth(0.55, 0.7, fbm(x * 0.02 + 3, z * 0.02, 2)) * 0.5);
   mix3(vc, PAL.pool, smooth(0.55, 0.7, fbm(x * 0.035 - 13, z * 0.035 + 2, 2)) * 0.7);

@@ -1,6 +1,6 @@
 // Argonisos: the trial of Zeus. Entry point: builds the world and the player, runs the frame loop.
 import * as THREE from 'three';
-import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, sceneTarget, hemi, CONTEXT, NEAR, GFX, WARM } from './render/core.js';
+import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, screenBeat, sceneTarget, hemi, CONTEXT, NEAR, GFX, WARM } from './render/core.js';
 import { MIST_R0 } from './world/reach.js';
 import { Terrain, rockGround } from './world/terrain.js';
 import { farMapGround, farStream } from './world/farmap.js';
@@ -19,7 +19,7 @@ import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen
 import { START } from './world/sites.js';
 import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECONDS, DAY_FRACTION, horizonAt } from './world/sky.js';
 import { updateWeather, setWeather, snapWeather, WEATHER } from './world/weather.js';
-import { updateClouds } from './world/clouds.js';
+import { updateClouds, drawClouds, warmClouds } from './world/clouds.js';
 import { setHeightTexture, updateWater } from './world/water.js';
 import { setFarHeights, updateFarLight, farGround } from './world/farlight.js';
 import { buildRiverWater, updateRiverWater, riverWarm, RIVER_GFX } from './world/river-water.js';
@@ -196,7 +196,7 @@ const warmUp = (ahead = false) => { if (warmed) return; if (!ahead) warmed = 2; 
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
-  try { renderer.compile(scene, camera); renderer.compile(over, camera); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
+  try { renderer.compile(scene, camera); renderer.compile(over, camera); warmClouds(); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
   for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } if (o.userData.culled) { o.frustumCulled = true; delete o.userData.culled; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
   fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)
@@ -261,8 +261,9 @@ function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = he
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
   warming();   // (also when the title screen is skipped)
-  const raw = Math.min(clock.getDelta(), 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
+  const gap = clock.getDelta(), raw = Math.min(gap, 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
   if (!game.paused) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
+  screenBeat(gap * 1000);
   // keys
   const busy = !game.started || game.paused;
   const pauseKey = hit('KeyP') || (hit('Escape') && performance.now() - (game.pausedAt || 0) > 400);   // (the Esc that just paused us via the mouse release doesn't unpause)
@@ -333,8 +334,8 @@ function loop() {
   updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)), fires: FIRES, wind: _gust.copy(WIND.dir).multiplyScalar(0.25 + WIND.speed * 0.12),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
-  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
-  adaptResolution(dt, terrain.pending > 12 || !game.started);
+  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); drawClouds(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
+  adaptResolution(raw, terrain.pending > 12 || !game.started);   // (real time: a moment of slow motion isn't a quick frame)
   endFrame(); perfEnd(renderer.info.render, perfMore);
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   if (S.debug) {

@@ -110,10 +110,11 @@ function dressPacked(pk) {
   }).catch(() => {});
 }
 // ---- glints: what's small and worth finding catches the light, so it shows from afar. All of them are one set of points,
-// rebuilt with the instances: per kind, sparkles (tiny stars that flash now and then, each at its own moment), whether it
-// has a halo (a soft light that slowly pulses), how strong, and whether it's cold (bluish) rather than warm. The feather
+// rebuilt with the instances: per kind, sparkles (a soft gleam that swells and goes now and then, each at its own moment), whether it
+// has a halo (a soft light that slowly breathes), motes (small lights rising out of it in a slow turn, as fireflies do: the
+// user, 22 Dec, "work a little bit the light of the feathers… a very old texture"), how strong, and whether it's cold (bluish) rather than warm. The feather
 // gets the most; lightstone a faint sparkle, the moonflower a faint halo.
-const GLINT = { feather: { n: 3, halo: true, k: 1 }, lightstone: { n: 1, k: 0.5 }, moonflower: { n: 0, halo: true, k: 0.45, cold: true } }, GLINT_MAX = 2048;
+const GLINT = { feather: { n: 1, halo: true, motes: 7, k: 1 }, lightstone: { n: 1, k: 0.5 }, moonflower: { n: 0, halo: true, motes: 3, k: 0.45, cold: true } }, GLINT_MAX = 2048;
 function glintLayer() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GLINT_MAX * 3), 3)); geo.setAttribute('aDat', new THREE.BufferAttribute(new Float32Array(GLINT_MAX * 4), 4));   // seed, halo, strength, cold
@@ -122,13 +123,16 @@ function glintLayer() {
     uniforms: { uTime: windUniform, uSunCol: LIGHT_U.uSunCol, uPx: { value: 600 } },   // (the time held still in screenshot tests, as the wind is)
     vertexShader: `uniform float uTime, uPx; uniform vec3 uSunCol; attribute vec4 aDat; varying float vA, vHalo; varying vec3 vCol;
       void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z, halo = aDat.y, seed = aDat.x;
+        // (halo 2: a mote, turning slowly about it as it rises, and gone at the top; each its own pace, height and side)
+        vec3 P = position; float mote = step(1.5, aDat.y), rise = fract(uTime * (0.1 + 0.07 * fract(aDat.x * 7.3)) + aDat.x * 5.7);
+        if (mote > 0.5) { float a = aDat.x * 40.0 + rise * 3.4, r = (0.1 + 0.26 * fract(aDat.x * 11.7)) * (0.6 + 0.7 * rise); P += vec3(cos(a) * r, rise * (0.6 + 0.7 * fract(aDat.x * 3.1)), sin(a) * r); }
+        vec4 mv = modelViewMatrix * vec4(P, 1.0); float d = -mv.z, halo = aDat.y, seed = aDat.x;
         if (d < 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = 0.0; vA = 0.0; return; }   // (behind the camera or at its lens: none)
         // a sparkle flashes briefly, at its own pace; a halo breathes
-        float tw = halo > 0.5 ? 0.65 + 0.35 * sin(uTime * 1.7 + seed * 6.283) : 0.25 + 0.75 * pow(max(0.0, sin(uTime * (1.3 + seed) + seed * 37.0)), 6.0);
+        float tw = mote > 0.5 ? sin(3.1416 * rise) * (0.75 + 0.25 * sin(uTime * 3.0 + seed * 50.0)) : halo > 0.5 ? 0.65 + 0.35 * sin(uTime * 1.7 + seed * 6.283) : 0.25 + 0.75 * pow(max(0.0, sin(uTime * (1.3 + seed) + seed * 37.0)), 6.0);
         // never under a few pixels, so they show 25 m off; gone by the mist; a halo softer close by; stronger in daylight,
         // where they have the bright grass to stand out against, than at night
-        gl_PointSize = clamp((halo > 0.5 ? 1.1 : 0.6) * uPx / d, halo > 0.5 ? 9.0 : 7.0, halo > 0.5 ? 120.0 : 48.0);
+        gl_PointSize = mote > 0.5 ? clamp(0.17 * uPx / d, 3.0, 40.0) : clamp((halo > 0.5 ? 1.5 : 0.8) * uPx / d, halo > 0.5 ? 12.0 : 8.0, halo > 0.5 ? 170.0 : 80.0);
         vA = tw * aDat.z * mix(0.7, 1.8, clamp(max(uSunCol.r, uSunCol.g), 0.0, 1.0)) * (1.0 - smoothstep(38.0, 58.0, d)) * (halo > 0.5 ? 0.3 + 0.7 * smoothstep(2.0, 10.0, d) : 1.0);
         vHalo = halo; vCol = aDat.w > 0.5 ? vec3(0.7, 0.82, 1.0) : vec3(1.0, 0.93, 0.74);
         mv.xyz *= (d - clamp(d * 0.12, 0.4, 2.2)) / d;   // (drawn a little nearer, so the grass just in front doesn't hide it)
@@ -137,7 +141,10 @@ function glintLayer() {
     fragmentShader: `varying float vA, vHalo; varying vec3 vCol;
       void main() {
         vec2 c = gl_PointCoord * 2.0 - 1.0; float r2 = dot(c, c);
-        float a = vHalo > 0.5 ? exp(-r2 * 4.0) * 0.45 : 1.5 * exp(-r2 * 22.0) + 0.7 * (max(0.0, 1.0 - abs(c.x) * 7.0) + max(0.0, 1.0 - abs(c.y) * 7.0)) * max(0.0, 1.0 - sqrt(r2));   // (bright enough at the core for a touch of bloom in daylight)
+        float e = max(0.0, 1.0 - sqrt(r2)), a;
+        if (vHalo > 1.5) a = 1.6 * exp(-r2 * 16.0) + 0.3 * e * e;   // (a mote: a bright heart in a soft glow)
+        else if (vHalo > 0.5) a = exp(-r2 * 9.0) * 0.32 + 0.16 * e * e * e;   // (the halo: a warm heart, then a wide faint glow that ends nowhere)
+        else { vec2 q = abs(c); a = 1.3 * exp(-r2 * 40.0) + (exp(-q.y * 34.0 - q.x * 4.5) + 0.7 * exp(-q.x * 34.0 - q.y * 4.5)) * 0.8 * e; }   // (bright enough at the core for a touch of bloom in daylight)
         a *= vA; if (a < 0.004) discard;
         gl_FragColor = vec4(vCol, a);
       }`,
@@ -196,9 +203,10 @@ export class Pickups {
       e.set(0, p.rot, 0); q.setFromEuler(e); v.set(p.x, p.y, p.z); looks[l].setMatrixAt(n[kind][l]++, m4.compose(v, q, ss.setScalar(k))); this.visible.push(p);
       if (np < 2048) { nrm.set(heightAt(p.x - 0.5, p.z) - heightAt(p.x + 0.5, p.z), 1, heightAt(p.x, p.z - 0.5) - heightAt(p.x, p.z + 0.5)).normalize(); qq.setFromUnitVectors(up, nrm).multiply(q);
         v.set(p.x, p.y + 0.03, p.z); this.patch.setMatrixAt(np++, m4.compose(v, qq, ss.setScalar(rad))); }
-      const G = GLINT[kind]; if (G && ng + G.n + 1 <= GLINT_MAX) {   // (its glints: about it, at heights and moments of their own)
+      const G = GLINT[kind]; if (G && ng + G.n + (G.motes || 0) + 1 <= GLINT_MAX) {   // (its glints: about it, at heights and moments of their own)
         const gp = this.glint.geometry.attributes.position, gd = this.glint.geometry.attributes.aDat;
         if (G.halo) { gp.setXYZ(ng, p.x, p.y + 0.4, p.z); gd.setXYZW(ng++, rnd(p.x, p.z), 1, G.k, G.cold ? 1 : 0); }
+        for (let i = 0; i < (G.motes || 0); i++) { gp.setXYZ(ng, p.x, p.y + 0.05, p.z); gd.setXYZW(ng++, (rnd(p.x * 2.1 - i * 1.9, p.z + i * 4.7) + i) / G.motes, 2, G.k, G.cold ? 1 : 0); }
         for (let i = 0; i < G.n; i++) { const a = rnd(p.z + i * 7.1, p.x) * 6.283, r = 0.1 + 0.3 * rnd(p.x - i * 3.3, p.z + 1.7);
           gp.setXYZ(ng, p.x + Math.cos(a) * r, p.y + 0.25 + 0.5 * rnd(p.x + i, p.z - i * 5.3), p.z + Math.sin(a) * r); gd.setXYZW(ng++, rnd(p.x * 1.3 + i, p.z * 0.7 - i), 0, G.k, G.cold ? 1 : 0); }
       }

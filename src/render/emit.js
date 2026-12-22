@@ -66,8 +66,10 @@ const _c = new THREE.Color();
 // grow (its size at the end, times), heat (how much it cools to red and dark), turb (eddies, m/s), soft (a puff, not a
 // disc), wind (how much the wind carries it), flick (flickering), fade (the share of its life it takes to come in), near
 // (seen close to the camera: dust at the hero's feet, a few metres off, where the glowing bits are faded out),
-// glow (a mote of light: round and soft, where every other particle is in squares: the user, 22 Dec, light is never pixelated)
-export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0, near = false, glow = false } = {}) {
+// glow (light and nothing else, so round and soft, where dust, smoke, flame and stone are in squares; whatever hides nothing,
+// cover 0, is that unless told otherwise: the user, 22 Dec, of the Minotaur's embers, "little squares… I wanted to have it
+// proper lights, like we did with fireflies")
+export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0, near = false, glow = cover === 0 } = {}) {
   const i = head; head = (head + 1) % N; if (head === 0) wrapped = true; lo = Math.min(lo, i); hi = Math.max(hi, i); EMIT.born++;
   A.p[i * 3] = p.x; A.p[i * 3 + 1] = p.y; A.p[i * 3 + 2] = p.z; A.v[i * 3] = v.x; A.v[i * 3 + 1] = v.y; A.v[i * 3 + 2] = v.z;
   A.a[i * 4] = EMIT.now + delay; A.a[i * 4 + 1] = life; A.a[i * 4 + 2] = size; A.a[i * 4 + 3] = grav;

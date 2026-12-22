@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { heightAt, biomeWeights } from '../world/gen.js';
 import { groundAt } from '../world/groundcut.js';
 const QUAD = new Set(['deer', 'fox', 'rabbit', 'hog', 'chimera']);   // bodies that tilt with the ground
-import { makeBody, preloadBodies } from './models.js';
+import { makeBody, preloadBodies, SWIFT } from './models.js';
 import { Nav } from './nav.js';
 import { burst, dust, addShake } from '../render/fx.js';
 import { killFx, killCloud } from '../render/killfx.js';
@@ -78,7 +78,11 @@ export const TYPES = {
 //   the next, standing its ground, open for open seconds after its swing and then its shield raised (guard), which
 //   then takes every blow from in front (none from behind, none while it swings). It steps back only if you're right
 //   on top of it. A heavy blow on its shield breaks its guard and it reels.
-const SMART = { view: 1.9, lose: 4.5, call: 22, search: [5, 8], turn: 2, rest: 3.5, cycle: 3, open: 0.7, ring: 5.5, drift: 0.12 };
+const SMART = { view: 1.9, lose: 4.5, call: 22, search: [5, 8], turn: 2, rest: 2.3, cycle: 2, open: 0.5, ring: 5.5, drift: 0.12 };
+// Everything but the bosses strikes half as often again as it did (HASTE; the user, 22 Dec: "all the enemies, the regular
+// enemies… 50% faster"): most of it off the wait between blows, a little off the blow itself (SWIFT, models.js), whose
+// wind-up must still be long enough to read
+const HASTE = 1.5;
 // How far you are heard, in metres: walking, sprinting, sneaking (less again the better you sneak), and fighting (a
 // swing, a blow struck or met on your guard)
 const NOISE = { walk: 8, sprint: 18, sneak: 2.5, fight: 16 };
@@ -370,7 +374,7 @@ export class Creatures {
         // behind: it comes on round it, nav.js)
         const stopAt = T.reach + T.r * 0.5, hid = way && !c.navDirect && d > T.r + 1; if (!shy && !wait && !hid && d < stopAt + (c.boss ? 0 : c.speed * 0.25)) want = 0;
         if (d < stopAt && !shy && !hid) { want = 0; if (c.atkCd <= 0 && !c.move && !(T.moves && c.boss) && !wait && !(c.rise > 0)) this.strike(c); }   // (a boss with moves of its own makes them: trial.js)
-        if (T.ranged && c.state === 'chase' && d > 5 && d < T.ranged.range && c.rangedCd <= 0 && !c.move) { c.rangedCd = T.ranged.every + rr(-1, 1); this.strike(c, 'throw'); }
+        if (T.ranged && c.state === 'chase' && d > 5 && d < T.ranged.range && c.rangedCd <= 0 && !c.move) { c.rangedCd = (T.ranged.every + rr(-1, 1)) / (c.boss ? 1 : HASTE); this.strike(c, 'throw'); }
         if (!c.boss && (d > 60 || (c.t < -30 && d > 30))) { c.state = 'idle'; c.t = rr(2, 4); c.aware = false; }   // (a boss in its fight keeps after you over the whole of its arena: trial.js FLEE and its leash)
       } else if (c.state === 'alert' || c.state === 'throw') {
         face = Math.atan2(pp.x - c.pos.x, pp.z - c.pos.z); want = 0;   // freeze and stare (or stand and throw)
@@ -576,7 +580,7 @@ export class Creatures {
     if (!c.shotOk && d < B.keep[0] + 3) { const a = keep('sideOff', [c.spin * Math.PI / 2, -c.spin * Math.PI / 2]); if (a !== null) return { want: T.speed[0], face: a }; } else c.sideOff = undefined;
     if (!c.shotOk || d > B.keep[1]) { c.look = undefined; return { want: run, face: this.apart(c, face) }; }
     // in range with a clear line: it stands and shoots, one draw every bow.every seconds
-    if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = B.every; this.strike(c, 'throw'); return { want: 0, face: toP }; }
+    if (c.rangedCd <= 0 && Math.abs(angDiff(toP, c.yaw)) < 0.5) { c.rangedCd = B.every / HASTE; this.strike(c, 'throw'); return { want: 0, face: toP }; }
     return { want: 0, face: toP };
   }
   // a clear line for an arrow from c to you: nothing solid between (sightLine) and none of the others within an arm's
@@ -840,7 +844,7 @@ export class Creatures {
     // a while if another is waiting: SMART turn, rest)
     if (kind === 'attack' && T.smart && !c.summoned) { c.blows = (c.blows || 0) + 1; if (c.blows >= SMART.turn) { c.blows = 0; c.turnRest = SMART.rest; } }
     if (kind === 'throw' && T.bow) { this.g.sound?.('windup', { at: c.pos, type: c.type }); if (this.near(c) > 0.6) this.g.sound?.('bowDraw'); return q; }   // (an archer's draw: its tell, the bow's creak heard close by)
-    if (kind === 'attack') { c.atkCd = T.smart && !c.summoned ? Math.max(SMART.cycle, q.dur + 0.8) : q.dur + (T.heavy ? rr(1, 1.6) : rr(0.4, 1)) + (c.summoned && T.risen ? rr(...GAP) : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
+    if (kind === 'attack') { const gap = T.heavy ? rr(1, 1.6) : rr(0.4, 1); c.atkCd = T.smart && !c.summoned ? Math.max(SMART.cycle, q.dur + 0.25) : c.boss ? q.dur + gap : Math.max(q.dur + 0.12, (q.dur * SWIFT + gap) / HASTE) + (c.summoned && T.risen ? rr(...GAP) / HASTE : 0); this.g.sound?.('windup', { at: c.pos, type: c.type, young: c.young }); this.g.sound?.('swing', { at: c.pos, delay: Math.max(0, q.hit - 0.22), heavy: T.heavy, kind: 'axe' }); } else this.g.sound?.('thornCast', this.near(c));
     return q;
   }
   // A blow parried (combat.js): the one that struck thrown back from where you stand (from), its blow broken off, reeling

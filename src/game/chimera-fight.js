@@ -54,7 +54,7 @@ export const FIGHT = {
   wound: { lion: 260, snake: 150, goat: 130, throat: 7 }, choke: [120, 260], pool: { r: 2.4, life: 6, dmg: [9, 12, 'fire'], every: 0.5, most: 7 }, vent: { warn: 1.7, burn: 2.2, r: 2.5, dmg: [18, 22, 'fire'] },
   // the lion beaten (burn): the waves of fire, when each is called (seconds into it), how long its origin glows first, how fast its
   // front runs out (m/s) from where to where, how deep it is, what it does; then the goat wakes (end)
-  burn: { waves: [1.6, 5.4, 9.2], warn: 1.9, speed: 15, from: 3, far: 38, w: 1.6, dmg: [34, 40, 'fire'], end: 12.6 },
+  burn: { waves: [1.6, 5.4, 9.2], warn: 1.9, speed: 15, from: 3, far: 46, w: 1.6, dmg: [34, 40, 'fire'], end: 12.6 },
   // the goat fallen (fall): the beast down by 1.6 s, the music gone by still, the tail's first twitch, the serpent rising, and the fight on again (on)
   fall: { down: 1.6, still: 2.4, twitch: 5.2, rise: 6.8, on: 11, grow: 2.3 },
   body3: 0.5, stuck3: 1.4,   // (in the last phase: what a blow on its body counts for, and one on the serpent's head while its fangs are fast)

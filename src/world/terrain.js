@@ -220,7 +220,8 @@ export function rockGround(mat) {
       // there, and gone with distance (seen from afar, beds a couple of metres apart drew regular stripes over whole faces)
       float rmacro = texture2D(uRockTex, vRockP.xz / 197.0 + 0.13).a, rpatch = texture2D(uRockTex, vRockP.zx / 113.0 + 0.71).a;
       float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.21, -0.13))) / (1.7 + rmacro * 1.6) + (rbroad - 0.5) * 6.0 + (rmacro - 0.5) * 9.0, rbed = abs(fract(rlayer) - 0.5) * 2.0;
-      float rbk = smoothstep(0.42, 0.72, rpatch) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition)));
+      float rlie = smoothstep(0.5, 0.88, vRockN.y);   // (how level it lies: beds show in a face, and on the level the same bands wander about as patches of camouflage)
+      float rbk = smoothstep(0.42, 0.72, rpatch) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition))) * (1.0 - rlie);
       float rtone = mix(1.0, mix(0.9, 1.06, step(0.5, fract(rlayer * 0.5))) * mix(0.75, 1.0, smoothstep(0.0, 0.12, rbed)), rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
       // far off, where the slabs have mipmapped away to one grey, the broad variation and Olympos's beds stay (the review
       // of 20 Nov, item 15: a featureless cone at middle distance): pale and darker beds some 9 m thick, wandering with the
@@ -229,7 +230,10 @@ export function rockGround(mat) {
       float rsl = vRockP.y / 9.0 + (rmacro - 0.5) * 3.0 + (rpatch - 0.5) * 1.5, rsb = sin(rsl * 6.2832) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl)));
       rtone *= mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
       Stone rst = stoneAt(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
-      vec3 rcol = diffuseColor.rgb * rtone * rst.paint.r * pxPaintHue(rst.paint.b);
+      // (the drawing's slabs are lit as faces of a cliff are; lying flat each was a patch of another shade with a toothed edge,
+      // camouflage: on the level a slab's own shade is taken out of it, the cracks and chips stay)
+      vec3 rav = textureLod(uPaint, vec3((vRockP.xz + 0.37) * stoneK() / 256.0, 0.0), 3.3).rgb;
+      vec3 rcol = diffuseColor.rgb * rtone * mix(rst.paint.r, clamp(rst.paint.r / max(rav.r, 0.4), 0.55, 1.35), rlie * 0.92) * pxPaintHue(mix(rst.paint.b, 0.5, rlie * 0.6));
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
       float rockK = vRock;
       #if defined( USE_COLOR ) && defined( PXA_ON )
@@ -256,7 +260,7 @@ export function rockGround(mat) {
       vec4 dk1 = pixelTexL(uRockTex, vRockP.xz / 7.0 + 0.11, uTexel * 7.0, PX_REACH * uTexel), dk2 = pixelTexL(uRockTex, vRockP.zx / 3.7 + 0.57, uTexel * 3.7, PX_REACH * uTexel);
       diffuseColor.rgb *= mix(1.0, (0.46 + smoothstep(0.06, 0.5, dk1.r) * 0.66) * (0.7 + dk2.r * 0.5), da * dfd * ddr);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.08, 1.05) + 0.015, da * (1.0 - ddr));
-      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
+      float rockRelief = (rk.g * (1.0 - 0.45 * rlie) + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
       #ifdef PXA_ON
         rockRelief = 0.0;   // (pixel art: no relief, render/pixel.js)
       #endif`)

@@ -20,8 +20,8 @@ const LIST = {
   holm: ['fl_holm0'],
   qdead: ['fl_qdead0'],
   dead: ['fl_dead0'],
-  rock: ['fl_rock0', 'fl_rock1', 'fl_rock2', 'fl_rock3'],
-  boulder: ['fl_boulder0', 'fl_boulder1', 'fl_boulder2', 'fl_boulder3'],
+  rock: ['cv_rock0', 'cv_rock1', 'cv_rock2', 'cv_rock3'],   // (carved for the island, tools/assets/boulders.py: the pack's were smooth eggs set down on the grass)
+  boulder: ['cv_boulder0', 'cv_boulder1', 'cv_boulder2', 'cv_boulder3', 'cv_boulder4', 'cv_boulder5'],
   reeds: ['fl_reeds0', 'fl_reeds1', 'fl_reeds2', 'fl_reeds3', 'fl_reeds4', 'fl_reeds5'],
   myrtle: ['fl_myrtle0'],
   broom: ['fl_broom0'],
@@ -54,7 +54,8 @@ const LIST = {
 // and the trees planted at the sites all agree.
 export const TREE_TALL = 1.3;
 // (the species converted with lighter versions too: fl_…_mid and fl_…_far, tools/assets manifest "mid" and "far")
-const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern']);
+const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'rock', 'boulder']);
+const STONES = new Set(['rock', 'boulder']), GROWN = { boulder: 1.16, rock: 1.08 };   // (no middle version of these; and how much bigger than the carved ones' place they stand: what has fallen off them lies round about and counts in their length)
 const NATURAL = new Set(SPECIES.filter((s) => s.natural).map((s) => s.name));
 // species → per model: its solid parts, vertex-coloured (geo), and the see-through ones that keep their texture (cards:
 // leaf cards, fronds; drawn cut out on map, trees.js), each converted from the catalogue's export (tools/assets, "plant")
@@ -68,7 +69,7 @@ const parts = (gl) => {
 // the mid band's, a few hundred triangles where the near one has thousands)
 export function loadFlora() {
   const opt = (f) => loadPack(f).catch(() => null);
-  return Promise.all(Object.entries(LIST).map(([sp, files]) => Promise.all(files.map((f) => Promise.all([loadPack(f), ...(FAR.has(sp) ? [opt(f + '_mid'), opt(f + '_far')] : [])]).then(([gl, mid, far]) => {
+  return Promise.all(Object.entries(LIST).map(([sp, files]) => Promise.all(files.map((f) => Promise.all([loadPack(f), ...(FAR.has(sp) ? [STONES.has(sp) ? null : opt(f + '_mid'), opt(f + '_far')] : [])]).then(([gl, mid, far]) => {
     const p = parts(gl);
     if (mid) { const q = parts(mid); p.mid = q.geo; p.midCards = q.cards; }
     if (far) { const q = parts(far); p.lo = q.geo; p.loCards = q.cards; }
@@ -124,7 +125,7 @@ export function floraGeo(sp, v, box, tree) {
   let mid = src.mid?.clone(), mc = src.midCards?.clone(), lo = src.lo?.clone(), lc = src.loCards?.clone();
   const others = () => [mid, mc, lo, lc].filter((q) => q && q.attributes.position.count);
   const b = new THREE.Box3(); for (const p of parts) { p.computeBoundingBox(); if (p.attributes.position.count) b.union(p.boundingBox); }
-  const S = box.getSize(new THREE.Vector3()), s0 = b.getSize(new THREE.Vector3()); let k = NATURAL.has(sp) ? 1 : tree ? S.y / s0.y : S.length() / s0.length();
+  const S = box.getSize(new THREE.Vector3()), s0 = b.getSize(new THREE.Vector3()); let k = NATURAL.has(sp) ? 1 : tree ? S.y / s0.y : S.length() / s0.length() * (GROWN[sp] || 1);
   // its foot: the middle of what's near the ground (a trunk, the base of a rock)
   const foot = g.attributes.position.count ? g : c, p = foot.attributes.position, lim = b.min.y + (b.max.y - b.min.y) * 0.06; let fx = 0, fz = 0, n = 0;
   for (let i = 0; i < p.count; i++) if (p.getY(i) <= lim) { fx += p.getX(i); fz += p.getZ(i); n++; }

@@ -31,6 +31,7 @@ function places(w) {
     all.push({ at: inHill(c.form), was: null, to: mouth });
     all.push({ at: (x, z) => near(LAIR, LAIR.r)(x, z) || !!wayAt(x, z), was: land, inside: near(LAIR, 125), to: WAY.pts[5] });
   }
+  if (w === 13) all.push({ at: near(LAIR, 124), was: null, to: WAY.pts[5] });   // (layout 14: the Chimera's ring and its terrace grown wider, whatever stood on them)
   return all;
 }
 // piece: a building piece's definition by its id (build.js). Returns what the player should be told of, or null: { built: how many pieces came down }

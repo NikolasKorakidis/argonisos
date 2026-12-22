@@ -10,6 +10,7 @@
 //   striking down out of it as bolts; thunder follows at the speed of sound.
 //   Near the wall the wind turns and blows into it, rain falls, the light darkens and dust is swept in.
 //   On Low graphics (no post passes) a plain curtain stands in for it.
+import { lod0 } from '../render/lod0.js';
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
 import { biomeWeights, heightAt } from './gen.js';
@@ -139,7 +140,7 @@ const U = {
   caves: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
   mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.sunDir,   // (the player's mist, over the wall's foot as over the land)   // (x, floor, z, radius of the Giants' caves near the wall: no cloud in them)
 };
-const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader }));
+const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: lod0(fragmentShader) }));
 const HAZE = { day: 1 };   // (how fair a day it is for the wall's light and haze: updateStormWall)
 const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _cc = new THREE.Color();
 class StormPass extends Pass {

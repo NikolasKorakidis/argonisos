@@ -1,6 +1,6 @@
 // Terrain worker: builds terrain patches (positions, normals, colours, uvs, bare rock) off the main thread so streaming
 // the world never stutters. Also bakes the world height texture used by the water shader.
-import { heightAt, biomeWeights, groundColor, fbm, isRock, meadowPath, routeAt, CAVE, CAVES } from './gen.js';
+import { heightAt, biomeWeights, groundColor, fbm, isRock, meadowPath, trailOff, TRAIL, routeAt, CAVE, CAVES } from './gen.js';
 import { caveRock } from './cave.js';
 import { layoutCell, CELL, shadeAround, bakeShade, solidsAround, SPECIES, STRIDE, treeDensity, mtnK, flowerPatch, flowerKinds, FLOWER_CARPET } from './flora.js';
 // how wide a space to keep round the things that stand about but aren't solid (metres at scale 1)
@@ -116,6 +116,7 @@ function run(msg) {
       g *= Math.min(1, Math.max(0, (fbm(x * 0.05 + 3, z * 0.05, 2) - 0.22) / 0.1));
       g *= Math.min(1, Math.max(0, ((190 + 150 * mtnK(x, z)) - h) / (40 + 60 * mtnK(x, z)))) * (1 - 0.45 * mtnK(x, z) * smooth(170, 260, h));   // none on the bare rock and snow of the peak (on Olympos's shoulders a thin turf up to some 300 m: flora.js mtnK)
       g *= 1 - meadowPath(x, z, w) * 0.85;   // (thin on the meadows' worn paths: gen.js)
+      if (w.y > 0.4) g *= smooth(TRAIL.w * 0.8, TRAIL.w + 1.3, trailOff(x, z, w) + (hash21(x, z) - 0.5) * 0.5);   // (none on the forest's trails, tufts along their edges)
       const onPath = smooth(0.25, 0.75, routeAt(x, z).k); g *= 1 - onPath;   // (and none on the path up Olympos: its bed is trodden bare)
       const dead = deadAt(x, z), rd = roadAt(x, z); if (dead > 0) g *= smooth(0.55, 0.12, dead + (hash21(x, z) - 0.5) * 0.3); if (rd && rd.d < ROAD_W + 1.5) g *= smooth(ROAD_W - 0.6, ROAD_W + 1.5, rd.d);   // (nor in the Dead Lands, thinning out tuft by tuft at their edge, nor on the road there)
       const burnt = burntAt(x, z), wy = wayAt(x, z); if (burnt > 0) g *= smooth(0.6, 0.3, burnt + (hash21(x, z) - 0.5) * 0.3); if (wy && wy.d < WAY_W + 1.5) g *= smooth(WAY_W - 0.8, WAY_W + 1.2, wy.d);   // (nor on the Chimera's burnt rock, nor the way up to it)

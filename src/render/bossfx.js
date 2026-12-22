@@ -35,9 +35,10 @@ const COMMON = `${AIR_GLSL}
   float fog(float d) { return 1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d); }`;
 // (vC.rgb the colour, vC.a how opaque; soft: a puff fading to its edge (smoke, dust), else a disc with a soft rim (embers,
 // ash, the body's bits); cover: how much it hides what's behind it, the rest of it adding light)
-// (in the effects' texels, render/pixfx.js, as the particles of the pool are: emit.js)
+// (the smoke and dust in the effects' texels, render/pixfx.js, as the particles of the pool are: emit.js; the embers light, so smooth)
 const FRAG = `varying vec4 vC; varying float vSoft, vCover, vCells;
-  void main() { float r = vCells < 1.5 ? 0.0 : length((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; if (r > 1.0) discard;
+  void main() { if (vCells < 0.5) { float g = length(gl_PointCoord - 0.5) * 2.0, l = (exp(-g * g * 20.0) + 0.22 * pow(max(1.0 - g, 0.0), 2.0)) * vC.a; if (g > 1.0 || l < 0.003) discard; gl_FragColor = vec4(vC.rgb * l, 0.0); return; }   // (an ember: a small round light, as the fireflies are)
+    float r = vCells < 1.5 ? 0.0 : length((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; if (r > 1.0) discard;
     float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft); a = (a > 0.62 ? 1.0 : a > 0.3 ? 0.6 : a > 0.08 ? 0.28 : 0.0) * vC.a; if (a < 0.003) discard;
     gl_FragColor = vec4(vC.rgb * a, a * vCover); }`;
 
@@ -108,7 +109,7 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
       // (gone before they reach the lens: the boss camera is close, and a glowing fleck a metre or two away blooms into a disc)
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 4.5, d)); vSoft = soft; vCover = cover;
-      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); if (cover < 0.5) { vCells = 0.0; gl_PointSize = max(2.0, px(size * 2.6, d)); } gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });

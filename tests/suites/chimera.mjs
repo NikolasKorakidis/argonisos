@@ -7,7 +7,7 @@
 // fire breaks the rocks it may, it falls silent, and the serpent rises over its body and is killed by its own fangs; and
 // its end leaves its spoils and nothing burning.
 const CALL = `const A = g.arena, T = g.trial; A.set('god', true); A.set('freeze', false); if (!A.fight('chimera')) return 'not called'; const came = await until(() => T.boss && !T.arrival && !(T.boss.intro > 0), 60000); if (!came) return 'it never came'; await until(() => T.boss.body.rig, 20000);
-  { const a = T.boss.arena; window._rocks = []; for (const k of [...g.colliders.near(a.x, a.z, 34)]) if (!k.low && k.ref?.sp === undefined && Math.hypot(k.x - a.x, k.z - a.z) < 34) { g.colliders.removeOne(k); window._rocks.push(k); } }   // (open ground: the rocks it is tried with are the test's own)
+  { const a = T.boss.arena; window._rocks = []; for (const k of [...g.colliders.near(a.x, a.z, 42)]) if (!k.low && k.ref?.sp === undefined && Math.hypot(k.x - a.x, k.z - a.z) < 42) { g.colliders.removeOne(k); window._rocks.push(k); } }   // (open ground: the rocks it is tried with are the test's own)
   T.storm = () => {}; T.calm(); T.help = () => {}; return (T.boss.type === 'chimera' && !!T.boss.body.bones.goatHead && !!T.boss.body.bones.snakeHead) || 'not the three-headed body';`;
 // the page's own tools for it: stage(k, f, s, o) puts the beast at the arena's middle facing north, you f metres ahead of it
 // and s to its left, and has it make the move k; play(secs, each) runs the world that long; blows are written down in hits

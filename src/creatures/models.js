@@ -68,6 +68,8 @@ export const BLOWS = {
   skeleton: { attack: [['Attack1', { hit: 0.85, to: 1.45, rate: 1.1, tense: [0.5, 0.22] }], ['Attack2', { hit: 0.88, to: 1.6, rate: 1.1, tense: [0.42, 0.22] }], ['Attack3', { hit: 0.75, to: 1.9, rate: 1.1, tense: [0.5, 0.22] }]] },
 };
 const TENSE_K = 0.15;
+// How much quicker every creature but a boss makes its blows than their clips are timed for (creatures.js HASTE)
+export const SWIFT = 1.2;
 // A stagger (a blow parried: creatures.js stagger) plays the body's flinch slowed to this share of its pace, so the reel
 // lasts about as long as the stagger (an animal's 0.88 s flinch over about 1.5 s); the hero's rig its big hit reaction
 // (hitLarge, moves.glb), the skeletons their own GotHit
@@ -174,7 +176,7 @@ class PackBody {
     const l = this.lean, f = Math.min(1, dt * (st === 'attack' || st === 'stagger' ? 30 : 10)); l.z += (z - l.z) * f; l.x += (x - l.x) * f; l.r += (r - l.r) * f;
     m.position.z = rest.z + l.z; m.rotation.x = rest.x + l.x; m.rotation.z = rest.r + l.r;
   }
-  cue(st) { return cueMove(this, BLOWS.hog[st], st); }
+  cue(st) { return cueMove(this, BLOWS.hog[st], st, SWIFT); }
   point(name) { let b = null; this.obj.traverse((o) => { if (!b && o.isBone && o.name === name) b = o; }); return at(b); }
   flash(k) { for (const m of this.mats) { m.emissive?.setRGB(k * 0.6, 0, 0); } }
   dispose() { this.gone = true; this.mixer?.stopAllAction(); free(this.obj); }
@@ -302,7 +304,7 @@ class RigBody {
     A.run && (A.run.setEffectiveWeight(k * (1 - w) * jog), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
-  cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, this.dress.pace); }
+  cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, (this.dress.pace ?? 1) * SWIFT); }
   point(name) { return at(this.bones?.[name]); }
   hand() { return this.point('mixamorigRightHand'); }
   feet(dt, ground, rootY, active) { if (this.ready && this.bones) plantFeet(this, dt, ground, rootY, active); }
@@ -439,7 +441,7 @@ class KitBody {
       f.lo = Math.min(f.lo + dt * up * 0.5, y); const lift = y - f.lo; if (lift > up) f.up = true; else if (f.up && lift < down) { f.up = false; out.push(p); } });
     return out;
   }
-  cue(st) { return cueMove(this, BLOWS[this.kind]?.[st], st, this.pace); }
+  cue(st) { return cueMove(this, BLOWS[this.kind]?.[st], st, this.pace * (this.kind === 'minotaur' ? 1 : SWIFT)); }
   point(name) { return at(this.bones?.[name]); }
   // (glow: a warm light over it, a boss spent and open to blows: trial.js)
   flash(k, glow = 0) { if (this.skin) this.skin.uSkinT.value = performance.now() / 1000 % 1000; for (const m of this.mats) m.emissive?.setRGB(k * 0.6 + glow * 0.42, glow * 0.26, glow * 0.05); }

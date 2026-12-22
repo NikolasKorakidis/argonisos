@@ -45,9 +45,9 @@ import { LAB, LAB_R, DOME, layMaze, mazeWalls, cellAt, roofH, wallH } from './ma
 import { sun } from '../render/core.js';
 import { INDOOR, LAB_U, LAB_SUN_GLSL, layIndoor, clear } from '../render/indoor.js';
 import { heightAt } from './gen.js';
-import { wettable } from './wetness.js';
-import { pixelate } from '../render/pixel.js';
-import { piece, pieceAt, hasPiece, sitePropAt } from './site-pack.js';
+import { wettable, wetLike } from './wetness.js';
+import { pixelate, pixelLike } from '../render/pixel.js';
+import { piece, pieceAt, hasPiece } from './site-pack.js';
 import { seeded } from '../util/math.js';
 import { spawn as emit } from '../render/emit.js';
 import { addShake, rumble, burst } from '../render/fx.js';
@@ -55,6 +55,7 @@ import { LIGHT, sunDir, lightDir } from './sky.js';
 import { WEATHER } from './weather.js';
 import { clearGrass } from './grass.js';
 import { poseOf } from '../creatures/models.js';
+import { pixFlat } from '../render/pixfx.js';
 
 const H = LAB.h, T = LAB.wall, TAU = Math.PI * 2;
 // the tiers a length of wall comes down in (the share of its height each starts at), the plinth's height, the cornice's
@@ -493,8 +494,9 @@ export function buildLabyrinth(St, ctx, K) {
 
   // ---- the arena: the altar on its stepped dais, its fires, a ring of great columns inside the wall (some broken),
   // statues fallen, under the dome (below)
-  let top;
-  if (pack) { P.push(...pieceAt('plDais', 0, 0, 0)); top = 1.05; for (let i = 0; i < 3; i++) { const k = 2.625 - i * 0.583; St.top(ctx, -k, k, -k, k, 0.35 * (i + 1)); } }
+  // (the dais grimed with old smoke and blood: clean white marble stood out of the dark like a shop window)
+  let top; const grime = new Map(), sooty = (m) => { if (!grime.has(m)) { const c = pixelLike(wetLike(m.clone(), m), m); c.color.multiply(new THREE.Color(0.4, 0.33, 0.28)); grime.set(m, c); } return grime.get(m); };
+  if (pack) { P.push(...pieceAt('plDais', 0, 0, 0).map(([g, m]) => [g, sooty(m)])); top = 1.05; for (let i = 0; i < 3; i++) { const k = 2.625 - i * 0.583; St.top(ctx, -k, k, -k, k, 0.35 * (i + 1)); } }
   else { top = K.steps(P, 5, 5, 3, 0.35, 0, K.SMAT.stone); P.push([K.uvBox(2.2, 1.0, 1.4).translate(0, top + 0.5, 0), K.SMAT.marble]); St.stepTops(ctx, 5, 5, 3, 0.35); }
   P.push([new THREE.TorusGeometry(0.9, 0.12, 6, 18, Math.PI).rotateZ(Math.PI).translate(0, pack ? top + 2.3 : top + 1.95, 0), K.SMAT.bronze]);
   for (const sx of [-1, 1]) { if (pack) P.push(...piece('plBrazier', sx * 3.4, 0, 2, 0, 0.7)); else P.push([new THREE.CylinderGeometry(0.35, 0.2, 1.1, 10).translate(sx * 3.4, top + 0.55, 2), K.SMAT.bronze]);
@@ -526,7 +528,10 @@ export function buildLabyrinth(St, ctx, K) {
   // (the horns of consecration on the altar's dais, behind it: what he comes down before)
   add('keep', 0, -3.4, W, box(8.4, top + 0.3, 2.6, 0, 0, -3.4, 1, 0, { tint: 0.8, moss: 0 })); add('keep', 0, -3.4, W, hornsOf(0.85, 0, top + 0.3, -3.4, 1, 0, 1.1)); for (const sx of [-3.2, 0, 3.2]) St.solid(ctx, sx, -3.4, 1.2, top + (sx ? 5.8 : 2.2));
   if (hasPiece('all/polygonvikings/sm-prop-cow-skull-01')) for (const [g] of piece('all/polygonvikings/sm-prop-cow-skull-01', 0, 0, 0, 0, 2.6)) add('keep', 0, -2.3, W, skullStone(g.rotateX(Math.PI / 2).translate(0, top + 1.2, -2.3)));
-  for (const [k, R, a, rot, r] of [['broken1', 18, 1.9, 2.2, 0.6], ['broken4', 17, 3.4, 3.6, 0.5], ['broken3', 18.5, 4.9, 1.2], ['broken6', 16.5, 0.4, 1.7]]) { const pk = sitePropAt(k, 1.8); if (!pk) break; P.push([pk[0].rotateY(rot).translate(Math.cos(a) * R, 0.08, Math.sin(a) * R), pk[1]]); if (r) St.solid(ctx, Math.cos(a) * R, Math.sin(a) * R, r, 2.5); }
+  // (those who came this far, turned to stone where they stood: one at the foot of every column without a fire, and four out on the
+  // floor, no two alike: tools/assets/stone-men.py. They go with the walls when it falls: propsG, below)
+  const caught = []; for (let i = 0; i < COLS.n; i += 2) { const a = ((i + 0.5) / COLS.n) * TAU + M.door.at + 0.06, r = COLS.r - 3.1; if (!DOOR(a, 6)) caught.push([Math.cos(a) * r, Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)) + (hash(i, 91) - 0.5) * 1.4]); }
+  for (const [a, r, t] of [[1.9, 18, 2.4], [3.4, 17, 0.4], [4.9, 18.5, 3.6], [0.4, 16.5, 5]]) caught.push([Math.cos(a) * r, Math.sin(a) * r, t]);
   St.crater(RU, [0, -7], 28, 9091);
 
   // ---- the roof: over every cell of the maze its slab, on beams across the corridor, each ring's a step higher than the
@@ -658,7 +663,7 @@ export function buildLabyrinth(St, ctx, K) {
         P.push([g.translate(x + Math.cos(ta) * 0.12, 0.2, z + Math.sin(ta) * 0.12), K.SMAT.wood], [h.translate(x + Math.cos(ta) * 0.12, 0.2, z + Math.sin(ta) * 0.12), K.SMAT.dark]); } }, x, z, 0, { sub: 'The Labyrinth' });
     St.solid(ctx, x, z, 0.5, 1); }
   const BN = ['all/pnb-swamp-marshland/sm-prop-bone-pile-01', 'all/pnb-swamp-marshland/sm-prop-bone-ribcage-01', 'all/pnb-swamp-marshland/sm-prop-bone-pile-02', 'all/pnb-swamp-marshland/sm-prop-bone-skull-01'];
-  const SH = ['all/greekwarfare/shield-hoplon-sparta', 'all/greekwarfare/shield-hoplon-athens', 'all/greekwarfare/shield-hoplon-corinth-a'], HELM = 'all/polygonancientempire/sm-chr-attach-helmet-01', SPEAR = 'all/polygonancientempire/sm-wep-spear-01';
+  const skull0 = BN[3], SH = ['all/greekwarfare/shield-hoplon-sparta', 'all/greekwarfare/shield-hoplon-athens', 'all/greekwarfare/shield-hoplon-corinth-a'], HELM = 'all/polygonancientempire/sm-chr-attach-helmet-01', SPEAR = 'all/polygonancientempire/sm-wep-spear-01';
   // (and on the arena's floor, what the Minotaur has left of those who reached him: bones, shields, helmets and spears,
   // flat, between the altar's dais and the columns, never in the door's way)
   for (let k = 0, n = 0; k < 60 && n < 16; k++) { const a = hash(k, 71) * TAU, r = 6.5 + hash(k, 73) * 13, x = Math.cos(a) * r, z = Math.sin(a) * r, yaw = hash(k, 79) * TAU; if (DOOR(a, 4) || Math.hypot(x, z + 7) < 5) continue; n++;
@@ -685,6 +690,12 @@ export function buildLabyrinth(St, ctx, K) {
     for (const sd of [-1, 1]) { into(RU.walls, () => brazier(St, ctx, PP, K, pack, x + tx * sd * 2.9 - Math.cos(a) * 1.4, z + tz * sd * 2.9 - Math.sin(a) * 1.4, 0.9)); vanFire(); dim(13, 17); }   // (fires at his feet, lighting him from below)
     if (hasPiece(skull)) for (const sd of [-1, 1]) PP.push(...piece(skull, x + tx * sd * 1.4 - Math.cos(a) * 2.2, 0.05, z + tz * sd * 1.4 - Math.sin(a) * 2.2, -a - Math.PI / 2 + sd * 0.4, 1.8));
   });
+  // (the men of stone: in the arena, and one at the end of every blind way, his back to it)
+  M.deadEnds.forEach((c, i) => { const e = c.nb.find((q) => q.open), o = M.other(e, c), [cx, cz] = at(c), [ox, oz] = at(o), l = Math.hypot(cx - ox, cz - oz) || 1; if (i % 2) caught.push([cx + (cx - ox) / l * 1.2 - (cz - oz) / l * 1.6, cz + (cz - oz) / l * 1.2 + (cx - ox) / l * 1.6, Math.atan2(ox - cx, oz - cz)]); });
+  caught.forEach(([x, z, yaw], i) => { const g = piece('stoneMan' + (i * 5) % 12, 0, 0, 0)[0]?.[0]; if (!g) return; const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); colossus(propsG, q, x, 0.02, z, yaw, 1.22, 0.72); into(RU.walls, () => St.solid(ctx, x, z, 0.5, 2)); });
+  // (what he leaves: heaps of bones round the altar and along the wall, and old blood, dragged from the door to its foot)
+  for (let k = 0; k < 16; k++) { const a = M.door.at + 0.5 + (k / 16) * (TAU - 1) + (hash(k, 93) - 0.5) * 0.24, r = k % 3 ? LAB.arena - 7 + hash(k, 94) * 2.5 : 7 + hash(k, 95) * 3, b = BN[k % 3]; if (hasPiece(b)) P.push(...piece(b, Math.cos(a) * r, 0.05, Math.sin(a) * r, hash(k, 96) * TAU, 1.7 + hash(k, 97) * 0.9)); if (k % 2 && hasPiece(skull0)) P.push(...piece(skull0, Math.cos(a + 0.05) * (r - 1.4), 0.05, Math.sin(a + 0.05) * (r - 1.4), hash(k, 98) * TAU, 1.5)); }
+  ctx.grp.add(bloodOf(M.door.at, LAB.arena));
   for (const m of K.mergeByMat(PP)) propsG.add(m);
   // (the shafts: a cross of tall cards under each hole in the roof, slanting as the sun goes, SHAFT_U. There was mist
   // too, soft round sprites lying low in the corridors: by a fire or under a hole each showed as a pale ball of light)
@@ -943,6 +954,16 @@ function reliefSlab(w, h, d, x, y0, z, tx, tz, i) {
   return g;
 }
 // the pack's bull's skull made the walls' stone (bleached bone in the wall's colour, vertex colours to match)
+// Old blood on the arena's floor: a dragged trail from its door (at the angle a, R out) to the altar's foot, in smears and the prints of
+// what dragged it, and a dark pool where it ends; one flat picture laid on the flags, in the ground's texels (render/pixfx.js)
+function bloodOf(a, R) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const g = cv.getContext('2d'), d = seeded(6613); g.lineCap = 'round';
+  const blot = (x, y, r, k) => { g.fillStyle = `rgba(${116 + d() * 44 | 0},${22 + d() * 9 | 0},${13 + d() * 6 | 0},${k})`; g.beginPath(); g.ellipse(x, y, r * (0.7 + d() * 0.6), r * (0.7 + d() * 0.6), d() * 3, 0, 7); g.fill(); };
+  for (let q = 0; q < 26; q++) { let x = 128 + (d() - 0.5) * 46, y = 500 - d() * 90; g.strokeStyle = `rgba(${112 + d() * 44 | 0},24,14,${0.12 + d() * 0.24})`; g.lineWidth = 2 + d() * 9; g.beginPath(); g.moveTo(x, y); const to = 40 + d() * 160; while (y > to) { y -= 12; x += (d() - 0.5) * 6 + Math.sin(y * 0.02) * 1.8; g.lineTo(x, y); } g.stroke(); }
+  for (let q = 0; q < 70; q++) blot(128 + (d() - 0.5) * 110, 78 + (d() - 0.5) * 90, 4 + d() * 22, 0.34); for (let q = 0; q < 90; q++) blot(128 + (d() - 0.5) * 190, d() * 500, 1 + d() * 3.4, 0.6);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const L = R - 5, m = new THREE.Mesh(new THREE.PlaneGeometry(9, L).rotateX(-Math.PI / 2), pixFlat(new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })));
+  m.position.set(Math.cos(a) * (L / 2 + 3.4), 0.05, Math.sin(a) * (L / 2 + 3.4)); m.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); m.receiveShadow = true; m.renderOrder = 1; m.name = 'blood'; return m;
+}
 function skullStone(g) { const c = new Float32Array(g.attributes.position.count * 3).fill(1.35); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const uv = g.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.13, 0.2); return g; }
 // How many numbers the old Labyrinth drew from the sites' shared dice without the pack (its walls' broken heights and
 // its three broken columns' tops), so the places built after it come out as they always have (structures.js rnd)

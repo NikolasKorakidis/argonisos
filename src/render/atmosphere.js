@@ -15,6 +15,8 @@
 // The low fog (weather.js): a fog lying on the ground and thinning with height, its foot the ground under each point
 // (the woods texture), so it fills the hollows and the crowns stand out of it: the forest's deep fog, and its thin
 // standing mist on any day. Nothing here darkens or tints the night: the night is the moon's light (sky.js).
+import { lod0 } from './lod0.js';
+import { EYE_U, FOCUS } from './focus.js';
 import { INDOOR, LAB_IN } from './indoor.js';
 import * as THREE from 'three';
 import { deadAir } from '../world/dead-form.js';
@@ -23,7 +25,8 @@ import { MIST_R0, MIST_R1 } from '../world/reach.js';
 import { WET_U, SHELTER } from '../world/wetness.js';
 import { ULTRA } from './quality.js';
 import { CAPS, filterable } from './caps.js';
-import { moods } from './mood.js';
+import { moods, MOOD } from './mood.js';
+import { lairAir } from '../world/lair-form.js';
 import { PX_ART } from './pixel.js';
 import { tileNoise } from '../util/math.js';
 
@@ -58,7 +61,9 @@ export const ATMO = {
   texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, blurNear: { value: 600 }, blurFar: { value: 1100 }, blurAmt: { value: 1 },
   // the focus (tester feedback, 15 Oct): sharp round the crosshair, softening toward the edges of the screen, so the
   // cheaper detail at the edges of your view isn't noticed (focus: the blur radius in pixels at the screen's edge)
-  focus: { value: 1.25 }, aspect: { value: 16 / 9 },
+  aspect: { value: 16 / 9 },
+  // the eye (focus.js): what it looks at, and how much of the sun it sees; and how strongly the sun would dazzle, looked at
+  tEye: EYE_U.tEye, glare: { value: 0 },
   // the player's mist (tester feedback, 15 and 16 Oct): clear for MIST_R0 round the hero, thickening to mzAmt by MIST_R1
   // (hiding half of what lies behind) and staying there, half grown where the grass ends (GRASS_R); up to a ceiling
   // (mzTop) a little over the tallest thing standing near, above which the sky stays clear: it thins out gradually over
@@ -281,7 +286,7 @@ const AO_FRAG = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 te
 // and with distance. Where it finds nothing the water keeps the sky's reflection it draws itself.
 const SEA_SSR = `uniform mat4 viewProj; uniform sampler2D tWaterN; uniform float wT, seaK;
   vec4 seaReflect(vec3 W, vec3 rd) {
-    vec2 nn = texture2D(tWaterN, W.xz * 0.02 + vec2(wT * 0.012, wT * 0.008)).rg * 2.0 - 1.0;   // (only the broad swell: the fine ripples scatter neighbouring pixels onto different things, a speckle)
+    vec2 nn = textureLod(tWaterN, W.xz * 0.02 + vec2(wT * 0.012, wT * 0.008), 1.5).rg * 2.0 - 1.0;   // (only the broad swell: the fine ripples scatter neighbouring pixels onto different things, a speckle)
     vec3 R = reflect(rd, normalize(vec3(nn.x * 0.015, 1.0, nn.y * 0.015))); R.y = max(R.y, 0.002);
     float s = 0.8, s0 = 0.0, hit = 0.0;
     for (int i = 0; i < 44; i++) { vec4 q = viewProj * vec4(W + R * s, 1.0); if (q.w <= 0.0) break; vec2 u = q.xy / q.w * 0.5 + 0.5;
@@ -305,12 +310,12 @@ const AO_BLUR = `uniform sampler2D tIn; uniform vec2 aoTexel; varying vec2 vUv;
 export class AtmospherePass extends Pass {
   constructor() {
     super();
-    const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader }));
+    const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, fragmentShader: lod0(fragmentShader) }));
     this.material = new THREE.ShaderMaterial({
       uniforms: ATMO, depthTest: false, depthWrite: false, vertexShader: VERT, defines: ULTRA ? { SEA_SSR: '' } : {},
-      fragmentShader: `${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
+      fragmentShader: lod0(`${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts, tEye; uniform float glare; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
-        uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, focus, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, gOlive, cloudCover, cloudK;
+        uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, gOlive, cloudCover, cloudK;
         uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
         ${MIST_TONE}
         ${LAB_IN}
@@ -354,10 +359,9 @@ export class AtmospherePass extends Pass {
         #define vUv sUv
         void main() {
           sUv = bent(rawUv()); vec4 col = texture2D(tDiffuse, vUv); float d = texture2D(tDepth, vUv).x;
-          // the blur: the focus (growing from the crosshair toward the edges of the screen; never on the sky, whose clouds
-          // and storm went soft as if drawn small) and, far off, a little more with distance; eight taps round a ring that
-          // widens with both
-          float bk = d < 0.99999 ? focus * smoothstep(0.15, 0.85, length((vUv - 0.5) * vec2(aspect, 1.0))) : 0.0;
+          // the blur far off, a little more with distance (what the eye looks at and what it doesn't is render/focus.js's): eight
+          // taps round a ring that widens with it
+          float bk = 0.0;
           vec3 P = worldAt(vUv, min(d, dCap)); float dist = length(P - camPos);
           if (d < 0.99999) bk = max(bk, 2.4 * blurAmt * smoothstep(blurNear, blurFar, dist));
           // the sea far off, where it melts into the sky at the horizon (water.js; the dome under the horizon is that sky,
@@ -491,6 +495,9 @@ export class AtmospherePass extends Pass {
           col.rgb += mix(gShadow, vec3(dot(gShadow, vec3(0.3333))) * vec3(1.1, 0.95, 0.85), 0.8 * max(dead, dz)) * (1.0 - smoothstep(0.0, 0.35, l)) * 0.06 * (1.0 - indoor);
           if (drain > 0.001) { float gl = max(smoothstep(0.8, 1.6, max(col.r, col.g)) * smoothstep(0.1, 0.5, col.r - col.b), 0.0); col.rgb = mix(col.rgb, vec3(dot(col.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.86, 0.93, 1.06), drain * (1.0 - gl)); }   // (what burns gold keeps its colour)
           col.rgb *= 1.0 + rimK * 0.35;
+          // the sun in your eyes: the lens floods with it (lensdirt.js), and all but the sky round it sinks into shade, more the
+          // further from it on the screen, as an eye stopped down against it sees
+          if (glare > 0.001) { float sv = glare * texture2D(tEye, vec2(0.5)).g; col.rgb *= 1.0 - sv * smoothstep(0.08, 0.9, length((vUv - sunUV) * vec2(aspect, 1.0))) * (d < 0.99999 ? 0.56 : 0.34); }
           // the vignette: a share of the light, more towards the corners. (It took so much light away instead, the same by night
           // as by day: a wood or a night, as dark as what it took, was cut off in pure black for a third of the picture)
           vec2 vu = (vUv - 0.5) * vigOffset; col.rgb *= 1.0 - dot(vu, vu) * mix(vigDark + 0.55 * night, 1.0, uLabP[0] * uLabP[14]);
@@ -498,7 +505,7 @@ export class AtmospherePass extends Pass {
           // reaches black, which is what gave the woods their depth before, without the third of the picture it cost; the sky by its light alone, or a fire's glow on the night goes red)
           vec3 deep = max(col.rgb, 0.0), toe = d < 0.99999 ? deep : vec3(dot(deep, vec3(0.2126, 0.7152, 0.0722))); col.rgb = deep * toe / (toe + (mix(0.014, 0.0022, night) + dot(vu, vu) * mix(0.1, 0.012, night)) * (1.0 - uLabP[0] * uLabP[14]) * (1.0 - glow) + 1e-5);
           gl_FragColor = col;
-        }`,
+        }`),
     });
     this.fsQuad = new FullScreenQuad(this.material);
     const rt = () => { const t = new THREE.WebGLRenderTarget(2, 2, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
@@ -513,6 +520,7 @@ export class AtmospherePass extends Pass {
     if (L?.shadow?.map) { ATMO.tShadowN.value = L.shadow.map.texture; ATMO.shNSize.value.set(L.shadow.map.width, L.shadow.map.height); ATMO.shadowMatN.value.copy(L.shadow.matrix); ATMO.lightDir.value.subVectors(L.position, L.target.position).normalize(); ATMO.lightCol.value.copy(L.color).multiplyScalar(L.intensity); }
     if (F?.shadow?.map) { ATMO.tShadow.value = F.shadow.map.texture; ATMO.shadowMat.value.copy(F.shadow.matrix); }
     ATMO.tDiffuse.value = readBuffer.texture; ATMO.tDepth.value = readBuffer.depthTexture; ATMO.texel.value.set(1 / readBuffer.width, 1 / readBuffer.height); ATMO.aspect.value = readBuffer.width / readBuffer.height;
+    this.eye?.look(renderer, ATMO.glare.value > 0.001 ? 1 : 0);
     const size = (t, w, h) => { if (t.width === w && t.height === h) return false; t.setSize(w, h); return true; };
     // the woods' haze first, at half resolution, when there is any; then blended with the frames before
     if (ATMO.woodK.value > 0.0001) {
@@ -558,6 +566,7 @@ const G = { pedias: [1.04, 1.0, 0.93, 1.08, [0.02, 0.0, -0.02]], yleos: [0.94, 1
 // of 20 Nov: a downpour left the meadow sunny lime): laid over the place's and the hour's look by how overcast it is
 const LEAFY = new THREE.Color(0.9, 1.0, 0.82);
 const WET_G = [0.9, 0.94, 0.99, 0.72, [0.25, 0.3, 0.38]];
+const STORM_G = [0.74, 0.8, 0.88, 0.56, [0.12, 0.16, 0.22]];   // (a downpour or a thunderstorm by day: sombre, the greens gone to moss, the darks left dark; the user, 22 Dec, of the weather)
 const _t = new THREE.Color(), _sh = new THREE.Vector3();
 const OLIVE = 0.55;   // (the meadows' greens towards olive; the woods keep most of theirs)
 const CONTRAST = 0.3;   // (the contrast the grade adds as the colour goes: at none, the luminance's exponent this much over one, by day)
@@ -569,6 +578,7 @@ function grade(o) {
   tot = Math.max(tot, 1e-3); ATMO.gTint.value.setRGB(_t.r / tot, _t.g / tot, _t.b / tot); ATMO.gSat.value = sat / tot; ATMO.gShadow.value.setRGB(_sh.x / tot, _sh.y / tot, _sh.z / tot);
   const k = sstep(0.3, 0.95, o.overcast) * (1 - 0.6 * o.night), [r, g, b, sw, sh] = WET_G;
   if (k > 0) { ATMO.gTint.value.lerp(_t.setRGB(r, g, b), k); ATMO.gSat.value += (sw - ATMO.gSat.value) * k; ATMO.gShadow.value.lerp(_t.setRGB(...sh), k); }
+  const st = sstep(0.78, 0.97, o.overcast) * (1 - o.night) * (1 - (o.inside || 0)); if (st > 0) { ATMO.gTint.value.lerp(_t.setRGB(STORM_G[0], STORM_G[1], STORM_G[2]), st); ATMO.gSat.value += (STORM_G[3] - ATMO.gSat.value) * st; ATMO.gShadow.value.lerp(_t.setRGB(...STORM_G[4]), st); }
   for (const [L, a] of moods()) { ATMO.gTint.value.lerp(_t.setRGB(...L.tint), a); ATMO.gSat.value += (L.sat - ATMO.gSat.value) * a; ATMO.gShadow.value.lerp(_t.setRGB(...L.shadow), a); ATMO.gContrast.value += (L.contrast - ATMO.gContrast.value) * a; }   // (the Chimera's fight: mood.js)
   ATMO.gOlive.value = OLIVE * (1 - 0.7 * Math.min(1, o.wy + o.giant)) * (1 - 0.5 * o.dusk) * (1 - o.night) * (1 - 0.6 * o.overcast);
   const H = GRADE.hold; if (H) { ATMO.gTint.value.setRGB(...H.tint); ATMO.gSat.value = H.sat; ATMO.gShadow.value.setRGB(...H.shadow); ATMO.gContrast.value = H.contrast; }
@@ -591,7 +601,7 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x)), sstep = (a, b, x) => { const
 // the distance and a blue veil over it greyed the gold (main.js pushes the scene's fog back by the same share)
 export const apShare = (sunY) => 0.15 + 0.85 * sstep(0.06, 0.35, sunY);
 export function updateAtmosphere(camera, o) {
-  grade(o); ATMO.night.value = o.night;
+  MOOD.place = lairAir(camera.position.x, camera.position.z) * (1 - 0.6 * o.night); grade(o); ATMO.night.value = o.night;
   ATMO.cloudOff.value.x += o.dt * (3 + o.overcast * 9); ATMO.cloudOff.value.y += o.dt * 1.2;
   ATMO.cloudCover.value = 0.5 - o.overcast * 0.25; ATMO.cloudK.value = 0.28 * o.day * clamp01((o.sunDir.y - 0.05) / 0.2) * (1 - o.overcast * 0.7);
   ATMO.camNF.value.set(camera.near, camera.far);
@@ -635,7 +645,7 @@ export function updateAtmosphere(camera, o) {
     ATMO.uFire.value[i].set(L.position.x, L.position.y, L.position.z, Math.min(L.distance || 18, 12)); c.copy(L.color).multiplyScalar(Math.min(L.intensity, 60) * air * (1 - sstep(far * 0.5, far, L.position.distanceTo(camera.position)))); }
   ATMO.woodAmb.value.copy(o.fogCol).lerp(o.sunCol, 0.3 * o.day + 0.6 * o.night).multiplyScalar(AIR.amb * o.day + AIR.ambNight * o.night * (1 - o.overcast * 0.85));
   ATMO.woodAmb.value.multiply(_t.setRGB(0.72, 0.88, 1.2).lerp(LEAFY, o.day));   // (by night the moon's blue; by day the light under the leaves is green: the meadow's blue air over brown trunks made them lilac)
-  ATMO.deadOut.value = 1 - (o.inside || 0); ATMO.deadSky.value = deadAir(camera.position.x, camera.position.z) * ATMO.deadOut.value;
+  ATMO.deadOut.value = 1 - (o.inside || 0); ATMO.deadSky.value = Math.max(deadAir(camera.position.x, camera.position.z), 0.9 * MOOD.place) * ATMO.deadOut.value;   // (and over the Chimera's lair, its smoke)
   ATMO.fleckK.value = o.day * (1 - o.overcast * 0.85);
   // the shade in corners: a little stronger by night (Valheim's grows towards night), when there's no sun to soften it;
   // the far woods' floor kept in shade by day, less under cloud
@@ -648,4 +658,6 @@ export function updateAtmosphere(camera, o) {
   _v.copy(camera.position).addScaledVector(ATMO.sunDir.value, 1000).project(camera);
   ATMO.sunUV.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5);
   ATMO.shaftK.value = ahead < 0.02 ? 0 : AIR.shafts * sstep(0.0, 0.8, ahead) * (1 - 0.5 * sstep(0.15, 0.8, o.sunDir.y)) * clamp01((o.sunDir.y + 0.02) / 0.12) * o.day * (1 - o.overcast) * (o.rays ?? 1) * ATMO.rays.value;
+  ATMO.glare.value = sstep(0.5, 0.96, ahead) * clamp01((o.sunDir.y + 0.03) / 0.1) * o.day * (1 - Math.min(1, o.overcast * 1.4)) * (o.rays ?? 1) * (1 - ATMO.fogHide.value.z) * ATMO.rays.value;
+  FOCUS.dt = o.dt; FOCUS.still = !!o.still; FOCUS.hero.copy(o.player);
 }

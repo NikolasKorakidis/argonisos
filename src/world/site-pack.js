@@ -45,7 +45,7 @@ export const PIECE_NAMES = ['twHouseA', 'twHouseB', 'twHouseC', 'twHouseD', 'twH
   // the reliefs of the Chimera and the Minotaur, the summit's altar and fire bowl; the bones of the beasts' meals (other
   // packs' own models)
   'plTemple', 'plWall', 'plWallPost', 'plGatePost', 'plBeam', 'plBrazier', 'plColumn', 'plColumnHalf', 'plPile', 'plBlock', 'plDais',
-  'plLoom', 'plBed', 'plTable', 'plStool', 'plSteps', 'plSymChimera', 'plSymMinotaur', 'plBomos', 'plFireBowl',
+  'plLoom', 'plBed', 'plTable', 'plStool', 'plSteps', 'plSymChimera', 'plSymMinotaur', 'plBomos', 'plFireBowl', 'altarBeast', ...Array.from({ length: 12 }, (_, i) => 'stoneMan' + i),
   // (the farmhouse itself from the kit's pieces, one at a time, structures.js kitHouse: walls plain, with a doorway or a
   // window, a stump of fallen wall, the corner, a tiled roof panel and its end, a square pier)
   'plKitWall', 'plKitDoor', 'plKitWindow', 'plKitHalf', 'plKitEnd', 'plKitRoof', 'plKitRoofSide', 'plKitPier',

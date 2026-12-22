@@ -53,10 +53,13 @@ function owlModel() {
   m(new THREE.ConeGeometry(0.02, 0.05, 4).rotateX(Math.PI / 2 + 0.6), new THREE.MeshStandardMaterial({ color: 0x4a3a28 }), 0, -0.035, 0.14, head);
   const wings = []; for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * 0.14, 0.32, -0.02); g.add(w); m(new THREE.BoxGeometry(0.42, 0.03, 0.2).translate(sx * 0.2, 0, 0), fe, 0, 0, 0, w); wings.push(w); }
   m(new THREE.BoxGeometry(0.12, 0.03, 0.14).translate(0, 0, -0.05), fe, 0, 0.08, -0.14).rotation.x = 0.4;
-  // the "!" that says she has something to tell you
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
-  x.font = '900 112px Stoix, Cinzel, Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#211610'; x.strokeText('!', 32, 68); x.fillStyle = '#ffcf4a'; x.fillText('!', 32, 68);
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); mark.scale.set(0.32, 0.64, 1); mark.position.y = 1.0; mark.renderOrder = 10; g.add(mark);
+  // the mark that says she has something to tell you: a stroke of soft gold light over her, tapering to a point, and its dot
+  // (light, so smooth: a flat yellow bar with a black edge until 22 Dec, the oldest picture left in the game)
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'), halo = (cy, rx, ry, k) => { x.save(); x.translate(64, cy); x.scale(rx, ry); const q = x.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(255,176,70,${k})`); q.addColorStop(0.45, `rgba(255,150,50,${k * 0.3})`); q.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = q; x.fillRect(-1, -1, 2, 2); x.restore(); };
+  halo(104, 62, 104, 0.5); halo(214, 42, 42, 0.5); x.shadowColor = 'rgba(255,190,90,0.9)'; x.shadowBlur = 12; x.fillStyle = '#ffe9b8';
+  x.beginPath(); x.moveTo(64, 184); x.quadraticCurveTo(46, 70, 54, 40); x.quadraticCurveTo(64, 26, 74, 40); x.quadraticCurveTo(82, 70, 64, 184); x.fill(); x.beginPath(); x.arc(64, 214, 9, 0, 7); x.fill();
+  const lit = new THREE.CanvasTexture(c); lit.colorSpace = THREE.SRGBColorSpace;
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: lit, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending })); mark.scale.set(0.3, 0.6, 1); mark.position.y = 1.0; mark.renderOrder = 10; g.add(mark);
   g.scale.setScalar(1.25);
   const o = { g, head, wings, mark, mixer: null, acts: {}, cur: null };
   // the barn owl from the team's pack (tools/assets) takes the carved one's place once it has loaded: a metre and a bit
@@ -183,7 +186,7 @@ export class Owl {
       const flap = sp > 3 ? 14 : 9; o.wings.forEach((w, i) => (w.rotation.z = Math.sin(this.t * flap) * (sp > 3 ? 0.75 : 0.5) * (i ? -1 : 1)));
       owlPose(o, sp > 3 ? 'Flap' : sp > 0.4 ? 'Glide' : 'Hover', sp > 3 ? 1.2 : 1, dt);
       o.head.rotation.y = Math.sin(this.t * 0.8) * 0.25;
-      o.mark.visible = this.hasNews && !this.open; o.mark.position.y = 1.0 + Math.sin(this.t * 3) * 0.06; o.mark.material.rotation = Math.sin(this.t * 2) * 0.08;
+      o.mark.visible = this.hasNews && !this.open; o.mark.position.y = 1.0 + Math.sin(this.t * 3) * 0.06; o.mark.material.opacity = 0.8 + Math.sin(this.t * 2.2) * 0.2;
       if (!this.hasNews && !this.open) this.leave();
     } else if (this.state === 'leave') {
       o.mark.visible = false; const k = Math.min(1, this.t / 3.5); this.pos.copy(this.from).add(new THREE.Vector3(30 * k * k, 26 * k * k, -20 * k * k));
