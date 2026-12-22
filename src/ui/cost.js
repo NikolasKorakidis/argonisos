@@ -37,7 +37,8 @@ export function timeCard(finished) { if (COST.on) return; COST.on = true; done =
 function next() { STEPS[i]?.[1].stop?.(); i++; t = 0; timing = false; if (i < STEPS.length) STEPS[i][1].start?.(); else finish(); }
 function finish() {
   const ok = rows.length === STEPS.length; i = -1; COST.on = false; ADAPT.on = true;
-  GPU.log = null; if (ok) { const whole = rows.filter((r) => r.name === 'everything').map((r) => r.ms); COST.table = [`what each part costs the card (${GPU.ok ? 'its own time' : 'by the frame: it can\'t be timed here'}, ms a frame):`, `  everything: ${mid(whole).toFixed(1)} (from ${Math.min(...whole).toFixed(1)} to ${Math.max(...whole).toFixed(1)}) · ${drew(rows[0])}`, ...PARTS.map(([name], k) => { const r = rows[k * 2 + 1], all = (rows[k * 2].ms + rows[k * 2 + 2].ms) / 2; return `  ${name}: ${r.ms.toFixed(1)} (saves ${(all - r.ms).toFixed(1)} of ${all.toFixed(1)}) · ${drew(r)}`; })].join('\n'); }
+  // (what everything draws: the middle of all its goes, since the first may come while the last trees are still coming in)
+  GPU.log = null; if (ok) { const all0 = rows.filter((r) => r.name === 'everything'), whole = all0.map((r) => r.ms), usual = [...all0].sort((p, q) => p.tris - q.tris)[all0.length >> 1]; COST.table = [`what each part costs the card (${GPU.ok ? 'its own time' : 'by the frame: it can\'t be timed here'}, ms a frame):`, `  everything: ${mid(whole).toFixed(1)} (from ${Math.min(...whole).toFixed(1)} to ${Math.max(...whole).toFixed(1)}) · ${drew(usual)}`, ...PARTS.map(([name], k) => { const r = rows[k * 2 + 1], all = (rows[k * 2].ms + rows[k * 2 + 2].ms) / 2; return `  ${name}: ${r.ms.toFixed(1)} (saves ${(all - r.ms).toFixed(1)} of ${all.toFixed(1)}) · ${drew(r)}`; })].join('\n'); }
   done?.(ok ? COST.table : null); done = null;
 }
 export function stopCard() { if (!COST.on) return; STEPS[i][1].stop?.(); i = STEPS.length; finish(); }
