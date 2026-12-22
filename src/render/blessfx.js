@@ -7,8 +7,7 @@
 //   the aura: while the blessing lasts, a few gold motes drifting up round you, and a faint glint now and then (updateBless).
 // The pillar is drawn over the air (render/over.js) and thins in the mist; the motes are the GPU pool's (emit.js).
 import * as THREE from 'three';
-import { over } from './core.js';
-import { AIR_GLSL, AIR_U } from './over.js';
+import { shaft } from './shaft.js';
 import { spawn, rr } from './emit.js';
 import { askLight } from './lights.js';
 import { strike } from '../world/lightning.js';
@@ -16,20 +15,7 @@ import { behindWall } from '../world/stormwall.js';
 
 const HIGH = 460, WIDE = 3, STRIKES = 3, GAP = 0.42, AURA = 10;   // (HIGH, WIDE: the pillar's height and its core's width, m; AURA: motes a second)
 export const BLESS = { k: 0, struck: 0, motes: 0 };   // (for the tests)
-const U = { uT: { value: 0 }, uK: { value: 0 }, ...AIR_U };
-const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, fog: false,   // (premultiplied: it adds its light and also covers a little of what is behind, or against a bright sky by day it was all but gone)
-  vertexShader: `${AIR_GLSL} varying vec2 vL; varying float vAir; void main() { vL = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vAir = air(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform float uT, uK; varying vec2 vL; varying float vAir;
-    float bH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-    float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(i), bH(i + vec2(1, 0)), f.x), mix(bH(i + vec2(0, 1)), bH(i + vec2(1, 1)), f.x), f.y); }
-    void main() {
-      // (smooth, as all light is since 22 Dec: a bright heart, a soft wide halo, and slow veils of light running up it)
-      float x = abs(vL.x) / ${WIDE.toFixed(1)}, core = exp(-x * x * 7.0), halo = exp(-x * x * 0.8) * 0.26 * smoothstep(2.5, 1.6, x);
-      float foot = smoothstep(0.0, 2.2, vL.y), top = 1.0 - smoothstep(${(HIGH * 0.3).toFixed(1)}, ${HIGH.toFixed(1)}, vL.y);
-      float veil = bN(vec2(vL.x * 1.6 + 7.0, vL.y * 0.05 - uT * 0.5)) * 0.6 + bN(vec2(vL.x * 3.7, vL.y * 0.12 - uT * 1.1)) * 0.4;
-      float b = (core * (0.8 + 0.3 * veil) + halo * (0.45 + 1.1 * veil)) * foot * top * uK * vAir; if (b < 0.003) discard;
-      gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.93, 0.74), core * core * core) * b * 1.5, b * 0.6); }` });
-const beam = new THREE.Mesh(new THREE.PlaneGeometry(WIDE * 5, HIGH, 1, 1).translate(0, HIGH / 2, 0), mat); beam.visible = false; beam.frustumCulled = false; beam.renderOrder = 5; over.add(beam);
+const beam = shaft({ wide: WIDE, high: HIGH }), U = beam.U;
 const B = { at: null, want: 0, t: 0, bolts: [], next: 0 }, _p = new THREE.Vector3(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 // where the altar stands (trial.js, once its place is known)

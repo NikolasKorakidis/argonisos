@@ -65,5 +65,5 @@ class OverPass extends Pass {
     r.autoClear = ac;
   }
 }
-composer.insertPass(new OverPass(), composer.passes.indexOf(bloom));
+composer.insertPass(OVER.pass = new OverPass(), composer.passes.indexOf(bloom));
 

@@ -134,7 +134,7 @@ function loadSave(g, d) {
   });
   part('the map', () => { if (d.S.map) Object.assign(g.map.st, d.S.map); });
   part('the Owl', () => { if (d.S.owl) Object.assign(g.owl.st, d.S.owl); if (d.S.guide) Object.assign(g.guide.st, d.S.guide); });
-  part('the first steps', () => { if (d.S.quest) Object.assign(g.quest.st, d.S.quest); else g.quest.finish(); });   // (a game from before there were any is well past them)
+  part('the first steps', () => { if (d.S.quest) Object.assign(g.quest.st, d.S.quest); else g.quest?.finish(); });   // (a game from before there were any is well past them)
   // the pack and the hero
   part('your pack', () => {
     g.inv.load({ slots: regrid(d.inv.slots || [], d.inv.cols || 8), seen: d.inv.seen || [] });   // (seen keeps more than items: '@workbench'; inventory.js leaves out unknown slots; a save without cols is from the 8-wide pack, before Patch 25)

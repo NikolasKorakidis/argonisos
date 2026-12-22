@@ -15,6 +15,11 @@ import { lod0 } from './lod0.js';
 // summit has a depth of field of its own: atmosphere.js BLUR); pace: how quickly the eye turns to a new distance, a second
 export const FOCUS = { k: 0, hold: false, pace: 2.4, dt: 0.016, still: false, hero: new THREE.Vector3(), tall: 1.8 };
 export const EYE_U = { tEye: { value: null } };
+// What is before you is sharp too: a band up the middle of the picture, from the crosshair to a quarter of the screen over it
+// (WAY: its half width and its height, in shares of the picture's height). The crosshair often lies on the ground a few steps
+// ahead, and the way you were going was a blur (the user, 22 Dec: "the dot and 25% more of the screen over the dot"); the
+// sides, and the top of the view, stay soft
+const WAY = { wide: 0.3, up: 0.25 };
 const RADIUS = 0.0062;   // (the widest blur, a share of the picture's height: 6 or 7 pixels at 1080 lines)
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -35,6 +40,7 @@ const PROBE = `uniform sampler2D tDepth, tWas; uniform vec2 camNF, sunUV; unifor
 const COC = `uniform sampler2D tDepth, tEye; uniform vec2 camNF; uniform float aspect, uK, uTall; uniform mat4 projInv, camWorld; uniform vec3 uHero; varying vec2 vUv; ${LIN}
   float coc(vec2 uv) { float d = texture2D(tDepth, uv).x, z = linD(d), t = log2(max(z, 0.2)) - texture2D(tEye, vec2(0.5)).r;
     float far = smoothstep(0.55, 3.4, t) * (d > 0.99999 ? 0.4 : 1.0), near = 0.62 * smoothstep(0.8, 3.6, -t), c = max(far, near);
+    { vec2 o = (uv - 0.5) * vec2(aspect, 1.0); o.y -= clamp(o.y, 0.0, ${WAY.up.toFixed(3)}); c *= mix(0.04, 1.0, smoothstep(0.45, 1.0, length(o * vec2(1.0, 1.7)) / ${WAY.wide.toFixed(3)})); }   // (a round-ended band: clear within half its width, soft again by its edge)
     c = max(c, 0.22 * smoothstep(0.42, 1.0, length((uv - 0.5) * vec2(aspect, 1.0))) * step(d, 0.99999));
     if (z < 14.0) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 P = (camWorld * vec4(v.xyz / v.w, 1.0)).xyz - uHero; c *= mix(0.1, 1.0, smoothstep(0.75, 2.4, length(vec2(length(P.xz), max(P.y - uTall, 0.0))))); }
     return c * uK; }`;

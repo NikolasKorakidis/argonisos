@@ -2,12 +2,14 @@
 // fall (rock shards from the team's particle pack, tools/assets), dust that floats (soft puffs), and sparks, unlit and
 // bright enough for the bloom to catch; little cubes until the pack's shapes load.
 import * as THREE from 'three';
-import { scene, over } from './core.js';
-import { airy } from './over.js';
+import { scene } from './core.js';
 import { loadPack, bake } from '../assets.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { pixelate } from './pixel.js';
-import { spawn } from './emit.js';
+import { rr, spawn } from './emit.js';
+import { facing, shaft } from './shaft.js';
+import { groundLight, updateGroundLights } from './groundlight.js';
+import { nova } from './nova.js';
 import { pixFlat } from './pixfx.js';
 import { askLight } from './lights.js';
 import { lerp } from '../util/math.js';
@@ -165,61 +167,54 @@ function updateLit(dt) { for (let i = lit.length - 1; i >= 0; i--) { const L = l
 // ---- A boss's arrival (trial.js): a pillar of light rising where it will come down, then the blast as it lands, a white
 // flash and a shockwave racing out along the ground, the dust it raises following it out. One of each, made at load and kept
 // in the scene unseen (so their shaders are compiled with the rest: main.js warmUp), moved and faded here.
-const glowMat = (c) => airy(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false }));   // (one pass: added light needs no back-then-front order)
-const flashM = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat(new THREE.Color(2, 1.8, 1.5))), waveM = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 72).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.8, 1.45, 1)));
-const pillarM = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.8, 1, 28, 1, true).translate(0, 0.5, 0), glowMat(new THREE.Color(2.4, 2, 1.4)));
-for (const m of [flashM, waveM, pillarM]) { m.visible = false; m.frustumCulled = false; m.renderOrder = 6; over.add(m); }   // (over the air: render/over.js)
+const pillarM = shaft({ wide: 1, high: 80, soft: 0.5, col: [1, 0.7, 0.32], hot: [1, 0.96, 0.86] });
+const waveL = groundLight('wave', 0xffb050);
 const ARRIVE = { pillar: null, blast: null };
 // the pillar over at (a Vector3 on the ground): it gathers for rise seconds, then shoots up as high as high, stands, and
 // fades as the blast comes (blast() ends it)
 export function pillar(at, { rise = 1.2, high = 70, r = 2.4 } = {}) { ARRIVE.pillar = { at: at.clone(), t: 0, rise, high, r }; }
 // the blast at at: the flash, the shockwave out to reach metres over a second, its dust ring
-export function blast(at, { reach = 38, dust: col = 0x6e6254 } = {}) { ARRIVE.blast = { at: at.clone(), t: 0, reach, col, last: 0 }; if (ARRIVE.pillar) ARRIVE.pillar.end = ARRIVE.pillar.t; }
-function updateArrival(dt) {
+export function blast(at, { reach = 38, dust: col = 0x6e6254 } = {}) { nova(at.clone().setY(at.y + 1.5), { r: reach * 0.42, secs: 0.6, sparks: 260, ground: at.y }); waveL.show('wave', at, reach); ARRIVE.blast = { at: at.clone(), t: 0, reach, col, last: 0 }; if (ARRIVE.pillar) ARRIVE.pillar.end = ARRIVE.pillar.t; }
+function updateArrival(dt, cam) {
   const A = ARRIVE.pillar;
   if (A) { A.t += dt; const up = Math.min(1, A.t / A.rise), out = A.end !== undefined ? Math.min(1, (A.t - A.end) / 0.35) : 0, h = A.high * (0.08 + 0.92 * up * up);
-    pillarM.visible = out < 1; pillarM.position.copy(A.at); pillarM.scale.set(A.r * (1 + out * 0.6), h, A.r * (1 + out * 0.6)); pillarM.material.opacity = (0.15 + 0.6 * up) * (1 - out) * (0.85 + 0.15 * Math.sin(A.t * 37));
+    pillarM.visible = out < 1; pillarM.position.copy(A.at); facing(pillarM, cam); const w = A.r * (0.25 + 0.75 * up) * (1 + out * 0.8) * 1.2; pillarM.scale.set(w, h / 80, 1); pillarM.U.uT.value += dt * (1 + 2 * up); pillarM.U.uK.value = (0.2 + 0.9 * up) * (1 - out) * (0.92 + 0.08 * Math.sin(A.t * 37));
     if (Math.random() < dt * 30 * (1 - out)) burst(A.at, { color: 0x6e6254, n: 1, speed: 1.2, up: 6 + up * 8, grav: -2, size: 0.5 + 0.5 * up, life: 2, spread: 1.2 });   // (the dust drawn up the column)
     if (out >= 1) { ARRIVE.pillar = null; pillarM.visible = false; } }
   const B = ARRIVE.blast;
-  if (B) { B.t += dt; const f = Math.min(1, B.t / 0.28), w = Math.min(1, B.t / 1.1), r = B.reach * (1 - (1 - w) ** 2.2);
-    flashM.visible = f < 1; flashM.position.copy(B.at).setY(B.at.y + 2); flashM.scale.setScalar(3 + 9 * Math.sqrt(f)); flashM.material.opacity = 0.8 * (1 - f) ** 2;
-    waveM.visible = w < 1; waveM.position.copy(B.at).setY(B.at.y + 0.25); waveM.scale.set(r, 1, r); waveM.material.opacity = 0.9 * (1 - w) ** 1.3;
-    // (the dust ring the wave throws up as it passes, thinning as it goes out)
-    if (w < 1) for (let i = 0, n = Math.round(4 * (1 - w)); i < n; i++) { const a = Math.random() * 6.283; burst(_c2.set(B.at.x + Math.cos(a) * r, B.at.y + 0.3, B.at.z + Math.sin(a) * r), { color: B.col, n: 1, speed: 2, up: 1.2, grav: -0.5, size: 0.55 + 0.55 * (1 - w), life: 1.6, spread: 1.5 }); }
-    if (w >= 1 && f >= 1) { ARRIVE.blast = null; flashM.visible = waveM.visible = false; } }
+  if (B) { B.t += dt; const w = Math.min(1, B.t / 1.25), r = B.reach * (1 - (1 - w) ** 2.2); waveL.set(r, w, 1.5 * (1 - w) ** 1.2);
+    // (the wall of dust the wave throws up as it passes, thinning as it goes out)
+    if (w < 1) for (let i = 0, n = Math.round(9 * (1 - w)); i < n; i++) { const a = Math.random() * 6.283, x = Math.cos(a), z = Math.sin(a), v = (B.reach * 1.2) * (1 - w) ** 1.2; spawn(_c2.set(B.at.x + x * r, B.at.y + 0.3, B.at.z + z * r), _v0.set(x * v, rr(1.5, 5) * (1 - w * 0.6), z * v), { life: rr(1.4, 2.8), size: rr(1.2, 2.8), col: B.col, cover: 0.6, drag: 1.8, grow: 1.4, turb: 0.4 }); }
+    if (w >= 1) { ARRIVE.blast = null; waveL.hide(); } }
 }
 const _c2 = new THREE.Vector3();
 // ---- On the ground, for a boss fight (trial.js): rings racing out from a roar or a slam (ring), and marks lying on the
 // ground: a glow where a blow or a bolt is about to fall, the shadow of a thrown rock where it will land (mark), and the
 // cracks a slam leaves (cracks). A few of each made at load and kept in the scene unseen, as the arrival's are, each with
 // its own copy of one material (one program), reused round and round.
-const discTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 63);
-  gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.72, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.9, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 const crackTex = (() => { const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineCap = 'round';
   const arm = (px, py, a, len, w) => { for (let i = 0; i < 7 && len > 4; i++) { const nx = px + Math.cos(a) * len / 7 * 1.6, ny = py + Math.sin(a) * len / 7 * 1.6; x.lineWidth = w; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (Math.random() - 0.5) * 0.7; w *= 0.85; if (Math.random() < 0.25) arm(px, py, a + (Math.random() < 0.5 ? -0.8 : 0.8), len * 0.4, w * 0.7); } };
   for (let i = 0; i < 9; i++) arm(N / 2, N / 2, (i / 9) * Math.PI * 2 + Math.random() * 0.4, N * (0.32 + Math.random() * 0.14), 5); return new THREE.CanvasTexture(c); })();
 const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, ...o });
-const pool = (n, geo, mat, air = false) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, pixFlat(air ? airy(mat.clone()) : mat.clone())); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; (air ? over : scene).add(m); return m; });   // (the marks lie on the ground, and take its air; what stands over it is drawn over the air)
-const RINGS = pool(6, new THREE.RingGeometry(0.9, 1, 96).rotateX(-Math.PI / 2), glowMat(new THREE.Color(1.6, 1.3, 0.9)), true);
-const GLOWS = pool(8, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, blending: THREE.AdditiveBlending, toneMapped: false }));
-const SHADOWS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ map: discTex, color: 0x000000 }));
+const pool = (n, geo, mat) => Array.from({ length: n }, () => { const m = new THREE.Mesh(geo, pixFlat(mat.clone())); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; });
+const SPOTS = Array.from({ length: 16 }, () => groundLight('wave'));   // (the light each ring and mark is made of: groundlight.js)
 const CRACKS = pool(4, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), flatMat({ alphaMap: crackTex, color: 0x140f0a }));
 const live = [];   // { m, t, life, f(m, t): sets it for its age t }
 const take = (list) => { const m = list.find((x) => !x.visible) || list.reduce((a, b) => ((a.userData.t0 ?? 0) < (b.userData.t0 ?? 0) ? a : b)); for (let i = live.length - 1; i >= 0; i--) if (live[i].m === m) live.splice(i, 1); m.visible = true; m.userData.t0 = performance.now(); return m; };
-// a ring racing out along the ground from at to reach metres over time seconds, fading as it goes (k: how bright; color);
-// or (grow: false) standing at reach, swelling into sight and fading over time (how far something will reach)
-export function ring(at, { reach = 15, time = 0.6, k = 0.9, color, grow = true } = {}) {
-  const m = take(RINGS); m.position.copy(at).setY(at.y + 0.3); if (color) m.material.color.set(color).multiplyScalar(1.6); else m.material.color.setRGB(1.6, 1.3, 0.9);
-  live.push({ m, t: 0, life: time * 1.15, f: (m, t) => { const u = Math.min(1, t / time), r = grow ? reach * (1 - (1 - u) ** 2) : reach; m.scale.set(r, 1, r); m.material.opacity = k * (grow ? (1 - u) ** 1.2 * Math.min(1, t * 20) : Math.sin(Math.PI * u) ** 0.5); } });
+const spot = (kind, at, far, color) => { const L = SPOTS.find((x) => !x.on) || SPOTS.reduce((a, b) => (a.t0 < b.t0 ? a : b)); for (let i = live.length - 1; i >= 0; i--) if (live[i].L === L) live.splice(i, 1); L.color.set(color); return L.show(kind, at, far); };
+// a wave racing out along the ground from at to reach metres over time seconds, burning out as it goes (k: how bright; color);
+// or (grow: false) how far something will reach: light drawn in from there, coming into sight and gone over time
+export function ring(at, { reach = 15, time = 0.6, k = 0.9, color = 0xffb458, grow = true } = {}) {
+  const L = spot(grow ? 'wave' : 'reach', at, reach, color), secs = grow ? time * 1.25 : time;
+  live.push({ L, t: 0, life: secs, f: (_, t) => { const u = Math.min(1, t / secs); L.set(grow ? reach * (1 - (1 - u) ** 2) : reach, u, (grow ? 1.35 : 2) * k * (grow ? (1 - u) ** 1.1 * Math.min(1, t * 20) : Math.sin(Math.PI * u) ** 0.5)); } });
 }
-// A mark on the ground, r metres across its half, at (its y: the ground there): glow (lit, additive: a blow or a bolt to
-// come; color) or a shadow (dark: where a rock will land). Returns it: set(k) brings it in and out (0..1, and r grown
+// A mark on the ground, r metres across its half, at (its y: the ground there): the earth cracking open with heat (a blow or a
+// bolt to come; color) or a shadow (dark: where a rock will land). Returns it: set(k) brings it in and out (0..1, and r grown
 // or shrunk with r2), done() lets it go. Left alone it fades out after life seconds.
 export function mark(at, { r = 3, color = 0xff8040, shadow = false, life = 6 } = {}) {
-  const m = take(shadow ? SHADOWS : GLOWS); m.position.copy(at).setY(at.y + 0.12); m.scale.set(r, 1, r); if (!shadow) m.material.color.set(color); m.material.opacity = 0;
-  const h = { m, k: 0, t: 0, life, set: (k, r2) => { h.k = k; if (r2) m.scale.set(r2, 1, r2); }, done: () => { h.life = Math.min(h.life, h.t + 0.25); h.out = true; } };
-  live.push({ m, t: 0, life: 99, f: (m, t, e) => { h.t = t; const fade = h.out || t > h.life ? Math.max(0, 1 - (t - h.life + 0.25) / 0.25) : 1; m.material.opacity = (shadow ? 0.55 : 0.9) * h.k * fade; if (fade <= 0) e.life = 0; } });
+  const L = spot(shadow ? 'shade' : 'heat', at, r, color); let R = r;
+  const h = { L, m: { position: L.U.uAt.value }, k: 0, t: 0, life, set: (k, r2) => { h.k = k; if (r2) R = r2; }, done: () => { h.life = Math.min(h.life, h.t + 0.25); h.out = true; } };
+  live.push({ L, t: 0, life: 99, f: (_, t, e) => { h.t = t; const fade = h.out || t > h.life ? Math.max(0, 1 - (t - h.life + 0.25) / 0.25) : 1; L.set(R, h.k, Math.min(1, h.k * 2.5) * fade); if (fade <= 0) e.life = 0; } });
   return h;
 }
 // the cracks a great blow leaves in the ground, r metres out, dark, fading over life seconds
@@ -228,7 +223,8 @@ export function cracks(at, { r = 6, life = 7 } = {}) {
   live.push({ m, t: 0, life, f: (m, t) => { m.material.opacity = 0.85 * Math.min(1, t * 12) * Math.min(1, (life - t) / 2); } });
 }
 function updateMarks(dt) {
-  for (let i = live.length - 1; i >= 0; i--) { const e = live[i]; e.t += dt; if (e.t >= e.life) { e.m.visible = false; live.splice(i, 1); continue; } e.f(e.m, e.t, e); if (e.life <= 0) { e.m.visible = false; live.splice(i, 1); } }
+  const end = (i) => { const e = live[i]; if (e.L) e.L.hide(); else e.m.visible = false; live.splice(i, 1); };
+  for (let i = live.length - 1; i >= 0; i--) { const e = live[i]; e.t += dt; if (e.t >= e.life) { end(i); continue; } e.f(e.m, e.t, e); if (e.life <= 0) end(i); }
 }
 // ---- slow motion: a moment of it as a boss lands (main.js scales the frame's time by TIME.k, eased back to 1 over real
 // time); and the fight arena's slow motion under it all, base (src/dev/arena.js: a quarter, half or full speed)
@@ -248,7 +244,7 @@ export function timeK(raw) {
   return TIME.k * TIME.base;
 }
 export function updateFx(dt, camera) {
-  updateArrival(dt); updateMarks(dt); updateLit(TIME.raw || dt);
+  updateArrival(dt, camera.position); updateMarks(dt); updateGroundLights(dt); updateLit(TIME.raw || dt);
   const n = [0, 0, 0, 0, 0];
   for (let i = P.length - 1; i >= 0; i--) {
     const b = P[i]; b.t += dt; if (b.t >= b.life) { P[i] = P[P.length - 1]; P.pop(); SPARE.push(b); continue; }   // (the last, already moved this frame, in its place)
