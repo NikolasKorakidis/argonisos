@@ -1,6 +1,36 @@
 # Playing together
 
-**Status: proposal, 23 December 2026. Nothing is built. Three decisions are open (at the end).**
+**Status: being built, December 2026 (branch `coop-net`), as proposed below; the three decisions at the end were taken as
+recommended. Steps 1 to 4 work between two games on one computer and are tested so; step 5 waits for the menus and for a
+server online ("Putting it online").**
+
+## What was built, and where it differs from the proposal
+
+- **The room** (`server/room.js`) keeps the island as a list of keys and values and passes messages on; it knows nothing of
+  the game. The dev server runs it (`server/local.mjs`, kept in `.rooms/`), and Cloudflare can (`server/worker.js`).
+- **Step 0 was not needed as written.** A creature is run by the computer of *the player it is hunting*, not of the nearest
+  one. There `g.player` is always the right one, so what creatures and bosses do stayed as it was; when a beast turns to a
+  friend it is handed over whole (`src/net/beasts.js`). `c.far` says who runs it; without it, it is ours.
+- **Everyone sees the others' creatures 130 ms late**, and each computer decides whether a blow lands on its own player, at
+  the moment they see it fall. So a dodge or a parry that looked right is right.
+- **A boss too can turn from one of you to another**, but only between two moves.
+- **Beasts have no more health with friends by: your blows take less off them** (a 1.3th, for one friend within 100 m), so
+  nothing has to be worked out again as people come and go.
+- **The first in the room who isn't away** sets the hour and the weather (`net.lead`).
+- **A world opened to friends** is saved whole on its owner's computer as well as in the room. A guest's save takes only
+  their hero home.
+
+## Putting it online
+
+The server needs an account of your own with Cloudflare; the free plan is enough to begin. Once:
+
+1. `cd server`, then `npx wrangler login`: the browser opens and asks you to sign in.
+2. `npx wrangler deploy`: it puts the rooms up and prints their address, `https://argonisos-rooms.<your name>.workers.dev`.
+3. That address goes into `LIVE` in `src/net/line.js`, beginning `wss://` instead of `https://`, and the game is published
+   as always.
+
+Until then "play together" on the live site says that it is not ready; on `npm run dev` it works, for anyone on the same
+network.
 
 ## In short
 

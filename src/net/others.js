@@ -1,7 +1,7 @@
-// The other players as you see them: each a hero of his own (player/hero.js, the very one yours is), driven by what his own
-// computer says of him some twelve times a second and shown a moment late, so there is always a place to go to and he walks
-// rather than hops. What he does (a roll, a wave, sitting down, dying) comes as the actions his hero was given, by name.
-// To the rest of the game each looks enough like the player (pos, dead, sneaking…) for a beast to hunt him: Other.
+// The other players as you see them: each a hero of their own (player/hero.js, the very one yours is), driven by what their own
+// computer says of them some twelve times a second and shown a moment late, so there is always a place to go to and they walk
+// rather than hops. What they do (a roll, a wave, sitting down, dying) comes as the actions their hero was given, by name.
+// To the rest of the game each looks enough like the player (pos, dead, sneaking…) for a beast to hunt them: Other.
 import * as THREE from 'three';
 import { Hero, strikeOf, normLook } from '../player/hero.js';
 import { HEIGHT } from '../player/speeds.js';
@@ -13,10 +13,11 @@ import { camera } from '../render/core.js';
 import { angDiff, clamp } from '../util/math.js';
 import { waterAt } from '../world/river.js';
 
-// each player's colour, by his place in the room: his name's, his mark's on the map (a clear step apart from one another)
+// each player's colour, by their place in the room: their name's, their mark's on the map (a clear step apart from one another)
 export const COLOURS = ['#e8b84a', '#6fb7e8', '#e0714a', '#8fc65a', '#c08ae6', '#5fd0b8', '#f0a0b8', '#e6e0cc'];
 export const colourOf = (slot) => COLOURS[((slot % COLOURS.length) + COLOURS.length) % COLOURS.length];
-const LATE = 130, SEEN = 170, FAR = 70;   // (how late he is shown, ms; past SEEN metres not drawn, past FAR posed every other frame)
+export const LATE = 130;
+const SEEN = 170, FAR = 70;   // (LATE: how late they are shown, ms; past SEEN metres not drawn, past FAR posed every other frame)
 const FLAG = { ground: 1, sprint: 2, sneak: 4, swim: 8, dead: 16, block: 32, guard: 64, jump: 128, away: 256, torch: 512, bed: 1024, moving: 2048 };
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -43,18 +44,19 @@ export class Other {
   get colour() { return colourOf(this.slot); }
   get tall() { return this.hero.height || HEIGHT.man; }
   up(h) { return this.pos.y + h * this.hero.k; }
-  // the room's word on who he is: a new name, a new look, his place in it
+  // the room's word on who they are: a new name, a new look, their place in it
   is(p) { this.slot = p.slot; this.pid = p.pid; if (p.name !== this.name) { this.name = p.name; this.plate.firstChild.textContent = p.name; } this.plate.style.setProperty('--mate', this.colour); const l = JSON.stringify(p.look || {}); if (p.look && l !== this.lookSaid) { this.lookSaid = l; this.hero.setLook(p.look); } }
-  // a word from his computer: { c (its clock), p (standing), h [health, most], w (gear, when it changed), s [a swing: number, kind, which of its moves], q (kit taken up or put away), o (bow), l (the actions that last), x (the chest open), n (the land), g (ping) }
+  // a word from their computer: { c (its clock), p (standing), h [health, most], w (gear, when it changed), s [a swing: number, kind, which of its moves], q (kit taken up or put away), o (bow), l (the actions that last), x (the chest open), n (the land), g (ping) }
   hear(m) {
     const now = performance.now(), off = now - m.c; this.offs = this.offs === null ? off : off < this.offs ? off : this.offs + (off - this.offs) * 0.01;   // (the shortest way over the line there has been, easing up should it get longer)
     if (Array.isArray(m.p) && m.p.length >= 10 && m.p.every(Number.isFinite)) { const q = m.p; if (this.states.length && m.c <= this.states[this.states.length - 1].c) this.states.length = 0; this.states.push({ c: m.c, p: q }); if (this.states.length > 12) this.states.shift(); if (!this.here) { this.here = true; this.pos.set(q[0], q[1], q[2]); this.yaw = q[3]; } }
     if (m.h) { this.hp = +m.h[0] || 0; this.maxHp = +m.h[1] || 100; } if (typeof m.n === 'string') this.place = m.n.slice(0, 40); if (m.g !== undefined) this.ping = +m.g || 0; this.chest = m.x || null; if (Array.isArray(m.T) && m.T.every(Number.isFinite)) this.T = { said: m.T, at: now }; if (Array.isArray(m.W)) this.W = m.W;
+    if (m.b) this.g.net.beasts.hear(this, m.b, m.c);
     if (m.w && typeof m.w === 'object') this.wear(m.w);
     if (m.s && m.s[0] !== this.swingN) { const first = this.swingN === undefined; this.swingN = m.s[0]; if (!first) { this.swing = 1; this.kind = String(m.s[1]); try { this.move = strikeOf(this.kind, m.s[2] | 0); } catch { this.swing = 0; } this.g.sound('swing', { kind: this.kind === 'punch' ? 'unarmed' : this.kind, at: this.pos.clone() }); } }
     if (m.q && m.q[0] !== this.kitN) { const first = this.kitN === undefined; this.kitN = m.q[0]; if (!first) this.equip = { kind: m.q[1] === 'equip' ? 'equip' : 'disarm', t: 0 }; }
     this.bow = m.o ? { st: m.o[0], t: m.o[1], ph: m.o[2], fromC: m.o[3], fromT: m.o[4], got: now } : null; if (m.o?.[5]) (this.aimPt ||= new THREE.Vector3()).fromArray(m.o[5]);
-    // (what lasts, a seat, a sleep, a death: begun if its beginning was missed, and ended once he no longer says it)
+    // (what lasts, a seat, a sleep, a death: begun if its beginning was missed, and ended once they no longer say it)
     if (Array.isArray(m.l)) { for (const [name, h] of this.held) if (!m.l.some((x) => x[0] === name)) { h.stop(name.startsWith('death') ? 0 : 0.35); this.held.delete(name); } for (const x of m.l) if (!this.held.has(x[0])) this.act(x[0], x[1]); }
   }
   act(name, o = {}) { if (typeof name !== 'string' || !/^\w{1,24}$/.test(name)) return; let h; try { h = this.hero.action(name, { ...o }); } catch { return; } if (o.hold || o.loop) this.held.set(name, h); }
@@ -65,12 +67,12 @@ export class Other {
     if (G.back !== was.back) { H.slingShield(null); if (G.back) heldModel(G.back).then((m) => { if (this.gear.back === G.back && !this.gone) H.slingShield(m); }); }
     H.wear({ head: G.head, body: G.body, legs: G.legs, cape: G.cape });
   }
-  // his place and pose this frame, between the two words either side of the moment shown
+  // their place and pose this frame, between the two words either side of the moment shown
   update(dt) {
     if (!this.here) return; const S = this.states, at = performance.now() - this.offs - LATE; let i = S.length - 1; while (i > 0 && S[i].c > at) i--;
     const a = S[i], b = S[i + 1], A = a.p, f = A[7], P = this.pos, was = this.dead; let x = A[0], y = A[1], z = A[2], yaw = A[3];
     if (b) { const k = clamp((at - a.c) / (b.c - a.c), 0, 1), B = b.p; if (Math.hypot(B[0] - x, B[2] - z) < 12) { x += (B[0] - x) * k; y += (B[1] - y) * k; z += (B[2] - z) * k; yaw += angDiff(B[3], yaw) * k; } }
-    else { const k = Math.min(0.25, Math.max(0, (at - a.c) / 1000)); x += A[4] * k; z += A[5] * k; }   // (no newer word yet: on the way he was going, a quarter of a second at most)
+    else { const k = Math.min(0.25, Math.max(0, (at - a.c) / 1000)); x += A[4] * k; z += A[5] * k; }   // (no newer word yet: on the way they were going, a quarter of a second at most)
     if (P.distanceTo(_v.set(x, y, z)) > 12) P.set(x, y, z); else P.lerp(_v, Math.min(1, dt * 22)); this.yaw += angDiff(yaw, this.yaw) * Math.min(1, dt * 18);
     this.hv.set(A[4], 0, A[5]); this.vel.set(A[4], A[6], A[5]); this.speed = Math.hypot(A[4], A[5]); const on = (k) => !!(f & FLAG[k]);
     this.onGround = on('ground'); this.sprinting = on('sprint'); this.sneaking = on('sneak'); this.swimming = on('swim'); this.dead = this.stats.dead = on('dead'); this.away = on('away'); this.bed = on('bed'); this.blocking = on('block');
@@ -82,7 +84,7 @@ export class Other {
     if (this.bow) this.bow.t += dt;
     this.hero.update(dt, { baseY: A[9], speed: this.speed < 0.05 ? 0 : this.speed, sprinting: this.sprinting, onGround: this.onGround || this.swimming, jumped: on('jump'), vy: A[6], moving: on('moving'), swimming: this.swimming, water: this.swimming ? waterAt(P.x, P.z) : undefined, moveRel: A[8], sneaking: this.sneaking && !this.swimming, guard: on('guard'), blocking: this.blocking, swing: this.swing, swingKind: this.kind, strike: this.swing > 0 ? this.move : null, equip: this.equip, bow: this.bow, aimPt: this.aimPt, ground: d < FAR ? (this.ground ||= (gx, gz, gy) => this.g.player.groundHere(gx, gz, gy)) : undefined, rootY: P.y, floorY: A[9] ? P.y + A[9] : undefined });
   }
-  // the torch he carries lights what is round him, as yours does; his name over his head, his health under it when it isn't whole
+  // the torch they carry lights what is round them, as yours does; their name over their head, their health under it when it isn't whole
   draw(torch, d, dt) {
     if (torch && this.torchLight && d < 60) { const q = this.torchLight.getWorldPosition(this.lamp ||= new THREE.Vector3()), b = burnLight(q, 40 + this.id, 0.04); askLight(q, 7.6 * b.k, 14, b.col, undefined, false, undefined, b.at); }
     const e = this.plate; _v.copy(this.pos); _v.y += this.hero.height + 0.35; _v.project(camera); const show = _v.z < 1 && d < 120 && !this.g.S.still && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1; if (show !== this.shown) { this.shown = show; e.style.display = show ? '' : 'none'; } if (!show) return;

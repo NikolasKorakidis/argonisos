@@ -143,6 +143,7 @@ export class Combat {
     if (P.dodging || g.acts?.cine?.safe) return 'dodged';   // (rolled clear: player.js; or lifted up by a boss's power: ascend.js)
     const src = from || c.pos;
     // blocking: facing what the blow comes from (a thrown thing's own way, not the thrower's) with a weapon or shield raised
+    if (g.net?.on && c.type) dmg *= g.net.beasts.menace(P.pos);   // (with friends by, blows are a little harder)
     const facing = Math.abs(angDiff(Math.atan2(src.x - P.pos.x, src.z - P.pos.z), P.yaw)) < 1.2;
     if (P.blocking && facing && !sure) {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard; a
@@ -222,9 +223,14 @@ export class Combat {
   guardWeapon() { const r = this.g.bow?.() || this.g.held(); return r?.type === 'weapon' ? r : null; }
   // Zeus's Blessing: +10% to the blows you strike, melee and arrows, and to your guard (stats.js CONDITIONS)
   blessK() { return this.g.player.stats.has('zeusBlessing') ? 1.1 : 1; }
+  // a friend's arrow in flight, to be seen: it hurts nothing here (net/beasts.js)
+  theirShot(d) {
+    const ok = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!d || !ok(d.p) || !ok(d.v) || this.arrows.length > 120) return; const m = (arrowOf(String(d.id)) || fallbackArrow()).clone(), v = new THREE.Vector3().fromArray(d.v); m.position.fromArray(d.p); m.lookAt(m.position.clone().add(v)); m.userData.nearShadow = true; scene.add(m);
+    this.arrows.push({ id: 'crudeArrow', m, v, life: 0, dmg: [], k: 0, stuck: false, theirs: true }); this.g.sound?.('bow', { at: m.position.clone() });
+  }
   // ---- thrown things (THORN): from o.from (the thrower's hand) at where you stand as it leaves the hand, so moving dodges it
   throwAt(c, dmg, o = {}) {
-    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), to = this.g.player.pos.clone().setY(this.g.player.up(1.1)), F = o.rock ? ROCK : THORN, size = o.size || 1;
+    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), Q = c.far ? this.g.net.beasts.prey(c) : this.g.player, to = Q.pos.clone().setY(Q.up(1.1)), F = o.rock ? ROCK : THORN, size = o.size || 1;
     const t = from.distanceTo(to) / (F.v * (o.rock ? Math.sqrt(size) : 1)), v = to.clone().sub(from).divideScalar(t); v.y += 0.5 * F.grav * t;
     let th = null, m;
     if (o.rock) { m = new THREE.Mesh(rockGeo, rockMat); m.scale.setScalar(size); m.castShadow = true; m.userData.nearShadow = true; scene.add(m); }
@@ -313,6 +319,7 @@ export class Combat {
     let helm = 0; for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id]?.bowDmg) helm += ITEMS[s.id].bowDmg;
     const k = P.stats.damageK('bow') * this.blessK() * (1 + helm);
     this.arrows.push({ id, m, v, life: 0, dmg, k, backstab: bow.backstab || 3, knock: Math.max(bow.knock ?? 0.1, ITEMS[id].knock ?? 0), stuck: false });
+    if (g.net?.on) g.net.tellAll('shot', { id, p: m.position.toArray().map((q) => +q.toFixed(2)), v: v.toArray().map((q) => +q.toFixed(2)) });
     g.sound?.('bow'); P.stats.train('bow', 2);
   }
   update(dt) {
@@ -350,11 +357,12 @@ export class Combat {
       for (const c of g.creatures.list) { if (c.dead || (a.glanced && c.stone)) continue;
         if (c.T.body) { const L = prev.distanceTo(p), n = Math.max(1, Math.ceil(L / 0.25)); for (let j = 0; j <= n && !hitC; j++) { _q.copy(prev).lerp(p, j / n); if (c.body.struck?.(_q) ?? (_q.y > c.pos.y - 0.2 && _q.y < c.pos.y + c.T.h && g.creatures.gap(c, _q.x, _q.z).d < c.T.r)) hitC = c; } if (hitC) break; continue; }
         _m.copy(c.pos).setY(c.pos.y + c.T.h * 0.55); if (_seg.closestPointToPoint(_m, true, _q).distanceTo(_m) < c.T.r + c.T.h * 0.25) { hitC = c; break; } }
-      if (hitC?.stone) { g.creatures.hurt(hitC, a.dmg, p, { ranged: true }); a.glanced = true; a.flat = 0; a.v.multiplyScalar(-0.12).y += 2; continue; }   // (stone: it glances off and falls, game/stone.js)
+      if (hitC?.stone && !a.theirs) { g.creatures.hurt(hitC, a.dmg, p, { ranged: true }); a.glanced = true; a.flat = 0; a.v.multiplyScalar(-0.12).y += 2; continue; }   // (stone: it glances off and falls, game/stone.js)
+      if (hitC && a.theirs) { scene.remove(a.m); this.arrows.splice(i, 1); continue; }
       if (hitC) { g.creatures.hurt(hitC, a.dmg, prev, { ranged: true, k: a.k, backstab: a.backstab, knock: a.knock }); P.stats.train('bow', 12.5); if (Math.random() < ARROW.KEEP) (hitC.arrows ||= []).push(a.id); scene.remove(a.m); this.arrows.splice(i, 1); g.sound?.('arrowHit', { at: p.clone() }); continue; }
       const gh = heightAt(p.x, p.z);
       if (a.life > ARROW.life) { scene.remove(a.m); this.arrows.splice(i, 1); continue; }
-      if (p.y < gh || wall) { a.stuck = true; a.life = 0; a.whole = Math.random() < ARROW.KEEP; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
+      if (p.y < gh || wall) { a.stuck = true; a.life = 0; a.whole = !a.theirs && Math.random() < ARROW.KEEP; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
     }
     // the glows in dryads' hands: out once not asked for
     for (const [c, h] of this.glows) { if (h.userData.asked) { h.userData.asked = false; continue; } scene.remove(h); this.glows.delete(c); this.glowSpare.push(h); }
@@ -380,7 +388,7 @@ export class Combat {
       // (a thorn into a trunk or a wall stops there; a boss's boulder too, against what stands in its way: a wall, a column,
       // the boulders round the ruin, what you built, where it bursts as on the ground)
       const landed = p.y < heightAt(p.x, p.z), wall = landed ? null : this.sweep(prev, p, t.rock ? 0.25 + 0.45 * t.size : 0), tree = !!wall; if (wall) p.copy(wall.at);
-      if (t.rock && wall?.k.ref?.piece) g.build?.damage(wall.k.ref.piece, rr(t.dmg[0], t.dmg[1]) * (t.c.dmgK ?? 1) * 2, wall.at);   // (a boulder into a wall of yours breaks it as a blow would: creatures.js smash)
+      if (t.rock && wall?.k.ref?.piece && !t.c.far) g.build?.damage(wall.k.ref.piece, rr(t.dmg[0], t.dmg[1]) * (t.c.dmgK ?? 1) * 2, wall.at);   // (a boulder into a wall of yours breaks it as a blow would: creatures.js smash)
       if (t.life <= 0 || landed || tree) { if (t.rock) { const k = Math.sqrt(t.size); dust(p.clone(), Math.round(16 * k), 0x9a9080, 0.6 * k); burst(p.clone(), { color: 0x8f8678, n: Math.round(8 * k), speed: 4 * k, size: 0.12 * k }); addShake(0.25 * k); g.sound?.('boulder', { at: p.clone(), land: true }); if (t.size > 1.5) g.sound?.('slam', { at: p.clone(), big: true }); } else if (t.life > 0) this.thornBurst(p, false, clamp(1 - P.pos.distanceTo(p) / 40, 0.2, 1)); this.drop(i); }
     }
   }

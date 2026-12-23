@@ -126,7 +126,7 @@ export class Island {
   trial(k, v) {
     const g = this.g, T = g.trial, st = T.st, i = k.indexOf('/'), f = k.slice(0, i), id = k.slice(i + 1);
     if (f === 'tier') { g.S.tier = Math.max(g.S.tier || 0, +v || 0); g.crafting.discover?.(true); return; }
-    if (f === 'spoils') { if (!T.dying && !T.boss) st.spoils = v; return; }
+    if (f === 'spoils') { if (ITEMS[v?.items?.[0]?.[0]] && [v.x, v.y, v.z].every(num) && !(T.boss && !T.boss.far)) st.spoils = v; return; }   // (whoever killed it lays it; if they have gone, the lead: bossend.js lootLights)
     if (SHARED_TRIAL.lists.includes(f)) { if (st[f].includes(id)) return; st[f].push(id); for (const u of g.structures.uses) if (u.id === id) { if (u.kind === 'scrap' || u.kind === 'carving') u.taken = true; if (u.kind === 'loot' && u.lid) u.lid.rotation.x = -1.2; } if (f === 'looted') this.searched = true; else if (this.live && st[f].length < 3) g.hud.toast(`A friend has found a piece: <b>${st[f].length} of 3</b>`); return; }
     if (!SHARED_TRIAL.maps.includes(f)) return; const had = st[f]?.[id]; (st[f] ||= {})[id] = v; if (had) return;
     if (f === 'revealed' && SITES[id]) { g.map.reveal(SITES[id]); if (this.live) g.hud.toast(id === 'labyrinth' ? 'The pieces fit: <b>the Labyrinth</b> is marked on your map' : 'The carvings fit: <b>the Chimera\'s lair</b> is marked on your map'); }

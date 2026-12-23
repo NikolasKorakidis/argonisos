@@ -9,9 +9,10 @@
 import { Line, ROOMS, newCode, codeOf, lookIn } from './line.js';
 import { PARTY, DOES, tellParty } from './party.js';
 import { Island, worldOf } from './island.js';
+import { Beasts } from './beasts.js';
 import { Other, standing, bowOf, gearOf, colourOf } from './others.js';
 import { WORLD_LAYOUT, savedRoom } from '../game/save.js';
-import { WEATHER, setWeather } from '../world/weather.js';
+import { WEATHER, KINDS, setWeather } from '../world/weather.js';
 import { biomeAt, BIOME_NAMES } from '../world/gen.js';
 import { DAY_SECONDS } from '../world/sky.js';
 
@@ -71,7 +72,7 @@ export class Net {
   host() { for (const [k, v] of this.store || []) if (k.startsWith('h/') && k !== 'h/' + this.pid) return v; return null; }
   // the game is in: from here on what changes is kept in step
   install(g) {
-    this.g = g; this.island = new Island(g, this); for (const f of this.hooks) f(this);
+    this.g = g; this.island = new Island(g, this); this.beasts = new Beasts(g, this); for (const f of this.hooks) f(this);
     // (what your hero does is told as it is begun: hero.js action)
     const H = g.player.hero, base = H.action.bind(H); H.action = (name, o = {}) => { const h = base(name, o); if (this.on) { const q = {}; for (const [k, v] of Object.entries(o)) if (['string', 'number', 'boolean'].includes(typeof v)) q[k] = v; h.told = q; this.line.tell('do', [name, q]); } return h; };
     if (this.line) { this.island.settle(); if (this.pending?.length) this.island.take(this.pending); this.pending = null; for (const k of [...this.store.keys()]) if (!KEPT.test(k)) this.store.delete(k); PARTY.state = 'on'; this.tell(); }
@@ -171,7 +172,7 @@ export class Net {
   follow(dt) {
     let L = null; for (const o of this.others.values()) if (!o.away && (!L || o.slot < L.slot)) L = o; if (!L?.T || this.g.acts?.cine) return; const S = this.g.S, [day, time] = L.T.said, d = day + time + ((performance.now() - L.T.at) / 1000) * (L.T.said[2] / DAY_SECONDS) - (S.day + S.time);
     if (Math.abs(d) > 0.01) { S.day = day; S.time = time; } else S.time = Math.max(0, S.time + d * Math.min(1, dt * 0.5)); if (S.time >= 1) { S.time -= 1; S.day++; }
-    if (L.W && L.W[0] === WEATHER.biome && !this.g.trial.boss) { if (L.W[1] !== WEATHER.type && !WEATHER.forced) WEATHER.type = L.W[1]; WEATHER.timer = Math.max(WEATHER.timer, 20); }
+    if (L.W && L.W[0] === WEATHER.biome && KINDS.has(L.W[1]) && !this.g.trial.boss) { if (L.W[1] !== WEATHER.type && !WEATHER.forced) WEATHER.type = L.W[1]; WEATHER.timer = Math.max(WEATHER.timer, 20); }
   }
   // ---- the night: it passes once everyone who is here has lain down (acts.js), and for all of them at once
   sleepers() { if (!this.g.waiting) return; const up = [...this.others.values()].filter((o) => o.here && !o.away && !o.bed); if (!up.length) { const f = this.g.waiting; this.g.waiting = null; f(); } else if (this.waitSaid !== up.length) { this.waitSaid = up.length; this.g.hud.toast(up.length === 1 ? `The night will pass when <b>${esc(up[0].name)}</b> lies down too` : `The night will pass when all lie down: ${up.length} are still up`); } }
@@ -187,6 +188,8 @@ export class Net {
   // (the code that sends and hears of its own kinds of word: beasts.js)
   hear(n, f) { (this.on_ ||= {})[n] = f; }
   tellAll(n, d) { if (this.on) this.line.tell(n, d); }
+  // whose it is to lay down what a boss left: the one who decided it (by), or the lead if they have gone
+  lays(by) { return by === this.pid || (this.lead && ![...this.others.values()].some((o) => o.pid === by)); }
   // ---- asked first: a thing on the ground two may reach for at once (game.js); got(true) if it was yours to take. One that the
   // room has never heard of (dropped this instant), or with the line down, is simply taken
   claim(v, got) {
