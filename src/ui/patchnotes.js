@@ -18,6 +18,11 @@ export const PATCHES = [
         '<b>It rains everywhere</b>, all the way to the hills, not only round you.',
         '<b>It lands on what is there:</b> boulders, roofs, water, and your own head and shoulders. Under a boulder or a roof it stays dry.',
       ] },
+      { t: 'The storm', icon: 'zeus', items: [
+        '<b>Zeus\'s storm has been made anew.</b> A thunderhead towers over the marsh: a dark shelf of cloud at its foot, boiling towers above it, and an anvil spreading over the land.',
+        '<b>It catches the light:</b> gold at dawn, red at dusk, slate at noon, and its lightning lights it from within. Rain and dust sweep beneath it.',
+        '<b>With Reduce flashing on</b>, its flashes are much softer.',
+      ] },
       { t: 'The Labyrinth', icon: 'bull', items: [
         '<b>Dark again.</b> Hardly any daylight finds its way in, the fires on the walls light only their own corner, and your torch reaches further. Do not go in without one.',
         '<b>Every fire gives you a shadow.</b> Your torch throws the strong one, and each fire you pass a softer one of its own. Out in the open too, for you and for every creature near a fire.',
