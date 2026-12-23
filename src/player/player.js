@@ -104,7 +104,7 @@ export class Player {
     if (this.swing > 0 || this.dead || this.swimming || this.equip || this.hero.moveK < 0.5 || this.stats.has('stunned')) return false;
     if (!this.stats.use(cost, kind === 'punch' ? 'unarmed' : null)) { this.onToast?.('Too tired'); return false; }
     this.combo = this.comboT > 0 && this.swingKind === kind ? this.combo + 1 : 0; this.strikeMove = strikeOf(kind, this.combo);
-    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.struck = null; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
+    this.swing = 1; this.strikes = (this.strikes || 0) + 1; this.swingKind = kind; this.swingHit = false; this.struck = null; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
     this.stats.learn(kind === 'punch' ? 'unarmed' : kind);   // (the first swing finds its skill, before any blow lands; a tool's has none)
     return true;
   }

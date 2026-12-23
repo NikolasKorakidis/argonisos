@@ -41,7 +41,7 @@ export async function whoAmI() {
 export class Net {
   constructor(me) {
     this.pid = me.pid; this.name = me.name || 'Traveller'; this.second = me.second; this.on = false; this.lead = true; this.id = 0; this.slot = 0; this.line = null; this.store = null; this.code = ''; this.mine = false; this.others = new Map(); this.g = null; this.island = null;
-    this.t = 0; this.homeT = 6; this.timeT = 2; this.beatT = 0; this.swings = 0; this.kits = 0; this.acts = []; this.fresh = 0; this.asked = null; this.list = []; this.skew = null; this.night = null; this.hooks = [];
+    this.t = 0; this.homeT = 6; this.timeT = 2; this.beatT = 0; this.kits = 0; this.acts = []; this.fresh = 0; this.asked = null; this.list = []; this.skew = null; this.night = null; this.hooks = [];
     PARTY.name = me.name || '';
   }
   // Is anyone here with you just now? The world doesn't stop for a menu then, nor slow down for a blow
@@ -157,7 +157,6 @@ export class Net {
     if (!this.entered && g.started && this.line.up && this.store) this.enter();
     if ((this.beatT -= dt) <= 0) { this.beatT = 3; this.line.beat(); if (this.on) this.refresh(); }
     if (!this.on) return; const P = g.player;
-    if (P.swing > 0.98 && !this.swung) { this.swung = true; this.swings++; } else if (P.swing < 0.9) this.swung = false; if (P.swing > 0 && P.strikeMove !== this.lastMove && P.strikeMove) { this.lastMove = P.strikeMove; }
     if (P.equip !== this.kit) { if (P.equip) this.kits++; this.kit = P.equip; }
     for (const o of this.others.values()) o.update(dt); this.leads();
     if ((this.t -= dt) <= 0) { this.t = Math.max(this.t + RATE, 0); this.line.send(this.word()); }
@@ -170,7 +169,7 @@ export class Net {
   word() {
     const g = this.g, P = g.player, H = P.hero, away = document.hidden, m = { t: 's', c: Math.round(performance.now()), p: standing(g, away) }, all = (this.fresh -= RATE) <= 0; if (all) this.fresh = 4;
     const put = (k, v) => { const s = JSON.stringify(v); if (all || s !== this.said?.[k]) { (this.said ||= {})[k] = s; m[k] = v; } };
-    put('h', [Math.round(P.stats.health), Math.round(P.stats.maxHealth ?? 100)]); put('w', gearOf(g)); put('n', this.where()); put('g', Math.round(this.line.ping / 10) * 10); put('s', [this.swings, P.swingKind, P.combo || 0]); put('q', [this.kits, P.equip?.kind]);
+    put('h', [Math.round(P.stats.health), Math.round(P.stats.maxHealth ?? 100)]); put('w', gearOf(g)); put('n', this.where()); put('g', Math.round(this.line.ping / 10) * 10); put('s', [P.strikes || 0, P.swingKind, P.combo || 0]); put('q', [this.kits, P.equip?.kind]);
     const o = bowOf(P); if (o) m.o = o; const l = H.actions.filter((h) => !h.done && !h.end && h.told && (h.o.loop || h.o.hold)).map((h) => [h.name, h.told]); m.l = l; if (g.build.chest) m.x = g.build.chest.uid;
     if (this.lead) { m.T = [g.S.day, +g.S.time.toFixed(5), g.S.timeScale]; m.W = [WEATHER.biome, WEATHER.forced || WEATHER.type, WEATHER.forced ? 1 : 0]; }
     for (const f of this.adds || []) f(m, all); return m;

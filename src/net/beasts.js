@@ -145,7 +145,7 @@ export class Beasts {
   }
   // handed over whole: all that it is and has in mind; its young with it
   give(c, o) {
-    this.name(c); const kin = (c.brood || []).filter((k) => !k.dead && !k.gone); c.v++; c.said = 0; const T = this.g.trial;
+    if (c.far) return; this.name(c); const kin = (c.brood || []).filter((k) => !k.dead && !k.gone); c.v++; c.said = 0; const T = this.g.trial;
     const d = { id: c.id, v: c.v, to: o.id, b: this.birth(c), p: [r2(c.pos.x), r2(c.pos.y), r2(c.pos.z)], c: plain(c), kin: kin.map((k) => this.name(k)), m: c.mother && !c.mother.gone ? c.mother.id : undefined };
     if (c.boss) { T.cancelMove(c); d.t = { helperT: r2(T.helperT), waves: T.waves }; if (c.ch) d.ch = plain(c.ch, LAID); if (c.stone) d.st = { ...plain(c.stone, WAVE), foes: c.stone.foes.filter((f) => !f.out && f.k.id).map((f) => [f.k.id, r2(f.at.x), r2(f.at.z), f.moved]) }; }
     this.net.tellAll('give', d); this.gave++; c.far = o.id; c.snaps = [this.snap(c, o)]; c.at = performance.now(); c.gaveT = c.at + 1500; if (c.boss) T.passed(c); for (const k of kin) this.give(k, o);

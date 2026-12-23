@@ -28,7 +28,7 @@ export default {
       await t.step(`${n}: Return to Main Menu brings back the title, Continue on it with the day saved`, `const c = document.getElementById('tCont'); return (!AG.game.started && !/play/.test(location.search) && c && c.textContent.includes('Day ${n + 2}')) || JSON.stringify({ started: AG.game.started, url: location.href, cont: c?.textContent });`);
       await t.step(`${n}: …where leaving the page asks nothing`, `return !(${`(() => { ${ASKS} })()`}) || 'asked on the title';`);
       if (n === 1) await t.shot('title');
-      await t.page.click('#tCont'); await t.until('AG.game.started && document.getElementById("title") === null', 60000);
+      await t.page.click('#tCont'); if (!await t.until('AG.game.started && document.getElementById("title") === null', 60000)) t.check(`${n}: Continue starts the game`, false, await t.eval('return JSON.stringify([g.started, !!document.getElementById("title"), document.getElementById("tCont")?.disabled, g.loaded])'));
       await t.step(`${n}: Continue picks the game up where it was left`, `${SETUP.replace('return true;', '')} await frames(5); const d = Math.hypot(P.pos.x - ${x}, P.pos.z - ${z}); return (d < 1 && inv.count('wood') === ${wood} && g.S.day === ${n + 2}) || JSON.stringify({ d, wood: inv.count('wood'), day: g.S.day });`);
       await t.step(`${n}: …and leaving mid-game asks again`, ASKS);
     }
