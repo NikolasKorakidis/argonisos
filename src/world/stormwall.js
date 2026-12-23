@@ -21,13 +21,15 @@ import { WEATHER } from './weather.js';
 import { strike, flashP, flashI, boltGeo, BOLT_U, boltsLit, BOLT_VERT, BOLT_FRAG } from './lightning.js';
 import { addShake } from '../render/fx.js';
 import { stormAmbience } from '../audio/sound.js';
-import { buildStormRings, updateStormRings } from './storm-rings.js';
-import { COMMON, NOISE_FRAG, MARCH_FRAG, BLUR_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
+import { NOISE_FRAG, GRID, GRID_FRAG, MARCH_FRAG, RESOLVE_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
 import { ULTRA } from '../render/quality.js';
 import { CAPS } from '../render/caps.js';
 import { lerp } from '../util/math.js';
 
-const WALL_V = 0.3, TOP = 790, SCALE = ULTRA ? 2 : 4;   // (the cloud is marched at a quarter of the resolution: it is soft, and it is costly. On Ultra at half: its billows' edges sharper)
+const WALL_V = 0.3, TOP = 860;   // (where the anvil spreads: the dome over the middle climbs some 300 m higher)
+// The picture kept from frame to frame is this many times smaller than the frame each way (the march itself twice that:
+// storm-shader.js), and by the preset how many strides a ray may take and whether the smallest heads are looked up
+const SCALE = ULTRA ? 1 : 2, QUALITY = { medium: [56, false], high: [84, true], ultra: [110, true] };
 const E = 2600, FS = 20, FN = Math.round((2 * E) / FS) + 1;   // (the border field: ±E metres, a texel every FS)
 const CENTRE = new THREE.Vector2(-950, 950);                   // (the marsh's middle, which the storm turns round)
 const _w = { p: 0, y: 0, v: 0, r: 0 };
@@ -80,7 +82,7 @@ function buildField() {
   const T = 20, tiles = [];
   for (let tj = 0; tj < N; tj += T) for (let ti = 0; ti < N; ti += T) {
     let any = false; for (let j = tj; j < Math.min(N, tj + T + 1) && !any; j++) for (let i = ti; i < Math.min(N, ti + T + 1); i++) if (f[j * N + i] > 0 || d[j * N + i] < 720) { any = true; break; }
-    if (any) tiles.push(new THREE.Box3(new THREE.Vector3(-E + ti * FS - 20, -40, -E + tj * FS - 20), new THREE.Vector3(-E + (ti + T) * FS + 20, TOP + 320, -E + (tj + T) * FS + 20)));
+    if (any) tiles.push(new THREE.Box3(new THREE.Vector3(-E + ti * FS - 20, -40, -E + tj * FS - 20), new THREE.Vector3(-E + (ti + T) * FS + 20, TOP + 420, -E + (tj + T) * FS + 20)));
   }
   return { tex, pts, tiles, bounds: new THREE.Vector4(x0, z0, x1, z1) };
 }
@@ -98,9 +100,32 @@ export function behindWall(a, b) {
   for (let i = 1; i <= n; i++) { const k = (i - 0.5) / n; most = Math.max(most, fieldAt(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)[0]); }
   return sm(-10, 40, most);
 }
-// the cloud's reach out over the land at a height (the shader's `reach`, for placing the bolts)
 const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-const reach = (h) => Math.max(125 * sm(46, 64, h) * (1 - sm(70, 290, h)), -4 + 46 * sm(0, 260, h), 320 * sm(470, 760, h));
+const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+// the storm's great shape as the shader has it (storm-shader.js macro: keep the two the same): how far inside it a point
+// lies, from the field there (sd), its height over the ground, how far it is from the storm's middle and the island's
+function macro(sd, h, q, r) {
+  const shelf = 150 * sm(44, 60, h) * (1 - sm(64, 250, h)), wall = -6 + 84 * sm(120, 640, h) + 14 * sm(0, 60, h), top = (TOP + 520 * Math.exp(-q * q / 420000)) * (1 - 0.74 * sm(1150, 1900, q));
+  const body = -smax(-(sd + Math.max(shelf, wall)), h - top, 140), a = Math.min(560 + sd, 1560 - q), t = sm(0, 480, a), anvil = Math.min(a * 0.6, 14 + 92 * t - Math.abs(h - (TOP + 34 - 50 * t)));
+  return smax(body, anvil, 60) - 700 * sm(2150, 2600, r);
+}
+// how far out over the land from the border the cloud reaches at a height (for placing the bolts)
+function reach(x, z, nx, nz, h) { let out = -40; for (let o = -40; o < 420; o += 12) { const X = x - nx * o, Z = z - nz * o; if (macro(fieldAt(X, Z)[0], h, Math.hypot(X - CENTRE.x, Z - CENTRE.y), Math.hypot(X, Z)) > 0) out = o; } return out; }
+
+// ---- The bands of cloud wheeling round the storm (the player's requests, 14 Nov: "circles clouds around the massive
+// storm… they spin around slowly to look more epic… very, very circular, like good circles… only 3 rings: one small on
+// the bottom, one medium in the middle, and then one big on the top… a little bit thinner"): part of the storm's own cloud
+// since Patch 45 (they were lumps of low-poly cloud drawn over it, and looked it), so they are lit, shaded, hazed and
+// hidden as it is. Each: its height, half its thickness, how fast it turns (radians a second, the sign its way) and how
+// clear of the storm it stands. Each is as tight as can be: just outside the nearest the storm comes to its middle at its
+// height; the storm isn't round, so elsewhere a band runs into it and is lost in the cloud there.
+const BANDS = [{ h: 215, th: 30, spin: 0.0125, gap: 90 }, { h: 440, th: 34, spin: -0.0105, gap: 110 }, { h: 690, th: 42, spin: 0.009, gap: 170 }];
+function layBands() {
+  let last = 0; return BANDS.map((b) => { let near = Infinity;
+    for (let i = 0; i < 120; i++) { const a = (i / 120) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a); let out = 0;
+      for (let q = 20; q < 2400; q += 12) { const x = CENTRE.x + dx * q, z = CENTRE.y + dz * q, [sd, g] = fieldAt(x, z); if (macro(sd, b.h - g, q, Math.hypot(x, z)) > 0) out = q; } if (out > 0) near = Math.min(near, out); }
+    last = Math.max(near + b.gap, last * 1.14); return new THREE.Vector3(b.h, b.th, last); });
+}
 
 // ---- Lightning (lightning.js): a flash somewhere along the wall every second or so, mostly within sight of the camera,
 // now and then anywhere; a third of them strike down out of the cloud onto the land in front of it
@@ -111,7 +136,7 @@ function flash(cam, forced, near) {
   if (!forced && Math.random() < 0.25) best = pts[Math.floor(Math.random() * pts.length)];
   if (near) { bd = Infinity; for (const c of pts) { const dd = Math.hypot(c.x - near.x, c.z - near.z); if (dd < bd) { bd = dd; best = c; } } }
   const bolt = forced === 'bolt' || (forced !== 'cloud' && Math.random() < 0.35);
-  const [, g] = fieldAt(best.x, best.z), h = bolt ? 120 + Math.random() * 300 : 80 + Math.random() * 640, inward = bolt ? -reach(h) + 10 : 30 + Math.random() * 220;
+  const [, g] = fieldAt(best.x, best.z), h = bolt ? 120 + Math.random() * 300 : 90 + Math.random() * 700, inward = bolt ? -reach(best.x, best.z, best.nx, best.nz, h) + 10 : 20 + Math.random() * 200;
   const at = new THREE.Vector3(best.x + best.nx * inward, g + h, best.z + best.nz * inward);
   let ground = null;
   if (bolt) { const out = 30 + Math.random() * 110, gx = best.x - best.nx * out + (Math.random() - 0.5) * 80, gz = best.z - best.nz * out + (Math.random() - 0.5) * 80; ground = new THREE.Vector3(gx, Math.max(heightAt(gx, gz), -1), gz); }
@@ -126,53 +151,73 @@ function flash(cam, forced, near) {
 }
 
 // ---- The passes. Before the atmosphere pass, while the scene's depth is still whole (the composer's buffers share
-// their depth, and the atmosphere's pass writes over it): the cloud marched at a quarter of the resolution, then softened,
-// for the atmosphere pass to lay over the frame (atmosphere.js stormAt: in the same pass, so it costs no resolve of its
-// own). After it, only while a bolt is lit: the bolts, over the cloud, against the depth kept for them. Each pass is
-// switched off altogether when it has nothing to do (updateStormWall).
+// their depth, and the atmosphere's pass writes over it): a few layers of the light's grid, the cloud marched, and the
+// result worked into the picture kept from the frames before, for the atmosphere pass to lay over the frame (atmosphere.js:
+// in the same pass, so it costs no resolve of its own). After it, only while a bolt is lit: the bolts, over the cloud,
+// against the depth kept for them. Each pass is switched off altogether when it has nothing to do (updateStormWall).
 const U = {
-  tDepth: { value: null }, tLin: { value: null }, tField: { value: null }, tNoise: { value: null }, tStorm: { value: null },
-  projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, fullRes: { value: new THREE.Vector2(1, 1) }, halfRes: { value: new THREE.Vector2(1, 1) }, camNF: { value: new THREE.Vector2(0.15, 6000) }, dCap: ATMO.dCap,   // (the atmosphere's: atmosphere.js FAR_CAP)
-  bounds: { value: new THREE.Vector4() }, field: { value: new THREE.Vector3(E, FS, FN) }, centre: { value: CENTRE }, uT: { value: 0 }, uTop: { value: TOP }, scale: { value: SCALE },
-  sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, ambCol: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() },
-  flashCol: { value: new THREE.Color(0.55, 0.62, 1.0) }, glowCol: { value: new THREE.Color(0.35, 0.55, 1.0) }, fogV: { value: 2400 }, fogMax: { value: 0.62 }, glow: { value: 0.3 }, lift: { value: 0.4 }, floorK: { value: 0.1 }, hiK: { value: 0 },
+  tDepth: { value: null }, tLin: { value: null }, tField: { value: null }, tNoise: { value: null }, tLight: { value: null }, tNew: { value: null }, tNewFar: { value: null }, tOld: { value: null }, tOldFar: { value: null },
+  projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, prevVP: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, fullRes: { value: new THREE.Vector2(1, 1) }, halfRes: { value: new THREE.Vector2(1, 1) }, quartRes: { value: new THREE.Vector2(1, 1) }, off: { value: new THREE.Vector2() }, camNF: { value: new THREE.Vector2(0.15, 6000) },
+  histOK: { value: 0 }, fresh: { value: 0.25 }, hot: { value: 0 }, spin: { value: 0 }, jitK: { value: 0 }, pxA: { value: 0.002 }, uLayer: { value: 0 },
+  bounds: { value: new THREE.Vector4() }, field: { value: new THREE.Vector3(E, FS, FN) }, centre: { value: CENTRE }, uT: { value: 0 }, uTop: { value: TOP },
+  turnA: { value: new THREE.Vector2(1, 0) }, turnB: { value: new THREE.Vector2(1, 0) }, turnC: { value: new THREE.Vector2(1, 0) }, turnS: { value: new THREE.Vector2(1, 0) }, rise: { value: new THREE.Vector3() }, uFall: { value: 0 }, bands: { value: BANDS.map(() => new THREE.Vector3(0, 0, 1e5)) }, bandsAt: { value: BANDS.map(() => new THREE.Vector4()) },
+  sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, ambCol: { value: new THREE.Color() }, gndCol: { value: new THREE.Color() }, dustCol: { value: new THREE.Color(1.05, 0.8, 0.56) }, fogCol: { value: new THREE.Color() },
+  flashCol: { value: new THREE.Color(0.62, 0.7, 1.0).multiplyScalar(1.5) }, flashOn: { value: 0 }, fogV: { value: 2400 }, fogMax: { value: 0.62 }, hiK: { value: 0 },
   flashP: { value: flashP }, flashI: { value: flashI }, ...BOLT_U,
-  caves: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
-  mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.sunDir,   // (the player's mist, over the wall's foot as over the land)   // (x, floor, z, radius of the Giants' caves near the wall: no cloud in them)
+  caves: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },   // (x, floor, z, radius of the Giants' caves near the wall: no cloud in them)
+  mzR0: ATMO.mzR0, mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.sunDir,   // (the player's mist, over the wall's foot as over the land)
 };
-const quad = (fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: lod0(fragmentShader) }));
+const quad = (fragmentShader, defines = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `layout(location = 0) out highp vec4 pc_fragColor;\n#define gl_FragColor pc_fragColor\n${lod0(fragmentShader)}` }));
 const HAZE = { day: 1 };   // (how fair a day it is for the wall's light and haze: updateStormWall)
-const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _cc = new THREE.Color();
+// How dear a frame of the wall is, for the tests: strides a ray may take, the march's pixels, grid layers drawn (stormCost)
+export const STORM_COST = { steps: 0, march: 0, kept: 0, layers: 0, drawn: 0 };
+const TURN = [0.0022, 0.0042, 0.0068], RISE = [0.8, 2.6, 5];   // (how fast the lobes, billows and heads go round, radians a second: some 2, 4 and 6 m/s at the wall; and how fast they roll upward, m/s)
+const OFFS = [[0, 0], [1, 1], [1, 0], [0, 1]];   // (which pixel of each four is marched, in turn)
+const _frustum = new THREE.Frustum(), _m = new THREE.Matrix4(), _cc = new THREE.Color(), _lastP = new THREE.Vector3(), _gridSun = new THREE.Vector3(9, 9, 9);
 class StormPass extends Pass {
   constructor() {
-    super(); this.needsSwap = false; this.wall = false; this.rings = false;
-    const rt = (w = 2) => { const t = new THREE.WebGLRenderTarget(w, w, { type: CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false }); t.texture.generateMipmaps = false; return t; };
-    this.rt = rt(); this.soft = rt(); this.lin = rt(); this.lin.texture.minFilter = this.lin.texture.magFilter = THREE.NearestFilter;
-    this.march = quad(MARCH_FRAG); this.blur = quad(BLUR_FRAG); this.keep = quad(KEEP_FRAG);
+    super(); this.needsSwap = false; this.wall = false; this.still = false; this.frame = 0; this.good = 0; this.layer = 0; this.seenAt = -9; this.tick = 0;
+    const type = CAPS.floatTarget ? THREE.HalfFloatType : THREE.UnsignedByteType, two = () => { const t = new THREE.WebGLMultipleRenderTargets(2, 2, 2, { type, depthBuffer: false }); for (const x of t.texture) { x.generateMipmaps = false; x.magFilter = x.minFilter = THREE.LinearFilter; } return t; };
+    this.rt = two(); this.hist = [two(), two()]; this.lin = new THREE.WebGLRenderTarget(2, 2, { type, depthBuffer: false, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
+    this.grid = new THREE.WebGL3DRenderTarget(...GRID, { depthBuffer: false }); const g = this.grid.texture; g.magFilter = g.minFilter = THREE.LinearFilter; g.wrapS = g.wrapT = g.wrapR = THREE.ClampToEdgeWrapping; g.generateMipmaps = false;
+    this.marches = {}; this.resolve = quad(RESOLVE_FRAG); this.gridQ = quad(GRID_FRAG); this.keep = quad(KEEP_FRAG);
   }
+  get march() { const k = ULTRA ? 'ultra' : GFX.level === 'high' ? 'high' : 'medium', [steps, fine] = QUALITY[k]; STORM_COST.steps = steps; return (this.marches[k] ??= quad(MARCH_FRAG, fine ? { STEPS: steps, FINE: 1 } : { STEPS: steps })); }
   setSize(w, h) {
-    const lw = Math.max(1, Math.ceil(w / SCALE)), lh = Math.max(1, Math.ceil(h / SCALE)); this.rt.setSize(lw, lh); this.soft.setSize(lw, lh); this.lin.setSize(w, h);
-    U.fullRes.value.set(w, h); U.halfRes.value.set(lw, lh); ATMO.stormRes.value.set(lw, lh); ATMO.stormScale.value = SCALE;
+    const hw = Math.max(1, Math.ceil(w / SCALE)), hh = Math.max(1, Math.ceil(h / SCALE)), qw = Math.ceil(hw / 2), qh = Math.ceil(hh / 2); this.rt.setSize(qw, qh); for (const t of this.hist) t.setSize(hw, hh); this.lin.setSize(w, h); this.good = 0;
+    U.fullRes.value.set(w, h); U.halfRes.value.set(hw, hh); U.quartRes.value.set(qw, qh); STORM_COST.march = qw * qh; STORM_COST.kept = hw * hh;
+  }
+  // the light's grid: a couple of its layers a frame (the storm turns slowly, the sun slower); all of it at once when it is
+  // new, when the light has moved on a couple of degrees since (an hour put forward), or when the wall comes back into view
+  light(renderer) {
+    const all = _gridSun.distanceToSquared(U.sunDir.value) > 0.0012 || this.tick - this.seenAt > 240, n = all ? GRID[2] : 2; if (all) { _gridSun.copy(U.sunDir.value); this.layer = 0; }
+    for (let i = 0; i < n; i++) { U.uLayer.value = (this.layer + 0.5) / GRID[2]; renderer.setRenderTarget(this.grid, this.layer); this.gridQ.render(renderer); this.layer = (this.layer + 1) % GRID[2]; }
+    U.tLight.value = this.grid.texture; STORM_COST.layers += n;
   }
   render(renderer, writeBuffer, readBuffer) {
     ATMO.stormOn.value = 0; if (!U.tNoise.value) bakeNoise(renderer);
     U.fogCol.value.copy(scene.fog.color).multiplyScalar(0.8); U.fogV.value = Math.max(scene.fog.far * 2.2, 170);   // (the fog as it is drawn: high up it has opened out)
-    // (by a clear day its own aerial perspective, thicker than the land's: some 1300 m to blue it two thirds, so from across
-    // the island it stands slate-blue and deepening towards its foot, never black against a bright sky; by night and in
-    // bad weather the fog's, as it was)
-    U.fogV.value = lerp(U.fogV.value, Math.min(U.fogV.value, 1300), HAZE.day); U.fogMax.value = 0.62 + 0.08 * HAZE.day;
+    // (by a clear day its own aerial perspective, thicker than the land's: it stands slate-blue across the island and
+    // deepens towards its foot, never black against a bright sky; by night and in bad weather the fog's)
+    U.fogV.value = lerp(U.fogV.value, Math.min(U.fogV.value, 1500), HAZE.day); U.fogMax.value = 0.62 + 0.04 * HAZE.day;
     // (how high the eye stands, as the fog clears with it in main.js: up there the wall takes the sky's haze, storm-shader.js)
     U.hiK.value = Math.min(1, Math.max(0, (camera.position.y - 90) / 140));
     const veil = Math.min(1, Math.max(0, (60 - scene.fog.far) / 40)); U.fogV.value += (scene.fog.far * 0.5 - U.fogV.value) * veil; U.fogMax.value += (1 - U.fogMax.value) * veil; U.fogCol.value.multiplyScalar(1 + 0.25 * veil);   // (a thick fog veils the wall as it does the land, in the fog's own colour)
     U.tDepth.value = readBuffer.depthTexture; U.projInv.value.copy(camera.projectionMatrixInverse); U.camWorld.value.copy(camera.matrixWorld); U.camPos.value.copy(camera.position); U.camNF.value.set(camera.near, camera.far);
-    const ac = renderer.autoClear; renderer.autoClear = false; renderer.getClearColor(_cc); const ca = renderer.getClearAlpha();
+    U.pxA.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / U.halfRes.value.y;   // (how wide one of the kept picture's pixels is, a metre off)
+    const ac = renderer.autoClear; renderer.autoClear = false; this.tick++;
     if (this.wall) {
-      renderer.setRenderTarget(this.rt); renderer.setClearColor(0x000000, 0); renderer.clear(); this.march.render(renderer);
-      U.tStorm.value = this.rt.texture; renderer.setRenderTarget(this.soft); this.blur.render(renderer);
-      ATMO.tStorm.value = this.soft.texture; ATMO.stormOn.value = 1;
-    }
-    if (BOLTS_LIT() || this.rings) { renderer.setRenderTarget(this.lin); this.keep.render(renderer); U.tLin.value = this.lin.texture; }
-    renderer.setClearColor(_cc, ca); renderer.autoClear = ac;
+      this.light(renderer); this.seenAt = this.tick; STORM_COST.drawn++;
+      // (what was kept is let go when the eye jumps, and after a while out of view)
+      if (_lastP.distanceToSquared(camera.position) > 900) this.good = 0; _lastP.copy(camera.position);
+      const o = OFFS[this.frame & 3]; U.off.value.set(o[0], o[1]); U.jitK.value = this.still ? 0 : ((this.frame >> 2) * 0.61803) % 1; U.fresh.value = this.still ? 1 : 0.25; U.histOK.value = this.good > 0 ? 1 : 0;
+      renderer.setRenderTarget(this.rt); this.march.render(renderer);
+      const from = this.hist[this.frame & 1], to = this.hist[(this.frame + 1) & 1]; [U.tNew.value, U.tNewFar.value] = this.rt.texture; [U.tOld.value, U.tOldFar.value] = from.texture;
+      renderer.setRenderTarget(to); this.resolve.render(renderer); [ATMO.tStorm.value, ATMO.tStormFar.value] = to.texture; ATMO.stormOn.value = 1;
+      U.prevVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frame++; this.good++;
+    } else this.good = 0;
+    if (BOLTS_LIT()) { renderer.setRenderTarget(this.lin); this.keep.render(renderer); U.tLin.value = this.lin.texture; }
+    renderer.autoClear = ac;
   }
 }
 class BoltPass extends Pass {
@@ -201,15 +246,17 @@ function wallInView(dt, inside) {
   const seen = !inside && FIELD.tiles.some((b) => b.distanceToPoint(p) < far && _frustum.intersectsBox(b));
   seenT = seen ? 0.5 : seenT - dt; return seenT > 0;
 }
-// the cloud noise, baked once on the GPU into a 64³ texture, a layer at a time (and again after a lost context)
-CONTEXT.restored.push(() => { U.tNoise.value = null; });
+// the cloud noise, baked once on the GPU into a 128³ texture, a layer at a time (and again after a lost context), with its
+// smaller copies, for what is far off
+CONTEXT.restored.push(() => { U.tNoise.value = null; _gridSun.set(9, 9, 9); if (PASS) PASS.good = 0; });
 function bakeNoise(r) {
-  const S = 64, rt = new THREE.WebGL3DRenderTarget(S, S, S, { depthBuffer: false }), t = rt.texture;
-  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  const S = 128, rt = new THREE.WebGL3DRenderTarget(S, S, S, { depthBuffer: false }), t = rt.texture;
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; t.generateMipmaps = false;
   const mat = new THREE.ShaderMaterial({ uniforms: { uZ: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: NOISE_FRAG, depthTest: false, depthWrite: false });
-  const q = new FullScreenQuad(mat), prev = r.getRenderTarget();
+  const q = new FullScreenQuad(mat), prev = r.getRenderTarget(), gl = r.getContext();
   for (let z = 0; z < S; z++) { mat.uniforms.uZ.value = (z + 0.5) / S; r.setRenderTarget(rt, z); q.render(r); }
-  r.setRenderTarget(prev); q.dispose(); mat.dispose(); U.tNoise.value = t;
+  r.setRenderTarget(prev); r.state.bindTexture(gl.TEXTURE_3D, r.properties.get(t).__webglTexture); gl.generateMipmap(gl.TEXTURE_3D); r.state.unbindTexture();   // (once, for the whole of it: three would make them again after every layer)
+  q.dispose(); mat.dispose(); U.tNoise.value = t;
 }
 
 // ---- Dust and leaves swept into the wall round the camera when you're near it
@@ -247,28 +294,31 @@ export function buildStormWall(scene) {
   STORM_WALL.mesh = buildCurtain(scene); scene.add(dust);
   PASS = new StormPass(); BOLT_PASS = new BoltPass(); PASS.enabled = BOLT_PASS.enabled = false;
   composer.insertPass(PASS, composer.passes.indexOf(atmosphere)); composer.insertPass(BOLT_PASS, composer.passes.indexOf(atmosphere) + 1);
-  buildStormRings(fieldAt, U, COMMON);   // (the bands of cloud wheeling round it)
+  U.bands.value = layBands();
   return STORM_WALL.mesh;
 }
 
 // Per frame, straight after the weather: the cloud's light, the lightning and thunder, and what being near the wall
 // does to the wind, rain, light and sound. (still: the screenshot tests: the churn held, no lightning.)
-const _c = new THREE.Color(), _o = new THREE.Vector2();
+const _c = new THREE.Color(), _o = new THREE.Vector2(); let lastFl = 0;
 export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunDir, fogCol, inside = false }) {
   const open = STORM_WALL.open, m = STORM_WALL.mesh; if (!m || !FIELD) return;
   m.visible = !open && !GFX.post;
-  // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too), or the rings round it are in
-  // view (storm-rings.js: they need the scene's depth kept)
-  if (PASS) { PASS.wall = !open && wallInView(dt, inside); PASS.rings = updateStormRings(!open && !inside); BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || PASS.rings || BOLT_PASS.enabled; if (!PASS.enabled) ATMO.stormOn.value = 0; } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
-  U.uT.value = time;
+  // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too)
+  if (PASS) { PASS.wall = !open && wallInView(dt, inside); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
+  // the storm turned on: each size of its billows as one body at its own pace, and rolling upward; its bands their own ways
+  const turned = (u, w) => u.value.set(Math.cos(time * w), Math.sin(time * w)); turned(U.turnA, TURN[0]); turned(U.turnB, TURN[1]); turned(U.turnC, TURN[2]); turned(U.turnS, 0.012); U.spin.value = still ? 0 : TURN[1] * dt;
+  U.uT.value = time; U.rise.value.set(...RISE).multiplyScalar(time); U.uFall.value = time * 26; BANDS.forEach((b, i) => { const a = time * b.spin * 2 + i * 2.1, c = time * b.spin * 5 + i * 4.4; U.bandsAt.value[i].set(Math.cos(a), Math.sin(a), Math.cos(c), Math.sin(c)); });
   // the cloud's light: the sun (or moon) and the sky's light round it, from the hemisphere light's sky colour; its
   // distance haze from the fog, but thinner (it must read from across the island) and never quite closing in
   U.sunDir.value.copy(sunDir).normalize(); U.sunCol.value.copy(sun.color).multiplyScalar(Math.min(1.6, sun.intensity) * 0.55);
-  U.ambCol.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.9).lerp(fogCol, 0.3);
-  U.glow.value = 0.12 + light.night * 0.5 + light.dusk * 0.2;
-  // (by a fair day it is lit as a cloud is, some three times as bright as by night or in a storm, where it stays dark and
-  // heavy; and the light inside it, where no surface was met, lifted from near black to the sky's shade)
-  HAZE.day = Math.min(1, light.day + light.dusk * 0.4) * (1 - atmo.overcast) * (1 - WEATHER.storm); U.lift.value = 0.4 * (1 + 2 * HAZE.day); U.floorK.value = 0.1 + 0.2 * HAZE.day;
+  U.ambCol.value.copy(hemi.color).multiplyScalar(hemi.intensity * (0.95 - 0.4 * light.night)).lerp(fogCol, 0.3);
+  // what the land throws back up at its underside (the ground's own light, dim); and by a fair day the storm keeps some of
+  // its dark: a cloud this deep lets little light through
+  U.gndCol.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity * 0.22);
+  HAZE.day = Math.min(1, light.day + light.dusk * 0.4) * (1 - atmo.overcast) * (1 - WEATHER.storm);
+  // (lightning in it: told apart from the frames without, as its light must not lag behind in the picture kept)
+  let fl = 0; for (let k = 0; k < 4; k++) fl += flashI[k]; U.flashOn.value = fl > 0.002 ? 1 : 0; U.hot.value = still ? 0 : Math.min(1, Math.abs(fl - lastFl) * 6 + (fl > 0.05 ? 0.35 : 0)); lastFl = fl;
   // how near the wall the player is: 1 at the border, nothing 350 m out
   const [D] = fieldAt(focus.x, focus.z), near = open ? 0 : Math.max(0, Math.min(1, 1 + D / 350)); STORM_WALL.near = near; STORM_WALL.away = open ? 9999 : Math.max(0, -D);
   // near it: the wind turns to blow in, harder; rain; the light darkens; dust and leaves are swept in
