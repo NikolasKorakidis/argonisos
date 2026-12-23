@@ -41,9 +41,10 @@ function patch({ id, x0, z0, size, res }) {
   for (let j = 0; j < res; j++) ring.push(j * n + res);                // right edge
   for (let i = res; i > 0; i--) ring.push(res * n + i);                // bottom edge, right → left
   for (let j = res; j > 0; j--) ring.push(j * n);                      // left edge
-  ring.forEach((k, r) => {   // (and as deep as the edge climbs from one corner to the next: on Olympos's cliffs the sky showed through at the seams)
-    const y = pos[k * 3 + 1], climb = Math.max(Math.abs(y - pos[ring[(r + 1) % ring.length] * 3 + 1]), Math.abs(y - pos[ring[(r + ring.length - 1) % ring.length] * 3 + 1]));
-    pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = y - Math.max(drop, Math.min(60, climb * 1.1)); pos[s * 3 + 2] = pos[k * 3 + 2];
+  const RL = ring.length;
+  ring.forEach((k, r) => {   // (and as deep as the edge climbs over the next few corners, for a neighbour two or three times coarser cuts straight across them: on Olympos's cliffs the sky showed through at the seams)
+    const y = pos[k * 3 + 1]; let climb = 0; for (let j = 1; j <= 4; j++) climb = Math.max(climb, Math.abs(y - pos[ring[(r + j) % RL] * 3 + 1]), Math.abs(y - pos[ring[(r + RL - j) % RL] * 3 + 1]));
+    pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = y - Math.max(drop, Math.min(90, climb * 1.1)); pos[s * 3 + 2] = pos[k * 3 + 2];
     nor.set(nor.subarray(k * 3, k * 3 + 3), s * 3); col.set(col.subarray(k * 3, k * 3 + 3), s * 3); uv.set(uv.subarray(k * 2, k * 2 + 2), s * 2); bio.set(bio.subarray(k * 3, k * 3 + 3), s * 3); rock[s] = rock[k]; s++;
   });
   return { id, pos, nor, col, uv, rock, bio, minH, maxH };

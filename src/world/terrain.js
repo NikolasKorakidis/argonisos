@@ -26,7 +26,7 @@ const INDEX = (() => {
   for (let i = RES; i > 0; i--) ring.push(RES * n + i);
   for (let j = RES; j > 0; j--) ring.push(j * n);
   const s0 = n * n, L = ring.length;
-  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, sa, b, b, sa, sb); }
+  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, b, sa, b, sb, sa); }   // (facing outwards, towards the neighbour they are seen from: facing in, they were never drawn, and the sky showed at every seam where the neighbour's edge stood higher)
   return new THREE.BufferAttribute(new Uint32Array(idx), 1);
 })();
 

@@ -391,7 +391,8 @@ export function groundColor(x, z, h, slope, w = biomeWeights(x, z, _gw), out = [
     // the rock: its beds (their lie is the carving's, tools/olympos.mjs tilt), a few metres each, the stains and the streaks
     const u = h + (x - PEAK.x) * 0.1 - (z - PEAK.z) * 0.055 + (fbm((x - PEAK.x) * 0.005 + 2, (z - PEAK.z) * 0.005 + 8, 2) - 0.5) * 44, bed = 0.5 + 0.5 * Math.sin((u + (n2 - 0.5) * 7) * 0.739), thick = noise(u * 0.045 + 7.7, n * 2), face = smooth(0.7, 1.3, slope);
     const ls = PAL.lime.slice(); mix3(ls, PAL.lime2, smooth(0.45, 0.7, thick) * 0.4 + smooth(1, 5, cv) * 0.45); mix3(ls, PAL.ochre, smooth(0.52, 0.7, n) * 0.55); mix3(ls, PAL.rust, smooth(0.6, 0.74, n2) * smooth(0.6, 0.4, thick) * 0.5);
-    mix3(ls, PAL.lime2, smooth(0.66, 0.95, bed) * 0.4 * face); mix3(ls, PAL.darkRock, smooth(0.3, 0.05, bed) * 0.42 * face);
+    const worn = face * (0.22 + 0.78 * smooth(0.42, 0.62, n2 * 0.6 + n * 0.4));   // (the beds stand out in places and are weathered away in others: even all over, a cliff read as striped cloth)
+    mix3(ls, PAL.lime2, smooth(0.66, 0.95, bed) * 0.4 * worn); mix3(ls, PAL.darkRock, smooth(0.3, 0.05, bed) * 0.42 * worn);
     mix3(ls, PAL.darkRock, smooth(0.57, 0.74, noise(Math.atan2(z - PEAK.z, x - PEAK.x) * 70 + 5.1, h * 0.012 - 2.3)) * 0.5 * smooth(1, 2, slope));   // (the streaks: long down the faces, narrow across)
     mix3(out, ls, rk * smooth(62, 105, h));
     mix3(out, n2 > 0.5 ? PAL.maquis : PAL.maquis2, smooth(62, 110, h) * smooth(290, 225, hh) * (0.6 * soft * smooth(0.35, 0.6, n2) + 0.85 * rk * smooth(1.5, 0.75, gr) * smooth(0.34, 0.5, fbm(x * 0.05 + 9, z * 0.05, 2))));   // (the scrub, in patches over the gentler rock too)
