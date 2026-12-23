@@ -36,7 +36,7 @@ export default {
         out.push({ way: w.name, worst: +worst.toFixed(2), at, off: +off.toFixed(2), offAt, of: R.length }); }
       return out.every((o) => Math.abs(o.worst) < 0.85 && o.off < 0.7) || JSON.stringify(out);`);
     await t.step('nothing stands in the ways, and a man\'s width either side of their middle is ground to walk on', `const G = await import('/src/world/gen.js'), bad = [], P1 = { x: 0, y: 0, z: 0 };
-      for (const w of G.PEAK.ways) { const R = w.pts; for (let i = 2; i < R.length - 4; i++) { const a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, stepped = w.steps.some((q) => Math.hypot(q.x - R[i].x, q.z - R[i].z) < 3);
+      for (const w of G.PEAK.ways) { const R = w.pts; for (let i = 2; i < R.length - 4; i++) { const a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, stepped = w.steps.some((q) => Math.hypot(q.x - R[i].x, q.z - R[i].z) < 3) || G.PEAK.ways.some((v) => v !== w && v.pts.some((q) => Math.hypot(q.x - R[i].x, q.z - R[i].z) < 6));   // (where one way leaves another the ground between them ramps from one to the other: driven below)
         for (const k of [-0.9, 0, 0.9]) { P1.x = R[i].x + nx * k; P1.z = R[i].z + nz * k; P1.y = AG.heightAt(P1.x, P1.z); const d = g.colliders.depth(P1, 0.4); if (d > 0.05) bad.push(w.name + ' ' + i + ' blocked ' + d.toFixed(2)); if (!stepped && Math.abs(P1.y - R[i].y) > 0.9) bad.push(w.name + ' ' + i + ' leans ' + (P1.y - R[i].y).toFixed(2)); } } }
       return bad.length === 0 || bad.length + ': ' + bad.slice(0, 8).join(' | ');`);
     // the upper path from the end of the ledges: round to the north face, its hairpins, the notch and every rock step
@@ -52,9 +52,10 @@ export default {
       for (let a = 0; a < 6.28 && !f; a += 0.05) for (let d = 45; d < 120 && !f; d += 6) { const x = P0.x + Math.cos(a) * d, z = P0.z + Math.sin(a) * d;
         if (G.climbable(x, z) && G.routeAt(x, z).k === 0 && G.slopeGrade(x, z) > 1.8 && AG.heightAt(x, z) > 430) f = { x, z }; }
       if (!f) return 'no steep face found'; const gx = AG.heightAt(f.x + 1, f.z) - AG.heightAt(f.x - 1, f.z), gz = AG.heightAt(f.x, f.z + 1) - AG.heightAt(f.x, f.z - 1);
-      AG.teleport(f.x, f.z, Math.atan2(-gx, -gz)); await new Promise((r) => setTimeout(r, 2000)); const y0 = P.pos.y, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      P.stats.god = true; AG.teleport(f.x, f.z, Math.atan2(-gx, -gz)); await new Promise((r) => setTimeout(r, 2000));   // (unhurt: it is a long way down)
+      const y0 = P.pos.y, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
       let best = y0; key('keydown', 'KeyW'); key('keydown', 'ShiftLeft'); for (let k = 0; k < 60; k++) { P.camYaw = Math.atan2(-gx, -gz); if (k % 8 === 0) { key('keydown', 'Space'); setTimeout(() => key('keyup', 'Space'), 60); } await new Promise((r) => setTimeout(r, 100)); best = Math.max(best, P.pos.y); }
-      key('keyup', 'KeyW'); key('keyup', 'ShiftLeft'); return { grade: +G.slopeGrade(f.x, f.z).toFixed(2), gained: +(best - y0).toFixed(2), end: +(P.pos.y - y0).toFixed(2) };`);
+      key('keyup', 'KeyW'); key('keyup', 'ShiftLeft'); await until(() => P.onGround, 15000); P.stats.god = false; return { grade: +G.slopeGrade(f.x, f.z).toFixed(2), gained: +(best - y0).toFixed(2), end: +(P.pos.y - y0).toFixed(2) };`);
     t.metric('steep face', face);
     t.check('a steep face can\'t be run, walked or hopped straight up (it slides you back)', typeof face === 'object' && face.gained < 2.5 && face.end < 1, JSON.stringify(face));
     // the altar on the top
