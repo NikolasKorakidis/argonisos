@@ -1,0 +1,41 @@
+// How the Chimera's serpent moves, in numbers: every frame of a fight played in stepped time, with nothing drawn, a player
+// who cannot be killed walking and running round it, near and far, and its health brought down to each phase in turn. Its
+// neck once leapt from place to place between one frame and the next; what a frame may do is written down in
+// tests/suites/chimera-serpent.mjs. For each frame, of each joint from the tail's root to the head, in the beast's own
+// frame (so that a pounce is not the snake's doing): how fast it goes (m/s), how fast that changes (m/s²), how fast its
+// bone turns (rad/s); the sharpest bend between one bone and the next and the most one is twisted on the last (degrees);
+// and how deep any of it is in the ground or in the beast's own trunk (metres).
+export const WATCH = `
+  const { MOVES } = await import('/src/creatures/chimera-moves.js'), { chimeraMove, chimeraReel } = await import('/src/game/chimera-fight.js'), { input } = await import('/src/input.js'), T = g.trial, J = [...Array.from({ length: 11 }, (_, i) => 'tail' + (i + 1)), 'snakeHead'];
+  // (its blows: from as long before the first lands as it takes to throw one, until it has recoiled)
+  const STRIKE = { sting: [0.8, 1.5], spit: [0.8, 1.5], sweep: [0.85, 1.8], strike: [0.95, 1.6], lash: [0.9, 2], floored: [0, 0.9], spray: [0.8, 1.9], bitten: [0, 0.4], death: [0, 5], death3: [0, 3.6] };
+  const watch = () => { const c = T.boss, rig = c.body.rig, q0 = new AG.THREE.Quaternion(), Q = AG.THREE.Quaternion, inv = new AG.THREE.Matrix4(), up = rig.update.bind(rig), W = { on: false, n: 0, calm: null, blow: null, log: [], worst: [] }; let last = null, vel = null, qs = null, lastD = 9;
+    const fresh = () => ({ n: 0, speed: 0, acc: 0, turn: 0, bend: 0, twist: 0, ground: 0, body: 0, tip: 0 }); W.calm = fresh(); W.blow = fresh(); W.reset = () => { last = vel = qs = null; };
+    const say = (o, k, v, at) => { if (v > o[k]) { o[k] = v; o['at_' + k] = at; } };
+    rig.update = (dt, st) => { up(dt, st); if (!W.on || dt < 1e-4) return; const o = c.body.obj; o.updateWorldMatrix(true, false); inv.copy(o.matrixWorld).invert(); const oq = o.quaternion.clone().invert(), w = J.map((n) => rig.B[n].getWorldPosition(new V())), p = w.map((v) => v.clone().applyMatrix4(inv)), q = J.map((n) => rig.B[n].getWorldQuaternion(new Q()).premultiply(oq));
+      const m = c.dead ? { k: c.body.slain ? 'death3' : 'death', e: c.body.stT } : c.move, s = m && STRIKE[m.k], hot = (s && m.e >= s[0] && m.e <= s[1]) || (W.hot = Math.max(0, (W.hot || 0) - dt)) > 0; if (s && m.e >= s[0] && m.e <= s[1]) W.hot = 0.25; const O = hot ? W.blow : W.calm, at = (m ? m.k + ' ' + m.e.toFixed(2) : 'none') + ' ph' + c.ch.phase + ' f' + W.n; W.n++; O.n++;
+      const dirs = p.slice(1).map((v, i) => v.clone().sub(p[i]).normalize()); let bend = 0; for (let i = 1; i < dirs.length; i++) bend = Math.max(bend, dirs[i].angleTo(dirs[i - 1])); say(O, 'bend', bend * 57.3, at);
+      // (twist: each bone's own back, worked out from how it stood at rest, carried along the bend onto the next's)
+      const back = J.map((n, i) => new V(0, 1, 0).applyQuaternion(rig.D[n])); let tw = 0; for (let i = 1; i < J.length; i++) { const a = new V(0, 0, -1).applyQuaternion(rig.D[J[i - 1]]), b = new V(0, 0, -1).applyQuaternion(rig.D[J[i]]), u = back[i - 1].clone().applyQuaternion(q0.setFromUnitVectors(a, b)); tw = Math.max(tw, u.angleTo(back[i])); } say(O, 'twist', tw * 57.3, at);
+      const S = rig.S || []; w.forEach((v, i) => { const r = (i === 11 ? 5.5 : [15, 14.5, 13.6, 13.6, 14, 14, 13.6, 13, 12, 11, 10][i]) * 0.0588 * 1.15 * (S[Math.min(i, 10)] || 1), y = g.creatures.groundAt(v.x, v.z, c.pos.y + 2); say(O, 'ground', y + r * 0.55 - v.y, at + ' j' + i); if (i > 3 && !(c.move?.k === 'bitten')) { const b = p[i], along = Math.max(-3.2, Math.min(5, b.z)), dy = b.y - (c.body.slain ? 2.2 : 5.2), d = Math.hypot(b.x, dy, b.z - along); say(O, 'body', 2.1 + r * 0.6 - d, at + ' j' + i); } });
+      if (last && dt > 0.012) { const v = p.map((b, i) => b.clone().sub(last[i]).divideScalar(dt)); v.forEach((u, i) => say(O, 'speed', u.length(), at + ' j' + i)); if (vel) v.forEach((u, i) => say(O, 'acc', u.clone().sub(vel[i]).length() / dt, at + ' j' + i)); q.forEach((u, i) => say(O, 'turn', u.angleTo(qs[i]) / dt, at + ' j' + i)); vel = v; }
+      if (W.keep) W.log.push({ k: at, hot, p: p.map((b) => b.toArray().map((x) => +x.toFixed(3))), up: +back[11].y.toFixed(2) }); last = dt > 0.012 ? p : null; if (!last) vel = null; qs = q; };
+    return W; };
+  // stepped time (the bot's way: tests/bot/chimera-bot.js), nothing drawn
+  const stepped = () => { if (window._vt) return window._vt; const VT = { t: performance.now(), cb: [] }, raf0 = window.requestAnimationFrame.bind(window); performance.now = () => VT.t; window.requestAnimationFrame = (f) => { VT.cb.push(f); return VT.cb.length; }; const gl = AG.renderer.getContext(); for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'bufferSubData', 'bufferData', 'texSubImage2D', 'clear']) gl[k] = () => {}; AG.scene.visible = false; AG.scene.matrixWorldAutoUpdate = false;
+    let seed = 7; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; VT.step = (ms = 1000 / 60) => { VT.t += ms; const l = VT.cb; VT.cb = []; for (const f of l) f(VT.t); }; VT.ready = () => new Promise((r) => { const w = () => (VT.cb.length ? r() : raf0(w)); raf0(w); }); VT.breathe = () => new Promise((r) => setTimeout(r, 0)); return (window._vt = VT); };
+  // you, going round it: r how far off, a which way round; every few seconds somewhere else, at a walk or a run
+  const player = () => { const c = T.boss, M = { a: 0, r: 12, wa: 0, wr: 12, t: 0, v: 5 }; return (dt) => { const o = c.arena; M.t -= dt; if (M.t <= 0) { M.t = 1.5 + Math.random() * 4; M.wr = 6 + Math.random() * 14; M.dir = Math.random() < 0.5 ? -1 : 1; M.v = Math.random() < 0.3 ? 0 : 3 + Math.random() * 4; } M.r += Math.max(-3 * dt, Math.min(3 * dt, M.wr - M.r)); M.a += (M.dir * M.v * dt) / M.r; const x = o.x + Math.sin(M.a) * M.r, z = o.z + Math.cos(M.a) * M.r; P.pos.x += Math.max(-7 * dt, Math.min(7 * dt, x - P.pos.x)); P.pos.z += Math.max(-7 * dt, Math.min(7 * dt, z - P.pos.z)); P.stats.health = P.stats.maxHealth; P.hv.set(0, 0, 0); }; };`;
+// the whole of it: secs of each phase, the burn and the fall between them, then every move of the serpent's in its last phase
+// broken off half way and thrown straight into another, and its end
+export const FIGHT_THROUGH = (secs = 45, keep = false) => `${WATCH}
+  const VT = stepped(); await VT.ready(); const W = (window._W = watch()), go = player(), c = T.boss; W.keep = ${keep}; T.storm = () => {}; T.help = () => {}; P.stats.god = true; let n = 0;
+  const run = async (s, f) => { for (let t = 0; t < s; t += 1 / 60) { go(1 / 60); VT.step(); if (++n % 240 === 0) await VT.breathe(); if (f?.(t)) return true; } return false; };
+  const phase = async (hp, s) => { await run(s, () => { c.hp = Math.max(c.hp, hp); }); };
+  T.cancelMove(c); c.hp = c.max; await run(0.6); W.on = true; await phase(c.max * 0.9, ${secs}); for (const k of ['sting', 'sweep', 'sting', 'spit', 'sweep']) { if (MOVES[k]) { T.cancelMove(c); chimeraMove(T, c, k); await run(k === 'sting' ? 1.3 : 2.4); } }
+  c.hp = c.max * 0.7; const burnt = await run(30, () => c.ch.phase === 2 && !c.move); await phase(c.max * 0.6, ${secs}); for (const k of ['sting', 'sweep']) { T.cancelMove(c); chimeraMove(T, c, k); await run(2.8); }
+  for (const p of ['down']) { T.cancelMove(c); chimeraMove(T, c, p); await run(8); }
+  T.cancelMove(c); c.ch.rest = 0; c.hp = c.max * 0.35; const fell = await run(30, () => c.ch.phase === 3); await phase(c.max * 0.3, ${secs} * 1.4);
+  for (const [k, s] of [['strike', 0.9], ['lash', 1.2], ['strike', 1.3], ['lash', 0.7], ['spray', 1.2], ['strike', 3.2], ['spray', 2.6], ['lash', 2.8]]) { T.cancelMove(c); chimeraMove(T, c, k); await run(s, () => !c.move); }
+  for (const k of ['strike', 'lash']) { T.cancelMove(c); chimeraMove(T, c, k); const M = MOVES[k]; await run(M.hit); chimeraReel(T, c, 3); await run(6, () => !c.move); }
+  c.floor = 0; g.creatures.hurt(c, [[99999, 'force']], P.pos, { sure: true }); await run(4.5); W.on = false; return { burnt, fell, n: W.n, calm: W.calm, blow: W.blow };`;
