@@ -44,7 +44,8 @@ export default {
     const pictures = (async () => { for (let i = 0; i < 3; i++) { if (!(await t.page.waitForFunction(() => window._shoot, null, { timeout: 90000 }).catch(() => null))) return; await t.shot(`night-${i}`); await t.page.evaluate(() => { window._shoot = false; }); } })();
     const night = t.step('a night in bed: the camera out over the house, the clock run on to morning in some nine seconds, swinging round the house, the rain on, a saying shown', `${HOUSE('', '-2.3, 0, 0')}
       const WE = AG.WEATHER; AG.setWeather(null); WE.type = 'lightRain'; AG.snapWeather(); WE.timer = 30; await frames(3);
-      const { MORNING } = await import('/src/game/night.js'); AG.S.time = 0.8; AG.S.timeScale = 1; const day = AG.S.day; P.stats.remove('rested'); await frames(30);
+      const { MORNING } = await import('/src/game/night.js'); AG.S.time = 0.8; AG.S.timeScale = 1; const day = AG.S.day; P.stats.remove('rested'); P.stats.remove('wet'); await frames(30);   // (dry to begin with: a shower may have caught him before the house stood; under its roof he stays so)
+     
       const progs = AG.renderer.info.programs.length; window._shots = []; WE.type = 'lightRain'; WE.timer = 1; B.sleep(bed); const N = g.acts.cine, u0 = AG.S.time; if (!N?.W) return 'no night: ' + g.acts.pose?.kind + ' · ' + [...document.querySelectorAll('.toast')].map((e) => e.textContent).slice(-2).join(' | ');   // (left to itself, a new sky would be rolled a second from now)
       let far = 0, out = false, said = 0, bare = false, ran = null, morn = null;
       // (measured every frame, the pictures taken meanwhile or not)
