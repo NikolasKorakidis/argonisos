@@ -103,7 +103,7 @@ export const climbable = (x, z) => { if (!PEAK.on) return false; const d = Math.
 const ROUTE = { on: false, pts: [], grid: new Map(), box: [0, 0, 0, 0], dn: null, last: null };
 const RG = 16, PATH = { w: 2.6, b: 3.5, cw: 1.9, cb: 2.6, rise: 1.0, gap: 5, camber: 0.035, dish: 0.06 };
 function layWays() {
-  const P = PEAK, all = ROUTE.pts = [], narrow = []; ROUTE.on = false; ROUTE.grid.clear(); P.ways = [];
+  const P = PEAK, all = ROUTE.pts = [], narrow = [], sharp = []; ROUTE.on = false; ROUTE.grid.clear(); P.ways = [];
   WAYS.forEach((W, w) => {
     const pts = [], steps = [], q = W.p, n = q.length / 3, S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(q[i * 3] - q[i * 3 - 3], q[i * 3 + 1] - q[i * 3 - 2]));
     // the rock steps: W.steps[1] of them, PATH.gap apart, the first W.steps[0] metres before the end. What they rise is taken off the
@@ -114,9 +114,9 @@ function layWays() {
     marks.forEach(([s, i], k) => { put(s); if (i >= 0) now.set(i, k); }); const near = (i) => { while (!now.has(i) && i > 0) i--; return now.get(i) ?? 0; };
     for (const k of at) { const i = pts.findIndex((p) => p.s - w * 10000 >= k - 1e-6), a = pts[i], b = pts[i + 4]; steps.push({ x: a.x, z: a.z, y: a.y, a: Math.atan2(b.x - a.x, b.z - a.z) }); }
     const way = { name: W.name, pts, turns: W.turns.map(near), crest: near(W.crest), steps }; P.ways.push(way);
-    for (let i = 0; i < pts.length; i++) { all.push(pts[i]); narrow.push(i >= way.crest && i < pts.length - 1 ? 1 : 0); } all.at(-1).end = true;
+    for (let i = 0; i < pts.length; i++) { all.push(pts[i]); narrow.push(i >= way.crest && i < pts.length - 1 ? 1 : 0); sharp.push(at.some((k) => Math.abs(pts[i].s - w * 10000 - k - 0.25) < 4.5) ? 1 : 0); } all.at(-1).end = true;
   });
-  P.route = P.ways[0].pts; P.turns = P.ways[0].turns; P.crest = P.ways[0].crest; P.steps = P.ways[0].steps; ROUTE.narrow = narrow;
+  P.route = P.ways[0].pts; P.turns = P.ways[0].turns; P.crest = P.ways[0].crest; P.steps = P.ways[0].steps; ROUTE.narrow = narrow; ROUTE.sharp = sharp;
   // which side of each stretch the land falls away to (+1 the right going up, -1 the left), for the bed's lean
   ROUTE.dn = new Int8Array(all.length); for (let i = 0; i < all.length - 1; i++) { const a = all[i], b = all[i + 1]; if (a.end) continue; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, mx = (a.x + b.x) / 2 - P.x, mz = (a.z + b.z) / 2 - P.z; ROUTE.dn[i] = massif(mx + nx * 7, mz + nz * 7) < massif(mx - nx * 7, mz - nz * 7) ? 1 : -1; }
   const m = PATH.w + PATH.b; ROUTE.box = [Math.min(...all.map((p) => p.x)) - m, Math.max(...all.map((p) => p.x)) + m, Math.min(...all.map((p) => p.z)) - m, Math.max(...all.map((p) => p.z)) + m];
@@ -140,9 +140,10 @@ export function routeAt(x, z, out = _rt) {
   // its height: along the nearest stretch, blended over the bends (where the nearest piece of the line changes, so the
   // ground doesn't step); where two legs of a switchback come close, or two ways meet, the ground between them ramps from one to
   // the other. Its bed is worn a little lower in the middle and leans out towards the drop (bed()).
-  let hy = 0, hw = 0, wy = 0, wk = 0; out.k = smooth(w + b, w, bd);
+  let hy = 0, hw = 0, wy = 0, wk = 0; const ease = ROUTE.sharp[bi] ? 0.06 : 0.6;   // (hardly blended by a rock step, or it was only a ramp)
+  out.k = smooth(w + b, w, bd);
   for (let j = 0; j < n; j++) {
-    if (Math.abs(Q[j] - bs) < 14) { const q = Math.exp((bd - D[j]) / 0.6); hy += (Y[j] + (slim ? 0 : bed(list[j], x, z, D[j]))) * q; hw += q; continue; }
+    if (Math.abs(Q[j] - bs) < 14) { const q = Math.exp((bd - D[j]) / ease); hy += (Y[j] + (slim ? 0 : bed(list[j], x, z, D[j]))) * q; hw += q; continue; }
     const k = smooth(PATH.w + PATH.b, PATH.w, D[j]); if (k <= 0) continue;
     wy += Y[j] * k / (D[j] * D[j] + 0.25); wk += k / (D[j] * D[j] + 0.25); out.k = Math.max(out.k, k);
   }
