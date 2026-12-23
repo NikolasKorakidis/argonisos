@@ -22,7 +22,7 @@ const swing = (d, to, most) => { const a = d.angleTo(to); if (a < 1e-5) return d
 export class Serpent {
   constructor() {
     this.X = Array.from({ length: N + 1 }, () => V()); this.O = this.X.map(() => V()); this.G = new Float32Array(N + 1); this.v = V(); this.kick = V(); this.at = []; this.hot = 0; this.t = Math.random() * 20;
-    this.dir = V(0, 0, -1); this.up = V(0, 1, 0); this.roll = 0; this.turn = 0; this.ups = this.X.map(() => V(0, 1, 0)); this.ds = this.X.map(() => V(0, 0, -1)); this.side = V(1, 0, 0);
+    this.dir = V(0, 0, -1); this.up = V(0, 1, 0); this.roll = 0; this.turn = 0; this.ups = this.X.map(() => V(0, 1, 0)); this.ds = this.X.map(() => V(0, 0, -1)); this.side = V(1, 0, 0); this.off = V(0, 1, 0);
   }
   // laid straight out behind, the first time or after the beast has been put somewhere else altogether
   lay(o) { let l = 0; this.X.forEach((x, i) => { x.copy(o.root).addScaledVector(o.out, l); x.y = Math.max(x.y, o.root.y - l * 0.3); this.O[i].copy(x); l += o.len[i] || 0; }); this.v.set(0, 0, 0); this.dir.copy(o.out); this.set = true; }
@@ -42,6 +42,8 @@ export class Serpent {
     this.hot += (o.hot - this.hot) * (1 - Math.exp(-dt * (o.hot > this.hot ? 34 : 5))); const hot = this.hot;
     // (the ground asked for under a few of them a frame, and under any that has gone half a metre: it is dear to ask)
     this.f = (this.f || 0) + 1; for (let i = 1; i <= N; i++) { const q = this.at[i] ||= V(1e9), x = X[i]; if (Math.hypot(q.x - x.x, q.z - x.z) > 0.5 || (i + this.f) % 6 === 0) q.set(x.x, o.ground(x.x, x.z, x.y), x.z); G[i] = q.y + (R[i] ?? R[N - 1]) * (i === N ? 0.62 : 0.82); }
+    // (what lies on the beast is let slide off it upwards; thrown down, to the side its head falls on: upwards only, the slain goat's neck held it up like a hook)
+    { const k = o.near || 0; _b.subVectors(o.to, o.root).setY(0).normalize(); this.off.set(0, 1 - k, 0).addScaledVector(_b, 2.4 * k); }
     const S0 = this.S0 ||= X.map(() => V()); X.forEach((x, i) => S0[i].copy(x));
     let long = 0; for (let i = 0; i < N; i++) long += L[i];
     const w = mix(o.calm || 3.2, 27, hot * hot), aMax = mix(46, 5200, hot * hot), vMax = mix(o.slow || 9.5, o.top || 95, hot), drag = Math.exp(-h * mix(9, 5, hot)), side = this.side; _a.subVectors(X[N], X[0]).setY(0); if (_a.lengthSq() > 0.5) { _a.normalize(); side.lerp(_b.set(_a.z, 0, -_a.x), Math.min(1, dt * 2.5)).normalize(); }
@@ -80,7 +82,7 @@ export class Serpent {
   ahead(o) { return _d.copy(o.look).setY(0).normalize(); }
   // each part its own length again, the root and the head held; from the one end or from the other
   lengths(L, back) { const X = this.X; for (let k = 0; k < N; k++) { const i = back ? N - 1 - k : k, a = X[i], b = X[i + 1]; _b.subVectors(b, a); const d = _b.length() || 1e-3, e = (d - L[i]) / d; if (i === 0) b.addScaledVector(_b, -e); else if (i === N - 1) a.addScaledVector(_b, e); else { a.addScaledVector(_b, e * 0.5); b.addScaledVector(_b, -e * 0.5); } } }
-  clear(p, r, solids) { for (const s of solids) { _e.subVectors(s.b, s.a); const t = clamp(_d.subVectors(p, s.a).dot(_e) / (_e.lengthSq() || 1), 0, 1); _d.copy(s.a).addScaledVector(_e, t); _e.subVectors(p, _d); const d = _e.length(), m = s.r + r * 0.85; if (d < m) { if (d < 1e-3) _e.set(0, 1, 0); _e.y += 0.25 * d; p.copy(_d).addScaledVector(_e.normalize(), m); } } }
+  clear(p, r, solids) { for (const s of solids) { _e.subVectors(s.b, s.a); const t = clamp(_d.subVectors(p, s.a).dot(_e) / (_e.lengthSq() || 1), 0, 1); _d.copy(s.a).addScaledVector(_e, t); _e.subVectors(p, _d); const d = _e.length(), m = s.r + r * 0.85; if (d < m) { if (d < 1e-3) _e.set(0, 1, 0); _e.addScaledVector(this.off, 0.25 * d); p.copy(_d).addScaledVector(_e.normalize(), m); } } }
   // how it lies: the way each part runs (ds), which way its back is (ups), and the skull's own
   lie(dt, o) {
     const { X, ds, ups } = this, hot = this.hot; for (let i = 0; i < N; i++) ds[i].subVectors(X[i + 1], X[i]).normalize();

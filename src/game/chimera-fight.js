@@ -62,6 +62,7 @@ export const FIGHT = {
 };
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;   // (what stops a giant: trial.js)
 const SNOUT = 6.3;   // (the serpent's head in the last phase, from its neck to its nose, metres)
+const TRUNK = 3.6;   // (how far from the middle of the lion's body that head must lie to lie on the ground: any nearer, and the body pushes it up off it)
 const near = (P, p, far = 45) => Math.max(0, 1 - P.pos.distanceTo(p) / far);
 // where a point lies from a beast: f ahead of it, s to its left, D how far, a which way (0 ahead, + to its left)
 const from = (o, yaw, x, z) => { const dx = x - o.x, dz = z - o.z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = dx * Math.cos(yaw) - dz * Math.sin(yaw); return { f, s, D: Math.hypot(dx, dz), a: Math.atan2(s, f) }; };
@@ -425,7 +426,7 @@ export function chimeraReel(tr, c, secs) {
 // a place on open ground for its head to lie, its snout a stride from you (the head, grown, is SNOUT metres long, and points away from its root): towards its root if it can, not in its body nor behind a rock
 function beside(tr, c) {
   const P = tr.parryAt || tr.g.player.pos, r = root(c), a0 = Math.atan2(r.x - P.x, r.z - P.z), eye = V(P.x, P.y + 1, P.z); let best = null;
-  for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const q = V(P.x + Math.sin(a0 + o) * (SNOUT + 0.4), 0, P.z + Math.cos(a0 + o) * (SNOUT + 0.4)); q.y = groundAt(tr, V(q.x, P.y, q.z)); best ||= q; if (offBody(c, q.x, q.z) > c.T.r && !tr.g.creatures.cover(eye, q.clone().setY(q.y + 1))) return q; }
+  for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const q = V(P.x + Math.sin(a0 + o) * (SNOUT + 0.4), 0, P.z + Math.cos(a0 + o) * (SNOUT + 0.4)); q.y = groundAt(tr, V(q.x, P.y, q.z)); best ||= q; if (offBody(c, q.x, q.z) > Math.max(c.T.r, TRUNK) && !tr.g.creatures.cover(eye, q.clone().setY(q.y + 1))) return q; }
   return best;
 }
 function hurtHead(tr, c, k, n) {
