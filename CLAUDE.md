@@ -139,6 +139,12 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Heights change once the sites are placed.** The Olympos peak and the small-scale ground detail (`PEAK.on`,
   `DETAIL.on` in `gen.js`) switch on at the end of `sites.js`, so they can't move sites. Anything that picks places by
   height must run before that, or accept the final heights. Ground detail finer than ~6 m won't match the 2 m terrain mesh.
+- **Olympos is carved offline** by `tools/olympos.mjs` into `src/world/olympos-land.js` (never edit that by hand; `olympos.js` reads
+  it, pure, for the workers): after a new bake take the `world` and `sites` fingerprints again, run `tools/bird-points.mjs` and bump
+  `WORLD_LAYOUT`. Its three ways up are `PEAK.ways` in `gen.js` (`pts`, `turns`, `steps`, `crest`; `ROUTE.sharp` keeps its rock steps
+  steps); `mtnSpots` 4, 5 and 6 are Skolio, the Muses and Ilias; the Throne can't be climbed. Its walls' painted slabs are broken up by
+  `stoneWall` (rock.js), or one tile of the drawing stood in rows. How fine the ground is drawn goes by height above the land
+  *nearby* (`Terrain.up`), and the ground's skirts face outwards.
 - **One slope rule** (`slopeGrade`, `rockLimit`, `isRock` in `gen.js`: `ROCK_GRADE` 47% / ~25°, lowered by noise in places
   for a ragged edge, never raised) decides bare rock in the ground colour and the terrain's rock surface (`groundColor`'s
   `out[3]` → the `rock` attribute → `rockGround` in `terrain.js`), where nothing grows (grass texture, flora layout) and

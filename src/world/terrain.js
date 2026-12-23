@@ -216,24 +216,27 @@ export function rockGround(mat) {
       vec4 rk = texture2D(uRockTex, rp.zy) * rbw.x + texture2D(uRockTex, rp.xz) * rbw.y + texture2D(uRockTex, rp.xy + 0.37) * rbw.z;   // (for the relief)
       vec4 rkc = pixelTexL(uRockTex, rp.zy, uTexel * 7.0, PX_REACH * uTexel) * rbw.x + pixelTexL(uRockTex, rp.xz, uTexel * 7.0, PX_REACH * uTexel) * rbw.y + pixelTexL(uRockTex, rp.xy + 0.37, uTexel * 7.0, PX_REACH * uTexel) * rbw.z;   // (for the colour, in texels)
       float rbroad = texture2D(uRockTex, vRockP.xz / 41.0 + 0.5).a;
-      // bedding: thin dark seams in beds that dip a little across the land and wander with the noise, faint, only here and
-      // there, and gone with distance (seen from afar, beds a couple of metres apart drew regular stripes over whole faces)
+      // bedding: the rock laid down in beds a couple of metres thick, each a tone of its own, level but for a little dip and
+      // the broad noise, soft where one meets the next (they were parted by thin dark seams till Patch 45, which drew dotted
+      // contour lines over whole walls); here and there on the hills, everywhere on Olympos, and gone with distance
       float rmacro = texture2D(uRockTex, vRockP.xz / 197.0 + 0.13).a, rpatch = texture2D(uRockTex, vRockP.zx / 113.0 + 0.71).a;
-      float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.21, -0.13))) / (1.7 + rmacro * 1.6) + (rbroad - 0.5) * 6.0 + (rmacro - 0.5) * 9.0, rbed = abs(fract(rlayer) - 0.5) * 2.0;
+      float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.11, -0.07))) / 2.3 + (rmacro - 0.5) * 4.0 + (rbroad - 0.5) * 1.2, rbi = floor(rlayer), rbf = smoothstep(0.7, 1.0, rlayer - rbi);
+      float rbed = mix(fract(sin(rbi * 12.9898) * 43758.5453), fract(sin((rbi + 1.0) * 12.9898) * 43758.5453), rbf);
       float rlie = smoothstep(0.5, 0.88, vRockN.y);   // (how level it lies: beds show in a face, and on the level the same bands wander about as patches of camouflage)
-      float rbk = smoothstep(0.42, 0.72, rpatch) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition))) * (1.0 - rlie);
-      float rtone = mix(1.0, mix(0.9, 1.06, step(0.5, fract(rlayer * 0.5))) * mix(0.75, 1.0, smoothstep(0.0, 0.12, rbed)), rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
+      float rmtn = smoothstep(110.0, 170.0, vRockP.y), rbk = max(smoothstep(0.42, 0.72, rpatch), rmtn * 0.85) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition))) * (1.0 - rlie);
+      float rtone = mix(1.0, 0.84 + rbed * 0.28, rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
       // far off, where the slabs have mipmapped away to one grey, the broad variation and Olympos's beds stay (the review
       // of 20 Nov, item 15: a featureless cone at middle distance): pale and darker beds some 9 m thick, wandering with the
       // noise, faded out where they would be finer than a pixel or two; nothing finer than the broad channels
-      float rfar = smoothstep(45.0, 170.0, length(vViewPosition)), rmtn = smoothstep(110.0, 170.0, vRockP.y);
+      float rfar = smoothstep(45.0, 170.0, length(vViewPosition));
       float rsl = vRockP.y / 9.0 + (rmacro - 0.5) * 3.0 + (rpatch - 0.5) * 1.5, rsb = sin(rsl * 6.2832) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl)));
       rtone *= mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
-      Stone rst = stoneAt(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
+      float rmean; vec4 rst = stoneWall(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH, uRockTex, rmean);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
       // (the drawing's slabs are lit as faces of a cliff are; lying flat each was a patch of another shade with a toothed edge,
       // camouflage: on the level a slab's own shade is taken out of it, the cracks and chips stay)
-      vec3 rav = textureLod(uPaint, vec3((vRockP.xz + 0.37) * stoneK() / 256.0, 0.0), 3.3).rgb;
-      vec3 rcol = diffuseColor.rgb * rtone * mix(rst.paint.r, clamp(rst.paint.r / max(rav.r, 0.4), 0.55, 1.35), rlie * 0.92) * pxPaintHue(mix(rst.paint.b, 0.5, rlie * 0.6));
+      // (and high on Olympos most of it, on its walls too: hundreds of metres of slabs each of its own shade were camouflage
+      // again; there the beds tell one part of a wall from another)
+      vec3 rcol = diffuseColor.rgb * rtone * mix(rst.r, clamp(rst.r / max(rmean, 0.4), 0.55, 1.35), max(rlie * 0.92, 0.5 + rmtn * 0.22)) * pxPaintHue(mix(rst.b, 0.5, max(rlie, 0.5 + rmtn * 0.5) * 0.6));
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
       float rockK = vRock;
       #if defined( USE_COLOR ) && defined( PXA_ON )
@@ -260,7 +263,7 @@ export function rockGround(mat) {
       vec4 dk1 = pixelTexL(uRockTex, vRockP.xz / 7.0 + 0.11, uTexel * 7.0, PX_REACH * uTexel), dk2 = pixelTexL(uRockTex, vRockP.zx / 3.7 + 0.57, uTexel * 3.7, PX_REACH * uTexel);
       diffuseColor.rgb *= mix(1.0, (0.46 + smoothstep(0.06, 0.5, dk1.r) * 0.66) * (0.7 + dk2.r * 0.5), da * dfd * ddr);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.08, 1.05) + 0.015, da * (1.0 - ddr));
-      float rockRelief = (rk.g * (1.0 - 0.45 * rlie) + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
+      float rockRelief = rk.g * (1.0 - 0.45 * rlie) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
       #ifdef PXA_ON
         rockRelief = 0.0;   // (pixel art: no relief, render/pixel.js)
       #endif`)

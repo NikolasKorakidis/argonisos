@@ -5,7 +5,7 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-45', name: 'Patch 45', title: 'Root and Rain', date: '23 December 2026',
-    intro: 'The woods have been grown again from the root, it rains as far as you can see, and the Labyrinth is dark once more.',
+    intro: 'The woods have been grown again from the root, Olympos carved anew, and the Labyrinth is dark once more.',
     sections: [
       { t: 'The woods', icon: 'tree', items: [
         '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates. Real limbs, real roots, and leaves you can tell apart.',
@@ -13,6 +13,12 @@ export const PATCHES = [
         '<b>No more black lines</b> across bark, boulders, marble and the ground. Fallen columns are real marble, dulled by the rain.',
         '<b>A felled tree parts where you cut it.</b> The stump shows its rings and splinters, and the log has the bark and the thickness of the tree it came from.',
         '<b>Your axe bites harder:</b> chips fly back at you and the view jolts with the blow. A pickaxe on stone hits harder still, with sparks.',
+      ] },
+      { t: 'Olympos', icon: 'temple', items: [
+        '<b>The mountain has been carved anew</b>, after the real one: taller, with four summits, sheer pale cliffs, a gorge with its falls, and snow in the gullies.',
+        '<b>Three ways lead up it:</b> to the altar of Zeus, to Skolio and to Profitis Ilias, with steps cut in the rock, narrow ledges, and cairns to follow.',
+        '<b>There is more to find up there:</b> the plateau of the Muses, a fallen shrine, and an altar to the Sun. The Throne is the highest of all, and no one climbs it.',
+        '<b>In a trial you have already begun</b>, trees you felled stand again, and whatever you left on the mountain waits for you at the foot of the way up.',
       ] },
       { t: 'The rain', icon: 'wet', items: [
         '<b>It rains everywhere</b>, all the way to the hills, not only round you.',

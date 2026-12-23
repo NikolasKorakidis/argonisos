@@ -123,6 +123,17 @@ export const STONE_GLSL = `uniform sampler2D uStoneTex, uWoods; uniform float uW
     if (uTexel <= 0.0) { s.paint = s.rough; s.mid = q / k; }
     return s;
   }
+  // The same for a face too big for one drawing (Olympos's walls: a tile of it is ten metres, and stamped over six hundred its
+  // slabs stood in rows): each stretch of it takes another part of the drawing, by a broad noise, and one gives way to the
+  // next along the slabs' own edges, whichever of the two is the paler there going on top
+  vec4 stoneTile(vec2 q, vec2 w, float g, float i) { q += floor(fract(vec2(i * 0.618, i * 0.7549)) * 16.0) * 16.0; return uTexel > 0.0 ? pxPaint(q * g, w * g, g, 0.0) : textureLod(uPaint, vec3(q / 256.0, 0.0), log2(max(max(w.x, w.y), 1.0))); }
+  // (mean: the drawing's tone there without its lines, to take a slab's own shade out by)
+  vec4 stoneWall(vec3 p, vec3 fN, float k, vec2 l, sampler2D noise, out float mean) {
+    vec3 a = pxFace(fN); vec2 q = (a.x > a.y && a.x > a.z ? p.zy : a.y > a.z ? p.xz + 0.37 : p.xy + 0.71) * k, w = fwidth(q);
+    float g = pxGrowL(q, l.x * k, l.y * k), n = textureLod(noise, (floor(q * g) + 0.5) / (g * k * 53.0), 2.0).a * 11.0, i = floor(n);
+    vec4 A = stoneTile(q, w, g, i), B = stoneTile(q, w, g, i + 1.0); bool b = n - i + (B.r - A.r) * 0.9 > 0.5; i += float(b);
+    mean = textureLod(uPaint, vec3((q + floor(fract(vec2(i * 0.618, i * 0.7549)) * 16.0) * 16.0) / 256.0, 0.0), max(3.3, 1.0 - log2(g))).r; return b ? B : A;
+  }
   float stoneK() { return (uTexel > 0.0 ? uTexel : 16.0) * 2.0; }   // (twice the world's texels to the metre: a drawing needs them)
 `;
 const FRAG_PARS = `#define SUN_FACES

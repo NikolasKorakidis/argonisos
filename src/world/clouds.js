@@ -198,7 +198,7 @@ function cloudMat({ soft = false, mist = false, land = false, own = false, ring 
         float hz = max(smoothstep(uHaze.x, uHaze.y, dist), uHide); ${fade ? '' : 'c = mix(c, skyAt(vP), hz);'}
         ${land ? `c = mix(c, uFog, smoothstep(uFogR.x, uFogR.y, dist));   // (lying on the land, they're in its fog as the land is)` : ''}
         ${soft ? `// soft: the edges seen side-on thin away, and it fades as you walk into it (the fog takes over: cloudAt)
-        float a = vK * ${mist ? 'vFade * 0.6' : 'smoothstep(0.0, 0.5, abs(dot(n, normalize(vP - cameraPosition))))'} * smoothstep(${ring ? '70.0, 240.0' : mist ? '10.0, 45.0' : '10.0, 110.0'}, dist);   // (mist: soft to its rims, whichever way it's seen; a collar gone well before you are at it: its few great faces, seen from the ways that pass it, stood in the air like panes of glass)
+        float a = vK * ${mist ? 'vFade * 0.6' : 'smoothstep(0.0, 0.5, abs(dot(n, normalize(vP - cameraPosition))))'} * ${ring ? 'smoothstep(0.0, 0.55, smoothstep(130.0, 430.0, dist) * 1.3 - (1.0 - smoothstep(0.15, 0.75, b1)) * 0.75)' : mist ? 'smoothstep(10.0, 45.0, dist)' : 'smoothstep(10.0, 110.0, dist)'};   // (mist: soft to its rims, whichever way it's seen; a collar gone well before you are at it: its few great faces, seen from the ways that pass it, stood in the air like panes of glass; and thinned along its billows, wisps left of it, not face by face)
         if (a < 0.003) discard; gl_FragColor = vec4(c, a);` : fade ? `float side = 1.0 - smoothstep(0.25, 0.6, normalize(vP - cameraPosition).y), al = mix(1.0, smoothstep(0.0, 0.3, vUp), side) * (1.0 - hz); gl_FragColor = vec4(c * al, al);` : 'gl_FragColor = vec4(c, 1.0);'}
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
