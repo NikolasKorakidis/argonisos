@@ -42,8 +42,8 @@ export class Serpent {
     this.hot += (o.hot - this.hot) * (1 - Math.exp(-dt * (o.hot > this.hot ? 34 : 5))); const hot = this.hot;
     // (the ground asked for under a few of them a frame, and under any that has gone half a metre: it is dear to ask)
     this.f = (this.f || 0) + 1; for (let i = 1; i <= N; i++) { const q = this.at[i] ||= V(1e9), x = X[i]; if (Math.hypot(q.x - x.x, q.z - x.z) > 0.5 || (i + this.f) % 6 === 0) q.set(x.x, o.ground(x.x, x.z, x.y), x.z); G[i] = q.y + (R[i] ?? R[N - 1]) * (i === N ? 0.62 : 0.82); }
-    // (what lies on the beast is let slide off it upwards; thrown down, to the side its head falls on: upwards only, the slain goat's neck held it up like a hook)
-    { const k = o.near || 0; _b.subVectors(o.to, o.root).setY(0).normalize(); this.off.set(0, 1 - k, 0).addScaledVector(_b, 2.4 * k); }
+    // (what lies on the beast is let slide off it upwards; thrown down, to the side its head falls on: upwards only, the slain goat's neck held it up like a hook; eased in, or it is flung)
+    { const k = o.near || 0; _b.subVectors(o.to, o.root).setY(0).normalize().multiplyScalar(1.2 * k); _b.y = 1 - k; this.off.lerp(_b, 1 - Math.exp(-dt * 4)); }
     const S0 = this.S0 ||= X.map(() => V()); X.forEach((x, i) => S0[i].copy(x));
     let long = 0; for (let i = 0; i < N; i++) long += L[i];
     const w = mix(o.calm || 3.2, 27, hot * hot), aMax = mix(46, 5200, hot * hot), vMax = mix(o.slow || 9.5, o.top || 95, hot), drag = Math.exp(-h * mix(9, 5, hot)), side = this.side; _a.subVectors(X[N], X[0]).setY(0); if (_a.lengthSq() > 0.5) { _a.normalize(); side.lerp(_b.set(_a.z, 0, -_a.x), Math.min(1, dt * 2.5)).normalize(); }
@@ -76,8 +76,8 @@ export class Serpent {
     }
     // (laid from the head back and from the root out, by turns, till both ends meet: what is left over would push the head on)
     const E = _a.copy(X[N]); X[0].copy(o.root); for (let k = 0; k < 6; k++) { X[N].copy(E); for (let i = N - 1; i > 0; i--) { X[i].sub(X[i + 1]).setLength(L[i]).add(X[i + 1]); if (i > 2 && !(o.bite && i > 8)) this.clear(X[i], R[i], o.solids); } _c.copy(o.out); for (let i = 0; i < N; i++) { X[i + 1].sub(X[i]); { const g = X[i + 1].angleTo(_c), k = i ? KINK : 1.1; if (g > k) X[i + 1].applyAxisAngle(_d.crossVectors(X[i + 1], _c).normalize(), g - k); } _c.copy(X[i + 1].setLength(L[i])); X[i + 1].add(X[i]); } if (X[N].distanceToSquared(E) < 1e-4) break; }
-    // (and still no part of it further on than it may go in a frame: one shoved out of the way takes a few to get there)
-    let over = false; for (let i = 1; i <= N; i++) { const u = i / N, cap = mix((o.slow || 9.5) * (1.6 + 0.9 * u), 78 + 24 * u, hot) * dt; _b.subVectors(X[i], S0[i]); const d = _b.length(); if (d > cap) { X[i].copy(S0[i]).addScaledVector(_b, cap / d); over = true; } } if (over) for (let k = 0; k < 2; k++) for (let i = 0; i < N; i++) X[i + 1].sub(X[i]).setLength(L[i]).add(X[i]);
+    // (and still no part of it further on than it may go in a frame: one shoved out of the way takes a few to get there. The whole of it held back by the same share: one part held alone, its neighbours were thrown on by its length)
+    let f = 1; for (let i = 1; i <= N; i++) { const u = i / N, cap = mix((o.slow || 9.5) * (1.6 + 0.9 * u), 78 + 24 * u, hot) * dt, d = X[i].distanceTo(S0[i]); if (d > cap) f = Math.min(f, cap / d); } if (f < 1) { for (let i = 1; i <= N; i++) X[i].lerpVectors(S0[i], X[i], f); for (let i = 0; i < N; i++) X[i + 1].sub(X[i]).setLength(L[i]).add(X[i]); }
   }
   ahead(o) { return _d.copy(o.look).setY(0).normalize(); }
   // each part its own length again, the root and the head held; from the one end or from the other
