@@ -396,7 +396,8 @@ function bitten(tr, c, p) {
 // weapon: where you stand), if there is one by; enough of them, and that head is out of it for a while
 export function headAt(tr, c, at, o) {
   const B = c.body, P = tr.g.player.pos, F = c.ch; let best = null; if (!o.ranged && Math.hypot(at.x - P.x, at.z - P.z) > 1) return null;   // (a bolt, a falling tree: the body's)
-  for (const [k, bone, reach] of [['lion', 'head', 3.8], ['goat', 'goatHead', 3], ['snake', 'snakeHead', 3 * (F?.grow > 1 ? 1.4 : 1)]]) { const q = B.point(bone); if (!q) continue; const dd = o.ranged ? q.distanceTo(at) : q.y - P.y > 3.4 ? 99 : Math.min(Math.hypot(q.x - P.x, q.z - P.z), k === 'snake' && c.low ? Math.hypot(c.low.x - P.x, c.low.z - P.z) : 99); if (dd < (o.ranged ? 2.8 * (k === 'snake' && F?.grow > 1 ? 1.4 : 1) : reach) && (!best || dd < best.d)) best = { k, d: dd, q }; }
+  // (its fangs in the ground, the serpent is within a sword's reach whatever the land under you: the bone its head hangs from stood 3.4 m up, and a hand's breadth of slope decided whether your blows told)
+  for (const [k, bone, reach] of [['lion', 'head', 3.8], ['goat', 'goatHead', 3], ['snake', 'snakeHead', 3 * (F?.grow > 1 ? 1.4 : 1)]]) { const q = B.point(bone); if (!q) continue; const dd = o.ranged ? q.distanceTo(at) : q.y - P.y > (k === 'snake' && c.move?.stuck ? 5 : 3.4) ? 99 : Math.min(Math.hypot(q.x - P.x, q.z - P.z), k === 'snake' && c.low ? Math.hypot(c.low.x - P.x, c.low.z - P.z) : 99); if (dd < (o.ranged ? 2.8 * (k === 'snake' && F?.grow > 1 ? 1.4 : 1) : reach) && (!best || dd < best.d)) best = { k, d: dd, q }; }
   return best;
 }
 // what a blow of yours counts for, before it is taken (creatures.js hurt): in the last phase the body takes little, the
