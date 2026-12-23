@@ -25,7 +25,7 @@ const SETUP = `AG.S.peaceful = true; AG.S.timeScale = 0; AG.S.time = 0.36; AG.se
   W.pic = () => { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, b = new Uint8Array(w * h * 4); AG.renderer.setRenderTarget(null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return { w, h, b }; };
   W.shot = () => new Promise((ok) => { W.on = () => { W.on = null; ok(W.pic()); }; });
   const v = (x, z) => AG.biomeWeights(x, z).v; W.at = (a, out) => { const dx = Math.cos(a), dz = Math.sin(a); let last = 0; for (let r = 0; r < 2200; r += 2) if (v(-950 + dx * r, 950 + dz * r) > 0.3) last = r; return [-950 + dx * (last + out), 950 + dz * (last + out)]; };
-  W.go = async (p, up, pitch, turn = 0) => { const [x, z] = p, y = Math.max(AG.heightAt(x, z), 0) + up; P.spawn(x, z); AG.fly.pos.set(x, y, z); AG.fly.yaw = Math.atan2(950 + x, z - 950) + turn; AG.fly.pitch = pitch; AG.snapWeather(); await until(() => AG.terrain.pending === 0, 30000); await frames(24); };
+  W.go = async (p, up, pitch, turn = 0) => { const [x, z] = p, y = Math.max(AG.heightAt(x, z), 0) + up; P.spawn(x, z); AG.fly.pos.set(x, y, z); AG.fly.yaw = Math.atan2(950 + x, z - 950) + turn; AG.fly.pitch = pitch; AG.snapWeather(); await until(() => AG.terrain.pending === 0, 30000); await frames(6); await until(() => AG.pool.busy === 0, 30000); await frames(24); };   // (and the trees: one that came late stood before the wall all at once, and was taken for a jump in it)
   W.faces = async () => { await W.go(W.at(-0.75, 420), 6, 0.42); }; return true;`;
 const VIEWS = {   // (how much of the picture must be the storm, and the most looks a ray may take, on average and at worst)
   'from the summit': { go: '[350, -1020], 12, 0.03', cover: 0.12, looks: 72 },
