@@ -69,9 +69,12 @@ export function woodFrame(geo) {
 
 // ---- The shaders
 // (each tree, piece or plank its own: from where it stands, as the rocks are)
-const VERT_PARS = `varying vec3 vWdO, vWdN, vWdNW, vWdW; varying float vWdS;
+const VERT_PARS = `uniform vec3 uWdAt; varying vec3 vWdO, vWdN, vWdNW, vWdW; varying float vWdS;
   #ifdef WOOD_FRAME
   attribute vec3 aWoodL; attribute vec4 aWoodH; varying vec3 vWoodL; varying vec4 vWoodH;
+  #endif
+  #ifdef BARK_UV
+  attribute vec2 aBark; varying vec2 vBark;
   #endif
 `;
 const VERT = `#include <project_vertex>
@@ -81,16 +84,22 @@ const VERT = `#include <project_vertex>
     #else
       mat4 wdM = modelMatrix;
     #endif
-    vWdS = fract(sin(dot(floor(wdM[3].xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+    vWdS = fract(sin(dot(floor((uWdAt.z > 0.5 ? uWdAt.xy : wdM[3].xz) * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
     vWdO = transformed; vWdN = objectNormal; vWdNW = normalize(mat3(wdM) * objectNormal); vWdW = (wdM * vec4(transformed, 1.0)).xyz;
     #ifdef WOOD_FRAME
       vWoodL = aWoodL; vWoodH = aWoodH;
+    #endif
+    #ifdef BARK_UV
+      vBark = aBark;
     #endif
   }`;
 const FRAG_PARS = `#define SUN_FACES
 varying vec3 vWdO, vWdN, vWdNW, vWdW; varying float vWdS;
   #ifdef WOOD_FRAME
   varying vec3 vWoodL; varying vec4 vWoodH;
+  #endif
+  #ifdef BARK_UV
+  varying vec2 vBark;
   #endif
   uniform sampler2D uMossTex, uWoods; uniform float uWoodsExt;
   ${PIXEL_GLSL}
@@ -118,9 +127,25 @@ const BARK = `#include <color_fragment>
     vec3 p = vWdO + vec3(vWdS * 31.0, vWdS * 7.0, vWdS * 17.0);
     // (its colour painted, render/paint.js: plates and furrows drawn in texels, on the face of the box the face turns to most)
     vec2 tk = uTexel / vec2(0.85, 0.16); vec4 sc = pixelTex(uMossTex, aw.x > aw.z ? vec2(p.z * 0.85, p.y * 0.16) : vec2(p.x * 0.85 + 0.5, p.y * 0.16), tk);   // (where moss grows)
+    #ifdef BARK_UV
+      // (which bark: 0 furrowed; 1 the plane's, coming away in plates that leave pale patches; 2 the poplar's, smooth and
+      // white with dark scars across it: tools/assets/trees.py adds a thousand metres a kind to how far along a point lies)
+      // (and a cut face, world/felled.js: bare wood, its rings in its own colours)
+      if (vBark.x < -400.0) bark = 0.0;
+      float kind = floor(vBark.y / 1000.0 + 0.1); vec2 q = (vec2(vBark.x, vBark.y - kind * 1000.0) + vec2(vWdS * 23.0, vWdS * 11.0)) * wdK(), qw = fwidth(vBark * wdK()), ql = PX_REACH * wdK();   // (along the limb and round it: no seam where one side's picture meets the next's)
+    #else
     vec3 fa = pxFace(cross(dFdx(vWdO), dFdy(vWdO))); vec2 q = (fa.x > fa.y && fa.x > fa.z ? p.zy : fa.y > fa.z ? p.xz + 0.37 : p.xy + 0.71) * wdK(), qw = fwidth(q), ql = PX_REACH * wdK();
+    #endif
     float g = pxGrowL(q, ql.x, ql.y); vec4 pr = pxPaintS(q, 4.0), pt = uTexel > 0.0 ? pxPaint(q * g, qw * g, g, 4.0) : pr;
     vec3 c = c0 * mix(vec3(1.0), pt.r * pxPaintHue(pt.b), bark);
+    #ifdef BARK_UV
+      if (vBark.x < -400.0) c = c0 * mix(1.0, pt.r, 0.35);
+      else if (kind > 0.5) {
+        vec2 u = (floor(q * g) + 0.5) / (g * wdK()); float pl = wdN(u * vec2(2.6, 1.5)) * 0.65 + wdN(u * vec2(6.5, 3.8) + 7.0) * 0.35, in_ = dot(pt.r, 1.0);
+        if (kind < 1.5) c = c0 * mix(1.0, in_, 0.45) * (pl > 0.56 ? vec3(1.42, 1.38, 1.2) : pl > 0.47 ? vec3(1.06, 1.08, 0.94) : pl > 0.36 ? vec3(0.8, 0.8, 0.74) : vec3(0.58, 0.54, 0.47));
+        else { float s = wdN(u * vec2(2.2, 15.0)), k2 = wdN(u * vec2(1.3, 1.1) + 3.0); c = c0 * mix(1.0, in_, 0.3) * (s > 0.77 ? 0.42 : s > 0.7 ? 0.72 : 1.0) * mix(0.5, 1.0, smoothstep(0.0, 1.6, vWdO.y + k2 * 1.4 - 0.7)); }
+      }
+    #endif
     // each tree its own hue and shade: a little warmer or greyer, lighter or darker
     c *= mix(vec3(1.0), mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 0.99, 1.06), fract(vWdS * 3.7)) * (0.86 + 0.28 * fract(vWdS * 7.3)), bark);
     // moss: in the woods, on the shaded side and thickest round the foot, in blotches; gone before the distant trees'
@@ -169,12 +194,18 @@ const BUMP = (k) => `#include <normal_fragment_maps>
     float det = dot(sx, r1) * faceDirection, hx = dFdx(wdRelief) * ${k}, hy = dFdy(wdRelief) * ${k};
     normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2));
   }`;
-const U = { uMossTex: { value: MOSS_TEX }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, ...PIXEL_U };
+const U = { uMossTex: { value: MOSS_TEX }, uWoods: ATMO.tWoods, uWoodsExt: ATMO.woodsExt, uWdAt: { value: new THREE.Vector3() }, ...PIXEL_U };
 
 // A copy of a patched material keeps its patches (a plain copy loses them; build.js copies each placed piece's)
 export function keep(mat) {
   mat.clone = function () { const c = new this.constructor().copy(this); c.onBeforeCompile = this.onBeforeCompile; c.customProgramCacheKey = this.customProgramCacheKey; c.clone = this.clone; return ownTexels(c); };
   return mat;
+}
+// A copy for one thing that moves (a tree falling, its log rolling): it keeps the bark it had where it stood, at x, z,
+// instead of being dealt another with every step. The same program; dispose of it with the thing
+export function barkAt(mat, x, z) {
+  const c = mat.clone(), base = c.onBeforeCompile, at = { value: new THREE.Vector3(x, z, 1) };
+  c.onBeforeCompile = (sh, r) => { base.call(c, sh, r); sh.uniforms.uWdAt = at; }; c.customProgramCacheKey = mat.customProgramCacheKey; return c;
 }
 // The wet look as part of a material's own patch (wetness.js patchWet: not registered as wettable, so a copy made with
 // wetLike isn't patched twice), kept by its copies
@@ -183,8 +214,8 @@ export function wetKept(mat, wet) {
   mat.onBeforeCompile = (sh, r) => { base?.call(mat, sh, r); patchWet(sh, wet); };
   mat.customProgramCacheKey = () => key; return keep(mat);
 }
-function patch(mat, kind, wet) {
-  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + '|' + kind, def = kind === 'wood' ? '#define WOOD_FRAME\n' : '';
+function patch(mat, kind, wet, uv) {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + '|' + kind + (uv ? 'uv' : ''), def = kind === 'wood' ? '#define WOOD_FRAME\n' : uv ? '#define BARK_UV\n' : '';
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = def + VERT_PARS + sh.vertexShader.replace('#include <project_vertex>', VERT);
@@ -195,5 +226,5 @@ function patch(mat, kind, wet) {
 }
 // Bark on a vertex-coloured material (the trees' trunks: no wind, trees.js); worked wood on a building piece's (its
 // models given woodFrame)
-export const barky = (mat, wet = { dark: 0.6, gloss: 0.7, shine: 0.1 }) => patch(mat, 'bark', wet);
+export const barky = (mat, wet = { dark: 0.6, gloss: 0.7, shine: 0.1 }, uv = false) => patch(mat, 'bark', wet, uv);   // (uv: a model that says where each point lies on its bark, aBark: our own trees, tools/assets/trees.py)
 export const woody = (mat, wet = { dark: 0.62, gloss: 0.32 }) => patch(mat, 'wood', wet);

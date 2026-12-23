@@ -8,18 +8,19 @@ import { loadPack, bake } from '../assets.js';
 import { SPECIES } from './flora.js';
 
 const LIST = {
-  olive: ['fl_olive0'],
-  oak: ['fl_oak0', 'fl_oak1'],
-  cypress: ['fl_cypress0', 'fl_cypress1'],
-  pomegranate: ['fl_pomegranate0', 'fl_pomegranate1'],
-  fig: ['fl_fig0', 'fl_fig1'],
-  plane: ['fl_plane0', 'fl_plane1'],
-  qtree: ['fl_qtree0', 'fl_qtree1'],
-  qpine: ['fl_qpine0', 'fl_qpine1', 'fl_qpine2'],
-  fir: ['fl_fir0'],
-  holm: ['fl_holm0'],
-  qdead: ['fl_qdead0'],
-  dead: ['fl_dead0'],
+  // (the trees carved for the island too, tools/assets/trees.py: OWN, below)
+  olive: ['cv_olive0', 'cv_olive1', 'cv_olive2'],
+  oak: ['cv_oak0', 'cv_oak1', 'cv_oak2'],
+  cypress: ['cv_cypress0', 'cv_cypress1', 'cv_cypress2'],
+  pomegranate: ['cv_pome0', 'cv_pome1'],
+  fig: ['cv_fig0', 'cv_fig1'],
+  plane: ['cv_plane0', 'cv_plane1', 'cv_plane2'],
+  qtree: ['cv_poplar0', 'cv_poplar1', 'cv_poplar2'],
+  qpine: ['cv_pine0', 'cv_pine1', 'cv_pine2'],
+  fir: ['cv_fir0', 'cv_fir1', 'cv_fir2'],
+  holm: ['cv_holm0', 'cv_holm1', 'cv_holm2'],
+  qdead: ['cv_snag0', 'cv_snag1'],
+  dead: ['cv_dead0', 'cv_dead1'],
   rock: ['cv_rock0', 'cv_rock1', 'cv_rock2', 'cv_rock3'],   // (carved for the island, tools/assets/boulders.py: the pack's were smooth eggs set down on the grass)
   boulder: ['cv_boulder0', 'cv_boulder1', 'cv_boulder2', 'cv_boulder3', 'cv_boulder4', 'cv_boulder5'],
   reeds: ['fl_reeds0', 'fl_reeds1', 'fl_reeds2', 'fl_reeds3', 'fl_reeds4', 'fl_reeds5'],
@@ -55,14 +56,20 @@ const LIST = {
 export const TREE_TALL = 1.3;
 // (the species converted with lighter versions too: fl_…_mid and fl_…_far, tools/assets manifest "mid" and "far")
 const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'rock', 'boulder']);
+// Ours are made in metres as they stand at scale 1, foot at 0, their crowns clear of your head already: nothing here fits,
+// stretches, sinks, prunes or darkens them. Their wood carries where each point lies on its bark (aBark, wood.js) and their
+// leaves a shade of their own (the clump's round, dark within and under).
+export const OWN = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'qdead', 'dead']);
 const STONES = new Set(['rock', 'boulder']), GROWN = { boulder: 1.16, rock: 1.08 };   // (no middle version of these; and how much bigger than the carved ones' place they stand: what has fallen off them lies round about and counts in their length)
 const NATURAL = new Set(SPECIES.filter((s) => s.natural).map((s) => s.name));
 // species → per model: its solid parts, vertex-coloured (geo), and the see-through ones that keep their texture (cards:
 // leaf cards, fronds; drawn cut out on map, trees.js), each converted from the catalogue's export (tools/assets, "plant")
 export const FLORA = {};
 const isCard = (m) => m.material.name.startsWith('tex:');
-const parts = (gl) => {
+const parts = (gl, own) => {
   let card = null; gl.scene.traverse((m) => { if (m.isMesh && isCard(m)) card ||= m.material; });
+  if (own) { const geo = bake(gl.scene, 'uv', (m) => !isCard(m)); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); geo.setAttribute('aBark', uv); geo.deleteAttribute('uv');   // (turned the right way up again: glTF's run down)
+    return { geo, cards: card && bake(gl.scene, 'uv', (m) => m.material === card), map: card?.map }; }
   return { geo: bake(gl.scene, true, (m) => !isCard(m)), cards: card && bake(gl.scene, false, (m) => m.material === card), map: card?.map };
 };
 // (and the trees' and shrubs' lighter versions: <file>_mid, the near band's further half (leaves thinned), and <file>_far,
@@ -70,9 +77,9 @@ const parts = (gl) => {
 export function loadFlora() {
   const opt = (f) => loadPack(f).catch(() => null);
   return Promise.all(Object.entries(LIST).map(([sp, files]) => Promise.all(files.map((f) => Promise.all([loadPack(f), ...(FAR.has(sp) ? [STONES.has(sp) ? null : opt(f + '_mid'), opt(f + '_far')] : [])]).then(([gl, mid, far]) => {
-    const p = parts(gl);
-    if (mid) { const q = parts(mid); p.mid = q.geo; p.midCards = q.cards; }
-    if (far) { const q = parts(far); p.lo = q.geo; p.loCards = q.cards; }
+    const own = OWN.has(sp), p = parts(gl, own);
+    if (mid) { const q = parts(mid, own); p.mid = q.geo; p.midCards = q.cards; }
+    if (far) { const q = parts(far, own); p.lo = q.geo; p.loCards = q.cards; }
     return p;
   }))).then((gs) => { FLORA[sp] = gs; }).catch(() => {})));
 }
@@ -121,7 +128,9 @@ function rootTop(g, b, fx, fz) {
 // { geo, cards, map, mid, midCards, lo, loCards }
 export function floraGeo(sp, v, box, tree) {
   const list = FLORA[sp]; if (!list) return null;
-  const src = list[v % list.length], g = src.geo.clone(), parts = [g]; let c = src.cards?.clone(); if (c) parts.push(c);
+  const src = list[v % list.length];
+  if (OWN.has(sp)) { for (const q of [src.geo, src.cards, src.mid, src.midCards, src.lo, src.loCards]) if (q && !q.boundingSphere) { q.computeBoundingBox(); q.computeBoundingSphere(); } return { geo: src.geo, cards: src.cards || null, map: src.map, mid: src.mid || null, midCards: src.midCards || null, lo: src.lo || null, loCards: src.loCards || null, own: true }; }
+  const g = src.geo.clone(), parts = [g]; let c = src.cards?.clone(); if (c) parts.push(c);
   let mid = src.mid?.clone(), mc = src.midCards?.clone(), lo = src.lo?.clone(), lc = src.loCards?.clone();
   const others = () => [mid, mc, lo, lc].filter((q) => q && q.attributes.position.count);
   const b = new THREE.Box3(); for (const p of parts) { p.computeBoundingBox(); if (p.attributes.position.count) b.union(p.boundingBox); }

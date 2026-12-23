@@ -413,12 +413,12 @@ function propGeo(species, v) {
   const P = PROPS[k];
   if (!P.packed && FLORA[species]) {
     const box = new THREE.Box3(); for (const g of [P.geo, P.cards]) if (g) { g.computeBoundingBox(); box.union(g.boundingBox); }
-    const g = floraGeo(species, v, box, TREE_TYPES.has(species)); if (g) Object.assign(P, { geo: g.geo, lo: g.lo || g.geo, cards: g.cards, loCards: g.lo ? g.loCards : g.cards, geo2: g.mid, cards2: g.mid ? g.midCards : null, cardMat: g.cards && packCardMat(g.map), leafFar: !!g.cards, packed: true });   // (geo2: the near band's further half, vegetation.js)
+    const g = floraGeo(species, v, box, TREE_TYPES.has(species)); if (g) Object.assign(P, { geo: g.geo, lo: g.lo || g.geo, cards: g.cards, loCards: g.lo ? g.loCards : g.cards, geo2: g.mid, cards2: g.mid ? g.midCards : null, cardMat: g.cards && packCardMat(g.map, g.own), leafFar: !!g.cards, packed: true, own: !!g.own });   // (geo2: the near band's further half, vegetation.js)
   }
   // the rocks in stone of their own (rock.js: the detail laid on in the shader), their faces' edges marked
   if (STONY.has(species) && P.mat !== ROCK_MAT && (P.packed || !FLORA[species])) { for (const q of new Set([P.geo, P.lo])) rockEdges(q); P.mat = ROCK_MAT; }
   // the trees' trunks and limbs, and the dead wood lying about, in bark (wood.js); the ruins in stone, as the rocks
-  else if (BARKY.has(species) && P.mat !== BARK_MAT && (P.packed || !FLORA[species])) P.mat = BARK_MAT;
+  else if (BARKY.has(species) && P.mat !== BARK_MAT && P.mat !== BARK_UV_MAT && (P.packed || !FLORA[species])) P.mat = P.own ? BARK_UV_MAT : BARK_MAT;
   else if (RUINS.has(species) && P.mat !== RUIN_MAT && (P.packed || !FLORA[species])) P.mat = RUIN_MAT;
   else if (FLOWERY.has(species) && !P.mat) P.mat = FLOWER_MAT;
   return P;
@@ -426,8 +426,8 @@ function propGeo(species, v) {
 // the see-through parts of the packs' plants (flora-pack.js): one material per pack texture, cut out like the leaves and
 // darkened a little towards green (the pale leaf textures come out washed in our light)
 const PACK_CARDS = new Map();
-function packCardMat(map) {
-  if (!PACK_CARDS.has(map)) { const m = new THREE.MeshStandardMaterial({ map, color: 0xa3ad92, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, alphaToCoverage: true }); m.onBeforeCompile = leafMat.onBeforeCompile; m.customProgramCacheKey = leafMat.customProgramCacheKey; PACK_CARDS.set(map, m); }
+function packCardMat(map, own) {   // (own: our own trees' leaves, shaded card by card, in finer texels: flora-pack.js OWN)
+  if (!PACK_CARDS.has(map)) { const m = new THREE.MeshStandardMaterial({ map, vertexColors: !!own, color: own ? 0xffffff : 0xa3ad92, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, alphaToCoverage: true }); m.onBeforeCompile = own ? leafPatch : leafMat.onBeforeCompile; m.customProgramCacheKey = own ? () => 'leaf' : leafMat.customProgramCacheKey; if (own) pixelate(m, 'sprig'); PACK_CARDS.set(map, m); }
   return PACK_CARDS.get(map);
 }
 // (still in the wind: the bushes' stems, the ground cover and what else is vertex-coloured; they darken in the rain, with
@@ -443,6 +443,7 @@ FLOWER_MAT.onBeforeCompile = (sh) => { patchWet(sh, { dark: 0.66, gloss: 0.75, s
 FLOWER_MAT.customProgramCacheKey = () => 'prop'; pixelate(FLOWER_MAT, 'petal');
 // the trees' bark (wood.js) and the ruins' stone (rock.js), each one program
 const BARK_MAT = barky(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.62, gloss: 0.72, shine: 0.1 });
+const BARK_UV_MAT = barky(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.62, gloss: 0.72, shine: 0.1 }, true);   // (our own trees': laid along each limb)
 const RUIN_MAT = stony(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { wet: { dark: 0.6, gloss: 0.7, shine: 0.1 } });
 // Leaf and impostor cut-outs: instead of a hard alpha test (which shimmers as you move), the edge is sharpened to about one
 // pixel and handed to the MSAA samples as coverage (alpha to coverage), so leaves get smooth, stable edges
@@ -477,7 +478,7 @@ leafMat.onBeforeCompile = (sh) => {
 };
 // (the leaves' pictures looked up in texels, each texel of a crown its own green; on the card, so the wind doesn't
 // shift them: render/pixel.js. The pack's cards share it, key and all)
-pixelate(leafMat, 'leaf');
+const leafPatch = leafMat.onBeforeCompile; pixelate(leafMat, 'leaf');
 
 const isLow = () => PROP_LO;
-export { isLow, windUniformEarly as windUniform, propGeo, propMat, leafMat, mergeParts, mergeGeometries, TREE_BUILDERS, PROPS, rockMat, trunkMat, flat, mesh, rr, rand, hash, fbm };
+export { isLow, windUniformEarly as windUniform, propGeo, propMat, leafMat, BARK_UV_MAT, mergeParts, mergeGeometries, TREE_BUILDERS, PROPS, rockMat, trunkMat, flat, mesh, rr, rand, hash, fbm };

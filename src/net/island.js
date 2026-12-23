@@ -38,8 +38,8 @@ export class Island {
     const ids = (k) => k.split(',').map(Number);
     add('t', 0.2, (fn) => { for (const id of V.removed) fn(id, 1); }, (id) => this.gone(...ids(id)), () => {});
     const at = (s) => `${Math.round(s.x * 10)}_${Math.round(s.z * 10)}`;
-    add('st', 0.3, (fn) => { for (const s of H.stumps) fn(at(s), { x: r2(s.x), y: r2(s.y), z: r2(s.z), r: r2(s.r) }, 1); },
-      (k, v) => { if (![v.x, v.y, v.z, v.r].every(num) || H.stumps.some((s) => at(s) === k)) return; H.addStump(v.x, v.y, v.z, v.r); const s = H.stumps[H.stumps.length - 1]; s.key = k; },
+    add('st', 0.3, (fn) => { for (const s of H.stumps) fn(at(s), { x: r2(s.x), y: r2(s.y), z: r2(s.z), r: r2(s.r), ...(s.sp && { sp: s.sp, v: s.v, s: r2(s.s), a: r2(s.a) }) }, 1); },
+      (k, v) => { if (![v.x, v.y, v.z, v.r].every(num) || H.stumps.some((s) => at(s) === k)) return; H.addStump(v.x, v.y, v.z, v.r, num(v.s) && num(v.a) && v.s > 0.2 && v.s < 3 ? v : undefined); const s = H.stumps[H.stumps.length - 1]; s.key = k; },
       (k) => { const s = H.stumps.find((q) => at(q) === k); if (s) H.removeStump(s); });
     add('l', 0.15, (fn) => H.logRows((l, row) => fn(l.id, row(), this.logSig(l))), (id, v) => this.log(id, v), (id) => { const l = H.logs.find((q) => q.id === id); if (l) H.dropLog(l); });
     add('pi', 0.5, (fn) => { for (const [id, d] of H.picked) fn(id, r3(d)); }, (id, v) => { if (num(v)) H.picked.set(id, v); }, (id) => H.picked.delete(id));

@@ -13,7 +13,7 @@ import { heightAt } from './gen.js';
 import { sun, sunFar, SHADOW } from '../render/core.js';
 import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
-import { FLORA } from './flora-pack.js';
+import { FLORA, OWN } from './flora-pack.js';
 import { bakeImpostors, atlasComplete, impostorMaterial, canopyShade, IMP_QUAD, ATLAS } from './impostors.js';
 
 // (On Ultra, render/quality.js, each band reaches about twice as far, as the mist does: reach.js)
@@ -260,7 +260,7 @@ function copy16(to, o, from, i) { for (let e = 0; e < 16; e++) to[o + e] = from[
 // (slope: the land's steepness under each, as the worker that laid them out found it)
 function matrixOf(items, i, hidden) {
   const o = i * STRIDE, x = items[o + 2], z = items[o + 4], sc = items[o + 6]; let y = items[o + 3];
-  if (ROOTED[items[o]]) { let g = items.slope?.[i]; if (g === undefined) { const h = heightAt(x, z); g = Math.hypot(heightAt(x + 1, z) - h, heightAt(x, z + 1) - h); } y -= sc * Math.min(1.3, 0.12 + g * 1.2); }
+  if (ROOTED[items[o]]) { let g = items.slope?.[i]; if (g === undefined) { const h = heightAt(x, z); g = Math.hypot(heightAt(x + 1, z) - h, heightAt(x, z + 1) - h); } y -= OWN.has(SPECIES[items[o]].name) ? sc * Math.min(0.3, 0.03 + g * 0.5) : sc * Math.min(1.3, 0.12 + g * 1.2); }   // (our own trees' roots go into the ground already: only as far as their foot is wide)
   _e.set(0, items[o + 5], 0); _q.setFromEuler(_e); _p.set(x, y, z); _s.setScalar(hidden ? 0 : sc);
   return _m.compose(_p, _q, _s);
 }
@@ -686,10 +686,13 @@ export class Vegetation {
     const cell = this.near.get(cx + ',' + cz), l = Math.hypot(dx, dz); if (!cell?.items || !l) return;
     (cell.shake ||= new Map()).set(i, { t0: performance.now() / 1000, dx: dx / l, dz: dz / l, k }); this.shaken.add(cell);
   }
+  // How high tree i of near cell cx,cz stands, as it is drawn (sunk a little on a slope: matrixOf)
+  footY(cx, cz, i) { const it = this.near.get(cx + ',' + cz)?.items; return it ? matrixOf(it, i, false).elements[13] : null; }
   // One tree or rock as its own little object (for felling animations): instanced meshes of count 1 in a group
-  single(sp, v) {
+  // (geo: a part of its wood instead of all of it, and mat its bark: a felled one's, harvest.js)
+  single(sp, v, geo, mat) {
     const P = this.geoFor(sp, v), g = new THREE.Group(), I = new THREE.Matrix4();
-    const a = new THREE.InstancedMesh(P.geo, cut(P.mat || propMat, 'n'), 1); a.setMatrixAt(0, I); a.castShadow = a.receiveShadow = true; a.frustumCulled = false; g.add(a);
+    const a = new THREE.InstancedMesh(geo || P.geo, mat || cut(P.mat || propMat, 'n'), 1); a.setMatrixAt(0, I); a.castShadow = a.receiveShadow = true; a.frustumCulled = false; g.add(a);
     if (P.cards) { const l = new THREE.InstancedMesh(P.cards, cut(P.cardMat || leafMat, 'n'), 1); l.setMatrixAt(0, I); l.castShadow = true; l.frustumCulled = false; g.add(l); }
     return g;
   }

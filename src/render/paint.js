@@ -5,11 +5,11 @@
 // tile painted at start-up as a texture artist would at this size, in a few tones, as shapes and not as noise:
 //   rock     chiselled: broken faces a hand to a stride across, wider than they are tall as beds of stone split, each lit
 //            by which way it leans, a dark line where one stands over the next and a pale lip where its upper edge catches
-//            the light, and here and there a crack through several;
+//            the light;
 //   marble   polished and old: broad clouds, a few veins that wander and fork, rain's streaks down it, small chips;
 //   plaster  a wall limewashed by hand: broad strokes, hairline cracks, a few places worn through;
 //   earth    trodden ground: clods and pebbles, each lit on one side, in patches with smooth ground between;
-//   bark     long plates up the trunk, each lit down its left edge, with dark furrows where they part;
+//   bark     ridges up the trunk, bending and running together, each round: lit on one side, in shade on the other;
 //   wood     grain running up the tile: broad bands, thin dark lines that wander, a knot here and there.
 // Pure (no three.js), so a tool can draw them to a file. Each texel, in floats: r its tone (1 the surface's own colour), g where moss, lichen or dirt would gather (the hollows and ledges), b its hue (0.5 none, more warmer, less cooler),
 // a its height, for the relief. The mean tone of a tile is 1, so a wall keeps its colour at any distance; the mipmaps are
@@ -51,12 +51,13 @@ const DRAW = {
       // (lit from above and a little to the left: a face leaning up is pale, one leaning down is dark; each darkens a little towards its foot)
       const rough = smooth(0.22, 0.42, broad[k]), a = A.P[A.I[k]], c = B.P[B.I[k]];   // (the broken faces lie in stretches, with plain ones between for the eye to rest on)
       let t = 1 - A.Y[k] * 0.24 + A.X[k] * 0.1 + (a[4] - 0.5) * 0.14 + rough * (-B.Y[k] * 0.2 + B.X[k] * 0.08 + (c[4] - 0.5) * 0.1) + (broad[k] - 0.5) * 0.24;
-      if (A.I[k] !== A.I[up]) { const q = pair(A, k, up); t += q > 0.45 ? -0.4 : 0.1; } else if (A.I[k] !== A.I[up2] && pair(A, k, up2) > 0.45) t -= 0.17;   // (the crevice lies under the face above; a softer shadow a texel lower)
-      if (A.I[k] !== A.I[dn]) { if (pair(A, k, dn) > 0.45) t += 0.2; } else if (A.I[k] !== A.I[lf] && pair(A, k, lf) > 0.7) t -= 0.22;
-      if (rough > 0.4 && B.I[k] !== B.I[up] && pair(B, k, up) > 0.72) t -= 0.22; else if (rough > 0.4 && B.I[k] !== B.I[dn] && pair(B, k, dn) > 0.72) t += 0.1;
+      if (A.I[k] !== A.I[up]) { const q = pair(A, k, up); t += q > 0.45 ? -0.2 : 0.07; } else if (A.I[k] !== A.I[up2] && pair(A, k, up2) > 0.45) t -= 0.1;   // (the crevice lies under the face above; a softer shadow a texel lower)
+      if (A.I[k] !== A.I[dn]) { if (pair(A, k, dn) > 0.45) t += 0.12; } else if (A.I[k] !== A.I[lf] && pair(A, k, lf) > 0.7) t -= 0.1;
+      if (rough > 0.4 && B.I[k] !== B.I[up] && pair(B, k, up) > 0.72) t -= 0.12; else if (rough > 0.4 && B.I[k] !== B.I[dn] && pair(B, k, dn) > 0.72) t += 0.07;
       T[k] = t; H[k] = A.H[k] * 0.6 + rough * B.H[k] * 0.22; M[k] = clamp(0.5 + (0.12 - A.E[k]) * 1.4 + (w[k] - 0.5) * 0.8 - A.Y[k] * 0.12, 0, 1); C[k] = (broad[k] - 0.5) * 0.7 + (a[4] - 0.5) * 0.35;
     }
-    for (let i = 0; i < 6; i++) line(r, r() * N, r() * N, -1.57 + (r() - 0.5) * 1.8, 25 + r() * 45, 1.1, (k, f, x, y) => { T[k] -= 0.36 * (1 - f * 0.7); T[y * N + wrap(x + 1)] += 0.08; H[k] -= 0.15; });
+    // (no cracks run across it any more, and the crevices are a shade and not a line: the user, 23 Dec, "I see the lines
+    // that they're trying to be realistic to connect, and they're very ugly". The stone's own faces say how it breaks)
   },
   marble(r, T, M, C, H) {
     const w = tileNoise(N, 5, 3, (x, z) => hash21(x + 61, z + 7)), cloud = tileNoise(N, 3, 2, (x, z) => hash21(x + 17, z + 71)), run = tileNoise(N, 32, 1, (x) => hash21(x + 5, 9));
@@ -80,13 +81,17 @@ const DRAW = {
     for (let i = 0; i < 420; i++) { const x = r() * N, y = r() * N, k = wrap(Math.round(y)) * N + wrap(Math.round(x)); if (w[k] < 0.47) continue; clod(r, T, H, x, y, 1.5 + r() * r() * 4, 0.14 + r() * 0.12); }   // (the clods lie in patches)
   },
   bark(r, T, M, C, H) {
-    const w = tileNoise(N, 8, 3, (x, z) => hash21(x + 43, z + 19)), broad = tileNoise(N, 3, 2, (x, z) => hash21(x + 7, z + 67));
-    const A = faces(30, 7, 0.9, r, w, 1.5);   // (plates about a hand and a half across and a metre long)
+    // (ridges running up it, each a hand across or so, bending as they go, running into one another and parting; round, so
+    // pale on their lit side and going down into shade on the other, with fibres along them and here and there a break across.
+    // Before, plates outlined in black, which read as a net of cracks thrown over the trunk: the user, 23 Dec)
+    const w = tileNoise(N, 8, 3, (x, z) => hash21(x + 43, z + 19)), broad = tileNoise(N, 3, 2, (x, z) => hash21(x + 7, z + 67)), bend = tileNoise(N, 5, 2, (x, z) => hash21(x + 71, z + 29)), long = tileNoise(N, 4, 2, (x, z) => hash21(x + 97, z + 3)), G = 30, W = N / G;
+    const at = (x, y) => { const k = wrap(y) * N + wrap(x); return (x + (bend[k] - 0.5) * 22 + (w[k] - 0.5) * 7) / W; };
     for (let k = 0; k < N * N; k++) {
-      const x = k % N, y = (k / N) | 0, lf = y * N + wrap(x - 1), rt = y * N + wrap(x + 1), up = wrap(y + 1) * N + x, a = A.P[A.I[k]], n = 7 + Math.floor(hash21(x, 3) * 12);
-      let t = 1.04 + (a[4] - 0.5) * 0.22 + (broad[k] - 0.5) * 0.2 + (hash21(x + 0.5, Math.floor((y + hash21(x, 9) * n) / (N / Math.round(N / n)))) - 0.5) * 0.13;   // (the fibres: runs up it, each column's its own length)
-      if (A.I[k] !== A.I[rt]) t -= 0.42; else if (A.I[k] !== A.I[lf]) t += 0.17; else if (A.I[k] !== A.I[up]) t -= 0.26;
-      T[k] = t; H[k] = Math.min(1, A.E[k] * 2.2) + (a[4] - 0.5) * 0.25; M[k] = clamp(0.75 - A.E[k] * 1.6 + (w[k] - 0.5) * 0.6, 0, 1); C[k] = (broad[k] - 0.5) * 0.5 + (a[4] - 0.5) * 0.4;
+      const x = k % N, y = (k / N) | 0, u = at(x, y), c = Math.floor(u), f = u - c, id = ((c % G) + G) % G, cut = 26 + Math.floor(hash21(id, 5) * 30), j = Math.floor((y + hash21(id, 11) * N) / (N / Math.round(N / cut))), v = hash21(id + 0.3, (j % Math.round(N / cut)) + 0.7);
+      const deep = 0.55 + 0.9 * smooth(0.35, 0.65, long[k]), end = (y + hash21(id, 11) * N) % (N / Math.round(N / cut)), round = Math.sin(Math.min(1, f * 1.15) * 3.14);   // (deep: how furrowed it is just here)
+      let t = 0.9 + 0.17 * round + (0.5 - f) * 0.2 * deep - (f > 0.84 ? 0.2 : f > 0.7 ? 0.09 : 0) * deep + (v - 0.5) * 0.15 + (broad[k] - 0.5) * 0.18;
+      t += (hash21(x + 0.5, Math.floor((y + hash21(x, 9) * 13) / 13)) - 0.5) * 0.09; if (end < 1.5 && f < 0.8 && v > 0.4) t -= 0.1 * deep;
+      T[k] = t; H[k] = round * 0.8 * deep + v * 0.15; M[k] = clamp(0.75 - round * 0.5 + (w[k] - 0.5) * 0.6, 0, 1); C[k] = (broad[k] - 0.5) * 0.5 + (v - 0.5) * 0.4;
     }
   },
   wood(r, T, M, C, H) {

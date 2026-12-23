@@ -181,7 +181,7 @@ function loadSave(g, d) {
     part('the trees felled', () => {
       for (const id of d.harvest.removed || []) g.veg.removed.add(id);
       g.harvest.hp = new Map(d.harvest.hp || []); g.harvest.picked = new Map(d.harvest.picked || []); g.harvest.bare = new Map(d.harvest.bare || []);   // (bare: the tomato bushes picked, drawn so once loaded: harvest.js growBack)
-      for (const s of d.harvest.stumps || []) g.harvest.addStump(s.x, s.y, s.z, s.r);
+      for (const s of d.harvest.stumps || []) g.harvest.addStump(s.x, s.y, s.z, s.r, s);
       g.harvest.loadLogs(d.harvest.logs || []);   // (the felled trees' logs, where they came to rest: harvest.js)
     });
     part('what lies on the ground', () => { g.pickups.load({ taken: d.pickups?.taken || [], drops: (d.pickups?.drops || []).filter((q) => ITEMS[q.item]) }); });

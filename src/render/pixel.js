@@ -191,6 +191,7 @@ export const PX_LOOK = {
   wood: { j: 0.4, b: 0.3, blot: 3, edge: 0.3, hue: 0.08, streak: 6, dense: 2, paint: 'wood' },        // (the grain running up a post or along a plank)
   metal: { j: 0.14, b: 0.22, blot: 5, edge: 0.2, hue: 0.04 },
   leaf: { j: 0.3, b: 0.4, blot: 2.5, edge: 0.2, hue: 0.2, map: 2 },         // (each texel of a crown its own green, some yellower, some bluer, in clumps across the whole crown: PX_CROWN)
+  sprig: { j: 0.16, b: 0.26, blot: 3, edge: 0.08, hue: 0.16, map: 2, dense: 2 },   // (our own trees' leaves, tools/assets/trees.py: drawn leaf by leaf, so twice the texels and less dicing)
   plaster: { j: 0.1, b: 0.14, blot: 6, edge: 0.08, hue: 0.05, dense: 2, paint: 'plaster' },
   marble: { j: 0.12, b: 0.2, blot: 6, edge: 0.16, hue: 0.04, dense: 2, paint: 'marble' },
   plant: { j: 0.24, b: 0.34, blot: 2, edge: 0.3, hue: 0.2 },                 // (the shrubs, ground cover and pickups)
