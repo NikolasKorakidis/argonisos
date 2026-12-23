@@ -8,6 +8,8 @@ const fill = (d, c = K) => `<path d="${d}" fill="${c}"/>`;
 const ln = (d, c = K, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const circ = (x, y, r, c = K) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 
+const ell2 = (x, y, rx, ry, c = K) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`;
+
 // A black-figure quadruped for the map: body, neck, head, legs and a few telling features
 function beast({ len = 30, h = 14, leg = 12, neck = 10, neckA = -0.9, head = 9, tail = 'thin', horns = '', ears = 'small', bulk = 1 }) {
   const x0 = 32 - len / 2, x1 = 32 + len / 2, top = 30 - h / 2, bot = top + h;
@@ -108,6 +110,11 @@ export const ICONS = {
   mkSword: fill('M32 2 q8 12 5 24 q-2 8 0 14 h-10 q2 -6 0 -14 q-3 -12 5 -24z') + inc('M32 9 V38', 1.6) + fill('M20 40 h24 v5 h-24z', R) + ln('M32 45 V56', K, 6) + circ(32, 58, 4.5),
   mkDrop: fill('M32 4 q20 24 20 36 a20 20 0 1 1 -40 0 q0 -12 20 -36z', '#2f6f94') + ln('M21 42 a11 11 0 0 0 9 11', '#d9edf5', 3.4),
   mkBoulder: fill('M6 50 L10 32 L22 16 L38 12 L52 24 L59 44 L54 54 L12 56z') + inc('M22 16 L28 32 L12 40 M28 32 L46 34 L52 24 M46 34 L44 54 M28 32 L26 55', 1.7),
+  // the menus' own (title.js, party.js): the Argo, a lyre for the sound, the eye off a drinking cup for the picture, a wax tablet for the save
+  ship: fill('M3 36 q1 -13 8 -19 q-3 9 1 16 q3 5 10 5 h26 l3 -5 l4 0 l-1 6 l8 4 q-6 4 -11 4 q-3 7 -10 8 h-23 q-13 -3 -15 -19z') + fill('M31 5 h2.6 v34 h-2.6z') + fill('M16 9 h33 q-4 11 0 22 q-16 -5 -33 0 q4 -11 0 -22z', C) + ln('M16 9 h33 q-4 11 0 22 q-16 -5 -33 0 q4 -11 0 -22z', K, 2.2) + ln('M25 10 q2 9 0 19 M40 10 q-2 9 0 19', K, 1.2) + inc('M11 41 h36', 1.3) + circ(51, 41, 1.9, C) + ln('M17 47 l-5 11 M25 49 l-5 11 M33 49 l-5 11 M41 48 l-5 11', K, 2.2),
+  lyre: fill('M16 6 q-10 22 4 34 h24 q14 -12 4 -34 l-6 2 q8 18 -2 27 h-16 q-10 -9 -2 -27z') + ell2(32, 47, 16, 12) + ln('M14 14 H50', K, 4.5) + ln('M26 15 V46 M32 15 V46 M38 15 V46', C, 1.5) + inc('M20 47 q12 10 24 0', 1.6) + `<rect x="24" y="44" width="16" height="4" fill="${R}"/>`,
+  eye: fill('M3 34 Q30 6 58 30 q2 2 4 8 q-6 -3 -10 -2 Q30 58 3 34z') + fill('M10 34 Q31 14 51 31 Q31 50 10 34z', C) + circ(31, 32.5, 11.5) + circ(31, 32.5, 8, C) + circ(31, 32.5, 5.4, R) + circ(31, 32.5, 2.6) + ln('M6 20 Q28 0 56 18', K, 3.6),
+  tablet: fill('M6 12 h25 v42 h-25z M33 12 h25 v42 h-25z') + fill('M10 17 h17 v32 h-17z M37 17 h17 v32 h-17z', R) + inc('M13 23 h11 M13 29 h11 M13 35 h8 M40 23 h11 M40 29 h7', 1.8) + ln('M50 34 L38 58', C, 3.4) + ln('M50 34 L38 58', K, 1.2) + circ(32, 20, 2.4, G) + circ(32, 46, 2.4, G),
   wolf: beast({ len: 28, h: 11, leg: 12, neck: 8, neckA: -0.6, head: 10, tail: 'down', ears: 'point' }),
 };
 
