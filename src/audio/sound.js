@@ -337,7 +337,7 @@ const SFX = {
     if (play('whoosh', { vol: v, at, near: heavy ? 8 : 3, far: heavy ? 70 : 25, delay, wet: 0.04, rate: [r * 0.94, r * 1.06], gap: 0.08 })) return;
     noise(0.22 / r, { freq: 900 * r, q: 0.9, vol: v * 0.35, attack: 0.08 / r, slide: 1200 * r, delay, wet: 0.04 }); },
   // an axe in wood (p: pitch, about 1; a thin trunk or a stump rings higher, a great trunk lower; every blow a little different)
-  chop: (p = 1) => { if (play('hitTree', { vol: 0.75, wet: 0.2, rate: [0.93 * p, 1.05 * p] })) return;
+  chop: (p = 1) => { if (play('hitTree', { vol: 0.95, wet: 0.2, rate: [0.93 * p, 1.05 * p] })) return;
     p *= 0.93 + Math.random() * 0.14; noise(0.09, { freq: 1500 * p, q: 3, vol: 0.32, wet: 0.25 }); tone(170 * p, 0.14, { type: 'triangle', vol: 0.22, slide: -60 * p, wet: 0.3 }); noise(0.25, { type: 'lowpass', freq: 400 * p, vol: 0.12, brown: true }); },
   creak: () => { tone(95, 1.6, { type: 'sawtooth', vol: 0.045, slide: -30, attack: 0.4, wet: 0.4 }); tone(140, 1.2, { type: 'sawtooth', vol: 0.025, slide: 40, attack: 0.3, delay: 0.5, wet: 0.4 }); },
   thud: () => { noise(0.9, { type: 'lowpass', freq: 200, vol: 0.7, slide: -120, brown: true, wet: 0.4 }); tone(48, 0.7, { vol: 0.4, slide: -18 }); for (let i = 0; i < 6; i++) noise(0.2, { freq: 2500 + Math.random() * 2000, q: 1, vol: 0.05, delay: 0.1 + Math.random() * 0.5 }); },
@@ -598,6 +598,21 @@ const SFX = {
     noise(0.65, { ...o, type: 'bandpass', freq: 380, q: 1.4, vol: 0.32 * v, attack: 0.35, slide: 160 }); noise(0.5, { freq: 1300, q: 1, vol: 0.06 * v, attack: 0.3, slide: 300, pan: s.pan * 0.5, wet: 0.2 });
     noise(0.9, { ...o, type: 'bandpass', freq: 300, q: 1.2, vol: 0.42 * v, attack: 0.06, slide: -170, delay: 0.72 }); tone(62, 0.8, { type: 'sawtooth', vol: 0.05 * v, slide: -14, attack: 0.08, delay: 0.72, wet: 0.3, pan: s.pan * 0.5 });
     sub(0.7, { f0: 44, f1: 30, k: 0.35 * k, at, near: 15, far: 120, delay: 0.72, attack: 0.1, rumble: 0.3 }); },
+  // ---- what walks behind you in the Labyrinth (game/dread.js; at: where, k: how near, 0 far off to 1 at your neck). Its breath
+  // (in through the nose, then out, longer and lower, his growl slowed in it): far off dulled and drowned in the echo, but
+  // always heard over the howl of the place; near, dry and plain and quick. hoof: (the hero's own step on stone and the slam's
+  // weight, both slowed) one set down (side: which); heart: your own; neck: the breath at your neck
+  dread: ({ at, k = 0, what = 'breath', side = 1 } = {}) => {
+    const p = at ? spatial(at, 4, 200).pan : 0, v = labK * (0.34 + 0.4 * Math.pow(k, 1.3)) * (what === 'neck' ? 1.75 : what === 'hoof' ? 0.66 : 1), o = { bus: deepBus, brown: true, pan: p, wet: 1 - 0.75 * k }, dull = 0.55 + 0.75 * k; if (v < 0.004) return; note('dread:' + what, v);
+    if (what === 'heart') { for (const [d, f] of [[0, 1], [0.17, 0.7]]) tone(54, 0.16, { vol: 0.16 * k * f * labK, slide: -20, attack: 0.008, delay: d, wet: 0, bus: deepBus }); return; }
+    if (what === 'hoof') { const wt = 0.35 + 0.4 * o.wet; play('stepRock', { bus: deepBus, pan: p + side * 0.1, wet: wt, vol: 3.2 * v, rate: [0.5, 0.58], lp: 1500 + 2600 * k, gap: 0.2 }); play('slamHit', { bus: deepBus, pan: p, wet: wt, vol: 0.5 * v, rate: [0.55, 0.62], lp: 260 + 240 * k, dur: 0.5, gap: 0.2 });
+      noise(0.3, { ...o, type: 'lowpass', freq: 170 * dull, vol: 1.1 * v, attack: 0.006, pan: p + side * 0.1 }); tone(58, 0.24, { bus: deepBus, pan: p, vol: 0.45 * v, slide: -22, attack: 0.005, wet: o.wet }); if (k > 0.5) noise(0.05, { bus: deepBus, freq: 1500, q: 1.2, vol: 0.2 * v, pan: p, wet: 0.4 }); return; }
+    breathing = now() + (what === 'neck' ? 2.4 : 2.8);   // (the howl draws in while it breathes: labyrinth, below)
+    const neck = what === 'neck', q = neck ? 1.5 : 1, a = neck ? 0.5 : 1.05 - 0.45 * k, b = neck ? 2.1 : 1.7 - 0.6 * k;
+    if (!neck) { noise(a, { ...o, type: 'bandpass', freq: 330 * dull, q: 1.5, slide: 150, vol: 0.7 * v, attack: a * 0.6 }); noise(a * 0.9, { bus: deepBus, freq: 1150, q: 1, slide: 300, vol: v * (0.07 + 0.08 * k), attack: a * 0.5, pan: p, wet: o.wet }); }
+    noise(b, { ...o, type: 'bandpass', freq: 290 * dull * q, q: 1.1, slide: -170, vol: (neck ? 1.05 : 1.35) * v * q, attack: neck ? 0.05 : b * 0.18, delay: neck ? 0 : a + 0.08 }); noise(b * 0.8, { bus: deepBus, freq: 1000, q: 0.7, slide: -600, vol: v * (0.13 + 0.12 * k) * q, attack: 0.06, delay: neck ? 0 : a + 0.08, pan: p, wet: o.wet });
+    play('growl', { bus: deepBus, pan: p, wet: o.wet, vol: 0.6 * v, rate: [0.38, 0.46], lp: 560 + 700 * k, delay: neck ? 0 : a, dur: b + 0.4, gap: 0.3 }); if (neck) { noise(0.16, { bus: deepBus, brown: true, type: 'lowpass', freq: 700, vol: 0.5 * v, pan: p, wet: 0.2 }); sub(1.2, { f0: 46, f1: 28, k: 0.35 * labK, attack: 0.05, rumble: 0.8 }); }
+  },
   // the snort and the scrape of a hoof as he lowers his horns to charge: the warning, so it's heard over the fight (some
   // 15 dB up, with the first pack's growl slowed in it for the bull's chest), the music dipping under it
   snort: ({ at } = {}) => { const s = place(at, 15, 160); if (s.k < 0.01) return; note('snort', s.k); duck(1, 0, { hold: 1, warn: true }); const v = 4.5 * s.k;
@@ -706,24 +721,45 @@ function synth(name, v, tc = 0.6, freq, dt = 1 / 60, bus = ambW) {
 }
 // (for the tests and the mix: each bed's level now, and the synthesised beds')
 AUDIO.buses = () => ({ sfx: sfxBus, amb: ambBus, music: recBus });
-AUDIO.levels = () => ({ beds: Object.fromEntries(Object.entries(BEDS).filter(([, b]) => b.s.length).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])), synth: Object.fromEntries(Object.entries(amb).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) });
+AUDIO.levels = () => ({ beds: { bedBirds: +Math.max(0, ...[...SINGERS.values()].map((s) => s.g.gain.value)).toFixed(3), ...Object.fromEntries(Object.entries(BEDS).filter(([, b]) => b.s.length).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) }, synth: Object.fromEntries(Object.entries(amb).map(([k, b]) => [k, +b.g.gain.value.toFixed(3)])) });
 
 // ---- the fires burning near you (game.js: the nearest few lit within 25 m, { id, x, y, z, k: how big it burns }): each
 // crackles and roars where it stands, its own loop (which of the recordings by its id, so the temple's and the caves'
 // differ), faded in as it's lit and out as it dies; a short recording as two copies, as the beds are
 const FIRES = new Map();
-export function fires(list) {
-  if (!ctx || !META.bedFire) return false; const t = now(), seen = new Set();
+// sounds that stand somewhere and go on: each of the list has its own loop of kind (the same variant each time, by its id),
+// placed; at(f) says how loud, and how it is heard (spatial). One that leaves the list fades out and is let go
+function standing(map, kind, list, at) {
+  const t = now(), seen = new Set();
   for (const f of list) {
-    seen.add(f.id); let s = FIRES.get(f.id);
-    if (!s) { const i = hashStr(String(f.id)) % META.bedFire.n; s = { g: ctx.createGain(), p: ctx.createStereoPanner(), lp: ctx.createBiquadFilter(), i, src: [] }; s.g.gain.value = 0; s.lp.type = 'lowpass'; s.lp.connect(s.g).connect(s.p).connect(ambBus); FIRES.set(f.id, s);
-      fetchOne('bedFire', i).then((buf) => { if (!buf || s.gone) return; const r = rnd(0.95, 1.05);
+    seen.add(f.id); let s = map.get(f.id);
+    if (!s) { const i = hashStr(String(f.id)) % META[kind].n; s = { g: ctx.createGain(), p: ctx.createStereoPanner(), lp: ctx.createBiquadFilter(), i, src: [] }; s.g.gain.value = 0; s.lp.type = 'lowpass'; s.lp.connect(s.g).connect(s.p).connect(ambBus); map.set(f.id, s);
+      fetchOne(kind, i).then((buf) => { if (!buf || s.gone) return; const r = rnd(0.95, 1.05);
         if (buf.duration < 20) { const ga = ctx.createGain(), gb = ctx.createGain(); ga.gain.value = gb.gain.value = Math.SQRT1_2; ga.connect(s.lp); gb.connect(s.lp); s.src = [loopOf(buf, r * 0.97, ga), loopOf(buf, r * 1.03, gb)]; } else s.src = [loopOf(buf, r, s.lp)];
-        AUDIO.log?.push({ k: 'bedFire', i, t: now(), fire: f.id, bus: 'amb' }); }); }
-    const sp = spatial(f, 2, 30); ease(s.g.gain, 0.75 * Math.min(1, f.k) * sp.k, 0.25, t); ease(s.p.pan, sp.pan, 0.1, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
+        AUDIO.log?.push({ k: kind, i, t: now(), fire: f.id, bus: 'amb' }); }); }
+    const [v, sp] = at(f); s.v = v; ease(s.g.gain, v, 0.25, t); ease(s.p.pan, sp.pan, 0.1, t); ease(s.lp.frequency, Math.min(16000, sp.lp), 0.2, t);
   }
-  for (const [id, s] of FIRES) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.4); FIRES.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 2500); }
-  return true;
+  for (const [id, s] of map) if (!seen.has(id)) { s.gone = true; s.g.gain.setTargetAtTime(0, t, 0.4); map.delete(id); setTimeout(() => { s.src.forEach((x) => x.stop()); s.g.disconnect(); }, 2500); }
+}
+export function fires(list) {
+  if (!ctx || !META.bedFire) return false;
+  standing(FIRES, 'bedFire', list, (f) => { const sp = spatial(f, 2, 30); return [0.75 * Math.min(1, f.k) * sp.k, sp]; }); return true;
+}
+// the birds singing near you, each in its own tree (world/bird-points.js): full under it, less and less as you walk off, silent
+// from far metres; by how far the hero is, across the ground, not the camera. As the hour, the weather and the place let
+// them (SONG.k, from updateAmbience). Without a recording, calls of their own from there
+const SINGERS = new Map(), SONG = { k: 0, near: 0 }; let callT = 0;
+// a tree's birds taking wing (render/flush.js): a dozen soft beats, quick and overlapping, thinning out as they go, and a few cries
+export function takeWing(at) {
+  if (!ctx) return; const s = spatial(at, 6, 45), o = { bus: ambBus, pan: s.pan, wet: 0.2 };
+  for (let i = 0; i < 26; i++) noise(0.05, { ...o, freq: rnd(700, 1500), q: 0.8, slide: -300, vol: 0.09 * s.k * (1 - i / 32), attack: 0.012, delay: i * 0.045 + rnd(0, 0.03) });
+  for (let i = 0; i < 4; i++) { const f = rnd(2600, 3800); tone(f, 0.07, { ...o, vol: 0.02 * s.k, slide: -700, delay: i * rnd(0.1, 0.2) }); } AUDIO.log?.push({ k: 'takeWing', i: -1, t: now(), bus: 'amb' });
+}
+export function birds(list, me, far) {
+  if (!ctx) return; const by = (b) => { const k = Math.max(0, Math.min(1, (far - Math.hypot(b.x - me.x, b.z - me.z)) / (far - 4))); return k * k * (3 - 2 * k) * SONG.k; }, kind = META.bedBirds ? 'bedBirds' : META.loopBirds ? 'loopBirds' : null;
+  SONG.near = 0; for (const b of list) SONG.near = Math.max(SONG.near, by(b));
+  if (kind) { standing(SINGERS, kind, list, (b) => [by(b), spatial(b, 4, 60)]); return; }
+  if (now() > callT && SONG.near > 0.02) { callT = now() + rnd(1.2, 4); const b = list.reduce((a, q) => (by(q) > by(a) ? q : a)); bird(by(b) * 1.6, spatial(b, 4, 60).pan); }
 }
 // ---- the river (Patch 24, river.js riverSounds): the water near you, each from where it is, { id, kind, x, y, z, k: how
 // loud it runs }. A stream: the babble of bubbles bursting as the water tumbles over the stones (made here once: Minnaert
@@ -786,7 +822,7 @@ function sizzles(dt) {
 // { wind 0..1, gust 0..1, windDir {x, z}, rain 0..1, night 0..1, dusk 0..1, fire 0..1, inside 0/1 (walls round you), roof
 //   0/1, forest 0..1 (trees round you), deep 0..1 (trees just where you stand), marsh 0..1, sea 0..1, pedias, yleos 0..1
 //   (how much each land it is where you stand), lair 0..1 (how near the Chimera's flames you are) }, and PLACE (music.js: caves, halls, height, fog, the morning)
-let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, birdT = 2, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
+let gust = 0, gustTo = 0.3, gustT = 0, gustWas = 0, gustAt = -99, crickT = 1, owlT = 20, foxT = 60, frogT = 3, dropT = 0, musicT = 25, droneOn = false, drone = null;
 const MODE = [146.83, 164.81, 174.61, 196.0, 220.0, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0];   // D Dorian over two octaves
 // how near the storm wall you are (0..1, stormwall.js): its roar and the gale blowing into it
 let stormK = 0, shut = 0;
@@ -860,11 +896,9 @@ export function updateAmbience(dt, w = {}) {
   // again as it stops; nor do the owls call.
   const calm = (1 - rain * 0.85) * open * (1 - (PLACE.dead || 0)), low = 1 - hi, dry = 1 - sstep(0.02, 0.15, rain), dawn = PLACE.morning ? sstep(0.05, 0.5, dusk) * (1 - night) : 0;
   const crick = Math.min(1, night * 1.2 + (PLACE.morning ? 0 : dusk * 0.6)) * Math.max(0, 1 - rain / 0.3) * (1 - deep * 0.55) * low, light = sstep(0.1, 0.6, 1 - night);
-  const birds = calm * dry * light * 0.42 * (1 - marsh * 0.6) * (1 + 0.4 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);
-  const recBirds = bed('bedBirds', birds, dt, { tc: 2 }); bed('loopBirds', recBirds ? dawn * calm * dry * 0.32 * (1 - 0.6 * fog) * low : birds, dt, { tc: recBirds ? 3 : 0.8 });   // (the dawn chorus, or the old chorus all day without the team's)
+  SONG.k = calm * dry * light * 0.95 * (1 - marsh * 0.6) * (1 + 0.3 * dawn) * (1 - 0.6 * fog) * (1 - hi * 0.9);   // (heard only near the trees they sing in: birds())
   const recCrick = bed('bedCricketsP', calm * crick * 0.38 * Math.min(1, pedias * 1.4), dt, { tc: 2 }); bed('bedCricketsY', calm * crick * 0.42 * Math.min(1, yleos * 1.4), dt, { tc: 2 });
   if (!recCrick) L1('loopCrickets', calm * crick * 0.24);
-  birdT -= dt; if (birdT <= 0) { birdT = rnd(1.5, 6) / (1 + forest * 0.6) * (recBirds || META.loopBirds ? 3 : 1); if (light > 0.5 && calm > 0.2 && dry > 0.5 && !recBirds) bird(calm * dry * light * low); }   // (calls of their own over the first pack's chorus too, now and then)
   // a cricket singing near you: a few chirps from one side, then quiet (bouts of them over the old chorus, or on their own)
   crickT -= dt; if (crickT <= 0 && !recCrick) { crickT = META.loopCrickets ? rnd(0.8, 3) : rnd(0.25, 0.7);
     if (crick > 0.2 && calm > 0.2) { const f = rnd(4200, 4900), p = rnd(-0.8, 0.8), n = 2 + Math.floor(Math.random() * 4), v = 0.016 * calm * crick;
@@ -900,11 +934,12 @@ function undying(dt, k, rain) {
 // thin voices of it rising and falling each on its own slow clock, never together, over the team's gale slowed to half
 // its pace and dulled to a hollow rush; the weight of the stone under it, felt more than heard, and a low drone that
 // comes and goes. And now and then, far off in the dark and drowned in the echo: water dripping, the stone groaning as
-// it settles, and, rarely, something breathing. All on deepBus: not dulled as the world outside is (ambW).
-let labK = 0, labIn = 0, dripT = 3, groanT = 14, bullT = 45, humT = 6;
+// it settles. (What breathes in there goes by how you go: game/dread.js, SFX.dread.) All on deepBus: not dulled as the world outside is (ambW).
+let labK = 0, labIn = 0, dripT = 3, groanT = 14, humT = 6, breathing = 0, drawn = 0;
 export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
 function labyrinth(dt, rain, wind) {
-  const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
+  drawn += ((now() < breathing ? 1 : 0) - drawn) * Math.min(1, dt * 2.2);
+  const t = now(), k = labK, q = k * 0.35 * (1 - 0.45 * drawn), e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
   sh('howl', q * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', q * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
   sh('moan', q * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', q * (0.3 + 0.08 * Math.sin(t * 0.13)));
   bed('bedWindStrong', q * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });
@@ -913,17 +948,13 @@ function labyrinth(dt, rain, wind) {
   if ((dripT -= dt) <= 0) { dripT = rnd(2.5, 11) * (1 - 0.5 * rain); const p = rnd(-0.9, 0.9), n = Math.random() < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rnd(900, 1900); tone(f, 0.07, { vol: rnd(0.012, 0.035) * k, attack: 0.002, slide: f * 0.7, wet: 1, pan: p, delay: i * rnd(0.18, 0.5), bus: deepBus }); } }
   if ((groanT -= dt) <= 0) { groanT = rnd(22, 55); const p = rnd(-0.8, 0.8), o = { pan: p, wet: 1, bus: deepBus };   // (the stone settling: a block's grinding, slowed right down)
     if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * e, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * e, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * e, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
-  if ((bullT -= dt) <= 0) { bullT = rnd(50, 120); const p = rnd(-0.7, 0.7), o = { pan: p, wet: 1, bus: deepBus }, kind = Math.random();   // (him: a breath let go through the nose, or a hoof set down, a long way in)
-    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * e, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * e, attack: l * 0.35, brown: true, delay: d }); }
-    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * e, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * e, slide: -18, delay: i * 0.95 }); }
-    LAB_LOG('beast'); }
 }
 const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'amb' });
 // (the filter that makes the gale hollow: made once, the first time it is wanted)
 let hollowF = null;
 function hollow() { if (!hollowF) { hollowF = ctx.createBiquadFilter(); hollowF.type = 'lowpass'; hollowF.frequency.value = 520; hollowF.Q.value = 1.2; hollowF.connect(deepBus); } return hollowF; }
-function bird(k) {
-  const p = rnd(-0.9, 0.9), kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
+function bird(k, p) {
+  const kind = Math.floor(Math.random() * 4), base = rnd(1900, 3600), o = { bus: ambBus, pan: p, wet: 0.35 };
   if (kind === 0) for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) tone(base * rnd(0.95, 1.08), 0.09, { ...o, vol: 0.022 * k, slide: rnd(400, 900), delay: i * 0.12 });   // chirps
   else if (kind === 1) { const n = 6 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) tone(base * (1 + 0.05 * Math.sin(i)), 0.04, { ...o, vol: 0.018 * k, delay: i * 0.045 }); }   // a trill
   else if (kind === 2) { tone(base * 0.8, 0.22, { ...o, vol: 0.022 * k, slide: -300 }); tone(base * 0.66, 0.3, { ...o, vol: 0.02 * k, slide: -200, delay: 0.3 }); }   // a two-note call

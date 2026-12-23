@@ -26,7 +26,7 @@ import { askLight } from '../render/lights.js';
 import { skyDome, clouds, stormClouds, LIGHT } from './sky.js';
 import { heightAt } from './gen.js';
 import { sound } from '../audio/sound.js';
-import { addShake } from '../render/fx.js';
+import { addShake } from '../render/shake.js';
 import { PIXFX_U, PX_BLOCK_GLSL } from '../render/pixfx.js';
 
 // (impact: what blasts the ground where a bolt lands, set by bossblows.js, which draws the bosses' blows too; it is
@@ -353,13 +353,13 @@ export const BOLT_FRAG = `
   varying vec2 vQ; varying vec4 vK; varying vec3 vW; varying float vCore, vGlow, vFlare; ${PX_BLOCK_GLSL}
   float lin(float d) { return camNF.x * camNF.y / (camNF.y - d * (camNF.y - camNF.x)); }
   void main() {
-    vec2 Q = pxBlock(vQ);   // (its shape taken at the middle of each block of pixels: a jagged line of squares)
+    vec2 Q = pxBlock(vQ);   // (the channel's own shape taken at the middle of each block of pixels: a jagged line of squares; the light it throws round it, vQ, is smooth)
     if (vK.x + vK.y + vK.z <= 0.0) discard;
     if (texture2D(tLin, gl_FragCoord.xy / fullRes).r < lin(gl_FragCoord.z) - 2.0) discard;
     float core, glow, wide;
-    if (vFlare > 0.5) { float r = length(Q); if (r > 1.0) discard; core = exp(-r * r * 140.0); glow = exp(-r * 9.0) * 0.8; wide = exp(-r * 3.0) * 0.3 * (1.0 - r); }
-    else { float x = abs(Q.x), e = 1.0 - smoothstep(0.55, 1.0, x / vQ.y); core = exp(-(x * x) / (vCore * vCore) * 2.2); glow = exp(-x / vGlow) * e; wide = exp(-x / (vGlow * 2.6)) * 0.2 * e; }
-    core = core > 0.2 ? 1.0 : 0.0; glow = floor(glow * 6.0 + 0.7) / 6.0; wide = floor(wide * 24.0 + 0.6) / 24.0;   // (in hard steps: a solid white core of blocks, its glow in bands)
+    if (vFlare > 0.5) { float r = length(vQ); if (r > 1.0) discard; core = exp(-r * r * 140.0); glow = exp(-r * 9.0) * 0.8; wide = exp(-r * 3.0) * 0.3 * (1.0 - r); }
+    else { float x = abs(Q.x), e = 1.0 - smoothstep(0.55, 1.0, x / vQ.y); core = exp(-(x * x) / (vCore * vCore) * 2.2); x = abs(vQ.x); e = 1.0 - smoothstep(0.55, 1.0, x / vQ.y); glow = exp(-x / vGlow) * e; wide = exp(-x / (vGlow * 2.6)) * 0.2 * e; }
+    if (vFlare < 0.5) core = core > 0.2 ? 1.0 : 0.0;   // (a solid white core of blocks)
     // (the foot of a far one fades into the player's mist)
     float mk = mzAmt * smoothstep(60.0, mzR1, length(vW.xz - camPos.xz)); float mu = clamp((mzTop + 4.0 - vW.y) / mzSoft, 0.0, 1.0); mk *= mu * mu * (3.0 - 2.0 * mu);
     float g = vK.x + vK.y * 0.25; g = 1.2 * g / (1.0 + 0.6 * g);   // (the glow saturating: a heavier bolt's is wider, hardly brighter)

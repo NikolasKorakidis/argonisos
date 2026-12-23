@@ -59,6 +59,7 @@ const MOOD = [
   { light: 0.32, near: 18, far: 260, tint: new THREE.Color(0x4c5236) },
 ];
 
+export const KINDS = new Set(Object.keys(TYPES));   // (what weathers there are: a friend's game may know of others, net/room.js)
 export const WEATHER = { type: 'clear', biome: BIOME.PEDIAS, timer: 0, k: { overcast: 0, rain: 0, fog: 0, close: 0, low: 0 }, mood: { light: 1, near: 300, far: 2400, wild: 0 }, storm: 0, boltT: 8, flash: 0, forced: null, stormRain: 0 };
 let rnd = Math.random, first = true;
 function roll(biome, light) {

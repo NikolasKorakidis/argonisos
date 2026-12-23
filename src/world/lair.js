@@ -5,12 +5,12 @@
 // fire still burning in the rock by the anvil, and in the hall's floor, in pebbles, a man on a winged horse. Opposite, the one
 // green thing up here: a spring the shape of a hoof, and what is left of the bronze horse that stood by it. Up the worn stair,
 // through the cleft, and at its lip the whole of it shows at once: a floor of naked rock with flames standing out of it,
-// the crest round it drawn after the beast (the lion's head on the left with fire for eyes, the goat's horns at the back, the
-// long tail coiling down the right to a serpent's head over the way in), and the great flame in its chasm behind.
+// a ring of fires round its edge, three great heads of stone standing over it (the lion on the left, the serpent on the right, the
+// goat at the back), and the great flame in its chasm behind.
 // The props are drawn as the Dead Lands' are (propkit.js), all in one material; the flames are one mesh of their own.
 import * as THREE from 'three';
 import { heightAt, noise } from './gen.js';
-import { LAIR, COVER, VENTS, SLOPES, MOTHER, WAY, lairWorld, footAt } from './lair-form.js';
+import { LAIR, COVER, VENTS, SLOPES, MOTHER, HEADS, GROW, WAY, lairWorld, footAt } from './lair-form.js';
 import { Builder, LOOK, TAU, MAT, MAT_SMALL, loadProps, carved, cyl, box, lump, smoke, smokeAir, inscribed } from './propkit.js';
 import { smooth, lerp, clamp, seeded } from '../util/math.js';
 import { WIND_U } from './trees.js';
@@ -27,7 +27,8 @@ const A = 'all/pnb-arid-desert/sm-env-rock-', LOOKS = {
   burntMan: { tris: 900, of: ['all/polygongeneric/sm-gen-chr-charred-01'] },
   pillar: { of: ['plColumn'] }, stump: { of: ['plColumnHalf'] }, smithy: { of: ['twForge'] }, anvil: { of: ['twAnvil'] }, bellows: { of: ['all/rpgpp-ag/rpgpp-ag-bellows-01b'] },
   sledge: { h: 1.5, of: ['all/polygonvikings/sm-wep-hammerlarge-01'] }, tongs: { h: 1.1, of: ['all/polygonvikings/sm-wep-tongs-01'] },
-  lion: { of: ['sLion'] }, smith: { h: 2.5, tris: 2400, of: ['sStatue07'] }, stand: { of: ['sTripod'] }, font: { of: ['plBomos'] },
+  lion: { of: ['sLion'] }, smith: { h: 2.5, of: ['stoneMan8'] }, caught: { of: [0, 2, 3, 4, 6, 7, 9, 10].map((k) => 'stoneMan' + k) }, stand: { of: ['sTripod'] }, font: { of: ['plBomos'] },
+  shrineLion: { of: ['shrineLion'] }, shrineGoat: { of: ['shrineGoat'] }, shrineSerpent: { of: ['shrineSerpent'] },
   fern: { of: [] }, moss: { of: ['fl_moss0', 'fl_moss1'] }, bloom: { of: ['fl_flowers0', 'fl_flowers2'] },
 };
 const rough = (g, s, k) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = k * (noise(x * s + 9, y * s * 0.9 + z * s * 0.7 - 4) - 0.5); p.setXYZ(i, x * (1 + f), y * (1 + f * 0.5), z * (1 + f)); } const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); return q; };   // (a plain shape knocked about till it is rock, its faces flat)
@@ -36,12 +37,13 @@ const PLAIN = {
   burntMan: () => carved([[cyl(0.16, 0.12, 1.5), 0x1a1816], [new THREE.SphereGeometry(0.12, 6, 5).translate(0, 1.62, 0), 0x1a1816]]), pillar: () => carved([[cyl(0.36, 0.3, 6, 10), 0xa8a298]]), stump: () => carved([[cyl(0.6, 0.52, 6, 10), 0xa8a298]]),
   smithy: () => carved([[box(2.2, 1, 2), 0x8a8074], [box(1.2, 1.9, 1).translate(0, 1, -0.4), 0x8a8074]]), anvil: () => carved([[box(0.5, 0.5, 0.5), 0x5a4632], [box(0.9, 0.3, 0.3).translate(0, 0.5, 0), 0x6a6a68]]), bellows: () => carved([[box(0.4, 0.4, 1.2), 0x6a4a2c]]),
   sledge: () => carved([[cyl(0.03, 0.03, 1.4), 0x6a5238], [box(0.4, 0.22, 0.2).translate(0, 1.3, 0), 0x6a6a68]]), tongs: () => carved([[cyl(0.02, 0.02, 1.1), 0x5a5a58]]), lion: () => carved([[box(1.4, 0.9, 2.4), 0xa8a298], [box(0.9, 1.4, 1.4).translate(0, 0.9, 0.3), 0xa8a298]]),
-  smith: () => carved([[cyl(0.3, 0.2, 2, 8), 0x9a948a], [new THREE.SphereGeometry(0.2, 8, 6).translate(0, 2.2, 0), 0x9a948a]]), stand: () => carved([0, 1, 2].map((i) => [cyl(0.03, 0.03, 0.95).translate(Math.cos(i * 2.1) * 0.22, 0, Math.sin(i * 2.1) * 0.22), 0x9a7a3a])), font: () => carved([[cyl(0.36, 0.38, 0.7, 10), 0xa8a298]]),
+  caught: () => carved([[cyl(0.24, 0.16, 1.4, 7), 0x5a544c], [new THREE.SphereGeometry(0.17, 7, 5).translate(0, 1.5, 0), 0x5a544c]]), smith: () => carved([[cyl(0.3, 0.2, 2, 8), 0x9a948a], [new THREE.SphereGeometry(0.2, 8, 6).translate(0, 2.2, 0), 0x9a948a]]), stand: () => carved([0, 1, 2].map((i) => [cyl(0.03, 0.03, 0.95).translate(Math.cos(i * 2.1) * 0.22, 0, Math.sin(i * 2.1) * 0.22), 0x9a7a3a])), font: () => carved([[cyl(0.36, 0.38, 0.7, 10), 0xa8a298]]),
   fern: () => carved([0, 1, 2, 3, 4].map((i) => [new THREE.ConeGeometry(0.12, 0.9, 4).rotateX(0.8).translate(0, 0.35, 0.4).rotateY(i * 1.26), 0x4f7a34])), moss: () => carved([[new THREE.SphereGeometry(0.9, 7, 4).scale(1, 0.25, 1), 0x55762f]]), bloom: () => carved([0, 1, 2, 3].map((i) => [new THREE.SphereGeometry(0.06, 5, 4).translate(Math.cos(i * 1.6) * 0.2, 0.35, Math.sin(i * 1.6) * 0.2), 0xd8c8e8])),
 };
+for (const [k, w] of [['shrineLion', 3.4], ['shrineGoat', 1.7], ['shrineSerpent', 1.2]]) PLAIN[k] = () => carved([[box(10.4, 1.15, 10.4), 0x8a8a86], [box(8.5, 1.05, 8.5).translate(0, 1.15, 0), 0x8a8a86], [rough(new THREE.CylinderGeometry(w, w * 1.2, 8, 7, 4).translate(0, 6, 0), 0.4, 0.3), 0x8a8a86]]);   // (without the pack: three standing stones)
 export const loadLairProps = () => loadProps(LOOKS, PLAIN);
 // what its things are made of, on top of the Dead Lands' looks (LOOK): the mountain's own rock, burnt marble, bronze that has run, gold
-Object.assign(LOOK, { serp: { k: 0.3, ash: 0.12, sat: 0.16, rock: 1 }, scorched: { k: 0.25, ash: 0.2, sat: 0.35, rock: 1 }, scale: { k: 0.42, ash: 0.08, sat: 0.9 }, bronze: { k: 0.42, ash: 0.16, sat: 1 }, gilt: { k: 0.95, ash: 0, sat: 1.1 }, lead: { k: 0.09, ash: 0.06, sat: 0.5 }, green: { k: 0.5, ash: 0, sat: 1.05 }, crust: { k: 0.42, ash: 0.1, sat: 0.9 } });
+Object.assign(LOOK, { serp: { k: 0.3, ash: 0.12, sat: 0.16, rock: 1 }, scorched: { k: 0.25, ash: 0.2, sat: 0.35, rock: 1 }, scale: { k: 0.42, ash: 0.08, sat: 0.9 }, bronze: { k: 0.42, ash: 0.16, sat: 1 }, gilt: { k: 0.95, ash: 0, sat: 1.1 }, colossus: { k: 0.185, ash: 0.05, sat: 0.9, rock: 1 }, lead: { k: 0.09, ash: 0.06, sat: 0.5 }, green: { k: 0.5, ash: 0, sat: 1.05 }, crust: { k: 0.42, ash: 0.1, sat: 0.9 } });
 const ROCK = [0.78, 1, 0.93], RUST = [1.2, 0.8, 0.55], PALE = [0.95, 1.12, 1.04], SOOT = [0.052, 0.054, 0.056], COOL = [1, 1, 0.97];   // (the packs' warm rock turned to serpentine; what has settled on everything)
 const DEG = Math.PI / 180, GY = Math.atan2(Math.cos(LAIR.gate), Math.sin(LAIR.gate));   // (GY: the yaw that looks out through the cleft)
 const round = (a, r) => lairWorld(Math.sin(a * DEG) * r, Math.cos(a * DEG) * r);   // (a place by degrees from the cleft, +: to the left coming in, and metres out)
@@ -59,7 +61,7 @@ const WORDS = [
   { way: 194, off: 4.6, cut: ['ΛΙΟΝΤΑΡΙΑ', 'ΣΤΗΝ ΚΟΡΦΗ'], sign: LION, says: 'Lions at its head. And all through it, fire.' },
   { at: [5.6, 100], yaw: 0.35, bare: true, cut: ['ΣΤΟΝ', 'ΗΦΑΙΣΤΟ', 'ΤΗ ΦΩΤΙΑ', 'ΠΟΥ ΔΕ', 'ΣΒΗΝΕΙ'], says: 'To Hephaistos, the fire that never goes out. Water feeds it; only earth will smother it.' },
   { at: [-9.4, 100.5], yaw: -0.5, bare: true, cut: ['ΑΠΟ ΨΗΛΑ', 'ΗΡΘΕ', 'ΚΑΙ ΨΗΛΑ', 'ΕΦΥΓΕ'], says: 'He came from above, and by that road he left. The horse struck this water out of the rock.' },
-  { ring: [163, 35.6], cut: ['ΜΟΛΥΒΙ', 'ΣΤΟ ΣΤΟΜΑ', 'Η ΦΩΤΙΑ ΤΗΣ', 'ΤΟ ΕΛΙΩΣΕ'], says: 'Lead, thrust into its mouth. Its own fire did the rest. But what burns here gives back what it takes.' },
+  { ring: [161, 46.4], cut: ['ΜΟΛΥΒΙ', 'ΣΤΟ ΣΤΟΜΑ', 'Η ΦΩΤΙΑ ΤΗΣ', 'ΤΟ ΕΛΙΩΣΕ'], says: 'Lead, thrust into its mouth. Its own fire did the rest. But what burns here gives back what it takes.' },
 ];
 
 // ---- The great stones to hide behind (COVER): fins of the mountain's rock, and two corners of an older hall of the god's,
@@ -131,44 +133,28 @@ function mosaic(g) {
 // ---- Laying it all out
 const PIN = () => [new THREE.BoxGeometry(0.02, 0.02, 0.02), 0x202020];   // (carved stands a model on its lowest point: this keeps the origin there, for parts that hang over it)
 const metal = (b, kind, x, z, o = {}) => b.put(kind, x, z, { look: 'bronze', burn: 0.3, dim: 0.9, ...o });
-// (the lion's head of rock: where its middle is, in degrees round and metres out and up; its two eyes burn, and are flames like the others)
-const HEAD = { a: 76, r: 59, y: 20.5, eye: [2.75, 0.75, 6.1] };
+// The three great heads round the ring, one for each of the beast's (tools/assets/lair-heads.py: cut from its own model, worn and
+// cracked): the lion on the left coming in, the serpent on the right, the goat facing you at the back with the great flame
+// behind its horns. They took the place of a lion's face and a snake along the crest made of plain shapes, which looked
+// like a child's (the user, 22 Dec). Their backs are let into the scarp.
+function heads(b, St, ctx) {
+  for (const [kind, a, r] of HEADS) { const [x, z] = round(a, r); b.put(kind, x, z, { s: kind === 'shrineLion' ? 1.16 : 1, y: LAIR.y, yaw: inward(x, z), look: 'colossus', sink: 0.15, dim: 1, burn: 0.45 }); St.solid(ctx, x, z, 5.6, 12, LAIR.y - 1); }
+  // (the scarp's teeth behind them, black against the sky, leaning in)
+  for (const [a, r, q] of [[56, 61, 1.1], [86, 62, 1.25], [71, 70, 1.5], [-56, 61, 1.05], [-87, 62, 1.2], [-71, 70, 1.45], [164, 63, 1.2], [-164, 63, 1.25], [103, 66, 1], [-106, 66, 0.95]]) { const [x, z] = round(a, r); b.put('crag', x, z, { s: q * b.r(0.9, 1.15), yaw: b.d() * TAU, lean: b.r(0.08, 0.24), to: inward(x, z), look: 'serp', tint: stone(b), sink: 1.8, foot: 2.5, burn: 0.5, dim: 0.75 }); }
+  // (those the beast's breath caught as they came in, burnt to stone where they stood: on their knees before the heads, and either side of the way in)
+  [[59.5, 43.6], [82, 43.9], [76.5, 43.4], [-59.5, 43.8], [-83, 43.5], [-65.5, 43.4], [166.5, 43.7], [-167, 43.6], [25, 43.9], [-27, 43.6]].forEach(([a, r], i) => { const [x, z] = round(a, r); b.put('caught', x, z, { i: i * 3, s: b.r(1.12, 1.24), yaw: inward(x, z) + (i < 8 ? Math.PI : 0) + b.r(-0.5, 0.5), look: 'scorched', tint: DARK, dim: b.r(1.5, 2), burn: 0.6, sink: 0.12 }); St.solid(ctx, x, z, 0.5, 2); });
+}
 function crest(b) {
-  // the lion: the headland on the east, its brow and muzzle over the floor, the mane a ruff of splinters behind it
-  { const [x, z] = round(HEAD.a, HEAD.r), yaw = inward(x, z), K = [0x5c675e, 0x7c4a30, 0x0c0908, 0xb0a68e], R = (g, k = 0.22, f = 0.5) => rough(g, f, k), I = (q, sx, sy, sz, x, y, z, d = 1) => R(new THREE.IcosahedronGeometry(q, d).scale(sx, sy, sz)).translate(x, y, z), parts = [];
-    parts.push([I(6.3, 1, 0.95, 0.9, 0, 0, 0, 2), K[0]], [I(3.3, 1.05, 0.78, 1.5, 0, -2.1, 5.6), K[0]], [R(new THREE.BoxGeometry(2.5, 1.7, 6.6, 2, 1, 3).rotateX(0.32)).translate(0, 1.1, 6), K[0]], [R(new THREE.BoxGeometry(2.3, 1.15, 1.1, 2, 1, 1), 0.15).translate(0, -0.6, 10.2), K[2]]);
-    parts.push([new THREE.BoxGeometry(3.9, 2.4, 6, 1, 1, 1).translate(0, -4.5, 5.2), K[2]], [R(new THREE.IcosahedronGeometry(3, 1).scale(0.92, 0.34, 1.5).rotateX(0.22)).translate(0, -6.7, 5), K[0]]);   // (the mouth, open and black, and the jaw)
-    for (const s of [-1, 1]) {
-      parts.push([R(new THREE.BoxGeometry(3.9, 1.25, 2.6, 2, 1, 1).rotateZ(s * 0.36)).translate(s * 2.8, 2.7, 5), K[0]], [I(2.4, 1, 1, 1, s * 3.6, -1.7, 4), K[0]], [R(new THREE.ConeGeometry(1.35, 2.2, 5)).translate(s * 4.1, 6.3, 1.4), K[0]]);
-      parts.push([new THREE.ConeGeometry(0.42, 1.9, 5).rotateX(Math.PI).translate(s * 1.5, -4.3, 8.6), K[3]], [new THREE.ConeGeometry(0.36, 1.4, 5).translate(s * 1.25, -5.4, 8.4), K[3]]);
-    }
-    for (const [n, q, h, w, z0, tip] of [[17, 5.2, 5.4, 1.7, 0.6, 0.35], [15, 5.9, 8.2, 2.1, -2.2, 0.62]]) for (let i = 0; i < n; i++) { const t = (i / n) * TAU + (n % 2) * 0.1, l = h * b.r(0.8, 1.15); parts.push([R(new THREE.ConeGeometry(w, l, 5, 2).translate(0, l / 2, 0).rotateX(-tip), 0.3).translate(0, q, z0).rotateZ(t), K[i % 3 === 1 ? 0 : 1]]); }   // (the mane, two ruffs of splinters, rust-red)
-    const box = new THREE.Box3(), one = new THREE.Box3(); for (const [g] of parts) { g.computeBoundingBox(); box.union(one.copy(g.boundingBox)); } const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, sn = Math.sin(yaw), cs = Math.cos(yaw);
-    b.carve('lionhead', parts, x + cx * cs + cz * sn, z - cx * sn + cz * cs, { y: LAIR.y + HEAD.y + box.min.y, yaw, look: 'scale', sink: 0, dim: 0.95 }); }
-  // the goat: two ringed horns of rock on the two peaks at the back, bending away from each other and back over the sea
-  for (const s of [-1, 1]) { const [x, z] = round(s * 168.5, 65), H = s < 0 ? 17.5 : 15.5, g = new THREE.CylinderGeometry(0.16, 2.5, H, 7, 17).translate(0, H / 2, 0), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const t = Math.max(0, p.getY(i) / H), q = 1 + 0.16 * (Math.round(t * 17) % 2) * (1 - t * 0.4); p.setXYZ(i, p.getX(i) * q * 0.8 + s * 4.2 * t ** 2, p.getY(i) - 1.6 * t * t, p.getZ(i) * q * 1.15 - 7 * t ** 2.2); }
-    b.carve('horn', [[rough(g, 0.25, 0.14), 0x7a756a]], x, z, { yaw: GY + Math.PI * 0, look: 'serp', tint: ROCK, sink: 1.2, foot: 1.6, dim: 1.2 }); }
-  // the serpent: one long body laid along the western crest, going into the rock and coming out of it, smaller and smaller, a
-  // diamond back on it; and its head over the way in
-  { const N = 150, M = 10, C = [], at = (t) => { const a = lerp(-146, -37, t); return round(a, lerp(63, 50, t) + 3.2 * Math.sin(t * 23)); }, level = (t) => { let h = 0; for (let k = -3; k <= 3; k++) h += heightAt(...at(clamp(t + k * 0.012, 0, 1))); return h / 7; };
-    for (let i = 0; i <= N; i++) { const t = i / N, [x, z] = at(t), R = lerp(2.9, 1.35, t); C.push({ x, z, y: level(t) + R * (0.1 + 1.75 * Math.sin(t * 34 - 0.6)), R }); }
-    const tones = [[], [], []], o = C[N >> 1], pt = (i, j) => { const p = C[i], a = C[Math.max(0, i - 1)], c = C[Math.min(N, i + 1)], l = Math.hypot(c.x - a.x, c.z - a.z) || 1, f = ((j + (i % 2) * 0.5) / M) * TAU, r = p.R * (1 + (i % 2 ? 0.07 : 0)), nx = -(c.z - a.z) / l, nz = (c.x - a.x) / l, up = Math.cos(f) * r * 1.05, out = Math.sin(f) * r, s = (c.y - a.y) / l, k = 1 / Math.hypot(1, s); return [p.x - o.x + nx * out - ((c.x - a.x) / l) * s * k * up, p.y + up * k, p.z - o.z + nz * out - ((c.z - a.z) / l) * s * k * up]; };
-    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i % 2 ? [[i, j], [i, j + 1], [i + 1, j + 1], [i, j + 1], [i + 1, j + 2], [i + 1, j + 1]] : [[i, j], [i, j + 1], [i + 1, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], top = Math.min(j, M - 1 - j); for (let k = 0; k < 6; k += 3) tones[top > 2 ? 2 : (i + top * 2 + (k ? 1 : 0)) % 6 < 2 ? 1 : 0].push(...q.slice(k, k + 3).flatMap(([a, c]) => pt(a, c % M))); }
-    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of tones) p.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });   // (carved stands every model on its own foot, over its middle)
-    b.carve('serpent', tones.map((p, i) => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return [g, [0x56645a, 0x2c3833, 0x8a8468][i]]; }), o.x + (lo[0] + hi[0]) / 2, o.z + (lo[2] + hi[2]) / 2, { y: lo[1], yaw: 0, sink: 0, look: 'scale', dim: 1 }); }
-  { const [x, z] = round(-30.5, 45), yaw = inward(...round(-30.5, 45)) - 0.75, g = new THREE.IcosahedronGeometry(2.1, 2).scale(0.95, 0.62, 1.75), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const zz = p.getZ(i), t = clamp((zz + 1) / 4.6, 0, 1); p.setXYZ(i, p.getX(i) * (1 - 0.5 * t), p.getY(i) * (1 - 0.45 * t) - t * 0.9, zz); }
-    b.carve('snakehead', [[rough(g, 0.5, 0.16).translate(0, 2.2, 0), 0x6f6a60], [rough(new THREE.CylinderGeometry(1.1, 1.7, 4.4, 7, 3).rotateX(-0.5).translate(0, 0.7, -1.6), 0.5, 0.2), 0x6f6a60]], x, z, { yaw, look: 'scale', tint: [0.5, 0.8, 0.68], sink: 0.6, foot: 0.8, dim: 1, y: LAIR.y + 8.6 }); }
   // splinters and broken cliff along the scarp's foot and its ledge, so that it stands sheer
   for (let a = -172; a <= 172; a += 9.5) { if (Math.abs(a) < 21 || (a > 150 && a < 180)) continue; const q = a + b.r(-2, 2), big = b.d() < 0.62, r = footAt(q) + (big ? 5.2 : 3.4), [x, z] = round(q, r); b.put(big ? 'cliff' : 'crag', x, z, { y: LAIR.y - (big ? 2.2 : 1.2), s: big ? b.r(0.62, 0.86) : b.r(0.6, 0.95), yaw: b.d() * TAU, lean: b.r(0.02, 0.16), to: inward(x, z) + Math.PI, look: 'serp', tint: stone(b), burn: 0.3 }); }
-  for (let i = 0; i < 26; i++) { const a = b.r(22, 170) * (i % 2 ? 1 : -1), [x, z] = round(a, b.r(49, 74)); b.put('crag', x, z, { s: b.r(0.35, 0.8), lean: b.r(0.05, 0.3), to: inward(x, z) + Math.PI, look: 'serp', tint: stone(b), sink: 1.6, foot: 1.5 }); }
+  for (let i = 0; i < 26; i++) { const a = b.r(22, 170) * (i % 2 ? 1 : -1), [x, z] = round(a, b.r(49 + GROW, 74 + GROW)); b.put('crag', x, z, { s: b.r(0.35, 0.8), lean: b.r(0.05, 0.3), to: inward(x, z) + Math.PI, look: 'serp', tint: stone(b), sink: 1.6, foot: 1.5 }); }
   // the cleft's jambs
-  for (const s of [-1, 1]) for (const [v, q, k] of [[38.5, 0.95, 11.4], [45.5, 1.05, 11.6], [53, 0.8, 14.2]]) { const [x, z] = lairWorld(s * k, v); b.put('cliff', x, z, { s: q * b.r(0.62, 0.74), lean: 0.1, to: Math.atan2(Math.sin(GY - s * Math.PI / 2), Math.cos(GY - s * Math.PI / 2)), look: 'serp', tint: stone(b), sink: 1.6, burn: 0.3, y: heightAt(...lairWorld(0, v)) }); }   // (from the way's own level up, so none hangs out of the slope)
+  for (const s of [-1, 1]) for (const [v, q, k] of [[38.5, 0.95, 11.4], [45.5, 1.05, 11.6], [53, 0.8, 14.2]]) { const [x, z] = lairWorld(s * k, v + GROW); b.put('cliff', x, z, { s: q * b.r(0.62, 0.74), lean: 0.1, to: Math.atan2(Math.sin(GY - s * Math.PI / 2), Math.cos(GY - s * Math.PI / 2)), look: 'serp', tint: stone(b), sink: 1.6, burn: 0.3, y: heightAt(...lairWorld(0, v + GROW)) }); }   // (from the way's own level up, so none hangs out of the slope)
 }
 // The terrace: the hall on the left coming up, the smithy and the spring on the right, the stair between
 const DARK = [0.8, 0.82, 0.84];
 function sanctuary(b, St) {
-  const Y = heightAt(...lairWorld(0, 90)), at = (u, v) => lairWorld(u, v), ctx = { s: { x: 0, y: 0, z: 0 }, rot: 0 }, mu = 13.2, mv = 89.5, slab = (u, v, w, d, y, h) => b.carve('step', [[rough(new THREE.BoxGeometry(w, h, d, Math.ceil(w / 2), 1, Math.ceil(d / 2)).translate(0, h / 2, 0), 0.4, 0.012), 0x9a958a]], ...at(u, v), { y: Y + y, yaw: GY, look: 'scorched', sink: 0, dim: 1 });
+  const Y = heightAt(...lairWorld(0, 90 + GROW)), at = (u, v) => lairWorld(u, v + GROW), ctx = { s: { x: 0, y: 0, z: 0 }, rot: 0 }, mu = 13.2, mv = 89.5, slab = (u, v, w, d, y, h) => b.carve('step', [[rough(new THREE.BoxGeometry(w, h, d, Math.ceil(w / 2), 1, Math.ceil(d / 2)).translate(0, h / 2, 0), 0.4, 0.012), 0x9a958a]], ...at(u, v), { y: Y + y, yaw: GY, look: 'scorched', sink: 0, dim: 1 });
   slab(mu, mv, 10.4, 14.6, -0.4, 0.62); slab(mu, mv, 9.6, 13.8, 0.1, 0.36);
   const F = Y + 0.46, C = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) if (i % 3 === 0 || j % 5 === 0) C.push([mu + (i - 1.5) * 2.75, mv + (j - 2.5) * 2.45, i, j]);
   C.forEach(([u, v, i, j]) => { const whole = j === 5 ? i < 3 : i === 3 && j > 2, h = whole ? 0.86 : [0.12, 0.34, 0.2, 0.55, 0.08][(i * 3 + j * 2) % 5], [x, z] = at(u, v); b.put(whole ? 'pillar' : 'stump', x, z, { y: F, s: whole ? [1.1, h, 1.1] : [0.5, h, 0.5], yaw: b.d() * TAU, look: 'scorched', tint: DARK, burn: 0.75, sink: 0.02, dim: 1.1, solid: 0.5, high: 6 * h });
@@ -203,7 +189,7 @@ function sanctuary(b, St) {
 }
 // Those who came before: on the floor behind the stones, along its edge, and fewest by the altar; their bronze run in the heat
 function challengers(b) {
-  const spots = [...COVER.map(([u, v, r]) => { const l = Math.hypot(u, v), k = (l + r + 1.2) / l; return [u * k, v * k, 1.5]; }), ...Array.from({ length: 24 }, () => { const a = b.d() * TAU, r = b.r(17, 33.4); return [Math.sin(a) * r, Math.cos(a) * r, 1.2]; })];
+  const spots = [...COVER.map(([u, v, r]) => { const l = Math.hypot(u, v), k = (l + r + 1.2) / l; return [u * k, v * k, 1.5]; }), ...Array.from({ length: 30 }, () => { const a = b.d() * TAU, r = b.r(17, 43); return [Math.sin(a) * r, Math.cos(a) * r, 1.2]; })];
   spots.forEach(([u, v, s], i) => {
     if (VENTS.some((q) => Math.hypot(q[0] - u, q[1] - v) < 2.2)) return; const p = (k = s) => lairWorld(u + b.r(-k, k), v + b.r(-k, k));
     if (i % 4 === 1) b.put('burntMan', ...p(0.4), { lay: -Math.PI / 2, flat: true, look: 'burnt', dim: 0.9, sink: 0.1, keep: 110, foot: 0.7 }); else if (i % 4 !== 3) b.put('body', ...p(0.4), { slope: true, flat: true, foot: 0.7, look: 'burnt', dim: 2.2, keep: 110, sink: 0.07 });
@@ -213,9 +199,9 @@ function challengers(b) {
   });
   // the crust the gas leaves round each flame, and chips of the rock everywhere
   for (const [u, v, s] of VENTS) for (let k = 0; k < 8; k++) { const a = b.d() * TAU, r = (0.75 + b.d() * 0.7) * (0.6 + s * 0.6); b.carve('crust', [[lump(b.r(0.14, 0.36), k + 90, 0.4), b.d() < 0.35 ? 0xb9a860 : 0xc4b898]], ...lairWorld(u + Math.sin(a) * r, v + Math.cos(a) * r), { look: 'crust', sink: 0.1, keep: 75, s: [1.2, 0.8, 1.1] }); }
-  for (let k = 0; k < 90; k++) { const a = b.d() * TAU, r = 7 + b.d() ** 0.6 * 27; b.carve('chip', [[lump(b.r(0.1, 0.3), k, 0.5), 0x6f6a60]], ...round(a / DEG, r), { look: 'serp', tint: ROCK, sink: 0.06, keep: 55 }); }
+  for (let k = 0; k < 90; k++) { const a = b.d() * TAU, r = 7 + b.d() ** 0.6 * 37; b.carve('chip', [[lump(b.r(0.1, 0.3), k, 0.5), 0x6f6a60]], ...round(a / DEG, r), { look: 'serp', tint: ROCK, sink: 0.06, keep: 55 }); }
   // the spear that killed it: a lump of lead on its point, run down the shaft and over the rock when the fire met it
-  { const [x, z] = round(170, 35.4), yaw = inward(x, z), Pb = 0xb4bac2, drips = Array.from({ length: 13 }, (_, i) => [new THREE.SphereGeometry(0.1 - i * 0.004 + (i % 3) * 0.02, 6, 4).scale(1, 1.9, 1).translate(Math.sin(i * 2.4) * 0.05, 4.7 - i * 0.2, Math.cos(i * 2.4) * 0.05), Pb]);
+  { const [x, z] = round(152, 46), yaw = inward(x, z), Pb = 0xb4bac2, drips = Array.from({ length: 13 }, (_, i) => [new THREE.SphereGeometry(0.1 - i * 0.004 + (i % 3) * 0.02, 6, 4).scale(1, 1.9, 1).translate(Math.sin(i * 2.4) * 0.05, 4.7 - i * 0.2, Math.cos(i * 2.4) * 0.05), Pb]);
     const tilt = { lean: 0.3, to: yaw + 0.5, yaw, sink: 0.5 }; b.carve('greatspear', [[cyl(0.06, 0.05, 4.8, 7), 0x6a5238], [cyl(0.085, 0.085, 0.5, 7).translate(0, 2, 0), 0x9a7440]], x, z, { ...tilt, look: 'bronze', solid: 0.3, high: 4 }); b.carve('lead', [PIN(), [new THREE.ConeGeometry(0.2, 0.95, 6).translate(0, 5.05, 0), Pb], ...drips], x, z, { ...tilt, look: 'lead', sink: 0.5 });
     b.carve('leadpool', [[new THREE.SphereGeometry(0.9, 10, 4).scale(1, 0.07, 0.7), Pb], [new THREE.SphereGeometry(0.4, 8, 4).scale(1.2, 0.1, 0.8).translate(1, 0, 0.3), Pb]], x + Math.sin(yaw + 0.5) * 1.1, z + Math.cos(yaw + 0.5) * 1.1, { look: 'lead', sink: 0.02, yaw }); }
   // and up the way: a goat's skull on a pole here and there, the shepherds' sign to keep off
@@ -260,11 +246,11 @@ export class Lair {
   constructor(St, scene) {
     const b = this.b = new Builder(St, { seed: 6181, ash: SOOT, warm: COOL }), g = this.g = new THREE.Group(), t0 = performance.now(), ctx = { s: { x: 0, y: 0, z: 0 }, rot: 0 }; this.St = St; this.parts = []; scene.add(g); g.matrixAutoUpdate = false;
     // the fighting ground, in world metres (St.lair, SITES.chimera.lair): its radius, the stones to hide behind, the flames in it (not solid)
-    this.ground = { r: 34, cover: COVER.map(([u, v, r, h]) => { const [x, z] = lairWorld(u, v); return { x, z, r, h }; }), vents: VENTS.map(([u, v]) => { const [x, z] = lairWorld(u, v); return { x, z }; }) };
+    this.ground = { r: 42, cover: COVER.map(([u, v, r, h]) => { const [x, z] = lairWorld(u, v); return { x, z, r, h }; }), vents: VENTS.map(([u, v]) => { const [x, z] = lairWorld(u, v); return { x, z }; }) };
     // (the two corners and the greatest fin, HARD, stand whatever comes; the goat's fire cracks the others and breaks them: Lair.crack, shatter)
     const walls = [], own = []; for (const c of COVER) { if (c[4] % 3 === 1) walls.push(corner(b, c)); else own[c[4]] = [fin(b, c), HARD.includes(c[4]) ? null : rubble(b, c)]; const [x, z] = lairWorld(c[0], c[1]); St.solid(ctx, x, z, c[2], c[3], LAIR.y - 0.5); }
-    crest(b); sanctuary(b, St); challengers(b); this.edge(ctx);
-    const stones = WORDS.map((W) => { if (W.way) { const q = beside(W.way, W.off); return { ...W, x: q.x, z: q.z, yaw: Math.atan2(q.p.x - q.p.dx * 5 - q.x, q.p.z - q.p.dz * 5 - q.z) }; } const [x, z] = W.at ? lairWorld(...W.at) : round(...W.ring); return { ...W, x, z, yaw: W.at ? GY + W.yaw : inward(x, z) }; });
+    crest(b); heads(b, St, ctx); sanctuary(b, St); challengers(b); this.edge(ctx);
+    const stones = WORDS.map((W) => { if (W.way) { const q = beside(W.way, W.off); return { ...W, x: q.x, z: q.z, yaw: Math.atan2(q.p.x - q.p.dx * 5 - q.x, q.p.z - q.p.dz * 5 - q.z) }; } const [x, z] = W.at ? lairWorld(W.at[0], W.at[1] + GROW) : round(...W.ring); return { ...W, x, z, yaw: W.at ? GY + W.yaw : inward(x, z) }; });
     this.words = inscribed(b, St, stones, 0x5f665f); g.add(this.words);
     const F = b.floor, hall = { s: { x: F.at[0], y: 0, z: F.at[1] }, rot: GY }; this.drawn = pictures(b, walls, new THREE.Matrix4().makeRotationY(GY + Math.PI / 2).setPosition(F.pebbles[0], F.y + 0.02, F.pebbles[1])); g.add(this.drawn);
     St.top(hall, -5.2, 5.2, -7.3, 7.3, F.y - 0.24); St.top(hall, -4.8, 4.8, -6.9, 6.9, F.y);   // (the hall's two steps, walked on)
@@ -278,10 +264,10 @@ export class Lair {
       const m = this.pool = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: 0x14383c, roughness: 0.35, envMapIntensity: 0.2, transparent: true, opacity: 0.86, side: THREE.DoubleSide })); m.position.set(P.x, P.y, P.z); m.rotation.y = P.yaw; m.receiveShadow = true; g.add(m); }
     // the flames: each a light of the pool's when you are near (lights.js), and heard (game.js fires); the great one's smoke stands over the
     // island's south by day as its light does by night
-    const y0 = LAIR.y, eye = (s) => { const [x, z] = round(HEAD.a, HEAD.r), w = inward(x, z), [a, h, f] = HEAD.eye; return { x: x + Math.cos(w) * a * s + Math.sin(w) * f, z: z - Math.sin(w) * a * s + Math.cos(w) * f, y: y0 + HEAD.y + h, s: 0.6, tongues: 1, k: 14 }; }, on = ([u, v, s], level) => { const [x, z] = lairWorld(u, v); return { x, z, y: level ? y0 : heightAt(x, z), s, level, tongues: level ? 5 : 4 }; };
-    const all = this.flames = [...VENTS.map((v) => on(v, true)), ...SLOPES.map((v) => on(v, false)), { ...on(MOTHER, false), tongues: 9, k: 70, d: 46 }, eye(-1), eye(1), ...b.lamps];
+    const y0 = LAIR.y, on = ([u, v, s], level) => { const [x, z] = lairWorld(u, v); return { x, z, y: level ? y0 : heightAt(x, z), s, level, tongues: level ? 5 : 4 }; };
+    const all = this.flames = [...VENTS.map((v) => on(v, true)), ...SLOPES.map((v) => on(v, Math.hypot(v[0], v[1]) < LAIR.floor - 0.6)), { ...on(MOTHER, false), tongues: 9, k: 80, d: 54 }, ...b.lamps];
     this.fire = flames(all); over.add(this.fire); for (const q of all) { const p = new THREE.Vector3(q.x, q.y + 0.5 + q.s * 0.5, q.z); p.reach = 0.06 + 0.12 * Math.min(1.6, q.s); p.seed = fireSeed(q.x, q.z); p.k = q.k ?? 24 + 24 * q.s; p.d = q.d ?? 17 + 10 * q.s; St.lights.push(p); }
-    const M = all[VENTS.length + SLOPES.length]; this.smoke = smoke([[M.x, M.y + 5, M.z]], new THREE.Vector3(M.x, M.y + 26, M.z), 40); g.add(this.smoke);
+    const M = all[VENTS.length + SLOPES.length]; this.smoke = smoke([[M.x, M.y + 5, M.z], ...SLOPES.filter(([u, v, s], i) => s > 1.2 && i % 2).slice(0, 7).map((v) => { const f = on(v, false); return [f.x, f.y + 2, f.z]; })], new THREE.Vector3(M.x, M.y + 26, M.z), 110); g.add(this.smoke);
     this.props = b.props; this.b = null; this.tris = this.parts.reduce((s, m) => s + m.geometry.attributes.position.count / 3, 0); this.ms = performance.now() - t0;
   }
   // ---- the cover in the Chimera's fight (game/chimera-fight.js): a fin cracked by the goat's fire (it settles, leaning), broken by it
@@ -296,12 +282,12 @@ export class Lair {
   // What the fight is held in: the scarp's foot all round, and the cleft's sides, left open between them
   edge(ctx) {
     for (let a = -180; a < 180; a += 2.3) { const r = footAt(a) + 1.25, u = Math.sin(a * DEG) * r, v = Math.cos(a * DEG) * r; if (v > 0 && Math.abs(u) < 8.6) continue; const [x, z] = lairWorld(u, v); this.St.solid(ctx, x, z, 1.3, 9, LAIR.y - 1); }
-    for (const s of [-1, 1]) for (let v = 37.5; v < 66; v += 1.6) { const u = s * ((v < 48 ? 7.6 : lerp(7.6, 21, smooth(48, 76, v))) + 2.3), [x, z] = lairWorld(u, v); this.St.solid(ctx, x, z, 1.2, 12, heightAt(...lairWorld(0, v)) - 1); }
+    for (const s of [-1, 1]) for (let v0 = 37.5; v0 < 66; v0 += 1.6) { const v = v0 + GROW, u = s * ((v0 < 48 ? 7.6 : lerp(7.6, 21, smooth(48, 76, v0))) + 2.3), [x, z] = lairWorld(u, v); this.St.solid(ctx, x, z, 1.2, 12, heightAt(...lairWorld(0, v)) - 1); }
   }
   // the props drawn by square, by how far off they are; the flames from much further (by night they are a beacon)
   update(cam, t, dt) {
     const d = Math.hypot(LAIR.x - cam.x, LAIR.z - cam.z), U = FLAME_U; this.fire.visible = d < 1500; this.g.visible = d < 780; U.uRain.value += (Math.min(1, WEATHER.k.rain * 1.3) - U.uRain.value) * (dt === 0 ? 1 : Math.min(1, dt * 0.4)); U.uTime.value = t; U.uNight.value = Math.max(LIGHT.night, LIGHT.dusk * 0.6);
-    if (!this.g.visible) return; this.words.visible = this.drawn.visible = this.pool.visible = d < 230; this.smoke.visible = true; smokeAir(t);
+    if (!this.g.visible) return; this.words.visible = this.drawn.visible = this.pool.visible = d < 245; this.smoke.visible = true; smokeAir(t);
     for (const m of this.parts) { const s = m.geometry.boundingSphere; m.visible = !m.userData.off && Math.hypot(s.center.x - cam.x, s.center.z - cam.z) - s.radius < m.userData.reach; }
   }
 }

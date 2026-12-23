@@ -99,3 +99,8 @@ export class Batches {
 // stretch
 const _n = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Quaternion();
 export const pieceMatrix = (p, out = new THREE.Matrix4()) => out.compose(p.pos, _q.setFromAxisAngle(UP, p.rot), ONE).multiply(_n.compose(p.inner.position, NONE, p.inner.scale));
+// The batches of these pieces made out of sight, for their shaders to be ready before the first is built (main.js warmLater)
+export function pieceStandIns(defs) {
+  const o = new THREE.Group(), b = new Batches(o); let y = 0;
+  for (const def of defs) b.add({ pos: new THREE.Vector3(0, y++, 0) }, def.build(), {}, 0, new THREE.Matrix4()); return o;
+}

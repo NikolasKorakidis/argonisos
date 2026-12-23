@@ -15,10 +15,11 @@ import { heightAt, PEAK, CAVE_FORM, caveShade, routeAt } from './gen.js';
 import { sunAt, TITLE_HOUR } from './sky.js';
 import { caveRock, densityAt, rayRock, surfaceFrom, roofAt, STEP } from './cave.js';
 import { rockGround } from './terrain.js';
-import { groundDetail, SHADOW, renderer } from '../render/core.js';
+import { groundDetail, SHADOW } from '../render/core.js';
+import { sendAhead, sent } from '../render/ahead.js';
 import { dust, burst, addShake } from '../render/fx.js';
 import { clamp, seeded } from '../util/math.js';
-import { propGeo, propMat, leafMat } from './trees.js';
+import { propGeo, propMat, leafMat, TREE_BUILDERS } from './trees.js';
 import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, dice } from './greek.js';
 import { wettable } from './wetness.js';
 import { stony } from './rock.js';
@@ -29,7 +30,6 @@ import { DeadLands } from './deadlands.js';
 import { Lair } from './lair.js';
 import { buildLabyrinth, labNav, labNear, underLab } from './labyrinth.js';
 import { RIVER } from './river.js';
-import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
 import { ULTRA } from '../render/quality.js';
 import { topOf } from './colliders.js';
 
@@ -77,7 +77,8 @@ const friezeTex = canvasTex((g, n) => {   // triglyphs and painted metopes
 friezeTex.repeat.set(1, 2);
 // An Italian cypress, the tree of the Greek sanctuaries (the packs have none: their "cypress" is a spreading pine): a dark
 // spire of foliage, widest a quarter of the way up and a little lumpy, on a short trunk, about 11 m tall; vertex-coloured
-// (dark: our light brightens vertex colours a lot), cut into facets like the packs' trees, drawn instanced (cypresses())
+// (dark: our light brightens vertex colours a lot), cut into facets, drawn instanced (cypresses()): what stands where ours,
+// tools/assets/trees.py's `cv_spire`, can't be loaded
 const CYPRESS = (() => {
   const H = 11, R = 1.15, N = 16, f = (t) => Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.28) / 2), 0.55) * Math.pow(1 - t, 0.85), top = Math.max(...Array.from({ length: N + 1 }, (_, i) => f(i / N)));
   const crown = new THREE.LatheGeometry(Array.from({ length: N + 1 }, (_, i) => new THREE.Vector2((R * f(i / N)) / top, 0.7 + (i / N) * (H - 0.7))), 9).toNonIndexed(), trunk = new THREE.CylinderGeometry(0.15, 0.24, 1.3, 6).translate(0, 0.45, 0).toNonIndexed();
@@ -88,6 +89,7 @@ const CYPRESS = (() => {
   const out = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) { const A = parts.map(([g]) => g.attributes[a].array), arr = new Float32Array(A[0].length + A[1].length); arr.set(A[0]); arr.set(A[1], A[0].length); out.setAttribute(a, new THREE.BufferAttribute(arr, 3)); }
   out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2)); return out;
 })();
+TREE_BUILDERS.spire = () => CYPRESS;
 export const SMAT = {
   marble: new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.72, color: 0xc8c0b1, envMapIntensity: 0.45 }),   // (no brighter or shinier: it burned out white and mirrored the sky)
   ivory: new THREE.MeshStandardMaterial({ color: 0xe6d3ad, roughness: 0.42, emissive: 0x1c140a }),
@@ -103,7 +105,7 @@ export const SMAT = {
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
-  crag: new THREE.MeshStandardMaterial({ color: 0x80725f, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the boulders' stone, a touch warmer, at the hero's grain)
+  crag: new THREE.MeshStandardMaterial({ color: 0x9a9388, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the mountain's own pale limestone, at the hero's grain; the steps cut in the ways up are of it too)
   paving: new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.78, color: 0xbab3a6, envMapIntensity: 0.4 }),   // (a shade under the walls' marble: a whole plaza of it in the sun)
   // a Giant's cave: the stone dripped down from its roof (dark: it hangs in the dark), his supper, his hides and straw,
   // the roots over its mouth
@@ -221,11 +223,14 @@ function mergeByMat(P, stores = []) {
 // there were up to a hundred. Pieces too small to cover a pixel or two there (under PX_R across) are left out; the fires,
 // the glows and whatever moves (the statues, the instanced columns, already one draw each) stay as they are. Its
 // shapes are only on the card: nothing aims at or walks on it (the near meshes stay for that, hidden), so its copies in
-// memory are let go once sent.
-const FAR_SITE = ULTRA ? 450 : 350, PX_R = 0.4, PX_K = 1 / 600, FAR_MIN = 8;   // (PX_K: a merged part whose radius is under this share of its distance is about two pixels across at 720p, four at 1440p)
+// memory are let go once sent. It is made a few milliseconds a frame (cull): the Labyrinth's in one go held the game up
+// for a tenth of a second and more.
+const FAR_SITE = ULTRA ? 450 : 350, PX_R = 0.4, PX_K = 1 / 600, FAR_MIN = 8, MAKE_MS = 3;   // (PX_K: a merged part whose radius is under this share of its distance is about two pixels across at 720p, four at 1440p)
 const plainMat = (m) => m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile || pxPlain(m);
 const matKey = (m) => (plainMat(m) ? [pxPlain(m), m.type, m.map?.uuid, m.normalMap?.uuid, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.side, m.alphaTest, m.flatShading, m.fog].join('|') : m.uuid);
-function farVersion(grp) {
+// (what the far version stands in for, as one thing to send)
+const nearOf = (g) => ({ traverse: (f) => g.userData.far?.from.forEach((m) => m.traverse(f)), traverseVisible() {} });
+function* farVersion(grp) {
   grp.updateMatrixWorld(true);   // (before its inverse is taken: a site made in the same frame hasn't been placed yet)
   const by = new Map(), from = [], todo = [], extra = [], inv = new THREE.Matrix4().copy(grp.matrixWorld).invert(), seen = (o) => { for (let p = o; p && p !== grp; p = p.parent) if (!p.visible) return false; return true; };
   // (first what goes in and how it groups: a site whose every piece has a look of its own, the temple's each with its own
@@ -244,7 +249,7 @@ function farVersion(grp) {
   if (from.length < FAR_MIN || by.size > todo.length * 0.6) { grp.userData.far = null; return; }
   const mm = new THREE.Matrix4();
   for (const [m, parts] of todo) {
-    const geo = m.geometry, flat = parts[0].gr ? geo.toNonIndexed() : null, src = flat || geo; mm.multiplyMatrices(inv, m.matrixWorld);
+    yield; const geo = m.geometry, flat = parts[0].gr ? geo.toNonIndexed() : null, src = flat || geo; mm.multiplyMatrices(inv, m.matrixWorld);
     for (const { gr, mt, want, key } of parts) {
       const g = new THREE.BufferGeometry(), i0 = gr ? gr.start : 0, cnt = gr ? gr.count : src.attributes.position.count;
       for (const n of want) { const a = src.attributes[n], k = a.itemSize; let f;
@@ -258,7 +263,11 @@ function farVersion(grp) {
   }
   const group = new THREE.Group(); group.visible = false; for (const m of extra) { m.userData.r = m.geometry.boundingSphere.radius; group.add(m); }
   for (const { mt, cast, recv, gs } of by.values()) {
-    const g = mergeGeometries(gs); for (const x of gs) x.dispose(); if (!g) continue; g.computeBoundingSphere(); g.computeBoundingBox();
+    // (laid one after another into arrays of the whole's size, as mergeGeometries does, but a piece at a time)
+    const g = new THREE.BufferGeometry(), names = Object.keys(gs[0].attributes), all = gs.reduce((s, x) => s + x.attributes.position.count, 0), idx = new Uint32Array(gs.reduce((s, x) => s + x.index.count, 0)); let v = 0, n = 0;
+    for (const k of names) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(all * gs[0].attributes[k].itemSize), gs[0].attributes[k].itemSize)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    for (const x of gs) { yield; for (const k of names) g.attributes[k].array.set(x.attributes[k].array, v * x.attributes[k].itemSize); const I = x.index.array; for (let i = 0; i < I.length; i++) idx[n++] = v + I[i]; v += x.attributes.position.count; }
+    yield; g.computeBoundingSphere(); yield; g.computeBoundingBox();
     for (const a of [...Object.values(g.attributes), g.index]) a.onUpload(function () { this.array = null; });   // (on the card only, see above)
     const mesh = new THREE.Mesh(g, mt); mesh.castShadow = cast; mesh.receiveShadow = recv; mesh.raycast = () => {}; mesh.userData.r = g.boundingSphere.radius; group.add(mesh);
   }
@@ -328,29 +337,26 @@ export class Structures {
   // sites far off are not drawn at all (the haze has them long before): checked twice a second. A big one further off than
   // FAR_SITE is drawn as its far version (farVersion), made once, a site a check, from the first time it is wanted.
   cull(cam, dt) {
-    this.upload(); this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam; this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5; let made = false;
-    for (const g of this.groups) { const d = g.position.distanceTo(cam); g.visible = d < g.userData.viewR * (1 + Math.max(0, cam.y - 60) / 200);
-      if (!g.userData.texAhead && d < (g.userData.far === null ? g.userData.viewR * 1.25 + 60 : FAR_SITE + 200)) this.texAhead(g);
-      const F = g.userData.far; if (F === null || !g.visible) continue;   // (null: too small a site for one)
-      if (!F && d > FAR_SITE - 60 && !made) { made = true; farVersion(g); continue; }
-      if (F && F.on !== d > FAR_SITE) { F.on = d > FAR_SITE; F.group.visible = F.on; for (const m of F.from) m.visible = !F.on; }
-      if (F?.on) for (const m of F.group.children) m.visible = m.userData.r > d * PX_K; }   // (and what is under a couple of pixels across from here left out)
-  }
-  // A site's textures sent to the card ahead of its near version coming into view, one a frame (upload, from cull): a
-  // texture goes to the card the first time something is drawn with it, and the pack's are 1024 px with all their mips, so
-  // a site coming into sight (in a boss fight, the camera swung round the ruin) sent some thirty at once, a frame of half a
-  // second (the user, 4 Dec: the Minotaur's fight "way too laggy"). The pack's atlases are shared, so each goes only once.
-  texAhead(g) {
-    g.userData.texAhead = true; const q = (this.texQ ||= []), seen = (this.texSeen ||= new Set());
-    g.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t?.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); q.push(t); } } });
-  }
-  upload() {
-    const q = this.texQ; if (!q?.length) return;
-    for (let n = q.length; n > 0; n--) { const t = q.shift(), img = t.image; if (!img || img.complete === false || (img.width ?? img.data?.length ?? 0) === 0) { if ((t.userData.aheadTries = (t.userData.aheadTries || 0) + 1) < 600) q.push(t); continue; }   // (its picture still loading: later)
-      try { renderer.initTexture(t); } catch { /* sent when first drawn, as before */ } return; }
+    this.dead.update(cam, this.deadT = (this.deadT || 0) + dt); this.chimera.update(cam, this.deadT, dt); this.cam = cam;
+    if (this.making) { const t0 = performance.now(); let r; do r = this.making.next(); while (!r.done && performance.now() - t0 < MAKE_MS); if (r.done) { const F = this.makingOf.userData.far; this.making = null; if (F) sendAhead(F.group); } }   // (a far version on its way)
+    this.cullT = (this.cullT || 0) - dt; if (this.cullT > 0) return; this.cullT = 0.5;
+    // (and what stands in Skotos and at the Chimera's lair, long before you are there)
+    for (const [P, o, r] of [[SITES.labyrinth, this.dead.g, 1150], [SITES.chimera, this.chimera.g, 1000]]) if (!o.userData.ahead && Math.hypot(P.x - cam.x, P.z - cam.z) < r) { o.userData.ahead = true; sendAhead(o); }
+    for (const g of this.groups) {
+      const U = g.userData, d = g.position.distanceTo(cam), R = U.viewR * (1 + Math.max(0, cam.y - 60) / 200), near = d < FAR_SITE;
+      // (a little before it comes in sight: its far version made, and sent to the card with its pictures and shaders, a few
+      // frames' work spread out, render/ahead.js; what is near is sent as you come nearer, before it takes over)
+      if (d < R * 1.25 + 60) {
+        if (U.far === undefined && d > FAR_SITE - 60 && !this.making) { this.making = farVersion(g); this.makingOf = g; }
+        if (!U.nearAhead && (U.far === null || d < FAR_SITE + 200)) { U.nearAhead = U.far ? nearOf(g) : g; sendAhead(U.nearAhead); }
+      }
+      const F = U.far; g.visible = d < R && (near || !!(F ? sent(F.group) : sent(g)));   // (one far off waits for that, some tenths of a second; near you nothing does)
+      if (!F || !g.visible) continue;   // (null: too small a site for one)
+      const far = d > FAR_SITE || (d > FAR_SITE - 120 && !sent(U.nearAhead)); if (F.on !== far) { F.on = far; F.group.visible = far; for (const m of F.from) m.visible = !far; }
+      if (F.on) for (const m of F.group.children) m.visible = m.userData.r > d * PX_K; }   // (and what is under a couple of pixels across from here left out)
   }
   // a site broken (or put back) drops its far version, made again when next wanted from what stands then
-  dropFar(g) { const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = undefined; }
+  dropFar(g) { if (this.makingOf === g) this.making = null; const F = g.userData.far; if (!F) return; for (const m of F.from) m.visible = true; F.group.removeFromParent(); F.group.traverse((m) => m.geometry?.dispose()); g.userData.far = g.userData.nearAhead = undefined; }
   // the top of the tallest site building within r of pos (for the mist's ceiling), or -Infinity
   // (measured to the site's edge, not its middle: the Labyrinth's outer wall stands 96 m from its middle, and measured
   // from there its walls were left out from 30 m off them, the mist's ceiling under their tops: half each wall misted
@@ -428,8 +434,8 @@ export class Structures {
     if (glow) R.glow = { m: sheet[1], p: this.w(R.ctx, cx, cz, 1.2) };
     for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2 + ruinDice(seed + i) * 0.3, d = 3.6 + ruinDice(seed + i * 3) * 2.2, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, w = 0.9 + ruinDice(seed + i * 5) * 0.8;
       R.debris.push([uvBox(w, 0.22, 0.7 + ruinDice(seed + i * 7) * 0.5).rotateX(-(0.35 + ruinDice(seed + i * 9) * 0.6)).rotateY(-a + Math.PI / 2).translate(x, 0.22, z), glow ? GMAT.darkFlags : SMAT.flags]);   // (heaved up, leaning out)
-      if (i % 2) boulder(R.debris, cx + Math.cos(a + 0.17) * (d + 0.7), 0.05, cz + Math.sin(a + 0.17) * (d + 0.7), 0.45 + ruinDice(seed + i * 11) * 0.3, SMAT.dark, 1.4, 0.55, 1.2); }
-    for (let i = 0; i < 6; i++) { const a = ruinDice(seed + 50 + i) * 6.283, d = 1 + ruinDice(seed + 60 + i) * 2; boulder(R.debris, cx + Math.cos(a) * d, -0.1, cz + Math.sin(a) * d, 0.5 + ruinDice(seed + 70 + i) * 0.4, SMAT.dark, 1.2, 0.5, 1.1); }
+      if (i % 2) boulder(R.debris, cx + Math.cos(a + 0.17) * (d + 0.7), 0.05, cz + Math.sin(a + 0.17) * (d + 0.7), 0.45 + ruinDice(seed + i * 11) * 0.3, glow ? GMAT.basalt : SMAT.dark, 1.4, 0.55, 1.2); }
+    for (let i = 0; i < 6; i++) { const a = ruinDice(seed + 50 + i) * 6.283, d = 1 + ruinDice(seed + 60 + i) * 2; boulder(R.debris, cx + Math.cos(a) * d, -0.1, cz + Math.sin(a) * d, 0.5 + ruinDice(seed + 70 + i) * 0.4, glow ? GMAT.basalt : SMAT.dark, 1.2, 0.5, 1.1); }
   }
   // a part down: dust along where it landed, its crash, the ground jolting if you're near
   fell(R, f) {
@@ -531,6 +537,7 @@ export class Structures {
       const hi = (zz) => Math.max(gy(-WW, zz), gy(0, zz), gy(WW, zz)), y0 = hi(z), y1 = hi(z + 2), a = Math.atan2(y0 - y1, 2), L = Math.hypot(2, y1 - y0) + 0.08, seg = (g) => g.rotateX(a).translate(0, (y0 + y1) / 2 + 0.06, z + 1);
       P.push([seg(uvBox(2 * WW, 0.3, L, 1 / 2.4).translate(0, -0.15, 0)), SMAT.flags]);
       for (const sx of [-1, 1]) P.push([seg(uvBox(0.4, 0.5, L, 1 / 2).translate(sx * (WW + 0.2), -0.12, 0)), GMAT.ashlar]);
+      const sz = (y1 - y0) / 2; this.top(ctx, -WW - 0.4, WW + 0.4, z, z + 2, y0 + 0.06 - z * sz, false, { sz });   // (you walk on the slabs, not on the land under them: the hero stood in them to the ankles, the tester, 22 Dec)
     }
     { const c = this.w(ctx, 0, (PF + WE) / 2); clearGrass('templeWay', { x: c.x, z: c.z, hw: WW + 0.8, hd: (WE - PF) / 2 + 1, rot: ctx.rot }); }
     // its gateway at the foot: two marble columns and a lintel over the way, and a pair of marble lions outside, looking out
@@ -961,7 +968,9 @@ export class Structures {
     Q.push([new THREE.TubeGeometry(tail, 30, 0.1, 7), GMAT.oldBronze], [new THREE.IcosahedronGeometry(0.15, 1).scale(0.9, 0.7, 1.5).translate(0.48, y0 + 2.14, -0.1), GMAT.oldBronze]);
     for (const sx of [-1, 1]) Q.push([new THREE.SphereGeometry(0.03, 6, 4).translate(0.48 + sx * 0.08, y0 + 2.2, 0.0), GMAT.eye]);
     for (let k = 0; k < 16; k++) { const q = (k / 16) * Math.PI * 2; Q.push([new THREE.ConeGeometry(0.13, 0.55, 5).rotateX(-Math.PI / 2 - 0.5).rotateZ(q).translate(Math.cos(q) * 0.42, y0 + 1.25 + Math.sin(q) * 0.42, 0.7), B]); }   // the mane
-    for (const [g, m] of Q) RU.whole.push([g.translate(0, -y0, 0).scale(1.35, 1.35, 1.35).rotateY(0.5).translate(0, y0, 0), m]);   // (it bursts apart as the beast itself comes: onBreak)
+    // (carved of balls and cones only where the packs aren't: cut from the beast's own model, tools/assets/lair-heads.py)
+    if (hasPiece('altarBeast')) RU.whole.push(...piece('altarBeast', 0, y0 - 0.04, 0, 0.5, 0.98).map(([g]) => [g, B]));
+    else for (const [g, m] of Q) RU.whole.push([g.translate(0, -y0, 0).scale(1.35, 1.35, 1.35).rotateY(0.5).translate(0, y0, 0), m]);   // (it bursts apart as the beast itself comes: onBreak)
     RU.onBreak = () => { const p = this.w(ctx, 0, 0, y0 + 1.2); burst(p, { color: 0x2c2a28, n: 50, speed: 7, size: 0.3, life: 2, grav: 14, up: 6 }); dust(p, 10, 0x5a554e, 0.8); this.g.sound?.('collapse', { at: p, k: 1.2 }); };
     // the claws: each rising at a corner of the steps and bending in over it, toppling outward as the beast comes
     for (let i = 0; i < 4; i++) {
@@ -972,7 +981,7 @@ export class Structures {
     }
     into(RU.walls, () => this.solid(ctx, 0, 0, 1.9, 4.6));
     // what is left of the altar, low in the cracked rock: nothing a man or the beast can be caught on
-    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? SMAT.dark : B, 1.5, 0.6, 1.2); }
+    for (let i = 0; i < 16; i++) { const a = ruinDice(i * 17 + 900) * 6.283, d = 0.8 + ruinDice(i * 23 + 910) * 4.6; boulder(RU.debris, Math.cos(a) * d, -0.05, Math.sin(a) * d, 0.28 + ruinDice(i * 29 + 920) * 0.3, i % 3 ? GMAT.basalt : B, 1.5, 0.6, 1.2); }
     this.uses.push({ kind: 'summon', boss: 'chimera', at: this.w(ctx, 0, 1.6), r: 3.4, center: this.w(ctx, 0, 0), land: this.w(ctx, 0, -9) });
     this.crater(RU, [0, -9], 19, 4243, true); this.finishRuin(RU);
     this.finish(ctx, { r: 36 });
@@ -1184,24 +1193,45 @@ export class Structures {
     P.push([new THREE.CylinderGeometry(0.3, 0.3, 0.7, 16).rotateZ(Math.PI / 2).rotateY(0.5).translate(3.1, this.groundY(ctx, 3.1, 8.6) + 0.26, 8.6), SMAT.marble]);
     for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const x = i * 1.15 + (lr() - 0.5) * 0.12, z = j * 1.15 + (lr() - 0.5) * 0.12, d = Math.hypot(x, z); if (d < 2.4 || d > 3.9 + lr() * 0.8 || lr() < 0.22) continue;
       P.push([uvBox(1.0, 0.16, 1.0, 1 / 2).rotateY((lr() - 0.5) * 0.12).translate(x, this.groundY(ctx, x, z) - 0.05 - lr() * 0.06, z), SMAT.paving]); }
-    // the rock steps on the crest: a boulder over each, its top where the path goes on
-    for (const st of PEAK.steps) {
+    // the rock steps near the end of each way: a boulder over each, its top where the path goes on
+    for (const st of PEAK.ways.flatMap((w) => w.steps)) {
       const [x, z] = loc(st.x, st.z), lx = Math.sin(st.a) * c - Math.cos(st.a) * sn, lz = Math.sin(st.a) * sn + Math.cos(st.a) * c, y = st.y - s.y;
       rock(x + lx * 0.75, y + 0.02, z + lz * 0.75, 1, 2.1, 0.95, 1.05, Math.atan2(lx, lz));   // (its top a metre up, level with the path above the step)
       for (const side of [-1, 1]) rock(x + lx * 0.4 + lz * side * 1.9, y + 0.3, z + lz * 0.4 - lx * side * 1.9, 0.75 + lr() * 0.3, 1, 1.2, 1, lr() * 3);
     }
+    this.wayside(ctx, loc);
     // cairns on the outside of every hairpin, where the way turns back (Patch 24: they stood every 80 m, wherever that
-    // fell), and between them, on the long legs, a marker stone set upright on the downhill edge every 100 m or so; the
-    // stele and a great cairn at the path's foot
+    // fell), and where one way leaves another; between them, on the long legs, a marker stone set upright on the downhill edge
+    // every 100 m or so; the stele and a great cairn at the path's foot
     const R = PEAK.route;
-    for (const t of PEAK.turns) { if (t < 8 || t > R.length - 9) continue; const a = R[t - 8], b = R[t + 8], cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, l = Math.hypot(R[t].x - cx, R[t].z - cz) || 1, [x, z] = loc(R[t].x + (R[t].x - cx) / l * 3.9, R[t].z + (R[t].z - cz) / l * 3.9); cairn(x, z, 7, 0.32); }
-    for (let i = 30; i < PEAK.crest - 10; i += 50) {
-      if (PEAK.turns.some((t) => Math.abs(t - i) < 18)) continue; const a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, dn = heightAt(R[i].x + nx * 8, R[i].z + nz * 8) < heightAt(R[i].x - nx * 8, R[i].z - nz * 8) ? 1 : -1;
-      const [x, z] = loc(R[i].x + nx * dn * 3.3, R[i].z + nz * dn * 3.3), y = this.groundY(ctx, x, z); rock(x, y + 0.35, z, 0.32, 0.9, 2.4, 0.7, lr() * 3); this.solid(ctx, x, z, 0.3);
-    }
+    for (const W of PEAK.ways) { const R = W.pts;
+      for (const t of W.turns) { if (t < 8 || t > R.length - 9) continue; const a = R[t - 8], b = R[t + 8], cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2, l = Math.hypot(R[t].x - cx, R[t].z - cz) || 1, [x, z] = loc(R[t].x + (R[t].x - cx) / l * 3.9, R[t].z + (R[t].z - cz) / l * 3.9); cairn(x, z, 7, 0.32); }
+      for (let i = W === PEAK.ways[0] ? 30 : 5; i < W.crest - 10; i += 50) {
+        if (W.turns.some((t) => Math.abs(t - i) < 18)) continue; const a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = (b.z - a.z) / l, nz = -(b.x - a.x) / l, dn = heightAt(R[i].x + nx * 8, R[i].z + nz * 8) < heightAt(R[i].x - nx * 8, R[i].z - nz * 8) ? 1 : -1;
+        const [x, z] = loc(R[i].x + nx * dn * 3.3, R[i].z + nz * dn * 3.3), y = this.groundY(ctx, x, z); rock(x, y + 0.35, z, 0.32, 0.9, 2.4, 0.7, lr() * 3); this.solid(ctx, x, z, 0.3);
+      } }
+    for (const W of PEAK.ways.slice(1)) { const a = W.pts[4], b = W.pts[7], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, [x, z] = loc(a.x + (b.z - a.z) / l * 3.6, a.z - (b.x - a.x) / l * 3.6); cairn(x, z, 11, 0.46); }
     if (R.length) { const [x, z] = loc(R[0].x, R[0].z), y = this.groundY(ctx, x - 2.4, z); cairn(x + 2.4, z, 11, 0.5); P.push([uvBox(0.6, 1.5, 0.2).rotateZ(0.06).rotateY(rot + PEAK.a).translate(x - 2.4, y + 0.6, z), SMAT.marble]); this.solid(ctx, x - 2.4, z, 0.4); }
     this.summitLedge(ctx, spot); this.summitTop(ctx, plan);
     this.finish(ctx, { r: 7 });
+  }
+  // ---- (24 Dec) along the ways up Olympos: where one climbs steeply, steps cut in the rock, worn slabs across it with some gone;
+  // along the drop, stones fallen or set there, so the edge is seen from the path and the path from below (loc: world → site-local; dice of its own, so nothing else of the summit's moves)
+  wayside(ctx, loc) {
+    const P = ctx.P, lr = dice(81), near = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) < d, edge = [[], [], []];
+    for (const W of PEAK.ways) {
+      const R = W.pts; let last = R[0].s - 9, stone = R[0].s + 4;
+      for (let i = 1; i < R.length - 1; i++) {
+        const p = R[i], a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, grade = (b.y - a.y) / l;
+        if (grade > 0.36 && grade < 1.2 && p.y > 150) for (let k = 0; k < 3; k++) {
+          const s = p.s + k * 0.72; if (s - last < 0.7 || lr() < 0.12) continue; const x = p.x + ux * k * 0.72, z = p.z + uz * k * 0.72; if (W.steps.some((q) => near(q, { x, z }, 1.6))) continue; last = s;
+          const [lx, lz] = loc(x, z), [mx, mz] = loc(x + ux, z + uz), y = this.groundY(ctx, lx, lz), w = 1.4 + lr() * 0.8; P.push([uvBox(w, 0.7, 0.6 + lr() * 0.14, 1 / 2).rotateZ((lr() - 0.5) * 0.06).rotateY(Math.atan2(mx - lx, mz - lz) + (lr() - 0.5) * 0.14).translate(lx + (lr() - 0.5) * 0.3, y - 0.33 + grade * 0.26, lz), SMAT.crag]);   // (cut from the mountain's own rock and set deep in it: only the tread and the riser show)
+        }
+        if (p.s < stone || p.y < 150) continue; stone = p.s + 7 + lr() * 12; const nx = uz, nz = -ux, dn = heightAt(p.x + nx * 8, p.z + nz * 8) < heightAt(p.x - nx * 8, p.z - nz * 8) ? 1 : -1, o = 3.2 + lr() * 1.1, x = p.x + nx * dn * o, z = p.z + nz * dn * o;
+        if (SITES.mtn.some((m) => near(m, { x, z }, m.r + 1)) || PEAK.ways.some((V) => V !== W && V.pts.some((q) => near(q, { x, z }, 3)))) continue; const [lx, lz] = loc(x, z), v = Math.floor(lr() * 3), sz = 0.3 + lr() * 0.4, turn = lr() * 6, ys = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => this.groundY(ctx, lx + i * sz, lz + j * sz)), y = Math.min(...ys); if (Math.max(...ys) - y < 1.1) edge[v].push([lx, y - 0.06, lz, sz, turn]);   // (none on the very lip, where half of one hung in the air)
+      }
+    }
+    edge.forEach((l, v) => this.scatter(ctx, 'rock', v, l));
   }
   // ---- (1 Dec) the ledge where the hero sits on the title screen (ui/summit.js), legs over the drop, facing the sun as it
   // sets at the title's hour (sky.js TITLE_HOUR) out over the sea: a spur of the mountain's rock standing out of the top's
@@ -1398,8 +1428,33 @@ export class Structures {
       P.push([new THREE.CylinderGeometry(0.29, 0.29, 0.8, 16).rotateZ(Math.PI / 2).rotateY(0.9).translate(1.7, gy(1.7, 1.4) + 0.25, 1.4), SMAT.marble]);
       for (const [x, z, a] of [[-0.5, 0.4, 0.2], [3.2, 1.2, -0.4]]) { P.push([uvBox(0.5, 1.1, 0.14, 1 / 2).rotateZ((lr() - 0.5) * 0.15).rotateY(a).translate(x, gy(x, z) + 0.45, z), SMAT.marble]); this.solid(ctx, x, z, 0.3); }
       for (const [x, z, n] of [[-2.8, 1.0, 5], [-1.2, 2.2, 4], [0.9, 2.6, 6], [-3.4, -0.6, 3]]) cairn(x, z, n, 0.2 + lr() * 0.08);
-      put('twBowl', -0.4, 0.95, 0, 0, 0.4, gy(-0.4, 0.95)); put('twRubbleA', 3.6, -1.6, 0.7, 0, 0.8, gy(3.6, -1.6));
-    } else {   // the eagle's nest on the lesser summit: a ring of sticks, eggs, and the eagle on its rim looking over to Zeus's altar
+      put('twBowl', -0.4, 0.95, 0, 0, 0.4, gy(-0.4, 0.95)); put('twRubbleA', 1.4, -0.7, 0.7, 0, 0.8, gy(1.4, -0.7) - 0.08);
+    } else if (s.v === 4) {   // Skolio: a round shrine fallen in, two steps and a ring of columns, three of them still whole under a stretch of their beam, the god's statue broken before it
+      const ring = (r, h, y) => { P.push([new THREE.CylinderGeometry(r, r + 0.06, h, 20).translate(0, y + h / 2, 0), SMAT.marble]); };
+      ring(3.2, 0.7, -0.48); ring(2.8, 0.24, 0.22); P.push([new THREE.CylinderGeometry(3.05, 3.9, 3.4, 11).rotateY(0.4).translate(0, -1.9, 0), SMAT.rock]); this.top(ctx, -2.75, 2.75, -1.8, 1.8, 0.46); this.top(ctx, -1.8, 1.8, -2.75, 2.75, 0.46);   // (on a footing of rough rock, the summit being hardly wider than it is)
+      const H = 3, at = (k) => { const a = Math.PI + (k - 3.5) * 0.62; return [Math.sin(a) * 2.4, Math.cos(a) * 2.4, a]; };
+      for (let k = 0; k < 8; k++) { const [x, z] = at(k), gone = [0.62, 0, 0, 0, 0.35, 0.8, 0.5, 0.88][k]; column(P, x, 0.46, z, H, 0.27, SMAT.marble, gone); this.solid(ctx, x, z, 0.36); }
+      for (const k of [1, 2]) { const [x0, z0] = at(k), [x1, z1] = at(k + 1); P.push([uvBox(0.55, 0.42, Math.hypot(x1 - x0, z1 - z0) + 0.5, 1 / 2).rotateY(Math.atan2(x1 - x0, z1 - z0)).translate((x0 + x1) / 2, 0.46 + H + 0.18, (z0 + z1) / 2), SMAT.marble]); }
+      for (const [x, z, a] of [[3.0, 2.3, 0.5], [3.7, 0.4, 1.7], [1.2, 0.9, 2.4]]) P.push([new THREE.CylinderGeometry(0.25, 0.25, 0.8, 14).rotateZ(Math.PI / 2).rotateY(a).translate(x, (Math.hypot(x, z) < 3 ? 0.46 : gy(x, z)) + 0.22, z), SMAT.marble]);
+      const f = sitePropAt('broken4', 1) || sitePropAt('broken2', 1); if (f) P.push([f[0].rotateY(0.7).translate(-0.4, 0.46, -0.5), f[1]]); put('twBowl', 0.5, 0.5, 0, 0, 0.4, 0.46); put('twCenser', -0.4, 1.3, 0.4, 0.2, 1, 0.46);
+      cairn(-4.2, 2.2, 8, 0.34); cairn(4.6, -2.0, 5, 0.26);
+    } else if (s.v === 5) {   // the Plateau of the Muses: nine of them in a half ring, on plinths, looking out over the island round a spring their mountain gives; time has had some of their heads and thrown two down
+      const n = 9; for (let k = 0; k < n; k++) {
+        const a = Math.PI + (k - (n - 1) / 2) * 0.36, x = Math.sin(a) * 6.4, z = Math.cos(a) * 6.4 + 1.2, y = gy(x, z), face = Math.atan2(-x, 6 - z), whole = k !== 2 && k !== 7;
+        P.push([uvBox(1.0, 0.75, 1.0, 1 / 2).rotateY(face).translate(x, y + 0.27, z), SMAT.stone], [uvBox(1.2, 0.14, 1.2, 1 / 2).rotateY(face).translate(x, y + 0.7, z), SMAT.marble]); this.solid(ctx, x, z, 0.65);
+        if (whole) { if (hasPiece('twStatue')) put(k % 4 === 3 && hasPiece('twStatueBroken') ? 'twStatueBroken' : 'twStatue', x, z, face, 0, 0.92, y + 0.77); else column(P, x, y + 0.77, z, 2, 0.24, SMAT.marble, k % 3 ? 0.2 : 0.5); }
+        else { const f = sitePropAt(k === 2 ? 'broken1' : 'broken5', 0.95); if (f) P.push([f[0].rotateY(a + 1).translate(x * 0.72, gy(x * 0.72, z * 0.72), z * 0.72), f[1]]); }
+      }
+      // (the spring: a basin of rough stones round dark water, its overflow a wet streak through the turf)
+      P.push([new THREE.CylinderGeometry(1.25, 1.1, 0.5, 14).translate(0, gy(0, 0) - 0.12, 0), SPRING]); for (let k = 0; k < 13; k++) { const a = (k / 13) * 6.283 + lr() * 0.2, x = Math.cos(a) * 1.45, z = Math.sin(a) * 1.45; rock(x, gy(x, z) + 0.1, z, 0.3 + lr() * 0.14, 1.2, 0.8, 1, lr() * 3, k % 3 ? SMAT.rock : mossy(SMAT.rock)); } this.solid(ctx, 0, 0, 1.4);
+      this.scatter(ctx, 'tallgrass', 0, Array.from({ length: 14 }, () => { const a = lr() * 6.283, d = 2 + lr() * 6, x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, gy(x, z) - 0.05, z, 0.6 + lr() * 0.4, a]; })); this.scatter(ctx, 'moss', 0, Array.from({ length: 7 }, () => { const a = lr() * 6.283, d = 1.6 + lr() * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, gy(x, z) - 0.05, z, 0.7 + lr() * 0.4, a]; }));
+      put('twBowl', 1.1, 1.9, 0.3, 0, 0.42, gy(1.1, 1.9)); put('twVase', -1.7, 1.6, 1.2, 0.25, 0.8, gy(-1.7, 1.6));
+    } else if (s.v === 6) {   // Profitis Ilias, where the sun was worshipped before the prophet: a dry-stone horseshoe against the wind, open to the path, a rough altar in it and the sun in bronze, green with weather, leant against its foot
+      for (let k = 0; k < 15; k++) { const a = Math.PI + (k - 7) * 0.27, r = 3.5; for (let c = 0; c < (k < 2 || k > 12 ? 1 : k === 6 ? 2 : 3); c++) { const x = Math.sin(a + (c % 2) * 0.12) * r, z = Math.cos(a + (c % 2) * 0.12) * r; rock(x, gy(x, z) + 0.2 + c * 0.42, z, 0.5 - c * 0.05, 1.15, 0.62, 0.9, a + lr() * 0.4); } this.solid(ctx, Math.sin(a) * r, Math.cos(a) * r, 0.5); }
+      P.push([uvBox(0.8, 1.0, 0.7, 1 / 2).translate(-0.62, 0.4, -0.9), SMAT.stone], [uvBox(0.75, 1.0, 0.7, 1 / 2).translate(0.62, 0.4, -0.9), SMAT.stone], [uvBox(2.3, 0.24, 1.15, 1 / 2).rotateZ(0.02).translate(0, 1.0, -0.9), SMAT.stone]); this.solid(ctx, 0, -0.9, 0.9);
+      P.push([new THREE.CylinderGeometry(0.42, 0.42, 0.05, 18).rotateX(Math.PI / 2 - 0.22).translate(0.1, 0.42, -0.36), GMAT.bronze], [new THREE.CylinderGeometry(0.17, 0.2, 0.06, 14).rotateX(Math.PI / 2 - 0.22).translate(0.1, 0.42, -0.33), GMAT.bronze]);
+      put('twBowl', 0.35, -0.75, 0, 0, 0.42, 1.13); put('twVase', -1.5, 0.2, 0.6, 0.25, 0.8); cairn(3.9, 1.6, 6, 0.3); cairn(-3.8, 2.3, 9, 0.36);
+    } else {   // the eagle's nest on the Throne's highest tooth: a ring of sticks, eggs, and the eagle on its rim looking over to Zeus's altar
       const y0 = gy(0, 0) + 0.15;
       for (let k = 0; k < 22; k++) { const a = (k / 22) * 6.283 + lr() * 0.2, r = 0.95 + lr() * 0.3; P.push([new THREE.CylinderGeometry(0.035, 0.05, 1.3 + lr() * 0.6, 5).rotateZ(Math.PI / 2 + (lr() - 0.5) * 0.5).rotateY(-a + Math.PI / 2 + (lr() - 0.5) * 0.6).translate(Math.cos(a) * r, y0 + 0.12 + lr() * 0.25, Math.sin(a) * r), SMAT.wood]); }
       P.push([new THREE.CylinderGeometry(1.0, 0.7, 0.3, 14).translate(0, y0 + 0.05, 0), SMAT.wood]);
@@ -1407,7 +1462,7 @@ export class Structures {
       if (hasPiece('all/pnb-alpine-mountain/fx-hawk-01')) P.push(...piece('all/pnb-alpine-mountain/fx-hawk-01', 0.1, y0 + 0.45, 0.9, Math.PI / 2, 1.4).map(([g]) => [g, SMAT.dark]));   // (dark against the sky: the pack's own colours are an effect's)
       this.solid(ctx, 0, 0, 1.1, 1);
     }
-    this.finish(ctx, s.v === 3 ? undefined : { r: s.v === 1 ? 2.5 : 5 });
+    this.finish(ctx, s.v === 3 ? undefined : { r: s.v === 1 ? 2.5 : s.v === 5 ? 8 : 5 });
   }
   // ---- queries
   // ground height at a site-local point, relative to the site (for things standing beyond its levelled pad)
@@ -1426,9 +1481,13 @@ export class Structures {
   }
   // Italian cypresses (CYPRESS) at site-local [x, z, size, stretch] on the ground, in one batch, each turned its own way
   cypresses(ctx, list) {
-    const m = new THREE.InstancedMesh(CYPRESS, propMat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
-    list.forEach(([x, z, s, k = 1], i) => { m.setMatrixAt(i, m4.compose(p.set(x, this.groundY(ctx, x, z) - 0.2, z), q.setFromAxisAngle(up, (x * 5.1 + z * 2.3) % 6.28), sc.set(s, s * k, s))); this.solid(ctx, x, z, 0.35 * s); });
-    m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); ctx.grp.add(new THREE.Group().add(m));   // (in a group of its own: occlusion.js fades a site's meshes whole, and one tree in the way would fade the avenue)
+    const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const v of [0, 1]) { const pg = propGeo('spire', v), mine = list.filter((_, i) => i % 2 === v); if (!mine.length) continue;
+      for (const [geo, mat] of [[pg.geo, pg.mat || propMat], pg.cards ? [pg.cards, pg.cardMat || leafMat] : null].filter(Boolean)) {
+        const m = new THREE.InstancedMesh(geo, mat, mine.length); mine.forEach(([x, z, s, k = 1], i) => m.setMatrixAt(i, m4.compose(p.set(x, this.groundY(ctx, x, z) - 0.05, z), q.setFromAxisAngle(up, (x * 5.1 + z * 2.3) % 6.28), sc.set(s, s * k, s))));
+        m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); } }
+    for (const [x, z, s] of list) this.solid(ctx, x, z, 0.35 * s);
+    ctx.grp.add(g);   // (in a group of its own: occlusion.js fades a site's meshes whole, and one tree in the way would fade the avenue)
   }
   // a stand of one plant or stone from the vegetation set at given places [x, y, z, size, turn] (site-local), one batch
   // (in a group of its own, like the cypresses, so the occlusion fade takes one at a time)

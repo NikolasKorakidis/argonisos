@@ -2,7 +2,9 @@
 // early and the text after it swallows the next rule, which once broke `:root` and turned every menu's text black
 // (Patch 21). Fails on a nested comment opener, unbalanced braces, or any var(--x) the stylesheet never defines.
 import fs from 'node:fs';
-const file = new URL('../src/ui/ui.css', import.meta.url), css = fs.readFileSync(file, 'utf8'), bad = [];
+const bad = []; let plain = '';   // (ui.css and what playing together adds to it: read one after the other, as the page does)
+for (const name of ['ui.css', 'party.css']) {
+const css = fs.readFileSync(new URL('../src/ui/' + name, import.meta.url), 'utf8');
 let depth = 0, inC = false, line = 1, opened = 0;
 for (let i = 0; i < css.length; i++) {
   const c = css[i], d = css[i + 1]; if (c === '\n') line++;
@@ -11,7 +13,9 @@ for (let i = 0; i < css.length; i++) {
   if (c === '{') depth++; else if (c === '}' && --depth < 0) { bad.push(`line ${line}: a } with no {`); depth = 0; }
 }
 if (inC) bad.push(`the comment from line ${opened} never closes`); if (depth) bad.push(`${depth} { never closed`);
-const plain = css.replace(/\/\*[\s\S]*?\*\//g, ''), defined = new Set([...plain.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+if (bad.length) bad[bad.length - 1] += ` (${name})`; plain += css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+const defined = new Set([...plain.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
 // (and the ones the game sets as it runs: a ring's fill, a swatch's colour, from style="--k:…" or setProperty('--k', …))
 const src = new URL('../src/', import.meta.url);
 for (const f of fs.readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.js'))) for (const m of fs.readFileSync(new URL(f, src), 'utf8').matchAll(/['"`;\s(](--[\w-]+)['"`]?\s*[:,]/g)) defined.add(m[1]);

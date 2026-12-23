@@ -2,7 +2,7 @@
 // clips themselves, every attacker's damage comes when its clip is at that moment (never at the start of the swing),
 // stepping aside from a committed swing makes it miss, the bosses' moves keep time with theirs, and a dryad's thorn is
 // thrown from her hand as her throw lets go, glows in her hand first and flies as a visible bolt you can react to.
-// The team's balance sheet (docs/plans/balance.md): a grown hog takes four or five crude-axe blows, hogs keep clear of fire
+// The team's balance sheet (docs/plans/balance.md): a grown hog takes five or six crude-axe blows, hogs keep clear of fire
 // and your torch until hit, a dryadling backs off from your torch once, a dryad doesn't mind it, the Minotaur's charge
 // gores for 42-46 and his dead come in waves on time.
 // Screenshot sequences: a dryad's throw (wind-up, in flight, impact) and a hog's and a giant's blows at impact. All in
@@ -21,7 +21,8 @@ const H = `const until = async (f, ms) => { const t0 = performance.now(); while 
 // How each blow's moment is found in its clip: which bone strikes, and by what (stop: where it stops dead after its
 // fastest; fwd: furthest forward; low: lowest; peak: fastest, a throw letting go). [kind, level, move, clip, bone, by]
 // The least wind-up each blow has (s from the move's start to the blow, Patch 29): long enough to read and parry by
-const WIND = { hog: 0.75, dryadling: 0.75, dryad: 0.85, skeleton: 0.8, giant: 1.3 };
+// (a sixth less since Patch 40: the user, 22 Dec, wanted every regular enemy quicker, SWIFT in creatures/models.js)
+const WIND = { hog: 0.62, dryadling: 0.62, dryad: 0.7, skeleton: 0.66, giant: 1.08 };
 const MEASURE = [
   ['hog', 1, 'attack', 'Attack', 'mouth_1', 'stop'],
   ['dryad', 0, 'attack', 'attack', 'mixamorigRightHand', 'stop'], ['dryad', 0, 'throw', 'throw', 'mixamorigRightHand', 'peak'],
@@ -206,18 +207,18 @@ export default {
       if (!(await until(() => c.state === 'throw', 3000))) return 'no throw'; g.creatures.hurt(c, [[1, 'blunt']], P.pos); await until(() => false, 1200);
       return (g.combat.thorns.length === n0 && !g.combat.glows.has(c)) || 'thrown anyway';`);
 
-    // ---- the balance sheet. A level-0 grown hog, at skill 1, aware (no sneak attack): four or five crude-axe blows, at
+    // ---- the balance sheet. A level-0 grown hog, at skill 1, aware (no sneak attack): five or six crude-axe blows, at
     // either end of its health and for a few rolled at random
     const hog = await t.eval(`${H} clear(); const S = P.stats.skills.axe, out = [];
-      for (const hp of [50, 65, 0, 0, 0, 0, 0, 0]) {
+      for (const hp of [63, 81, 0, 0, 0, 0, 0, 0]) {
         const c = place('hog', 1.2); if (hp) c.hp = c.max = hp; const h0 = c.hp; let hits = 0;
-        if (c.young || c.level || h0 < 50 || h0 > 65) return 'not a grown level-0 hog of 50-65: ' + JSON.stringify({ young: c.young, level: c.level, hp: h0 });
+        if (c.young || c.level || h0 < 63 || h0 > 81) return 'not a grown level-0 hog of 63-81: ' + JSON.stringify({ young: c.young, level: c.level, hp: h0 });
         while (!c.dead && hits < 20) { S.level = 1; S.xp = 0; c.aware = true; c.pos.set(P.pos.x + Math.sin(P.yaw) * 1.2, c.pos.y, P.pos.z + Math.cos(P.yaw) * 1.2); if (!g.combat.strike(g.ITEMS.crudeAxe)) return 'the axe missed'; hits++; }
         out.push({ hp: +h0.toFixed(1), hits }); g.creatures.remove(c);
       }
       S.level = 1; S.xp = 0; return out;`);
-    if (typeof hog === 'string') t.check('a hog takes four or five crude-axe blows', false, hog);
-    else { t.metric('crude-axe blows to kill a level-0 hog', hog); t.check('a level-0 hog (50-65 health) takes four or five crude-axe blows at skill 1', hog.every((q) => q.hits >= 4 && q.hits <= 5), JSON.stringify(hog)); }
+    if (typeof hog === 'string') t.check('a hog takes five or six crude-axe blows', false, hog);
+    else { t.metric('crude-axe blows to kill a level-0 hog', hog); t.check('a level-0 hog (63-81 health, a quarter more since Patch 41) takes five or six crude-axe blows at skill 1', hog.every((q) => q.hits >= 5 && q.hits <= 6), JSON.stringify(hog)); }
     // ...and a deer (Patch 25, the Greek reviewer: as many blows as a hog; it had 10-14 health, one blow): a grown level-0
     // doe at either end of 50-65 and a few at random, four or five blows; a fawn (YOUNG_K: 20-26) two
     const deer = await t.eval(`${H} clear(); const S = P.stats.skills.axe, out = [];

@@ -1,5 +1,7 @@
 // HUD and the inventory screen. The HUD redraws its bars every frame and everything else when it changes.
-import { icon, glyph } from './icons.js';
+import './materials.js';   // (what the panels are made of, painted before the first of them shows)
+import './menu.js';        // (the keyboard's way through every menu, and the sliders)
+import { icon, glyph, iconImg } from './icons.js';
 import { ITEMS, DRAW_MIN, heldSpeed, isHeld } from '../game/items.js';
 import { usedIn } from '../game/crafting.js';
 import { COLS, ROWS, MAX_WEIGHT, hotKey } from '../game/inventory.js';
@@ -11,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const fmtT = (s) => (s >= 60 ? `${Math.ceil(s / 60)}m` : `${Math.ceil(s)}s`);
 const RETICLE = [46, 12];
+const rem = (px) => px / 16 + 'rem';   // (a length as at 1920 × 1080, growing and shrinking with the rest: ui.css, html)
 const BAD = new Set(['wet', 'cold', 'freezing', 'stunned', 'smoked']), GREAT = new Set(['zeusBuff', 'zeusBlessing']);
 
 export class HUD {
@@ -28,13 +31,13 @@ export class HUD {
       <div id="act" class="hidden"><i></i><span></span></div>
       <div id="stam" class="full"><div class="vbar"><i class="ghost"></i><i class="val"></i></div><u></u></div>
       <div id="vitals"><div id="foods"></div><div class="vbar" id="hpBar"><span>${icon('health')}</span><i class="ghost"></i><i class="val"></i><u></u></div></div>`;
-    document.body.appendChild(hud);
+    document.body.appendChild(hud); this.el = hud; document.documentElement.style.setProperty('--owl', `url("${iconImg('athena').src}")`);   // (the owl by her words: ui.css #owlTalk)
     const death = el('div', '', '<h1>You have fallen</h1><p>Zeus is not done with you yet…</p>'); death.id = 'death'; document.body.appendChild(death);
     this.inv = null; this.player = null; this.last = {}; this.open = false; this.sel = -1; this.skillQ = []; this.skillT = null;
     // inventory screen
     const p = el('div'); p.id = 'invPanel'; p.className = 'hidden';
     p.innerHTML = `<div class="pnl" id="packPnl"><h2>Pack</h2><button class="xbtn" id="invX">${icon('close')}</button><div class="pbody"><div class="grid" id="invGrid"></div><div id="invInfo"></div><div id="invFoot"></div>
-      <p id="invHelp">Drag to move · <span class="kbd">Shift</span> split · <span class="kbd">RMB</span> use · <span class="kbd">Shift</span>+<span class="kbd">RMB</span> break down · drag out to drop</p></div></div>
+      <p id="invHelp">Drag to move, or out of the pack to drop · <span class="kbd">RMB</span> use · <span class="kbd">Shift</span> split · <span class="kbd">Shift</span> + <span class="kbd">RMB</span> break down</p></div></div>
       <div class="pnl" id="charPanel"><h2>Hero</h2><div class="pbody" id="charBody"></div></div>`;
     document.body.appendChild(p); this.panel = p;
     $('invX').onclick = () => this.toggle(false);
@@ -98,10 +101,13 @@ export class HUD {
     e.style.setProperty('--d', (RETICLE[0] + (RETICLE[1] - RETICLE[0]) * (1 - (1 - f) ** 2)).toFixed(1) + 'px');   // (closing in quickly at first, settling into the full draw)
   }
   // A number that pops off a creature when you hit it
-  // (stagger: struck while reeling from a parry, for double: the number bigger, gold, marked ×2)
-  damageNumber(world, n, { stagger } = {}) {
+  // (stagger: struck while reeling from a parry, for double: the number bigger, gold, marked ×2; you: health you lost, red;
+  // thing: what is no creature, a tree, a rock, a wall of yours, pale. Whatever does damage shows how much, where it landed:
+  // the tester, 22 Dec)
+  damageNumber(world, n, { stagger, you, thing } = {}) {
+    if (!(n >= 0.5)) return;
     const v = world.clone().project(this.camera || window.AG?.camera); if (v.z > 1) return;
-    const e = el('div', stagger ? 'dmgn x2' : 'dmgn', Math.max(1, Math.round(n)) + (stagger ? '<i>×2</i>' : '')); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
+    const e = el('div', stagger ? 'dmgn x2' : you ? 'dmgn you' : thing ? 'dmgn thing' : 'dmgn', Math.max(1, Math.round(n)) + (stagger ? '<i>×2</i>' : '')); e.style.left = (v.x * 0.5 + 0.5) * innerWidth + 'px'; e.style.top = (-v.y * 0.5 + 0.5) * innerHeight + 'px';
     document.getElementById('hud').appendChild(e); setTimeout(() => e.remove(), 900);
   }
   // which way a blow came from: a red glow at that edge of the screen (x: to the right of the view, y: ahead of it), held a
@@ -124,12 +130,12 @@ export class HUD {
   update(dt, clockText, night) {
     const P = this.player, S = P.stats;
     // health: value plus a pale ghost that lingers after a hit
-    const mh = S.maxHealth, hb = $('hpBar'), w = 280 + Math.max(0, mh - 25) * 1.6;
-    hb.style.width = Math.min(w, 520) + 'px';
+    const mh = S.maxHealth, hb = $('hpBar'), w = 330 + Math.max(0, mh - 25) * 1.9;
+    hb.style.width = rem(Math.min(w, 620));
     hb.querySelector('.val').style.width = (S.health / mh) * 100 + '%'; hb.querySelector('.ghost').style.width = (S.health / mh) * 100 + '%';
     hb.querySelector('u').textContent = `${Math.ceil(S.health)} / ${Math.round(mh)}`;
     const ms = S.maxStamina, st = $('stam'), sk = S.stamina / ms;
-    st.querySelector('.vbar').style.width = Math.min(240 + (ms - 50) * 1.4, 480) + 'px';
+    st.querySelector('.vbar').style.width = rem(Math.min(300 + (ms - 50) * 1.7, 580));
     st.querySelector('.val').style.width = sk * 100 + '%'; st.querySelector('.ghost').style.width = sk * 100 + '%';
     st.classList.toggle('full', sk > 0.995); st.classList.toggle('low', sk < 0.2);
     const stn = `${Math.ceil(S.stamina)} / ${Math.round(ms)}`; if (stn !== this.last.stam) { this.last.stam = stn; st.querySelector('u').textContent = stn; }   // (the number under the bar, as the health bar has its own)
@@ -153,14 +159,14 @@ export class HUD {
     if (this.open) this.drawChar();
   }
   slotHTML(s, i, hot) {
-    if (!s) return `<div class="slot empty" data-i="${i}">${hot ? `<b>${hotKey(i)}</b>` : ''}</div>`;
+    if (!s) return `<div class="slot empty" data-i="${i}" tabindex="-1">${hot ? `<b>${hotKey(i)}</b>` : ''}</div>`;
     const d = ITEMS[s.id], dur = d.dur ? `<div class="dur"><i style="width:${(s.dur / d.dur) * 100}%;${s.dur / d.dur < 0.25 ? 'background:#d65446' : ''}"></i></div>` : '';
-    return `<div class="slot${s.worn ? ' worn' : ''}${i === this.sel ? ' sel' : ''}${d.dur && s.dur <= 0 ? ' broken' : ''}" data-i="${i}" title="${d.name}${d.dur && s.dur <= 0 ? ' (broken: mend it at a workbench)' : ''}">${hot ? `<b>${hotKey(i)}</b>` : ''}${icon(d.icon || 'stone')}${s.n > 1 ? `<em>${s.n}</em>` : ''}${dur}</div>`;
+    return `<div class="slot${s.worn ? ' worn' : ''}${i === this.sel ? ' sel' : ''}${d.dur && s.dur <= 0 ? ' broken' : ''}" data-i="${i}" tabindex="-1" title="${d.name}${d.dur && s.dur <= 0 ? ' (broken: mend it at a workbench)' : ''}">${hot ? `<b>${hotKey(i)}</b>` : ''}${icon(d.icon || 'stone')}${s.n > 1 ? `<em>${s.n}</em>` : ''}${dur}</div>`;
   }
   drawHotbar() { $('hotbar').innerHTML = this.inv.slots.slice(0, COLS).map((s, i) => this.slotHTML(s, i, true)).join(''); }
   // ---- inventory screen
   toggle(on = !this.open) {
-    if (on !== !!this.open) sound('ui', { open: on, kind: 'pack' }); this.open = on; this.panel.classList.toggle('hidden', !on); input.uiOpen = on;
+    if (on !== !!this.open) sound('ui', { open: on, kind: 'pack' }); this.open = on; this.panel.classList.toggle('hidden', !on); this.el.classList.toggle('under', on); input.uiOpen = on;   // (the hotbar is the pack's first row meanwhile: ui.css #hud.under)
     if (on) { unlock(); this.drawGrid(); this.drawChar(); } else { lock(); this.sel = -1; this.onClose?.(); }
     this.onToggle?.(on);
     if (on) this.fit();
@@ -215,20 +221,22 @@ export class HUD {
       if (drag === null) return; ghost?.remove(); ghost = null;
       const s = document.elementFromPoint(e.clientX, e.clientY)?.closest('#invGrid .slot');
       if (s) this.inv.move(drag, +s.dataset.i);
-      else if (!e.target.closest?.('#invPanel')) this.confirmDrop(drag);              // dragged outside the panel: ask, then throw it on the ground
+      else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('#packPnl')) this.confirmDrop(drag);   // let go anywhere but on the pack itself, over the hero's panel or the crafting too (the tester, 22 Dec): ask, then throw it on the ground
       drag = null; this.drawGrid();
     });
-    g.addEventListener('contextmenu', (e) => e.preventDefault());
+    g.addEventListener('contextmenu', (e) => e.preventDefault()); g.addEventListener('focusin', (e) => { const s = e.target.closest('.slot'); if (s && s.matches(':focus-visible')) this.info(+s.dataset.i); });
   }
   drawGrid() {
-    const g = $('invGrid'), sl = this.inv.slots;
+    const g = $('invGrid'), sl = this.inv.slots, at = g.contains(document.activeElement) ? document.activeElement.dataset.i : null;   // (the keyboard's place in it, kept as the slots are drawn anew)
     g.innerHTML = sl.slice(0, COLS).map((s, i) => this.slotHTML(s, i, true)).join('') + '<div class="hot"></div>' + sl.slice(COLS).map((s, i) => this.slotHTML(s, i + COLS, false)).join('');
     const w = this.inv.weight, max = this.inv.maxWeight ?? MAX_WEIGHT;   // (more for a while on a Corpse Run: game.js carry)
-    $('invFoot').innerHTML = `${icon('weight')}<span class="${w > max ? 'heavy' : ''}">${w.toFixed(1)} / ${max}</span><button class="btn small" id="invSort" title="Merge piles and sort by name (the hotbar and worn things stay put)">Sort Items</button>`;
+    if (at !== null) g.querySelector(`[data-i="${at}"]`)?.focus({ preventScroll: true });
+    $('invFoot').innerHTML = `${glyph('weight')}<span class="${w > max ? 'heavy' : ''}">${w.toFixed(1)} / ${max}</span><span class="load"><i style="width:${Math.min(100, (w / max) * 100).toFixed(1)}%"></i></span><button class="btn small" id="invSort" title="Merge piles and sort by name (the hotbar and worn things stay put)">Sort Items</button>`;
+    if (!$('invInfo').innerHTML) this.info(-1);
     void ROWS;
   }
   info(i) {
-    const s = this.inv.slots[i], box = $('invInfo'); if (!s) { box.innerHTML = ''; return; }
+    const s = this.inv.slots[i], box = $('invInfo'); if (!s) { box.innerHTML = '<p class="none">Point at a thing in your pack to see what it is and what it does.</p>'; return; }
     const d = ITEMS[s.id], bits = [];
     if (d.food) bits.push(d.food.health >= 0 ? `+${d.food.health} health, +${d.food.stamina} stamina, heals ${d.food.regen} every ${REGEN.tick} s, for ${fmtT(d.food.duration)}` : `Inedible like this (${d.food.health} health)`);
     if (d.dmg) bits.push('Damage ' + d.dmg.map(([n, k]) => `${n} ${k}`).join(' + '));
@@ -238,14 +246,15 @@ export class HUD {
     if (d.dur) bits.push(`Durability ${Math.ceil(s.dur)} / ${d.dur}`);
     bits.push(`Weight ${(d.weight * s.n).toFixed(1)}`);
     const use = usedIn(s.id);   // (what it goes into: crafting.js)
-    box.innerHTML = `<b>${d.name}</b>${s.n > 1 ? ` ×${s.n}` : ''}<br>${d.note ? d.note + '<br>' : ''}${bits.join(' · ')}${use.length ? `<br><i>Used in ${use.slice(0, 6).join(', ')}${use.length > 6 ? ` and ${use.length - 6} more` : ''}</i>` : ''}${this.breakable?.(s.id) ? '<br><i class="brk"><span class="kbd">Shift</span>+<span class="kbd">RMB</span> break down for half its materials</i>' : ''}`;
+    box.innerHTML = `<span class="big">${icon(d.icon || 'stone')}</span><h3>${d.name}${s.n > 1 ? ` <small>×${s.n}</small>` : ''}</h3>${d.note ? `<p class="note">${d.note}</p>` : ''}<p class="bits">${bits.join(' · ')}</p>${use.length ? `<p class="used">Used in ${use.slice(0, 6).join(', ')}${use.length > 6 ? ` and ${use.length - 6} more` : ''}</p>` : ''}${this.breakable?.(s.id) ? '<p class="brk"><span class="kbd">Shift</span> + <span class="kbd">RMB</span> break down for half its materials</p>' : ''}`;
     box.scrollTop = 0; box.title = box.scrollHeight > box.clientHeight + 1 ? box.textContent : '';   // (the box keeps its size: a long one scrolls, and says it all on hover too)
   }
   drawChar() {
     const S = this.player.stats, armor = this.armor?.() ?? 0;
-    const sk = Object.entries(SKILLS).map(([k, d]) => { const s = S.skills[k], a = xpForLevel(s.level), b = xpForLevel(s.level + 1); return `<div class="skill"><span>${d.name}</span><b>${s.level}</b><i><u style="width:${Math.min(100, Math.max(0, ((s.xp - a) / (b - a)) * 100))}%"></u></i></div>`; }).join('');   // (kept within the bar, whatever an old save holds)
-    const html = `<div class="statrow"><span>Health</span><b>${Math.ceil(S.health)} / ${Math.round(S.maxHealth)}</b></div><div class="statrow"><span>Stamina</span><b>${Math.ceil(S.stamina)} / ${Math.round(S.maxStamina)}</b></div>
-      <div class="statrow"><span>Armour</span><b>${armor}</b></div><p class="psub" style="margin-top:14px">Skills</p><div class="skills">${sk}</div>`;
-    if (html !== this.last.char) { this.last.char = html; $('charBody').innerHTML = html; }
+    // (each skill with its drawing, the ones never used yet paler; the bar kept within its length whatever an old save holds)
+    const sk = Object.entries(SKILLS).map(([k, d]) => { const s = S.skills[k], a = xpForLevel(s.level), b = xpForLevel(s.level + 1); return `<div class="skill${s.level > 1 || s.xp > 0 ? '' : ' dull'}">${glyph(d.icon || 'star')}<span>${d.name}</span><b>${s.level}</b><i><u style="width:${Math.min(100, Math.max(0, ((s.xp - a) / (b - a)) * 100))}%"></u></i></div>`; }).join('');
+    const row = (ic, name, v) => `<div class="statrow">${glyph(ic)}<span>${name}</span><b>${v}</b></div>`;
+    const html = `${row('health', 'Health', `${Math.ceil(S.health)} / ${Math.round(S.maxHealth)}`)}${row('stamina', 'Stamina', `${Math.ceil(S.stamina)} / ${Math.round(S.maxStamina)}`)}${row('shield', 'Armour', armor)}<p class="psub">Skills</p><div class="skills">${sk}</div>`;
+    if (html !== this.last.char) { const y = $('charBody').querySelector('.skills')?.scrollTop || 0; this.last.char = html; $('charBody').innerHTML = html; $('charBody').querySelector('.skills').scrollTop = y; }
   }
 }

@@ -104,7 +104,7 @@ export class Player {
     if (this.swing > 0 || this.dead || this.swimming || this.equip || this.hero.moveK < 0.5 || this.stats.has('stunned')) return false;
     if (!this.stats.use(cost, kind === 'punch' ? 'unarmed' : null)) { this.onToast?.('Too tired'); return false; }
     this.combo = this.comboT > 0 && this.swingKind === kind ? this.combo + 1 : 0; this.strikeMove = strikeOf(kind, this.combo);
-    this.swing = 1; this.swingKind = kind; this.swingHit = false; this.struck = null; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
+    this.swing = 1; this.strikes = (this.strikes || 0) + 1; this.swingKind = kind; this.swingHit = false; this.struck = null; this.stopT = 0; this.strikeSlot = this.holding?.() ?? null; this.yaw = Math.atan2(-Math.sin(this.camYaw), -Math.cos(this.camYaw));
     this.stats.learn(kind === 'punch' ? 'unarmed' : kind);   // (the first swing finds its skill, before any blow lands; a tool's has none)
     return true;
   }
@@ -249,7 +249,7 @@ export class Player {
         // no harm. Coming down fast, the hero passes the swimming depth within a frame, onto the floor the water makes for
         // him there, the swimming depth under its surface, which counted as a hard landing)
         const dive = w2 > g2 && fl === w2;
-        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) S.damage((fall - 13) * 2); H.landed(fall); } }
+        if (wasAir) { GAIT.fall = -this.vel.y; this.onStep?.('land'); const fall = -this.vel.y; if (!dive) { if (fall > 13) { S.damage((fall - 13) * 2); this.onFall?.((fall - 13) * 2); } H.landed(fall); } }
         this.pos.y = fl; this.vel.y = 0; this.onGround = true; this.jumped = false;
       } else if (this.pos.y > fl + 0.05) this.onGround = false;
     }
@@ -272,6 +272,7 @@ export class Player {
     // the hero has turned to where he goes, so the legs keep going his way as he turns, not wheeling through the strafes)
     let moveRel = 0; const facing = this.aiming || this.blocking || this.swing > 0;
     if (speed > 0.3) { const r = angDiff(Math.atan2(this.hv.x, this.hv.z), this.yaw); this.relHeld = facing || (this.relHeld && Math.abs(r) > 0.2); if (this.relHeld) moveRel = r; } else this.relHeld = false;
+    this.told = { moveRel, moving: !!(ix || iz) || this.jumpBuf > 0, baseY: 0 };   // (for those you play with: net/others.js)
     H.update(dt, { baseY: this.sneaking && !H.crouches ? -0.12 : 0, speed, sprinting: this.sprinting, onGround: this.onGround || this.swimming, jumped: this.jumped, vy: this.vel.y, moving: !!(ix || iz) || this.jumpBuf > 0, swimming: this.swimming, water: this.waterLevel, moveRel,
       sneaking: this.sneaking && !this.swimming, guard: this.guard, blocking: this.blocking && !this.dodge, swing: this.swing, swingKind: this.swingKind, strike: this.strikeMove,
       equip: this.equip, bow: this.bow, aimPt: this.aimPt, ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y });
@@ -318,6 +319,7 @@ export class Player {
     this.lean = 0; this.bank = 0; this.lastYaw = this.yaw; this.root.rotation.set(0, this.yaw, 0);
     if (this.equip) { this.equip.t += dt / 0.9; if (this.equip.t >= 1) { this.equip.done?.(); this.equip = null; } }
     s.liftNow = lerp(s.liftNow ?? 0, s.lift ?? 0, Math.min(1, dt * (s.liftEase ?? 4)));
+    this.told = { moveRel: 0, moving: false, baseY: s.liftNow };
     H.update(dt, { baseY: s.liftNow, speed: 0, onGround: true, moving: moving || jump, equip: this.equip, ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y + s.liftNow, floorY: s.lift ? this.pos.y + s.liftNow : undefined });
     if ((moving || jump) && this.seat === s) s.leave?.(moving ? 'move' : 'jump');
   }

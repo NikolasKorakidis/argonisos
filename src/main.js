@@ -1,6 +1,6 @@
 // Argonisos: the trial of Zeus. Entry point: builds the world and the player, runs the frame loop.
 import * as THREE from 'three';
-import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, sceneTarget, hemi, CONTEXT, NEAR, GFX, WARM } from './render/core.js';
+import { renderer, scene, over, camera, render, followShadow, setShadowSky, SHADOW, groundDetail, sun, GPU, ADAPT, adaptResolution, screenBeat, sceneTarget, hemi, CONTEXT, NEAR, GFX, WARM } from './render/core.js';
 import { MIST_R0 } from './world/reach.js';
 import { Terrain, rockGround } from './world/terrain.js';
 import { farMapGround, farStream } from './world/farmap.js';
@@ -19,11 +19,11 @@ import { heightAt, biomeWeights, BIOME_NAMES, biomeAt, WORLD } from './world/gen
 import { START } from './world/sites.js';
 import { skyDome, updateSky, fogSky, sunDir, moonDir, lightDir, LIGHT, DAY_SECONDS, DAY_FRACTION, horizonAt } from './world/sky.js';
 import { updateWeather, setWeather, snapWeather, WEATHER } from './world/weather.js';
-import { updateClouds } from './world/clouds.js';
+import { updateClouds, drawClouds, warmClouds } from './world/clouds.js';
 import { setHeightTexture, updateWater } from './world/water.js';
 import { setFarHeights, updateFarLight, farGround } from './world/farlight.js';
 import { buildRiverWater, updateRiverWater, riverWarm, RIVER_GFX } from './world/river-water.js';
-import { FIRE_SHADOW, warmFireShadow } from './render/lights.js';
+import { FIRE_SHADOW, FIRES, warmFireShadow } from './render/lights.js';
 import { buildStormWall, updateStormWall, STORM_WALL } from './world/stormwall.js';
 import { updateLightning } from './world/lightning.js';
 import { SPECIES, STRIDE } from './world/flora.js';
@@ -42,11 +42,16 @@ import { updateAtmosphere, setWoodsTexture, AIR, apShare } from './render/atmosp
 import { HUD } from './ui/hud.js';
 import { installGame } from './game/game.js';
 import { titleScreen, pauseMenu } from './ui/title.js';
-import { introFilm, backToTitle, FILM_UP } from './ui/film.js';
+import { sendAhead, stepAhead } from './render/ahead.js';
+import { pieceStandIns } from './build/batch.js';
+import { heldModel } from './player/held.js';
+import { warmKinds } from './creatures/models.js';
+import { studioLogos, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
+import { WETTED } from './world/rain.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
-import { updateWindLines } from './world/wind.js';
+import { updateWindLines, WIND } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
 import { COST, timeCard, stopCard, costBefore, costAfter } from './ui/cost.js';
 import { SETTINGS, setPerfOverlay } from './ui/settings.js';
@@ -54,10 +59,13 @@ import { fadeAhead } from './render/occlusion.js';
 import { updateMusic, MUSIC } from './audio/music.js';
 import { AUDIO } from './audio/sound.js';
 import { timeK } from './render/fx.js';
+import { warmGround } from './render/groundlight.js';
 import { warmPixel } from './render/pixel.js';
 import { warmBuild } from './build/build.js';
 import { warmBossFx } from './render/bossfx.js';
+import { setSail } from './net/room.js';
 
+const sailing = setSail(new URLSearchParams(location.search));   // (into a friend's world, if the link or the save says so: asked for at once, while the models load)
 const $ = (id) => document.getElementById(id);
 
 // ---- World
@@ -97,6 +105,8 @@ const SPAWN = { x: START.x, z: START.z };   // (by the river: world/sites.js)
 
 // ---- Player, pack and HUD
 const player = new Player(scene); player.hero.root.userData.nearShadow = true;   // (the hero moves: near shadow map only, render/core.js)
+// (the drops break on the hero's head and shoulders as on anything else out in the rain: world/rain.js)
+WETTED.at = (v) => { const B = player.hero.bones, b = B?.[['mixamorigHeadTop_End', 'mixamorigLeftArm', 'mixamorigRightArm'][Math.floor(Math.random() * 3)]] || B?.mixamorigHead; return b && player.hero.root.visible && !player.swimming && !player.stats.has('underRoof') ? b.getWorldPosition(v) : null; };
 player.spawn(SPAWN.x, SPAWN.z); player.camYaw = START.yaw; player.yaw = player.camYaw + Math.PI;
 const inv = new Inventory(), hud = new HUD();
 hud.bind(player, inv);
@@ -140,7 +150,7 @@ let regionNow = -1;
 function updateRegion() {
   const w = biomeWeights(player.pos.x, player.pos.z), b = biomeAt(player.pos.x, player.pos.z), k = [w.p, w.y, w.v][b];
   // (the country round the Labyrinth: by its own name, never by what stands in it)
-  const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('The Dead Lands', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
+  const dead = deadAt(player.pos.x, player.pos.z); if (dead > 0.9 && regionNow !== 'dead') { regionNow = 'dead'; hud.region('Skotos', 'Nothing has lived here since the armies came'); return; } if (dead > 0.05) return;
   // (and the burnt shoulder in the far south by its own, which says nothing of the beast either)
   const burnt = burntAt(player.pos.x, player.pos.z); if (burnt > 0.9 && regionNow !== 'burnt') { regionNow = 'burnt'; hud.region('The Undying Fire', 'Flames that stand out of the bare rock, and never go out'); return; } if (burnt > 0.05) return;
   if (b !== regionNow && k > 0.75) { regionNow = b; hud.region(BIOME_NAMES[b], REGION_SUB[b]); }
@@ -155,8 +165,8 @@ function updateConditions() {
   if (fire) st.remove('wet');
 }
 // Game systems (crafting, building, creatures...) plug in here
-export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN, fly };
-installGame(game);
+export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN, fly, net: await sailing };
+installGame(game); game.net.install(game);
 // Free flight (F9 or the dev menu): the camera flies; leaving it sets the hero down on the ground below
 game.setFly = (on) => {
   if (on === S.fly) return; S.fly = on;
@@ -196,7 +206,7 @@ const warmUp = (ahead = false) => { if (warmed) return; if (!ahead) warmed = 2; 
   w.add(...warmBuild());   // (and the hammer's ghosts and the workbench's reach: build.js)
   const fire = warmFireShadow(w, player.hero.root), unhide = player.hero.warmAll?.();   // (and every part the hero may wear: hero.js)
   let shy = [];
-  try { renderer.compile(scene, camera); renderer.compile(over, camera); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
+  try { renderer.compile(scene, camera); renderer.compile(over, camera); warmClouds(); warmGround(!ahead); if (!ahead) { oneOfEach(w); w.add(...plainCasters()); shy = hiddenEffects(); renderer.render(scene, camera); const follow = over.onBeforeRender; over.onBeforeRender = () => {}; try { renderer.render(over, camera); } finally { over.onBeforeRender = follow; } for (const p of renderer.info.programs) p.getUniforms(); } } catch { /* a warm-up only */ }
   for (const o of shy) { o.visible = false; if (o.userData.none) { o.geometry.instanceCount = 0; delete o.userData.none; } if (o.userData.culled) { o.frustumCulled = true; delete o.userData.culled; } } SHADOW.farDirty = true;   // (the stand-ins out of the far shadow map again)
   fire?.(); unhide?.(); renderer.setRenderTarget(rt); scene.remove(w); for (const m of w.children) { m.dispose?.(); if (m.userData.ownGeometry) m.geometry.dispose(); } };
 WARM.again = () => { warmed = 0; };   // (a change of preset that makes the programs anew: run again on the next frame, settings.js)
@@ -246,7 +256,7 @@ CONTEXT.restored.push(() => { veg.bakeImpostors(); warmed = 0; gpuNote.classList
 pauseMenu(game); devMenu(game);
 if (S.arena) { game.started = true; import('./dev/arena.js').then((m) => m.arena(game)); }   // (no title, no creator, no owl: straight into the fight)
 else if (S.olympos) { game.started = true; import('./dev/olympos.js').then((m) => m.olympos(game)); }   // (straight to a lookout on Olympos, for the far ground: dev/olympos.js)
-else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); if (!QUERY.has('nofilm')) introFilm(); }   // (the film first, every time, over the title as it loads; ?nofilm leaves it out, for the tests)
+else if (QUERY.has('play')) game.started = true; else { titleScreen(game, readiness, LOCAL); studioLogos(); }   // (the studios first, every time, over the title as it loads; ?nofilm leaves them out, for the tests)
 const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_FRACTION) * 15 : (21 + ((t - DAY_FRACTION) / (1 - DAY_FRACTION)) * 9) % 24; return `Day ${S.day} · ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 6) * 10).padStart(2, '0')}`; };
 
 // ---- Loop
@@ -254,20 +264,30 @@ const clockText = () => { const t = S.time, h = t < DAY_FRACTION ? 6 + (t / DAY_
 const perfMore = () => ({ preset: SETTINGS.graphics, res: ADAPT.k, w: renderer.domElement.width, h: renderer.domElement.height, samples: sceneTarget()?.samples ?? 0, gpu: GPU, fire: FIRE_SHADOW, water: RIVER_GFX, changes: ADAPT.changes, lost: CONTEXT.lost, back: CONTEXT.back, ctxLog: CONTEXT.log,
   rain: WEATHER.k.rain, wet: WET.value, shelter: SHELTER_MAPS.redraws, built: game.build?.placed.length ?? 0 });
 const LOW_FOG = 720;
-const _look = new THREE.Vector3(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
+const _look = new THREE.Vector3(), _gust = new THREE.Vector2(), clock = new THREE.Clock(); let fpsT = 0, frames = 0, fps = 60, atmo = { overcast: 0, dark: 0 }, mistT = 0, mistAim = 30, mistTop = 30;
 // (at most 40 m up: a tree up on a hill mustn't lift it over the sky; on the title's summit down on the meadows, so the
 // island shows below through clear air: ui/summit.js)
 function aimMist() { const focus = S.fly ? camera.position : player.pos, g0 = heightAt(focus.x, focus.z); mistAim = SUMMIT.on ? SUMMIT.mist : Math.min(g0 + 40, Math.max(g0 + 8, veg.tallestNear(focus, 110) + 4, game.structures?.tallestNear(focus, 110) ?? -Infinity, game.build?.tallestNear(focus, 110) ?? -Infinity)); }
+// Once you are in the world and it is drawn: the shaders, pictures and shapes of what comes later, a little a frame (render/
+// ahead.js): what you first hold and build, then every creature. The first of each stalled the frame it came in.
+let ahead = false;
+async function comingUp() {
+  sendAhead(pieceStandIns(['workbench', 'wall', 'floor', 'door', 'roof63', 'chest', 'bed', 'campfire', 'fence'].map((id) => game.build.piece(id)).filter(Boolean)));
+  for (const id of ['hammer', 'crudeAxe', 'crudeDagger', 'crudeClub', 'torch', 'crudeBow', 'crudeShield', 'crudePickaxe']) { try { const m = await heldModel(id); if (m) sendAhead(m); } catch { /* when it is first held */ } }
+  warmKinds();
+}
 function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
   warming();   // (also when the title screen is skipped)
-  const raw = Math.min(clock.getDelta(), 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
-  if (!game.paused) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
+  const gap = clock.getDelta(), raw = Math.min(gap, 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
+  const halted = game.paused && !game.net.together;   // (in company the world doesn't stop for one player's menu: net/room.js)
+  if (!halted) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
+  screenBeat(gap * 1000);
   // keys
   const busy = !game.started || game.paused;
   const pauseKey = hit('KeyP') || (hit('Escape') && performance.now() - (game.pausedAt || 0) > 400);   // (the Esc that just paused us via the mouse release doesn't unpause)
   if (game.started && pauseKey && !hud.open && !game.map?.open && !game.owl?.open && !game.owl?.reading && !game.buildMenu?.open && !(game.build?.sel && !game.paused)) game.pause(!game.paused);
-  if (!busy && !game.buildMenu?.open && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
+  if (!busy && !game.buildMenu?.open && !(game.build?.sel && game.build.hammer) && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
   if (!busy) for (let k = 0; k < COLS; k++) if (act('Digit' + hotKey(k))) useSlot(k);   // (0 is the tenth; act: not through a menu, input.js)
   if (hit('F3')) setPerfOverlay(!SETTINGS.perf);
   if (hit('F4') && PERF.on) {   // (with Shift, first what each part of the picture costs this card: ui/cost.js)
@@ -278,10 +298,10 @@ function loop() {
   if (S.debug !== PERF.on) { S.debug = GPU.on = PERF.on; $('dbg').classList.toggle('hidden', !S.debug); }   // (the overlay and the old debug line together)
   if (hit('F9') && !busy) game.setFly(!S.fly);
   if (S.debug && hit('KeyT')) S.timeScale = S.timeScale === 1 ? 60 : 1;
-  lap('input'); if (!busy) game.update?.(dt, t); updateMusic(dt, game); lap('game');   // (the music on the title screen too: audio/music.js)
-  player.frozen = S.fly || hud.open || input.uiOpen || busy; player.hero.still = S.still; if (!game.paused) player.update(dt);   // (frozen: no control behind any menu, the Owl's cards, the map and the build menu too)
+  lap('input'); if (!busy || (game.started && !halted)) game.update?.(dt, t); game.net.tick(dt); updateMusic(dt, game); lap('game');   // (the music on the title screen too: audio/music.js)
+  player.frozen = S.fly || hud.open || input.uiOpen || busy; player.hero.still = S.still; if (!halted) player.update(dt);   // (frozen: no control behind any menu, the Owl's cards, the map and the build menu too)
   if (S.fly) updateFly(dt); lap('player');
-  if (!busy) { updateConditions(); game.climate(dt); player.stats.update(dt); updateRegion(); }   // (the cold and freezing: game.js climate)
+  if (game.started && !halted) { updateConditions(); game.climate(dt); player.stats.update(dt); updateRegion(); }   // (the cold and freezing: game.js climate)
   const focus = S.fly ? camera.position : player.pos;
   updateSky(S.time, dt, t, atmo.overcast, atmo.dark);
   atmo = updateWeather(dt, focus, LIGHT, { still: S.still });
@@ -301,7 +321,9 @@ function loop() {
   if (SUMMIT.on) { [scene.fog.near, scene.fog.far] = SUMMIT.fog; horizonAt(camera.getWorldDirection(_look), scene.fog.color); }   // (the title's summit: what's far off melts into the evening sky where you look, ui/summit.js)
   const near = SUMMIT.on && !game.creator?.open ? NEAR.title : NEAR.play; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }   // (core.js NEAR)
   const fx = S.still ? 0 : dt;   // (screenshot tests: dust, pollen and the like hold still too)
-  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still, LAB_DARK.k); updateLabDark(dt, camera.position, S.still); lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
+  updateGiantwood(dt, focus, camera, lightDir, LIGHT.day, S.still, LAB_DARK.k); updateLabDark(dt, camera.position, S.still);
+  { const q = 0.5 * deadAir(camera.position.x, camera.position.z) * (1 - 0.5 * LIGHT.night); if (q > 0) { sun.intensity *= 1 - q; hemi.intensity *= 1 - q; scene.environmentIntensity *= 1 - q; } }   // (over Skotos half the sky's light comes down: the tester, 22 Dec; by night, dark enough already, three quarters)
+  lap('wind, giants');   // (under the Labyrinth's roof: dark, world/labyrinth.js)
   updateClouds(dt, { time: t, still: S.still, dayT: S.time, dayN: S.day });   // (the clouds, and the fog inside one: before fogSky, which hides the sky in a thick one)
   lap('clouds'); fogSky(Math.min(1, Math.max(0, 1 - scene.fog.far / 1400, atmo.overcast)));
   updateWater(t, camera.position, LIGHT, skyDome, sunDir, moonDir); updateRiverWater(LIGHT, hemi, S.still ? 0 : dt);
@@ -330,11 +352,12 @@ function loop() {
   // it doesn't jump, and never lower than a few metres over the ground you stand on
   mistT -= dt; if (mistT <= 0) { mistT = 0.25; aimMist(); }
   mistTop += (mistAim - mistTop) * (S.still || SUMMIT.on ? 1 : Math.min(1, dt * 0.6));   // (screenshot tests and the title's summit: settled at once)
-  updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)),
+  updateAtmosphere(camera, { dt, player: focus, inside: LAB_DARK.k, mistTop, fogNear: scene.fog.near, fogFar: scene.fog.far, wp: bw.p, wy: bw.y + bw.v, night: LIGHT.night, giant: GIANTWOOD.k, sunDir, sunCol: sun.color, sunK: Math.min(1.4, sun.intensity / 2.4), fogCol: scene.fog.color, day: LIGHT.day, dusk: LIGHT.dusk, overcast: atmo.overcast, rays: SUMMIT.on ? SUMMIT.rays : 1, still: S.still, wetAir: Math.min(1, WEATHER.k.rain * 0.6 + (WEATHER.k.fog || 0)), fires: FIRES, wind: _gust.copy(WIND.dir).multiplyScalar(0.25 + WIND.speed * 0.12),
     mist: Math.min(1, LIGHT.mist + (WEATHER.k.fog || 0) * 0.4) * (S.fly ? 0.5 : 1), mistDen: 0.01 + bw.y * 0.012, ground: Math.min(heightAt(focus.x, focus.z), 60) });   // (mist lies in the valleys: from a summit you look down on it)
   // (the resolution waits while the ground is still coming in, a backlog: not for the few patches always on their way as you walk)
-  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
-  adaptResolution(dt, terrain.pending > 12 || !game.started);
+  lap('ambient, air'); if (!FILM_UP.on && (!EASY || warmed || game.started)) { costBefore(); drawClouds(); render(); costAfter(raw); } lap('render');   // (not behind the film, nor before its shaders are made: warming, above)
+  if (warmed === 2 && game.started && !FILM_UP.on) { if (!ahead) { ahead = true; comingUp(); } stepAhead(); }
+  adaptResolution(raw, terrain.pending > 12 || !game.started);   // (real time: a moment of slow motion isn't a quick frame)
   endFrame(); perfEnd(renderer.info.render, perfMore);
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   if (S.debug) {

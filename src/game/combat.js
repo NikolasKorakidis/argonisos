@@ -24,7 +24,10 @@ export const REACH = { dagger: 1.8, spear: 2.8, sword: 2.3, axe: 2.3, mace: 2.3 
 // any frame rate. (The user, 19 Dec: "100 meters away… it's just going straight": until then a full draw flew without
 // falling at all for its first 42 m.) At a full draw, aimed level, it falls 0.5 m by 20 m, 1.2 by 30, 3.3 by 50, 7.6 by 75
 // and 14 by 100 (at half a draw twice and a half that): past some 25 m you aim above what you want to hit, and learn by how much. life: s before it's given up (over the sea).
-export const ARROW = { V: [18, 62], G: 9.8, DRAG: 0.06, life: 12 };
+// Of those that have landed, half are whole (whole: KEEP) and wait there to be pulled out (game.js target), lies seconds; the others
+// have snapped, and are gone after broken seconds. The same for those shot into a beast: half of them are found in what it
+// leaves (creatures.js leave). The tester, 22 Dec.
+export const ARROW = { V: [18, 62], G: 9.8, DRAG: 0.06, life: 12, KEEP: 0.5, lies: 600, broken: 3 };
 // The bow is drawn, not fired on a click (Patch 26, the reviewer's: Valheim's way). Holding LMB draws it, letting go looses
 // the arrow, with all of the bow's damage only at a full draw, and of it just the share that was drawn (the user, 20 Dec:
 // "if you draw the bow 40%, you do 40% of the damage"; it never went under a quarter of it before), and slower and sooner dropping (ARROW). Let go before DRAW_MIN of the draw, nothing is loosed: the arms come down and the
@@ -140,6 +143,7 @@ export class Combat {
     if (P.dodging || g.acts?.cine?.safe) return 'dodged';   // (rolled clear: player.js; or lifted up by a boss's power: ascend.js)
     const src = from || c.pos;
     // blocking: facing what the blow comes from (a thrown thing's own way, not the thrower's) with a weapon or shield raised
+    if (g.net?.on && c.type) dmg *= g.net.beasts.menace(P.pos);   // (with friends by, blows are a little harder)
     const facing = Math.abs(angDiff(Math.atan2(src.x - P.pos.x, src.z - P.pos.z), P.yaw)) < 1.2;
     if (P.blocking && facing && !sure) {
       // (a parry needs a weapon or shield that can parry: a tower shield only soaks; Zeus's Blessing hardens the guard; a
@@ -174,7 +178,7 @@ export class Combat {
     // (a blow taken kicks the view away from whoever struck it, by how much it hurt; a big one rumbles on a little; and the
     // edge of the screen it came from glows red, as the camera sees it: ahead is the top, behind the bottom)
     // (a giant boss's blow lands harder still: a heavy impact under the cry, the view kicked hard and rumbling on)
-    S.damage(final); g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(c.boss ? clamp(0.9 + final / 40, 1, 1.4) : TAKEN.base + (TAKEN.most - TAKEN.base) * clamp(final / TAKEN.full, 0, 1), { x: P.pos.x - src.x, z: P.pos.z - src.z });
+    S.damage(final); this.lost(final); g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(c.boss ? clamp(0.9 + final / 40, 1, 1.4) : TAKEN.base + (TAKEN.most - TAKEN.base) * clamp(final / TAKEN.full, 0, 1), { x: P.pos.x - src.x, z: P.pos.z - src.z });
     addShake(c.boss ? clamp(0.4 + final / 60, 0.4, 0.85) : clamp(0.12 + final / 80, 0.12, 0.4)); hitStop(c.boss || final > 20 ? 0.08 : 0.05); g.sound?.('hurt', { voice: g.heroVoice?.() ?? true });
     if (c.boss) g.sound?.('bossHit', { k: clamp(0.6 + final / 40, 0.6, 1.2) });
     if (c.type) g.owl?.want?.('fight');   // (the first blow a beast lands on you brings the Owl with her counsel on guarding and rolling)
@@ -187,11 +191,13 @@ export class Combat {
     for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id].armor && s.dur !== undefined) s.dur = Math.max(0, s.dur - 0.5);
     return final;
   }
+  // (the health you lost, said over you where it was lost: hud.js damageNumber)
+  lost(n) { const P = this.g.player; if (!P.stats.god) this.g.hud.damageNumber?.(_d.copy(P.pos).setY(P.pos.y + P.tall * 0.75), n, { you: true }); }
   // A lick of a stream taken (hitPlayer tick): the health it costs and the red at the screen's edge, a light kick, no
   // knock back or hit-stop, the cry and the flinch only now and then (tickFx), the gear worn a little
   tickTaken(c, final, src, tick) {
     const g = this.g, P = g.player, S = P.stats; if (final <= 0) return 0;
-    S.damage(final); g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(TICK.kick, { x: P.pos.x - src.x, z: P.pos.z - src.z }); addShake(TICK.shake);
+    S.damage(final); if ((tick.shown = (tick.shown || 0) + final) >= 3) { this.lost(tick.shown); tick.shown = 0; } g.hud.hurt(final / Math.max(10, S.maxHealth) * 2); punch(TICK.kick, { x: P.pos.x - src.x, z: P.pos.z - src.z }); addShake(TICK.shake);
     if (this.tickFx(tick, 'voice')) { g.sound?.('hurt', { voice: g.heroVoice?.() ?? true }); if (!S.dead) P.hero.hurt(final, S.maxHealth); }
     { const f = camera.getWorldDirection(_f), dx = src.x - P.pos.x, dz = src.z - P.pos.z, fl = Math.hypot(f.x, f.z) || 1; g.hud.hurtFrom?.((dx * -f.z + dz * f.x) / fl, (dx * f.x + dz * f.z) / fl, clamp(final / 25, 0.25, 1)); }
     g.acts?.hurt(final);
@@ -217,9 +223,14 @@ export class Combat {
   guardWeapon() { const r = this.g.bow?.() || this.g.held(); return r?.type === 'weapon' ? r : null; }
   // Zeus's Blessing: +10% to the blows you strike, melee and arrows, and to your guard (stats.js CONDITIONS)
   blessK() { return this.g.player.stats.has('zeusBlessing') ? 1.1 : 1; }
+  // a friend's arrow in flight, to be seen: it hurts nothing here (net/beasts.js)
+  theirShot(d) {
+    const ok = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!d || !ok(d.p) || !ok(d.v) || this.arrows.length > 120) return; const m = (arrowOf(String(d.id)) || fallbackArrow()).clone(), v = new THREE.Vector3().fromArray(d.v); m.position.fromArray(d.p); m.lookAt(m.position.clone().add(v)); m.userData.nearShadow = true; scene.add(m);
+    this.arrows.push({ id: 'crudeArrow', m, v, life: 0, dmg: [], k: 0, stuck: false, theirs: true }); this.g.sound?.('bow', { at: m.position.clone() });
+  }
   // ---- thrown things (THORN): from o.from (the thrower's hand) at where you stand as it leaves the hand, so moving dodges it
   throwAt(c, dmg, o = {}) {
-    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), to = this.g.player.pos.clone().setY(this.g.player.up(1.1)), F = o.rock ? ROCK : THORN, size = o.size || 1;
+    const from = o.from?.clone() || c.pos.clone().setY(c.pos.y + c.T.h * 0.75), Q = c.far ? this.g.net.beasts.prey(c) : this.g.player, to = Q.pos.clone().setY(Q.up(1.1)), F = o.rock ? ROCK : THORN, size = o.size || 1;
     const t = from.distanceTo(to) / (F.v * (o.rock ? Math.sqrt(size) : 1)), v = to.clone().sub(from).divideScalar(t); v.y += 0.5 * F.grav * t;
     let th = null, m;
     if (o.rock) { m = new THREE.Mesh(rockGeo, rockMat); m.scale.setScalar(size); m.castShadow = true; m.userData.nearShadow = true; scene.add(m); }
@@ -285,6 +296,8 @@ export class Combat {
     this.nock.visible = on && !!H.bones.mixamorigRightHand;
     if (this.nock.visible) { const r = H.bones.mixamorigRightHand.getWorldPosition(new THREE.Vector3()), d = H.bones.mixamorigLeftHand.getWorldPosition(new THREE.Vector3()).sub(r).normalize(); this.nock.position.copy(r).addScaledVector(d, 0.4); this.nock.lookAt(this.nock.position.clone().add(d)); }
   }
+  // a whole arrow taken out of what it stuck in: { id } or null
+  pull(a) { const i = this.arrows.indexOf(a); if (i < 0) return null; scene.remove(a.m); this.arrows.splice(i, 1); return { id: a.id }; }
   aimPoint(out) {
     const o = camera.position, d = camera.getWorldDirection(_d), m = _m;
     for (let t = 2; t < 120; t += 1) { out.copy(o).addScaledVector(d, t); if (out.y < heightAt(out.x, out.z)) return out; for (const c of this.g.creatures.list) if (!c.dead && out.distanceTo(m.copy(c.pos).setY(c.pos.y + c.T.h * 0.5)) < c.T.r + 0.4) return out; }
@@ -306,6 +319,7 @@ export class Combat {
     let helm = 0; for (const s of g.inv.slots) if (s?.worn && ITEMS[s.id]?.bowDmg) helm += ITEMS[s.id].bowDmg;
     const k = P.stats.damageK('bow') * this.blessK() * (1 + helm);
     this.arrows.push({ id, m, v, life: 0, dmg, k, backstab: bow.backstab || 3, knock: Math.max(bow.knock ?? 0.1, ITEMS[id].knock ?? 0), stuck: false });
+    if (g.net?.on) g.net.tellAll('shot', { id, p: m.position.toArray().map((q) => +q.toFixed(2)), v: v.toArray().map((q) => +q.toFixed(2)) });
     g.sound?.('bow'); P.stats.train('bow', 2);
   }
   update(dt) {
@@ -331,7 +345,7 @@ export class Combat {
     // arrows: fall from the moment they're loosed (ARROW); stick where they land
     for (let i = this.arrows.length - 1; i >= 0; i--) {
       const a = this.arrows[i]; a.life += dt;
-      if (a.stuck) { if (a.life > 25) { scene.remove(a.m); this.arrows.splice(i, 1); } continue; }
+      if (a.stuck) { if (a.life > (a.whole ? ARROW.lies : ARROW.broken)) { scene.remove(a.m); this.arrows.splice(i, 1); } continue; }
       const prev = a.m.position.clone(); a.m.position.addScaledVector(a.v, dt); a.m.position.y -= 0.5 * ARROW.G * dt * dt; a.v.multiplyScalar(Math.exp(-ARROW.DRAG * dt)); a.v.y -= ARROW.G * dt; a.m.lookAt(a.m.position.clone().add(a.v));
       const p = a.m.position;
       // (what stands in its way first, along the whole of this frame's flight, not only where it ends: a wall, a trunk, a
@@ -343,11 +357,12 @@ export class Combat {
       for (const c of g.creatures.list) { if (c.dead || (a.glanced && c.stone)) continue;
         if (c.T.body) { const L = prev.distanceTo(p), n = Math.max(1, Math.ceil(L / 0.25)); for (let j = 0; j <= n && !hitC; j++) { _q.copy(prev).lerp(p, j / n); if (c.body.struck?.(_q) ?? (_q.y > c.pos.y - 0.2 && _q.y < c.pos.y + c.T.h && g.creatures.gap(c, _q.x, _q.z).d < c.T.r)) hitC = c; } if (hitC) break; continue; }
         _m.copy(c.pos).setY(c.pos.y + c.T.h * 0.55); if (_seg.closestPointToPoint(_m, true, _q).distanceTo(_m) < c.T.r + c.T.h * 0.25) { hitC = c; break; } }
-      if (hitC?.stone) { g.creatures.hurt(hitC, a.dmg, p, { ranged: true }); a.glanced = true; a.flat = 0; a.v.multiplyScalar(-0.12).y += 2; continue; }   // (stone: it glances off and falls, game/stone.js)
-      if (hitC) { g.creatures.hurt(hitC, a.dmg, prev, { ranged: true, k: a.k, backstab: a.backstab, knock: a.knock }); P.stats.train('bow', 12.5); scene.remove(a.m); this.arrows.splice(i, 1); g.sound?.('arrowHit', { at: p.clone() }); continue; }
+      if (hitC?.stone && !a.theirs) { g.creatures.hurt(hitC, a.dmg, p, { ranged: true }); a.glanced = true; a.flat = 0; a.v.multiplyScalar(-0.12).y += 2; continue; }   // (stone: it glances off and falls, game/stone.js)
+      if (hitC && a.theirs) { scene.remove(a.m); this.arrows.splice(i, 1); continue; }
+      if (hitC) { g.creatures.hurt(hitC, a.dmg, prev, { ranged: true, k: a.k, backstab: a.backstab, knock: a.knock }); P.stats.train('bow', 12.5); if (Math.random() < ARROW.KEEP) (hitC.arrows ||= []).push(a.id); scene.remove(a.m); this.arrows.splice(i, 1); g.sound?.('arrowHit', { at: p.clone() }); continue; }
       const gh = heightAt(p.x, p.z);
       if (a.life > ARROW.life) { scene.remove(a.m); this.arrows.splice(i, 1); continue; }
-      if (p.y < gh || wall) { a.stuck = true; a.life = 0; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
+      if (p.y < gh || wall) { a.stuck = true; a.life = 0; a.whole = !a.theirs && Math.random() < ARROW.KEEP; if (p.y < gh) p.y = gh + 0.05; burst(p, { color: wall ? 0x8a6440 : 0x7a6a50, n: 4, speed: 1.5, size: 0.04 }); g.sound?.(wall ? 'arrowWood' : 'arrowThud', { at: p.clone() }); }   // (into a trunk, a log or a wall: wood)
     }
     // the glows in dryads' hands: out once not asked for
     for (const [c, h] of this.glows) { if (h.userData.asked) { h.userData.asked = false; continue; } scene.remove(h); this.glows.delete(c); this.glowSpare.push(h); }
@@ -373,7 +388,7 @@ export class Combat {
       // (a thorn into a trunk or a wall stops there; a boss's boulder too, against what stands in its way: a wall, a column,
       // the boulders round the ruin, what you built, where it bursts as on the ground)
       const landed = p.y < heightAt(p.x, p.z), wall = landed ? null : this.sweep(prev, p, t.rock ? 0.25 + 0.45 * t.size : 0), tree = !!wall; if (wall) p.copy(wall.at);
-      if (t.rock && wall?.k.ref?.piece) g.build?.damage(wall.k.ref.piece, rr(t.dmg[0], t.dmg[1]) * (t.c.dmgK ?? 1) * 2);   // (a boulder into a wall of yours breaks it as a blow would: creatures.js smash)
+      if (t.rock && wall?.k.ref?.piece && !t.c.far) g.build?.damage(wall.k.ref.piece, rr(t.dmg[0], t.dmg[1]) * (t.c.dmgK ?? 1) * 2, wall.at);   // (a boulder into a wall of yours breaks it as a blow would: creatures.js smash)
       if (t.life <= 0 || landed || tree) { if (t.rock) { const k = Math.sqrt(t.size); dust(p.clone(), Math.round(16 * k), 0x9a9080, 0.6 * k); burst(p.clone(), { color: 0x8f8678, n: Math.round(8 * k), speed: 4 * k, size: 0.12 * k }); addShake(0.25 * k); g.sound?.('boulder', { at: p.clone(), land: true }); if (t.size > 1.5) g.sound?.('slam', { at: p.clone(), big: true }); } else if (t.life > 0) this.thornBurst(p, false, clamp(1 - P.pos.distanceTo(p) / 40, 0.2, 1)); this.drop(i); }
     }
   }

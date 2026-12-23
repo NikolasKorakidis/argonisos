@@ -14,7 +14,7 @@ const K = (k) => `<span class="kbd">${k}</span>`;
 export const TOPICS = {
   intro: [
     { title: 'The Trial', body: 'You wake on Argonisos because Zeus wills it. This island is your trial: survive it, grow strong on it, and bring down the beasts that rule its lands.<br><br>I am the Owl. I will find you whenever there is something you should know.' },
-    { title: 'Everything Teaches', body: `Whatever you pick up shows you what it can become. Fallen branches give you wood; wood and stone make a club, a dagger, a hammer.<br><br>Press ${K('C')} to see what you can make, ${K('Tab')} for your pack, ${K('M')} for your map. An abandoned house is marked on it. Somewhere out in the meadows stands Zeus's temple: find it.` },
+    { title: 'Everything Teaches', body: `Whatever you pick up shows you what it can become. Fallen branches give you wood; wood and stone make a club, a dagger, a hammer.<br><br>Press ${K('C')} to see what you can make, ${K('Tab')} for your pack, ${K('M')} for your map: it is empty, and fills as you walk. Somewhere out in the meadows stands Zeus's temple: find it.` },
     { title: 'How You Move', body: `${K('WASD')} move · ${K('Shift')} sprint · ${K('Space')} jump · ${K('Ctrl')} sneak<br>${K('LMB')} strike, or hold to draw the bow and let go to loose · ${K('RMB')} block · ${K('RMB')}+${K('Space')} dodge · ${K('Q')} kick (with the hammer, free placement) · ${K('E')} use · ${K('R')} put away or take up what you hold · ${K('1')}–${K('8')} hotbar<br>${K('X')} sit down (by a fire it rests you; ${K('F10')} hides the HUD, ${K('WASD')} stands you up) · ${K('G')} wave · ${K('H')} cheer<br><br>Hunt with care: a beast that hasn't noticed you takes a sneak attack hard.` },
   ],
   fight: [{ title: 'Guard and Roll', body: `You took a blow. Hold ${K('RMB')} with a weapon, a shield or the bow to raise your guard: it soaks the blow for stamina. Raise it <b>just as the blow comes</b> and you parry it: the beast staggers, open to you. The biggest of them don't stagger, and a tower shield can't parry.<br><br>With ${K('RMB')} held, whatever is in your hands (the bow, or nothing at all), ${K('Space')} <b>rolls</b> you clear, the way you are pressing. It costs stamina, and in the heart of the roll nothing touches you.<br><br>Wounds close only on food: without it you heal not at all. Eat what you pick (olives, acorns, tomatoes) from the hotbar, and later cooked meat; every few breaths each food heals you a little, and the more you have eaten the more.` }],
@@ -25,7 +25,7 @@ export const TOPICS = {
     { title: 'The Offering Stands', body: 'The two stands by the steps wait for heads: the <b>Minotaur\'s</b> and the <b>Chimera\'s</b>. Bring them here and Zeus will give you the beast\'s power and teach you to work stronger things.' },
   ],
   olive: [{ title: 'The Marked Olives', body: 'See the marks cut into this ancient olive? The old ones left them to show the way to the <b>Minotaur\'s Labyrinth</b>.<br><br>Copy the marks with ' + K('E') + '. Each tree points to another; <b>three</b> pieces make the map.' }],
-  labyrinth: [{ title: 'The Way Is Clear', body: 'The pieces fit. The <b>Labyrinth</b> is marked on your map and compass. It lies far in the east, beyond the meadows and the green hills, by the sea: the <b>Dead Lands</b>, where nothing grows. Armies went there before you. Find the old road where the hills begin to climb, and follow it over the crags.<br><br>Its walls are a maze under a great stone roof, dark as a tomb inside: <b>bring a torch</b>. Its dead still keep it, and the altar stands at its heart.<br><br>Its altar asks for a tribute: <b>5 deer hides and 10 olives</b>. Deer give hides; olive trees give olives once a day. It is a long way back for what you forget: bring them with you, and food, and a bow or a spear, for the Minotaur shrugs off cuts and blows, but not points.' }],
+  labyrinth: [{ title: 'The Way Is Clear', body: 'The pieces fit. The <b>Labyrinth</b> is marked on your map and compass. It lies far in the east, beyond the meadows and the green hills, by the sea: <b>Skotos</b>, where nothing grows. Armies went there before you. Find the old road where the hills begin to climb, and follow it over the crags.<br><br>Its walls are a maze under a great stone roof, dark as a tomb inside: <b>bring a torch</b>. Its dead still keep it, and the altar stands at its heart.<br><br>Its altar asks for a tribute: <b>5 deer hides and 10 olives</b>. Deer give hides; olive trees give olives once a day. It is a long way back for what you forget: bring them with you, and food, and a bow or a spear, for the Minotaur shrugs off cuts and blows, but not points.' }],
   labyrinthAltar: [{ title: 'The Altar of the Minotaur', body: 'Lay the tribute here (' + K('E') + ') and he will come. He swings a great axe, charges, and roars hard enough to stun you. One of the Labyrinth\'s dead rises to help him every half minute.<br><br>Wound him to half his strength and he kneels and turns to <b>stone</b>. No blow can hurt him then: his dead come for you, two, then four, then six, and he wakes when the last of them falls. Save your strength for them.<br><br>Eat well before you call him. Run from the arena and he will not follow, but he heals while you are gone, and the fight waits for you. If you fall, the fight is over, but the tribute stays on the altar: you can call him again.' }],
   minotaurDown: [{ title: 'The Minotaur Is Dead', body: 'Well done. His power is in you now. What he leaves lies <b>under the light</b>, where he fell. Take his <b>head</b> to the Ancient Temple and lay it on its stand. Zeus keeps his promises.' }],
   offered1: [{ title: 'The Next Land', body: `Zeus is pleased. Remember the Minotaur's roar: ${K('F')} stuns every enemy around you. And now you can work <b>lightstone</b>: better axes, spears and daggers, the light pelta shield, lightstone arrows, and Cretan armour from deer hides.<br><br>The forest of <b>Yleos</b> is next. Its master is the Chimera.` }],
@@ -53,17 +53,20 @@ function owlModel() {
   m(new THREE.ConeGeometry(0.02, 0.05, 4).rotateX(Math.PI / 2 + 0.6), new THREE.MeshStandardMaterial({ color: 0x4a3a28 }), 0, -0.035, 0.14, head);
   const wings = []; for (const sx of [-1, 1]) { const w = new THREE.Group(); w.position.set(sx * 0.14, 0.32, -0.02); g.add(w); m(new THREE.BoxGeometry(0.42, 0.03, 0.2).translate(sx * 0.2, 0, 0), fe, 0, 0, 0, w); wings.push(w); }
   m(new THREE.BoxGeometry(0.12, 0.03, 0.14).translate(0, 0, -0.05), fe, 0, 0.08, -0.14).rotation.x = 0.4;
-  // the "!" that says she has something to tell you
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
-  x.font = '900 112px Stoix, Cinzel, Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#211610'; x.strokeText('!', 32, 68); x.fillStyle = '#ffcf4a'; x.fillText('!', 32, 68);
-  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); mark.scale.set(0.32, 0.64, 1); mark.position.y = 1.0; mark.renderOrder = 10; g.add(mark);
+  // the mark that says she has something to tell you: a stroke of soft gold light over her, tapering to a point, and its dot
+  // (light, so smooth: a flat yellow bar with a black edge until 22 Dec, the oldest picture left in the game)
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'), halo = (cy, rx, ry, k) => { x.save(); x.translate(64, cy); x.scale(rx, ry); const q = x.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(255,176,70,${k})`); q.addColorStop(0.45, `rgba(255,150,50,${k * 0.3})`); q.addColorStop(1, 'rgba(255,140,40,0)'); x.fillStyle = q; x.fillRect(-1, -1, 2, 2); x.restore(); };
+  halo(104, 62, 104, 0.5); halo(214, 42, 42, 0.5); x.shadowColor = 'rgba(255,190,90,0.9)'; x.shadowBlur = 12; x.fillStyle = '#ffe9b8';
+  x.beginPath(); x.moveTo(64, 184); x.quadraticCurveTo(46, 70, 54, 40); x.quadraticCurveTo(64, 26, 74, 40); x.quadraticCurveTo(82, 70, 64, 184); x.fill(); x.beginPath(); x.arc(64, 214, 9, 0, 7); x.fill();
+  const lit = new THREE.CanvasTexture(c); lit.colorSpace = THREE.SRGBColorSpace;
+  const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: lit, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending })); mark.scale.set(0.3, 0.6, 1); mark.position.y = 1.0; mark.renderOrder = 10; g.add(mark);
   g.scale.setScalar(1.25);
   const o = { g, head, wings, mark, mixer: null, acts: {}, cur: null };
   // the barn owl from the team's pack (tools/assets) takes the carved one's place once it has loaded: a metre and a bit
   // across the wings, flapping, gliding and hovering with her own clips
   loadGLB('pack/owl').then((gl) => {
-    const body = gl.scene; body.updateMatrixWorld(true); const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()); body.scale.multiplyScalar(0.9 / Math.max(size.x, size.z));
-    body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; m.material.color.multiplyScalar(0.7); m.material.roughness = 0.95; pixelate(m.material, 'fur'); } });   // (her white plumage glows in our light otherwise; her feathers in texels, render/pixel.js)
+    const body = gl.scene; body.updateMatrixWorld(true); const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()); body.scale.multiplyScalar(1.1 / Math.max(size.x, size.z));
+    body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; m.material.color.multiplyScalar(0.4); m.material.roughness = 0.95; pixelate(m.material, 'fur'); } });   // (her white plumage glows in our light otherwise; her feathers in texels, render/pixel.js)
     for (const c of [...g.children]) if (c !== mark) g.remove(c);
     g.add(body); body.position.y = 0.3; o.wings.length = 0; o.head = new THREE.Object3D();
     o.mixer = new THREE.AnimationMixer(body); for (const c of gl.animations) o.acts[c.name] = o.mixer.clipAction(c);
@@ -76,6 +79,8 @@ function owlPose(o, name, rate, dt) {
   if (o.cur !== name) { o.acts[name].reset().fadeIn(0.3).play(); o.acts[o.cur]?.fadeOut(0.3); o.cur = name; }
   o.acts[name].timeScale = rate; o.mixer.update(dt);
 }
+
+const LEFT = 9;   // (metres from her before she follows)
 
 export class Owl {
   constructor(g) {
@@ -149,16 +154,24 @@ export class Owl {
     this.st.met = true; this.leave(); this.g.acts?.wave();   // (a wave as she flies off)
   }
   draw() { const c = this.cards[this.card]; this.box.querySelector('h3').textContent = c.title; this.box.querySelector('p').innerHTML = c.body; this.box.querySelector('.dots').innerHTML = this.cards.map((_, i) => `<i class="${i === this.card ? 'on' : ''}"></i>`).join(''); this.box.querySelector('#owlNext').textContent = this.card === this.cards.length - 1 ? 'Farewell' : 'Next'; }
-  // is she roughly where the hero is facing (then E talks to her before anything else)
-  faced() { const P = this.g.player, dx = this.pos.x - P.pos.x, dz = this.pos.z - P.pos.z; return Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))) < 1.25; }
-  interactable(pos) { if (this.state !== 'escort' || this.hushed || !this.hasNews || this.pos.distanceTo(pos.clone().setY(pos.y + 1.5)) > 4.5) return null; return { label: 'Talk to the Owl', sub: 'She has something to tell you', use: () => this.talk() }; }
+  // near enough to talk to (game.js target: she is easy to aim at, and E finds her with nothing else under the crosshair)
+  interactable(pos) { if (this.state !== 'escort' || this.hushed || !this.hasNews || Math.hypot(this.pos.x - pos.x, this.pos.z - pos.z) > 5.5 || Math.abs(this.pos.y - pos.y) > 4) return null; return { label: 'Talk to the Owl', sub: 'She has something to tell you', use: () => this.talk() }; }
   // ---- flying
-  arrive() { const P = this.g.player.pos; this.state = 'escort'; this.o.g.visible = true; this.pos.copy(P).add(new THREE.Vector3(25, 22, -15)); this.vel.set(0, 0, 0); this.g.sound?.('owl', { at: this.pos }); this.g.hud.toast('The <b>Owl</b> has something to tell you <span class="kbd">E</span>'); }
+  arrive() { const P = this.g.player.pos; this.state = 'escort'; this.spot?.set(1e9, 0, 0); this.o.g.visible = true; this.pos.copy(P).add(new THREE.Vector3(25, 22, -15)); this.vel.set(0, 0, 0); this.g.sound?.('owl', { at: this.pos }); this.g.hud.toast('The <b>Owl</b> has something to tell you <span class="kbd">E</span>'); }
   leave() { this.state = 'leave'; this.t = 0; this.from = this.pos.clone(); }
+  // She comes down before you, at the height of your eyes, and stays there (the user, 23 Dec: "it's moving with me… it's too
+  // difficult to talk to the owl"): beside where you were looking as she came, on open ground, and only when you have gone
+  // LEFT metres from it does she choose another place. (Before, she flew at your shoulder, a step out of every reach)
   escortTarget(out) {
-    const P = this.g.player, side = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), fwd = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    out.copy(P.pos).addScaledVector(side, -1.9).addScaledVector(fwd, 1.1); const gy = Math.max(heightAt(out.x, out.z), P.pos.y - 0.5); out.y = gy + 2.5 + Math.sin(this.t * 1.7) * 0.15;   // up and off to the side, out of your view
-    return out;
+    const P = this.g.player, at = this.spot ||= new THREE.Vector3(1e9, 0, 0); if (Math.hypot(at.x - P.pos.x, at.z - P.pos.z) > LEFT) this.settle(at);
+    return out.copy(at).setY(at.y + Math.sin(this.t * 1.7) * 0.03);
+  }
+  settle(at) {
+    const g = this.g, P = g.player, cy = g.player.camYaw + Math.PI, y0 = P.pos.y;
+    for (const [d, a] of [[2.6, -0.4], [2.6, 0.4], [2.6, -0.9], [2.6, 0.9], [2.2, 0], [2.6, 1.6], [2.6, -1.6], [2.4, 0]]) {
+      const x = P.pos.x + Math.sin(cy + a) * d, z = P.pos.z + Math.cos(cy + a) * d, gy = P.groundHere ? P.groundHere(x, z, y0 + 1) : heightAt(x, z); at.set(x, Math.max(gy, y0 - 0.6, -0.2) + 1.15, z);
+      if (Math.abs(gy - y0) < 1.4 && !(g.colliders && [...g.colliders.near(x, z, 0.8)].length)) return;
+    }
   }
   update(dt) {
     const g = this.g, o = this.o; this.t += dt;
@@ -183,7 +196,7 @@ export class Owl {
       const flap = sp > 3 ? 14 : 9; o.wings.forEach((w, i) => (w.rotation.z = Math.sin(this.t * flap) * (sp > 3 ? 0.75 : 0.5) * (i ? -1 : 1)));
       owlPose(o, sp > 3 ? 'Flap' : sp > 0.4 ? 'Glide' : 'Hover', sp > 3 ? 1.2 : 1, dt);
       o.head.rotation.y = Math.sin(this.t * 0.8) * 0.25;
-      o.mark.visible = this.hasNews && !this.open; o.mark.position.y = 1.0 + Math.sin(this.t * 3) * 0.06; o.mark.material.rotation = Math.sin(this.t * 2) * 0.08;
+      o.mark.visible = this.hasNews && !this.open; o.mark.position.y = 1.0 + Math.sin(this.t * 3) * 0.06; o.mark.material.opacity = 0.8 + Math.sin(this.t * 2.2) * 0.2;
       if (!this.hasNews && !this.open) this.leave();
     } else if (this.state === 'leave') {
       o.mark.visible = false; const k = Math.min(1, this.t / 3.5); this.pos.copy(this.from).add(new THREE.Vector3(30 * k * k, 26 * k * k, -20 * k * k));

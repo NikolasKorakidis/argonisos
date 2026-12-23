@@ -3,7 +3,7 @@
 // 4 km. Patches are built in a small pool of workers and swapped in only when ready: while children are still being
 // built the parent stays on screen, so the ground never has holes. Skirts hide the seams between detail levels.
 import * as THREE from 'three';
-import { WORLD } from './gen.js';
+import { WORLD, heightAt } from './gen.js';
 import { seeded, hash21, tileNoise } from '../util/math.js';
 import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
@@ -11,6 +11,7 @@ import { ATMO } from '../render/atmosphere.js';
 import { STONE_GLSL } from './rock.js';
 import { PIXEL_U, pxaMat } from '../render/pixel.js';
 import { farAttribute } from './farmap.js';
+import { SHADES } from '../render/bodyshade.js';
 
 // (On Ultra, render/quality.js, a patch splits into finer ones half as far out again, so the land keeps its shape further
 // off: hills and ridges in the distance with their own folds rather than a few broad facets; more of them kept.)
@@ -26,7 +27,7 @@ const INDEX = (() => {
   for (let i = RES; i > 0; i--) ring.push(RES * n + i);
   for (let j = RES; j > 0; j--) ring.push(j * n);
   const s0 = n * n, L = ring.length;
-  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, sa, b, b, sa, sb); }
+  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, b, sa, b, sb, sa); }   // (facing outwards, towards the neighbour they are seen from: facing in, they were never drawn, and the sky showed at every seam where the neighbour's edge stood higher)
   return new THREE.BufferAttribute(new Uint32Array(idx), 1);
 })();
 
@@ -68,7 +69,7 @@ export class Terrain {
   // Pick the patches to draw around point p (camera). Returns true if the ground near p is fully covered. The children's
   // picks go straight into out, and are taken back out again if this patch is drawn in their place: no lists made.
   select(nd, p, out) {
-    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + Math.max(0, p.y - 120) * 0.5;
+    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + this.up;
     nd.lastUsed = this.frame; nd.d = d;
     if (nd.size > MIN_SIZE && d < nd.size * SPLIT) {
       const h = nd.size / 2, start = out.length;
@@ -85,6 +86,8 @@ export class Terrain {
   }
   update(camPos) {
     const f = ++this.frame, sel = this.sel; sel.length = 0;
+    const { x, z } = camPos, g = Math.max(0, heightAt(x, z), heightAt(x + 60, z), heightAt(x - 60, z), heightAt(x, z + 60), heightAt(x, z - 60));   // (the highest ground about: at a cliff's edge what lies straight below changes by hundreds of metres in a step)
+    this.up = Math.max(0, camPos.y - g - 120) * 0.5;   // (from high in the air everything is further off; by the height over the ground, not over the sea: standing on Olympos, the ground at your feet was drawn as coarsely as from a bird's height)
     this.select(this.node(-ROOT / 2, -ROOT / 2, ROOT), camPos, sel);
     for (const nd of sel) { nd.shown = f; if (nd.mesh) nd.mesh.visible = !nd.empty; }
     for (const nd of this.visible) if (nd.shown !== f && nd.mesh) nd.mesh.visible = false;
@@ -152,11 +155,11 @@ const ROCK_TEX = (() => {
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 // ---- Each biome's own floor (the reviewer, 16 Nov: the biomes must look different underfoot). The forest floor gets a
-// litter of needles and twigs, cushions of moss (with a little relief that catches the light) and roots snaking
-// across it; the marsh dark sodden hollows that shine where water stands; the meadows keep their plain painted
+// litter of needles and twigs and cushions of moss (with a little relief that catches the light; no roots drawn across it
+// since Patch 45, thin dark lines that read as cracks: the trees have roots of their own now); the marsh dark sodden hollows that shine where water stands; the meadows keep their plain painted
 // strokes (the grass covers them). How much of each from the 'bio' attribute (the forest's and the marsh's weights:
 // terrain-worker.js).
-// One tileable texture, made at start-up: R litter (0.5 bare, darker and lighter strokes), G moss, B roots, A wet hollows.
+// One tileable texture, made at start-up: R litter (0.5 bare, darker and lighter strokes), G moss, B nothing, A wet hollows.
 const FLOOR_TEX = (() => {
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = seeded(53);
   // the litter and the roots drawn on a canvas, nine times over so they wrap round the tile's edges
@@ -168,11 +171,9 @@ const FLOOR_TEX = (() => {
   g.lineCap = 'round'; g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, N, N);
   strokes(2200, [3, 9], [0.6, 1.3], () => { const v = r() < 0.55 ? 40 + r() * 50 : 170 + r() * 70; return `rgb(${v},${v},${v})`; }, false);
   const litter = g.getImageData(0, 0, N, N).data;
-  g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.filter = 'blur(1.2px)'; strokes(7, [140, 260], [2, 4.5], () => '#fff', true); strokes(16, [40, 90], [1, 2], () => '#bbb', true);
-  const roots = g.getImageData(0, 0, N, N).data; g.filter = 'none';   // (the roots soft-edged, so up close they don't step texel by texel)
   const moss = tileNoise(N, 6, 4, (x, z) => hash21(x + 41, z - 17)), grain = tileNoise(N, 48, 2, (x, z) => hash21(x - 5, z + 23)), wet = tileNoise(N, 3, 3, (x, z) => hash21(x + 77, z + 3));
   const d = new Uint8Array(N * N * 4);
-  for (let k = 0; k < N * N; k++) d.set([litter[k * 4], Math.min(255, (moss[k] * 0.85 + grain[k] * 0.15) * 255), roots[k * 4], wet[k] * 255], k * 4);
+  for (let k = 0; k < N * N; k++) d.set([litter[k * 4], Math.min(255, (moss[k] * 0.85 + grain[k] * 0.15) * 255), 0, wet[k] * 255], k * 4);
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
@@ -180,16 +181,15 @@ const FLOOR = `
       // each biome's floor (FLOOR_TEX), not on bare rock, fading out with distance (where the mipmaps would only grey it);
       // the forest's litter and roots only where there is wood (the woods texture) and above the beach (the review of 20
       // Nov: the forest's weight runs out over the east coast and up Olympos, and drew black roots over the sand and rock)
-      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y);
+      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y) * (1.0 - smoothstep(230.0, 330.0, vRockP.y));   // (nor above the trees on Olympos, whose snow and stone its moss dyed green)
       float fy = vBio.x * (1.0 - vRock) * fw, fv = vBio.y * (1.0 - vRock), fd = 1.0 - smoothstep(25.0, 70.0, length(vViewPosition));
       // (its colour in texels when the Pixel texture setting is on, render/pixel.js; the moss's relief, and so the light,
       // from the smooth look)
       vec4 fl = pixelTexL(uFloorTex, vRockP.xz / 9.0, uTexel * 9.0, PX_REACH * uTexel), fs = pixelTexL(uFloorTex, vRockP.xz / 3.3 + 0.43, uTexel * 3.3, PX_REACH * uTexel), flr = texture2D(uFloorTex, vRockP.xz / 9.0);
-      float fmoss = smoothstep(0.56, 0.74, fl.g), froot = fl.b * (1.0 - fmoss) * fd, fpool = smoothstep(0.52, 0.68, fl.a + (fs.a - 0.5) * 0.15) * fv;
+      float fmoss = smoothstep(0.56, 0.74, fl.g), fpool = smoothstep(0.52, 0.68, fl.a + (fs.a - 0.5) * 0.15) * fv;
       vec3 fc = diffuseColor.rgb;
       fc *= mix(1.0, 0.62 + mix(fl.r, fs.r, 0.6) * 0.75, fy * fd * (1.0 - fmoss * 0.7));          // needles and twigs, light and dark
       fc = mix(fc, fc * vec3(0.78, 1.22, 0.7), fmoss * fy * 0.75);                                  // the moss greener
-      fc *= 1.0 - froot * fy * 0.28;                                                               // the roots dark
       fc *= mix(1.0, 0.82 + fs.a * 0.3, fv) * (1.0 - fpool * 0.45);                                // the marsh's mud, darker where it's sodden
       // bare earth, paths and sand a little darker (warm grounds, redder than green), and all the soil darker by night: its
       // pale colour under the moon's silver light read as frost or snow among the dark grass
@@ -198,7 +198,7 @@ const FLOOR = `
       if (uTexel > 0.0) { vec2 q = vRockP.xz * uTexel * 2.0, w = fwidth(q), l = PX_REACH * uTexel * 2.0; float g = pxGrowL(q, l.x, l.y); vec4 pe = pxPaint(q * g, w * g, g, 3.0);
         fc *= mix(vec3(1.0), pe.r * pxPaintHue(pe.b), mix(0.5, 1.0, smoothstep(-0.02, 0.05, fc.r - fc.g)) * (1.0 - vRock)); }
       diffuseColor.rgb = fc;
-      float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up; the roots only darken: thin lines in relief caught the firelight texel by texel)`;
+      float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up)`;
 export function rockGround(mat) {
   pxaMat(mat);   // (pixel art's ground and rock: render/pixel.js)
   (mat.defines ||= {}).LAB_NONE = '';   // (no ground shows under the Labyrinth's roof, and this is the material with the most textures: render/indoor.js)
@@ -209,27 +209,37 @@ export function rockGround(mat) {
     sh.vertexShader = 'attribute float rock; attribute vec3 bio; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + sh.vertexShader.replace('#include <project_vertex>', `
       vRock = rock; vBio = bio; vRockP = (modelMatrix * vec4(transformed, 1.0)).xyz; vRockN = normalize(mat3(modelMatrix) * objectNormal);
       #include <project_vertex>`);
-    sh.fragmentShader = 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
+    sh.fragmentShader = SHADES + 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
       // (sampled everywhere, not only on rock: the relief's screen derivatives need every pixel of the quad)
       vec3 rbw = pow(abs(vRockN), vec3(4.0)); rbw /= rbw.x + rbw.y + rbw.z;
       vec3 rp = vRockP / 7.0;   // (a tile 7 m across: slabs of about 1.7 m)
       vec4 rk = texture2D(uRockTex, rp.zy) * rbw.x + texture2D(uRockTex, rp.xz) * rbw.y + texture2D(uRockTex, rp.xy + 0.37) * rbw.z;   // (for the relief)
       vec4 rkc = pixelTexL(uRockTex, rp.zy, uTexel * 7.0, PX_REACH * uTexel) * rbw.x + pixelTexL(uRockTex, rp.xz, uTexel * 7.0, PX_REACH * uTexel) * rbw.y + pixelTexL(uRockTex, rp.xy + 0.37, uTexel * 7.0, PX_REACH * uTexel) * rbw.z;   // (for the colour, in texels)
       float rbroad = texture2D(uRockTex, vRockP.xz / 41.0 + 0.5).a;
-      // bedding: thin dark seams in beds that dip a little across the land and wander with the noise, faint, only here and
-      // there, and gone with distance (seen from afar, beds a couple of metres apart drew regular stripes over whole faces)
+      // bedding: the rock laid down in beds a couple of metres thick, each a tone of its own, level but for a little dip and
+      // the broad noise, soft where one meets the next (they were parted by thin dark seams till Patch 45, which drew dotted
+      // contour lines over whole walls); here and there on the hills, everywhere on Olympos, and gone with distance
       float rmacro = texture2D(uRockTex, vRockP.xz / 197.0 + 0.13).a, rpatch = texture2D(uRockTex, vRockP.zx / 113.0 + 0.71).a;
-      float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.21, -0.13))) / (1.7 + rmacro * 1.6) + (rbroad - 0.5) * 6.0 + (rmacro - 0.5) * 9.0, rbed = abs(fract(rlayer) - 0.5) * 2.0;
-      float rbk = smoothstep(0.42, 0.72, rpatch) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition)));
-      float rtone = mix(1.0, mix(0.9, 1.06, step(0.5, fract(rlayer * 0.5))) * mix(0.75, 1.0, smoothstep(0.0, 0.12, rbed)), rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
+      float rlayer = (vRockP.y + dot(vRockP.xz, vec2(0.11, -0.07))) / 2.3 + (rmacro - 0.5) * 4.0 + (rbroad - 0.5) * 1.2, rbi = floor(rlayer), rbf = smoothstep(0.7, 1.0, rlayer - rbi);
+      float rbed = mix(fract(sin(rbi * 12.9898) * 43758.5453), fract(sin((rbi + 1.0) * 12.9898) * 43758.5453), rbf);
+      float rlie = smoothstep(0.5, 0.88, vRockN.y);   // (how level it lies: beds show in a face, and on the level the same bands wander about as patches of camouflage)
+      float rmtn = smoothstep(110.0, 170.0, vRockP.y), rbk = max(smoothstep(0.42, 0.72, rpatch), rmtn * 0.85) * (1.0 - smoothstep(30.0, 110.0, length(vViewPosition))) * (1.0 - rlie);
+      float rtone = mix(1.0, 0.84 + rbed * 0.28, rbk) * (0.8 + rbroad * 0.25 + rmacro * 0.15);
       // far off, where the slabs have mipmapped away to one grey, the broad variation and Olympos's beds stay (the review
       // of 20 Nov, item 15: a featureless cone at middle distance): pale and darker beds some 9 m thick, wandering with the
       // noise, faded out where they would be finer than a pixel or two; nothing finer than the broad channels
-      float rfar = smoothstep(45.0, 170.0, length(vViewPosition)), rmtn = smoothstep(110.0, 170.0, vRockP.y);
-      float rsl = vRockP.y / 9.0 + (rmacro - 0.5) * 3.0 + (rpatch - 0.5) * 1.5, rsb = sin(rsl * 6.2832) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl)));
+      float rfar = smoothstep(45.0, 170.0, length(vViewPosition));
+      // (each bed a tone and a thickness of its own, over broader ones of thirty metres and more, and here strong, there hardly
+      // to be made out: as an even wave they were the rows of a knitted jumper all over the mountain)
+      float rsl = vRockP.y / 11.0 + dot(vRockP.xz, vec2(0.013, -0.009)) + (rmacro - 0.5) * 6.0 + (rpatch - 0.5) * 2.0, rsw = rsl * 0.31 + 0.6 * sin(rsl * 0.7) + 5.0, rsi = floor(rsl + 0.35 * sin(rsl * 2.1)), rsf = smoothstep(0.6, 1.0, rsl + 0.35 * sin(rsl * 2.1) - rsi), rsj = floor(rsw), rsg = smoothstep(0.7, 1.0, rsw - rsj);
+      float rsb = (mix(fract(sin(rsi * 12.9898) * 43758.5453), fract(sin((rsi + 1.0) * 12.9898) * 43758.5453), rsf) - 0.5) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl))) * (0.35 + 1.3 * smoothstep(0.35, 0.7, rbroad)) + (mix(fract(sin(rsj * 78.233) * 43758.5453), fract(sin((rsj + 1.0) * 78.233) * 43758.5453), rsg) - 0.5) * 1.3;
       rtone *= mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
-      Stone rst = stoneAt(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
-      vec3 rcol = diffuseColor.rgb * rtone * rst.paint.r * pxPaintHue(rst.paint.b);
+      float rmean; vec4 rst = stoneWall(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH, uRockTex, rmean);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
+      // (the drawing's slabs are lit as faces of a cliff are; lying flat each was a patch of another shade with a toothed edge,
+      // camouflage: on the level a slab's own shade is taken out of it, the cracks and chips stay)
+      // (and high on Olympos most of it, on its walls too: hundreds of metres of slabs each of its own shade were camouflage
+      // again; there the beds tell one part of a wall from another)
+      vec3 rcol = diffuseColor.rgb * rtone * mix(rst.r, clamp(rst.r / max(rmean, 0.4), 0.55, 1.35), max(rlie * 0.92, 0.5 + rmtn * 0.22)) * pxPaintHue(mix(rst.b, 0.5, max(rlie, 0.5 + rmtn * 0.5) * 0.6));
       rcol = mix(rcol, rcol * vec3(0.85, 1.0, 0.62), smoothstep(0.72, 0.85, rkc.b) * 0.6);   // lichen
       float rockK = vRock;
       #if defined( USE_COLOR ) && defined( PXA_ON )
@@ -256,7 +266,7 @@ export function rockGround(mat) {
       vec4 dk1 = pixelTexL(uRockTex, vRockP.xz / 7.0 + 0.11, uTexel * 7.0, PX_REACH * uTexel), dk2 = pixelTexL(uRockTex, vRockP.zx / 3.7 + 0.57, uTexel * 3.7, PX_REACH * uTexel);
       diffuseColor.rgb *= mix(1.0, (0.46 + smoothstep(0.06, 0.5, dk1.r) * 0.66) * (0.7 + dk2.r * 0.5), da * dfd * ddr);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.08, 1.05) + 0.015, da * (1.0 - ddr));
-      float rockRelief = (rk.g + smoothstep(0.0, 0.12, rbed) * 0.35 * rbk) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
+      float rockRelief = rk.g * (1.0 - 0.45 * rlie) * vRock * (1.0 - smoothstep(25.0, 70.0, length(vViewPosition))) + floorRelief + texture2D(uRockTex, vRockP.xz / 7.0 + 0.11).g * 0.5 * da * ddr * fd;
       #ifdef PXA_ON
         rockRelief = 0.0;   // (pixel art: no relief, render/pixel.js)
       #endif`)

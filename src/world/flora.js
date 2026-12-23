@@ -5,7 +5,7 @@
 //         odd great plane tree): no cypresses or firs, whose tall, slim shapes belong to the hills (reviewer, Patch 20).
 // Yleos:  dense dark forest of firs and cypresses, with figs among them, and clearings.
 // Valtos: dead and drowned trees, cypresses, sparse.
-import { heightAt, biomeWeights, fbm, hash2, slopeGrade, isRock, rockLimit, ROCK_GRADE, PEAK, routeAt } from './gen.js';
+import { heightAt, biomeWeights, fbm, hash2, slopeGrade, isRock, rockLimit, ROCK_GRADE, PEAK, routeAt, trailOff, TRAIL } from './gen.js';
 import { smooth } from '../util/math.js';
 import { siteClear, ALL_SITES, SITES } from './sites.js';
 import { RIVER, riverAt } from './river.js';
@@ -28,7 +28,7 @@ export const SPECIES = [
   { name: 'qdead', s: [0.85, 1.2], res: 'tree', col: 0.4 },
   { name: 'dead', s: [0.9, 1.2], res: 'tree', col: 0.4 },
   { name: 'rock', s: [0.5, 2.4], res: 'rock', col: 0.95, h: 0.85 },
-  { name: 'boulder', s: [2.2, 4.5], res: 'rock', col: 0.95, h: 0.8 },
+  { name: 'boulder', s: [2.2, 4.5], res: 'rock', col: 1.05, h: 0.8 },
   { name: 'reeds', s: [0.8, 1.3], res: 'reed' },
   // (added later, at the end so the species numbers above never change) the old world between the trees: ruins you can
   // break up for stone, and the shrubs of a Greek hillside
@@ -115,7 +115,9 @@ export function treeDensity(x, z, h, w) {
   // in a wood the crowns stand close enough to read as one mass from afar, a little thinner and more varied at the edges
   const pw = w.p > 0.05 ? pediasWood(x, z).wood : 0, pedias = pw * (1 / 34) * (0.75 + 0.5 * fbm(x * 0.05 + 7, z * 0.05 - 2, 2));
   const clearing = smooth(0.38, 0.28, fbm(x * 0.01 - 3, z * 0.01 + 6, 3));      // forest glades
-  const yleos = (1 / 38) * (1 - clearing * 0.9);
+  // (Yleos closer grown, the user, 22 Dec, after Valheim's Black Forest: near half as many trees again, in stands that press together and
+  // thin out by turns, and none on a trail or within arm's reach of it: gen.js trailOff)
+  const yleos = w.y > 0.05 ? (1 / 27) * (0.72 + 0.56 * smooth(0.36, 0.6, fbm(x * 0.021 + 31, z * 0.021 - 12, 2))) * (1 - clearing * 0.88) * (w.y > 0.4 ? smooth(TRAIL.w + 0.9, TRAIL.w + 1.5, trailOff(x, z, w)) : 1) : 0;
   const valtos = 1 / 160;
   return w.p * pedias + w.y * yleos + w.v * valtos;
 }
@@ -233,9 +235,10 @@ function layoutRaw(cx, cz) {
     const slope = slopeGrade(x, z);
     // boulders and rocks: more on slopes and in the hills (not on Olympos, whose own lie where its rock falls, laid out in
     // mountainCover: the scatter's dice are still thrown there, so nothing after them moves)
-    if (r1 < (1 / 1100 + slope * 0.006 + w.y * 0.0012) * STEP * STEP) {
-      const big = r2 < 0.12 + w.y * 0.1, sp = big ? SP.boulder : SP.rock, S = SPECIES[sp].s, sc = S[0] + (S[1] - S[0]) * rnd();
-      if (mtnK(x, z) * 2 < r4) out.push(sp, Math.floor(r3 * 3), x, h, z, r4 * 6.283, sc); continue;
+    if (r1 < (1 / 1100 + slope * 0.006 + w.y * 0.0019) * STEP * STEP) {
+      if (w.y > 0.4 && trailOff(x, z, w) < 5.5) continue;   // (off the forest's trails)
+      const big = r2 < 0.12 + w.y * 0.26, sp = big ? SP.boulder : SP.rock, S = SPECIES[sp].s, sc = S[0] + (S[1] - S[0]) * rnd();
+      if (mtnK(x, z) * 2 < r4) out.push(sp, Math.floor(r3 * (big ? 6 : 4)), x, h, z, r4 * 6.283, sc); continue;   // (six boulders and four rocks: flora-pack.js)
     }
     if (slope > rockLimit(x, z)) continue;   // bare rock: nothing grows (the shared slope rule, see gen.js)
     const d = treeDensity(x, z, h, w); if (r2 >= d * STEP * STEP) continue;
@@ -264,15 +267,15 @@ function layoutRaw(cx, cz) {
       if (b < 0.15 || h2(k + 0.25) > b * 1.1) continue; const h = heightAt(x, z); if (h < 2 || h > 140 || siteClear(x, z) || isRock(x, z)) continue;
       const S = SPECIES[SP.titan].s; out.push(SP.titan, Math.floor(h2(k + 0.75) * 3), x, h - 0.3, z, h2(k + 0.6) * 6.283, S[0] + (S[1] - S[0]) * h2(k + 0.7));
     }
-    const bc = titanBand(x0 + 32, z0 + 32), nf = Math.round(bc * 26 + cw.y * (1 - bc) * 6);
-    for (let k = 0; k < nf; k++) { const q = place(400 + k * 2); if (!q || q.h > 160) continue; const S = SPECIES[SP.fern].s; out.push(SP.fern, 0, q.x, q.h - 0.05, q.z, h2(401 + k * 2) * 6.283, S[0] + (S[1] - S[0]) * h2(402 + k * 2)); }
-    if (cw.y > 0.3 && cw.v < 0.3) for (let k = 0; k < 3; k++) { if (h2(500 + k) > cw.y * 0.5) continue; const q = place(510 + k * 2); if (!q || q.h > 160) continue; const S = SPECIES[SP.redbush].s; out.push(SP.redbush, 0, q.x, q.h - 0.05, q.z, h2(511 + k) * 6.283, S[0] + (S[1] - S[0]) * h2(512 + k)); }
+    const bc = titanBand(x0 + 32, z0 + 32), nf = Math.round(bc * 26 + cw.y * (1 - bc) * 13);
+    for (let k = 0; k < nf; k++) { const q = place(400 + k * 2); if (!q || q.h > 160 || trailOff(q.x, q.z) < TRAIL.w + 0.7) continue; const S = SPECIES[SP.fern].s; out.push(SP.fern, 0, q.x, q.h - 0.05, q.z, h2(401 + k * 2) * 6.283, S[0] + (S[1] - S[0]) * h2(402 + k * 2)); }
+    if (cw.y > 0.3 && cw.v < 0.3) for (let k = 0; k < 3; k++) { if (h2(500 + k) > cw.y * 0.5) continue; const q = place(510 + k * 2); if (!q || q.h > 160 || trailOff(q.x, q.z) < TRAIL.w + 1.6) continue; const S = SPECIES[SP.redbush].s; out.push(SP.redbush, 0, q.x, q.h - 0.05, q.z, h2(511 + k) * 6.283, S[0] + (S[1] - S[0]) * h2(512 + k)); }
     groundCover(out, x0, z0, cw, bc, h2);
     if (PEAK.on && Math.hypot(x0 + 32 - PEAK.x, z0 + 32 - PEAK.z) < PEAK.r * 0.92 + 46) mountainCover(out, x0, z0, h2);
     if (RIVER.on && x0 + CELL > RIVER.box[0] && x0 < RIVER.box[1] && z0 + CELL > RIVER.box[2] && z0 < RIVER.box[3]) riverCover(out, x0, z0, h2);
   }
   if (Math.hypot(x0 + 32 - SITES.labyrinth.x, z0 + 32 - SITES.labyrinth.z) < 700) blight(out);
-  if (Math.hypot(x0 + 32 - LAIR.x, z0 + 32 - LAIR.z) < 180) burn(out);
+  if (Math.hypot(x0 + 32 - LAIR.x, z0 + 32 - LAIR.z) < 192) burn(out);
   return new Float32Array(out);
 }
 // The Dead Lands (dead-form.js): what would grow there laid out like anywhere else, and then killed, by dice of its own
@@ -328,13 +331,13 @@ export function flowerPatch(x, z, grow = 0) {
 }
 const BUSH = { meadow: [0, 1, 0, 1, 2, 3], forest: [2, 3] }, FLOWER_SPOTS = 53;   // (spots thrown for flower clumps in a cell of open meadow)
 function groundCover(out, x0, z0, cw, bc, h2) {
-  const lay = (sp, k, x, y, z, v) => { const S = SPECIES[sp].s; out.push(sp, v ?? Math.floor(h2(k + 0.11) * SPECIES[sp].n), x, y, z, h2(k + 0.37) * 6.283, S[0] + (S[1] - S[0]) * h2(k + 0.53)); };
+  const lay = (sp, k, x, y, z, v, grown = 1) => { const S = SPECIES[sp].s; out.push(sp, v ?? Math.floor(h2(k + 0.11) * SPECIES[sp].n), x, y, z, h2(k + 0.37) * 6.283, (S[0] + (S[1] - S[0]) * h2(k + 0.53)) * grown); };
   const at = (k, R, cx, cz) => { const a = h2(k) * 6.283, d = R * Math.sqrt(h2(k + 0.5)); return [cx + Math.cos(a) * d, cz + Math.sin(a) * d]; };   // (somewhere within R of a point)
   const spot = (k) => [x0 + h2(k) * CELL, z0 + h2(k + 0.5) * CELL];
   const dry = (x, z, rockOK) => { if (x < x0 || x >= x0 + CELL || z < z0 || z >= z0 + CELL) return null; const h = heightAt(x, z); return h < 1.6 || h > 175 || siteClear(x, z) || (!rockOK && isRock(x, z)) ? null : h; };
   const clear = (x, z, r) => { for (let o = 0; o < out.length; o += STRIDE) { const sp = SPECIES[out[o]]; if ((sp.res === 'rock' || sp.res === 'tree') && Math.hypot(out[o + 2] - x, out[o + 4] - z) < sp.col * out[o + 6] + r) return false; } return true; };
   const bw = { p: 0, y: 0, v: 0, r: 0 }, land = (x, z) => biomeWeights(x, z, bw), wood = (x, z) => pediasWood(x, z).wood;
-  const meadow = (x, z, h) => h < 120 && land(x, z).p > 0.6 && bw.v < 0.2, forest = (x, z) => land(x, z).y > 0.45 && bw.v < 0.3;
+  const meadow = (x, z, h) => h < 120 && land(x, z).p > 0.6 && bw.v < 0.2, forest = (x, z, r = 0.4) => land(x, z).y > 0.45 && bw.v < 0.3 && trailOff(x, z, bw) > TRAIL.w + r;   // (r: how far off a trail)
   const one = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
   if (cw.p > 0.2 && cw.v < 0.4) {
     // the flowers in their patches (dice from 6000, their own since the reviewer's patches, 30 Nov): spots thrown over the
@@ -358,12 +361,16 @@ function groundCover(out, x0, z0, cw, bc, h2) {
     const n = (a, b2) => Math.round(cw.y * a + bc * b2);
     const trees = []; for (let o = 0; o < out.length; o += STRIDE) if (SPECIES[out[o]].res === 'tree') trees.push(out[o + 2], out[o + 4]);
     const byTree = (k, R) => { if (!trees.length) return [NaN, NaN]; const t = Math.floor(h2(k + 0.9) * trees.length / 2) * 2; return at(k, R, trees[t], trees[t + 1]); };
-    for (let b = 0; b < n(7, 3); b++) { const k = 1400 + b, [x, z] = h2(k + 0.3) < 0.6 ? byTree(k, 4) : spot(k), h = dry(x, z); if (h !== null && h < 150 && forest(x, z) && clear(x, z, 0.8)) lay(SP.bush, k + 0.1, x, h - 0.06, z, one(BUSH.forest, h2(k + 0.2))); }   // the undergrowth
+    for (let b = 0; b < n(7, 3); b++) { const k = 1400 + b, [x, z] = h2(k + 0.3) < 0.6 ? byTree(k, 4) : spot(k), h = dry(x, z); if (h !== null && h < 150 && forest(x, z, 1.2) && clear(x, z, 0.8)) lay(SP.bush, k + 0.1, x, h - 0.06, z, one(BUSH.forest, h2(k + 0.2)), 1.25); }   // the undergrowth
+    // and thickets (the user, 22 Dec: "bigger bushes"): four to eight great bushes grown into one another, as tall as you or taller,
+    // round a rock, at a tree's foot or by themselves; between two of them is where a trail goes, or a deer (dice from 2200)
+    for (let t = 0; t < n(4.6, 1.5); t++) { const k = 2200 + t * 20, [cx, cz] = h2(k + 0.3) < 0.55 ? byTree(k, 5) : spot(k); if (!Number.isFinite(cx)) continue; const big = 1.5 + 0.75 * h2(k + 0.7);
+      for (let b = 0; b < 4 + Math.floor(h2(k + 0.8) * 5); b++) { const q = k + 1 + b * 1.7, [x, z] = at(q, 3.4, cx, cz), h = dry(x, z), s = big * (b ? 0.6 + 0.4 * h2(q + 0.6) : 1); if (h !== null && h < 150 && forest(x, z, 1.3 + s * 0.7) && clear(x, z, 0.5)) lay(SP.bush, q + 0.2, x, h - 0.1 * s, z, one(BUSH.forest, h2(q + 0.3)), s); } }
     for (let i = 0; i < n(4, 2); i++) { const k = 1500 + i, [x, z] = spot(k), h = dry(x, z); if (h !== null && forest(x, z) && clear(x, z, 0.6)) lay(SP.stump, k, x, h - 0.06, z); }
-    for (let i = 0; i < n(2.2, 2); i++) { const k = 1550 + i, [x, z] = spot(k), h = dry(x, z); if (h !== null && h < 150 && forest(x, z) && clear(x, z, 3)) lay(SP.log, k, x, h - 0.12, z); }
+    for (let i = 0; i < n(3, 2); i++) { const k = 1550 + i, [x, z] = spot(k), h = dry(x, z); if (h !== null && h < 150 && forest(x, z, 2) && clear(x, z, 2.4)) lay(SP.log, k, x, h - 0.12, z); }
     for (let i = 0; i < n(9, 4); i++) { const k = 1600 + i, [x, z] = spot(k), h = dry(x, z); if (h !== null && forest(x, z)) lay(SP.branch, k, x, h - 0.03, z); }
-    for (let i = 0; i < n(3, 6); i++) { const k = 1650 + i, [x, z] = byTree(k, 2.5), h = dry(x, z); if (h !== null && forest(x, z)) lay(SP.roots, k, x, h - 0.05, z); }
-    for (let i = 0; i < n(4, 3); i++) { const k = 1680 + i, [x, z] = byTree(k, 3.5), h = dry(x, z); if (h !== null && h < 150 && forest(x, z)) lay(SP.moss, k, x, h - 0.12, z); }   // (moss in the trees' shade)
+    for (let i = 0; i < n(6, 6); i++) { const k = 1650 + i, [x, z] = byTree(k, 2.5), h = dry(x, z); if (h !== null && forest(x, z)) lay(SP.roots, k, x, h - 0.05, z); }
+    for (let i = 0; i < n(8, 3); i++) { const k = 1680 + i, [x, z] = byTree(k, 3.5), h = dry(x, z); if (h !== null && h < 150 && forest(x, z)) lay(SP.moss, k, x, h - 0.12, z); }   // (moss in the trees' shade)
   }
   if (cw.p > 0.2 && cw.y < 0.25) { const k = 1560, [x, z] = spot(k), h = dry(x, z); if (h !== null && wood(x, z) > 0.5 && clear(x, z, 0.6)) lay(SP.stump, k, x, h - 0.06, z); }   // (now and then a stump in the meadows' woods)
   for (let i = 0; i < 3 + (cw.y > 0.3 ? 2 : 0); i++) { const k = 1800 + i, [x, z] = spot(k), h = dry(x, z, true); if (h !== null) lay(SP.pebbles, k, x, h - 0.03, z); }

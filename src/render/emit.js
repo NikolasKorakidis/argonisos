@@ -38,16 +38,19 @@ const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrit
       // (gone before it reaches the lens, as the aura is: a glowing fleck a metre or two away blooms into a disc; a puff
       // asked to be seen near (its soft given below zero: the dust at the hero's feet) only as it all but touches it)
       float lens = aD.x < 0.0 ? smoothstep(0.4, 1.2, d) : smoothstep(2.0, 6.0, d);
-      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * lens * air(p)); vSoft = abs(aD.x); vCover = aC.a; vS = s + (aC.a > 0.9 && vSoft < 0.01 ? age * (s - 0.5) * 0.5 : 0.0);   // (a chip of stone tumbles as it flies)
+      vC = vec4(col, a * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d)) * lens * air(p)); vSoft = abs(aD.x); vCover = max(aC.a, 0.0); vS = s + (aC.a > 0.9 && vSoft < 0.01 ? age * (s - 0.5) * 0.5 : 0.0);   // (a chip of stone tumbles as it flies)
       // (dust isn't one flat colour: each puff a little lighter or darker than the next; and it goes grey with the world while that
       // is drained, having missed the pass that does it, where what glows keeps its colour)
       vC.rgb *= 1.0 + (s - 0.5) * 0.36 * vCover; vC.rgb = mix(vC.rgb, vec3(dot(vC.rgb, vec3(0.2126, 0.7152, 0.0722))), drain * 0.9 * vCover);
       gl_PointSize = clamp(aA.z * (1.0 + aB.y * u) * projectionMatrix[1][1] * uScale / max(d, 0.1), 1.0, 300.0); gl_Position = projectionMatrix * mv;
+      if (aC.a < -0.5) { vCells = 0.0; gl_PointSize = clamp(gl_PointSize * 2.4, 2.0, 300.0); return; }   // (a mote of light: round and soft, below)
       // (in the effects' texels, render/pixfx.js: as many across as it is metres wide, none under a few pixels on the screen, and a big one no finer than twelve across)
       vCells = max(1.0, min(min(floor(aA.z * (1.0 + aB.y * u) * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)})));   // (a big puff no finer than FX_CELLS across, a texel no smaller than FX_MIN_PX pixels)
     }`,
   fragmentShader: `varying vec4 vC; varying float vSoft, vCover, vS, vCells;
-    void main() { vec2 q = vCells < 1.5 ? vec2(0.0) : ((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;   // (each texel one colour; one alone, a square)
+    void main() {
+      if (vCells < 0.5) { float r = length(gl_PointCoord - 0.5) * 2.0, a = (exp(-r * r * 22.0) + 0.22 * pow(max(1.0 - r, 0.0), 2.0)) * vC.a; if (r > 1.0 || a < 0.003) discard; gl_FragColor = vec4(vC.rgb * a, 0.0); return; }
+      vec2 q = vCells < 1.5 ? vec2(0.0) : ((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; float r = length(q), puff = vSoft * vCover; if (r > 1.0) discard;   // (each texel one colour; one alone, a square)
       // (a puff of smoke or dust: lumpy, each its own way, and lit from above, so a cloud of them has a shape to it)
       // (and a chip of stone is angular, one side of it in the light)
       vec3 c = vC.rgb; if (vCover > 0.9 && vSoft < 0.01) { float t = vS * 31.0; vec2 e = q * mat2(cos(t), sin(t), -sin(t), cos(t)) * (1.0 + 0.25 * vec2(sin(vS * 7.0), cos(vS * 5.0))); r = max(abs(e.x) * 0.95 + abs(e.y) * 0.5, abs(e.y) * 1.05 + e.x * 0.2); if (r > 0.92) discard; r = 0.0; c *= e.x * 0.8 + e.y > 0.1 ? 0.72 : 1.12; }
@@ -62,12 +65,15 @@ const _c = new THREE.Color();
 // col a colour (hex or Color) times k (above 1 for the bloom), cover (1 covers, 0 adds light), drag (per second),
 // grow (its size at the end, times), heat (how much it cools to red and dark), turb (eddies, m/s), soft (a puff, not a
 // disc), wind (how much the wind carries it), flick (flickering), fade (the share of its life it takes to come in), near
-// (seen close to the camera: dust at the hero's feet, a few metres off, where the glowing bits are faded out)
-export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0, near = false } = {}) {
+// (seen close to the camera: dust at the hero's feet, a few metres off, where the glowing bits are faded out),
+// glow (light and nothing else, so round and soft, where dust, smoke, flame and stone are in squares; whatever hides nothing,
+// cover 0, is that unless told otherwise: the user, 22 Dec, of the Minotaur's embers, "little squares… I wanted to have it
+// proper lights, like we did with fireflies")
+export function spawn(p, v, { life = 1, size = 0.2, grav = 0, col = 0xffffff, k = 1, cover = 1, drag = 0, grow = 0, heat = 0, turb = 0, soft = 0, wind = 0, flick = 0, fade = 0.06, delay = 0, near = false, glow = cover === 0 } = {}) {
   const i = head; head = (head + 1) % N; if (head === 0) wrapped = true; lo = Math.min(lo, i); hi = Math.max(hi, i); EMIT.born++;
   A.p[i * 3] = p.x; A.p[i * 3 + 1] = p.y; A.p[i * 3 + 2] = p.z; A.v[i * 3] = v.x; A.v[i * 3 + 1] = v.y; A.v[i * 3 + 2] = v.z;
   A.a[i * 4] = EMIT.now + delay; A.a[i * 4 + 1] = life; A.a[i * 4 + 2] = size; A.a[i * 4 + 3] = grav;
-  _c.set(col).multiplyScalar(k); A.c[i * 4] = _c.r; A.c[i * 4 + 1] = _c.g; A.c[i * 4 + 2] = _c.b; A.c[i * 4 + 3] = cover;
+  _c.set(col).multiplyScalar(k); A.c[i * 4] = _c.r; A.c[i * 4 + 1] = _c.g; A.c[i * 4 + 2] = _c.b; A.c[i * 4 + 3] = glow ? -1 : cover;
   A.b[i * 4] = drag; A.b[i * 4 + 1] = grow; A.b[i * 4 + 2] = heat; A.b[i * 4 + 3] = turb;
   A.d[i * 4] = near ? -Math.max(soft, 1e-3) : soft; A.d[i * 4 + 1] = wind; A.d[i * 4 + 2] = flick; A.d[i * 4 + 3] = fade;
 }

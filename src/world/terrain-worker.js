@@ -1,6 +1,6 @@
 // Terrain worker: builds terrain patches (positions, normals, colours, uvs, bare rock) off the main thread so streaming
 // the world never stutters. Also bakes the world height texture used by the water shader.
-import { heightAt, biomeWeights, groundColor, fbm, isRock, meadowPath, routeAt, CAVE, CAVES } from './gen.js';
+import { heightAt, biomeWeights, groundColor, fbm, slopeGrade, isRock, meadowPath, trailOff, TRAIL, routeAt, CAVE, CAVES } from './gen.js';
 import { caveRock } from './cave.js';
 import { layoutCell, CELL, shadeAround, bakeShade, solidsAround, SPECIES, STRIDE, treeDensity, mtnK, flowerPatch, flowerKinds, FLOWER_CARPET } from './flora.js';
 // how wide a space to keep round the things that stand about but aren't solid (metres at scale 1)
@@ -41,10 +41,12 @@ function patch({ id, x0, z0, size, res }) {
   for (let j = 0; j < res; j++) ring.push(j * n + res);                // right edge
   for (let i = res; i > 0; i--) ring.push(res * n + i);                // bottom edge, right → left
   for (let j = res; j > 0; j--) ring.push(j * n);                      // left edge
-  for (const k of ring) {
-    pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = pos[k * 3 + 1] - drop; pos[s * 3 + 2] = pos[k * 3 + 2];
+  const RL = ring.length;
+  ring.forEach((k, r) => {   // (and as deep as the edge climbs over the next few corners, for a neighbour two or three times coarser cuts straight across them: on Olympos's cliffs the sky showed through at the seams)
+    const y = pos[k * 3 + 1]; let climb = 0; for (let j = 1; j <= 4; j++) climb = Math.max(climb, Math.abs(y - pos[ring[(r + j) % RL] * 3 + 1]), Math.abs(y - pos[ring[(r + RL - j) % RL] * 3 + 1]));
+    pos[s * 3] = pos[k * 3]; pos[s * 3 + 1] = y - Math.max(drop, Math.min(90, climb * 1.1)); pos[s * 3 + 2] = pos[k * 3 + 2];
     nor.set(nor.subarray(k * 3, k * 3 + 3), s * 3); col.set(col.subarray(k * 3, k * 3 + 3), s * 3); uv.set(uv.subarray(k * 2, k * 2 + 2), s * 2); bio.set(bio.subarray(k * 3, k * 3 + 3), s * 3); rock[s] = rock[k]; s++;
-  }
+  });
   return { id, pos, nor, col, uv, rock, bio, minH, maxH };
 }
 
@@ -85,7 +87,9 @@ function woodsTexture({ id, N, extent }) {
   const data = new Float32Array(N * N * 4), w = { p: 0, y: 0, v: 0, r: 0 };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = ((i + 0.5) / N - 0.5) * extent, z = ((j + 0.5) / N - 0.5) * extent, k = (j * N + i) * 4, h = heightAt(x, z), dk = deadAt(x, z);
-    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - dk) * (1 - burntAt(x, z)); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
+    // (none on Olympos's cliffs, where from afar the woods are painted on by this: only its benches and gentler slopes are green)
+    const cliff = h > 45 && mtnK(x, z) > 0 ? smooth(0.75, 1.3, slopeGrade(x, z)) * mtnK(x, z) : 0;
+    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - cliff) * (1 - dk) * (1 - burntAt(x, z)); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
   }
   return { id, data, N, extent };
 }
@@ -116,6 +120,7 @@ function run(msg) {
       g *= Math.min(1, Math.max(0, (fbm(x * 0.05 + 3, z * 0.05, 2) - 0.22) / 0.1));
       g *= Math.min(1, Math.max(0, ((190 + 150 * mtnK(x, z)) - h) / (40 + 60 * mtnK(x, z)))) * (1 - 0.45 * mtnK(x, z) * smooth(170, 260, h));   // none on the bare rock and snow of the peak (on Olympos's shoulders a thin turf up to some 300 m: flora.js mtnK)
       g *= 1 - meadowPath(x, z, w) * 0.85;   // (thin on the meadows' worn paths: gen.js)
+      if (w.y > 0.4) g *= smooth(TRAIL.w * 0.8, TRAIL.w + 1.3, trailOff(x, z, w) + (hash21(x, z) - 0.5) * 0.5);   // (none on the forest's trails, tufts along their edges)
       const onPath = smooth(0.25, 0.75, routeAt(x, z).k); g *= 1 - onPath;   // (and none on the path up Olympos: its bed is trodden bare)
       const dead = deadAt(x, z), rd = roadAt(x, z); if (dead > 0) g *= smooth(0.55, 0.12, dead + (hash21(x, z) - 0.5) * 0.3); if (rd && rd.d < ROAD_W + 1.5) g *= smooth(ROAD_W - 0.6, ROAD_W + 1.5, rd.d);   // (nor in the Dead Lands, thinning out tuft by tuft at their edge, nor on the road there)
       const burnt = burntAt(x, z), wy = wayAt(x, z); if (burnt > 0) g *= smooth(0.6, 0.3, burnt + (hash21(x, z) - 0.5) * 0.3); if (wy && wy.d < WAY_W + 1.5) g *= smooth(WAY_W - 0.8, WAY_W + 1.2, wy.d);   // (nor on the Chimera's burnt rock, nor the way up to it)

@@ -209,10 +209,10 @@ export function clawFx(c, paw) {
 }
 // the serpent's sting: a streak of venom whipping round from the tail, droplets sprayed and a sickly mist where it struck
 export function stingFx(tail, to) {
-  const d = to.clone().sub(tail); for (let i = 0; i < 40; i++) spawn(tail.clone().addScaledVector(d, i / 40), V(rr(-0.4, 0.4), rr(-0.2, 0.4), rr(-0.4, 0.4)), { life: rr(0.5, 0.8), size: rr(0.4, 0.7), col: 0xb8ff40, k: 2 * soft(), cover: 0.2, soft: 1, delay: (i / 40) * 0.12 });
-  for (let i = 0; i < 70; i++) spawn(to.clone(), dir(1, 1).multiplyScalar(rr(2, 7)), { life: rr(0.6, 1.1), size: rr(0.12, 0.22), col: 0x9aff30, k: 2.4 * soft(), cover: 0.4, grav: 10, drag: 0.8 });
-  for (let i = 0; i < 24; i++) spawn(to.clone().add(V(rr(-1.5, 1.5), rr(0, 1.5), rr(-1.5, 1.5))), V(rr(-0.5, 0.5), rr(0.2, 0.8), rr(-0.5, 0.5)), { life: rr(2, 3.2), size: rr(1.6, 2.6), col: 0x7aba28, k: 0.9, cover: 0.5, drag: 1, grow: 2, soft: 1, wind: 0.3, fade: 0.15 });
-  askLight(to.clone(), 18 * soft(), 14, 0x9aff40, undefined, false);
+  const d = to.clone().sub(tail); for (let i = 0; i < 40; i++) spawn(tail.clone().addScaledVector(d, i / 40), V(rr(-0.4, 0.4), rr(-0.2, 0.4), rr(-0.4, 0.4)), { life: rr(0.5, 0.8), size: rr(0.4, 0.7), col: 0xb4c44a, k: 2 * soft(), cover: 0.2, soft: 1, delay: (i / 40) * 0.12 });
+  for (let i = 0; i < 70; i++) spawn(to.clone(), dir(1, 1).multiplyScalar(rr(2, 7)), { life: rr(0.6, 1.1), size: rr(0.12, 0.22), col: 0xa6bc3c, k: 2.4 * soft(), cover: 0.4, grav: 10, drag: 0.8 });
+  for (let i = 0; i < 24; i++) spawn(to.clone().add(V(rr(-1.5, 1.5), rr(0, 1.5), rr(-1.5, 1.5))), V(rr(-0.5, 0.5), rr(0.2, 0.8), rr(-0.5, 0.5)), { life: rr(2, 3.2), size: rr(1.6, 2.6), col: 0x66762e, k: 0.9, cover: 0.5, drag: 1, grow: 2, soft: 1, wind: 0.3, fade: 0.15 });
+  askLight(to.clone(), 18 * soft(), 14, 0xa6bc3c, undefined, false);
 }
 // the fire, every frame it pours: a white-hot core out of the jaws, flames rolling out and up, black smoke over them,
 // embers falling out of it; and where it reaches the ground, scorch (scorchT: the caller's timer)

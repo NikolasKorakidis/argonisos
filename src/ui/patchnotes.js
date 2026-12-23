@@ -4,6 +4,220 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-45', name: 'Patch 45', title: 'Root and Rain', date: '23 December 2026',
+    intro: 'The woods have been grown again from the root, Olympos carved anew, and the Labyrinth is dark once more.',
+    sections: [
+      { t: 'The woods', icon: 'tree', items: [
+        '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates, and the giants of the old wood. Real limbs, real roots, and leaves you can tell apart.',
+        '<b>The forest floor too:</b> mossy trunks the wind brought down long ago, rotted stumps, dead boughs, and pale driftwood along the shore.',
+        '<b>No more black lines</b> across bark, boulders, marble and the ground. Fallen columns are real marble, dulled by the rain.',
+        '<b>A felled tree parts where you cut it.</b> The stump shows its rings and splinters, and the log has the bark and the thickness of the tree it came from.',
+        '<b>Your axe bites harder:</b> chips fly back at you and the view jolts with the blow. A pickaxe on stone hits harder still, with sparks.',
+      ] },
+      { t: 'Olympos', icon: 'temple', items: [
+        '<b>The mountain has been carved anew</b>, after the real one: taller, with four summits, sheer pale cliffs, a gorge with its falls, and snow in the gullies.',
+        '<b>Three ways lead up it:</b> to the altar of Zeus, to Skolio and to Profitis Ilias, with steps cut in the rock, narrow ledges, and cairns to follow.',
+        '<b>There is more to find up there:</b> the plateau of the Muses, a fallen shrine, and an altar to the Sun. The Throne is the highest of all, and no one climbs it.',
+        '<b>In a trial you have already begun</b>, trees you felled stand again, and whatever you left on the mountain waits for you at the foot of the way up.',
+      ] },
+      { t: 'The rain', icon: 'wet', items: [
+        '<b>It rains everywhere</b>, all the way to the hills, not only round you.',
+        '<b>It lands on what is there:</b> boulders, roofs, water, and your own head and shoulders. Under a boulder or a roof it stays dry.',
+      ] },
+      { t: 'The storm', icon: 'zeus', items: [
+        '<b>Zeus\'s storm has been made anew.</b> A thunderhead towers over the marsh: a dark shelf of cloud at its foot, boiling towers above it, and an anvil spreading over the land.',
+        '<b>It catches the light:</b> gold at dawn, red at dusk, slate at noon, and its lightning lights it from within. Rain and dust sweep beneath it.',
+        '<b>With Reduce flashing on</b>, its flashes are much softer.',
+      ] },
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Dark again.</b> Hardly any daylight finds its way in, the fires on the walls light only their own corner, and your torch reaches further. Do not go in without one.',
+        '<b>Every fire gives you a shadow.</b> Your torch throws the strong one, and each fire you pass a softer one of its own. Out in the open too, for you and for every creature near a fire.',
+      ] },
+      { t: 'The Chimera', icon: 'fire', items: [
+        '<b>Remade from nose to tail:</b> dark, starved and ragged, a fit companion for the Minotaur.',
+        '<b>Its serpent moves like one huge, heavy snake.</b> It coils, rears, strikes in a line and draws back, and its neck no longer jumps about.',
+        '<b>Parry the serpent at the end</b> and its head falls at your feet, where your blade can reach it.',
+      ] },
+      { t: 'Your eyes and hands', icon: 'you', items: [
+        '<b>Your eyes take a moment.</b> Look up at the mountains and they come clear in a second or two, look down again and so does what is at your feet.',
+        '<b>The hammer\'s menu closes the way it opened.</b> Right click shuts it, Escape shuts it without opening the pause menu, and so does putting the hammer away.',
+        '<b>The hammer\'s menu and the crafting list keep still</b> as you go through them.',
+        '<b>The number on a slot</b> is no longer hidden behind the picture.',
+        '<b>The owl</b> comes down low and waits for you, so you can talk to her. She has a better portrait too.',
+        '<b>A new trial starts with an empty map.</b> What is on the island is yours to find.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-44', name: 'Patch 44', title: 'All Aboard', date: '23 December 2026',
+    intro: 'The island is no longer yours alone, unless you want it to be. And every menu has been made again, clearer and finer.',
+    sections: [
+      { t: 'Playing together', icon: 'ship', items: [
+        '<b>Up to four of you on one island.</b> Open the pause menu, choose Call Your Friends, and send them the link or read them the six letters on the sail. No account, nothing to install.',
+        '<b>What one does, all have.</b> Trees felled, houses built, chests filled, fires lit and secrets found are there for everyone, and the hour and the weather are the same for all.',
+        '<b>Your hero is your own.</b> Whoever visits a friend brings their hero, pack and skills along, and takes them home again.',
+        '<b>The island stays.</b> When you go to bed your friends can play on, and you find what they have done when you come back.',
+        '<b>Fight side by side.</b> Beasts go for whoever is nearest or has just hurt them. They are harder to bring down with friends about, and hit a little harder.',
+        '<b>The Minotaur and the Chimera come for all of you.</b> Either can turn from one of you to another, anyone\'s parry can stagger them, and everyone there when they fall is given their power.',
+        '<b>You can find each other.</b> Friends have their name over their head, a colour of their own, and a mark on the map, the small map and the compass.',
+        '<b>The night passes once everyone is in bed.</b> With friends about, a menu doesn\'t stop the world, so find somewhere safe first.',
+        '<b>Your grave opens only to you</b>, and a chest somebody is looking in is theirs until they close it.',
+      ] },
+      { t: 'The menus', icon: 'temple', items: [
+        '<b>Everything is a little larger and easier to read</b>, and grows with your screen: pictures, words, buttons and bars.',
+        '<b>Made of what the island is made of:</b> dark wood, fired clay and bronze, painted like an old vase.',
+        '<b>The pack</b> shows what you point at in a large picture, how much you carry as a bar, and a sign for every skill.',
+        '<b>The pause menu</b> puts what you can do first, with the settings beside it: Picture, Sound and Play.',
+        '<b>The map</b> fills the window, with your markers in a row under it to pick from.',
+        '<b>The hammer\'s menu</b> has a picture on every tab.',
+        '<b>The keys work everywhere:</b> arrows or Tab to move, Enter to choose, Escape to go back.',
+      ] },
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Now you will hear it.</b> What follows you is there from the first corridor, walking when you walk: breath in the dark, and hooves on the stone a step behind yours. Running still brings it closer. Sneaking still loses it.',
+        '<b>Your shadow is your own again.</b> By the torch in your hand it has your real shape, with your armour and all you carry, and it moves with you without leaping about the walls.',
+        '<b>No more pale clouds at your heels.</b> The dust of your steps no longer shines in the dark.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-43', name: 'Patch 43', title: 'Something Breathes', date: '23 December 2026',
+    intro: 'The Labyrinth knows how you walk, and there is more song in the woods.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>You are not alone in there.</b> Run, and something comes after you: its breath nearer and quicker, its hooves under your own steps. Stop, and listen for the step that isn\'t yours.',
+        '<b>It goes by what you do.</b> Walk and it hangs back. Sneak or stand still and it loses you. Turn and face it and it draws off.',
+        '<b>The fires feel it too.</b> As it nears, the flames bow away from each breath, your torch with them. Don\'t let it catch you up.',
+      ] },
+      { t: 'The island', icon: 'sun', items: [
+        '<b>A hundred and fifty singing trees</b>, where there were ninety. The new ones are spread over the meadows and the far hills, so a long walk has song along it.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-42', name: 'Patch 42', title: 'Three Heads', date: '22 December 2026',
+    intro: 'The Chimera is a new beast: bigger, darker, and with a viper worth fearing. What lies on the ground, from a boss\'s warning to the light under its spoils, now looks like it belongs there.',
+    sections: [
+      { t: 'The Chimera', icon: 'goal', items: [
+        '<b>A new body, sculpted from nothing.</b> A scarred lion under a black mane, a goat with ringed horns, and a tail that is a horned viper, scale by scale, with fangs that swing down as it opens its mouth.',
+        '<b>It is a seventh bigger</b>, and its colours have gone to ash, bone and shadow. Its eyes are what you see first.',
+        '<b>The lion follows through.</b> Its claws may run straight on into a bite.',
+        '<b>The goat sets the sky on fire.</b> It screams a column of flame over the lair and it comes down around you. The ground glows where each will land, so keep turning.',
+        '<b>The serpent strikes twice</b> once it is half beaten.',
+        '<b>As it burns, the fire shows through cracks in its hide.</b> Embers fall from the goat\'s jaws and venom from the serpent\'s fangs.',
+        '<b>Its head on your trophy stand</b> is the new one.',
+      ] },
+      { t: 'On the ground', icon: 'fire', items: [
+        '<b>No more flat glowing circles.</b> Shockwaves, warnings and the light under a boss\'s spoils now lie on the real ground, over its bumps and stones. A blow about to land splits the earth with heat.',
+        '<b>Dust is dust.</b> A falling tree, a landing giant or a sweeping tail raises a soft cloud you can see through, where it used to throw pale lumps.',
+        '<b>Gold and blessings rise as light</b>, not as little yellow stones.',
+      ] },
+      { t: 'What you look at', icon: 'sun', items: [
+        '<b>The way ahead stays in focus.</b> With your eye on the path, everything from the crosshair to a quarter of the screen above it is sharp too, so you see where you are going. The sides and the sky stay soft.',
+      ] },
+      { t: 'Small things', icon: 'bow', items: [
+        '<b>Strike a tree with birds in it</b> and they burst out of the crown.',
+        '<b>Your map markers</b> stand on the compass, with how far they are.',
+        '<b>Blood washes off</b> in the river at once, and sooner in the rain.',
+        '<b>Each of the first steps</b> is ticked off before the next appears.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-41', name: 'Patch 41', title: 'Skotos', date: '22 December 2026',
+    intro: 'A patch from our testers\' own list. The dead country round the Labyrinth has a name and a red sky, the game no longer stops for breath when you reach somewhere new, and E does exactly what you aim at.',
+    sections: [
+      { t: 'Smoother', icon: 'sprint', items: [
+        '<b>What froze the game on reaching a new place is fixed.</b> The town, the Labyrinth and Skotos used to be handed to your graphics card all at once as they came into view. Now they are sent a little at a time, before you can see them.',
+        '<b>The first dryad, the first skeleton and the first wall you build</b> no longer cost a stutter either: they are made ready shortly after you start playing.',
+      ] },
+      { t: 'Skotos', icon: 'moon', items: [
+        '<b>The dead lands are now called Skotos.</b> The sky gives half the light it did, with a deep red in it, and a heavy fog lies over the whole country.',
+        '<b>Inside the Labyrinth it is darker still.</b> Between the fires you see very little. Bring a torch.',
+      ] },
+      { t: 'First steps', icon: 'goal', items: [
+        '<b>New players are shown the way:</b> your first hammer, the building menu, stone, wood and rope, then the Temple of Zeus. After that the island is yours. A game you have already begun is not bothered with it.',
+        '<b>The film now plays after "Begin the Trial"</b>, before you wake by the river. After ten seconds you can skip it with E.',
+      ] },
+      { t: 'Hands and tools', icon: 'hammer', items: [
+        '<b>E works on what the crosshair is on</b>, and nothing else. Aim at the chest and you open the chest, however close the workbench is.',
+        '<b>The building menu stays open</b> when you press the right mouse button. You no longer have to hold it.',
+        '<b>Drop an item anywhere outside your pack</b> to throw it down.',
+        '<b>Grass, flowers and bushes vanish</b> where you build, so nothing grows through your floor.',
+        '<b>Half as many fiber bushes again</b> across the island.',
+        '<b>Raw and cooked meat</b> had each other\'s pictures. Fixed.',
+      ] },
+      { t: 'Map markers', icon: 'temple', items: [
+        '<b>Double-click the map</b> to put down a marker. Right-click to choose which: a pillar, a sword, a helmet, a water drop or a boulder.',
+        '<b>Right-click a marker</b> to change it or take it away. They show on the small map too.',
+      ] },
+      { t: 'The hunt and the fight', icon: 'bow', items: [
+        '<b>Half your arrows survive.</b> Pull them out of whatever they hit with E. Those still whole in a beast lie with what it leaves.',
+        '<b>Every hurt is shown where it lands</b>, yours included: falls, blows, and a tree coming down on someone\'s head.',
+        '<b>Blood splashes you too</b> when you kill something up close. It is gone after ten seconds.',
+        '<b>Rabbits</b> run a quarter faster and take fright from further away.',
+        '<b>Hogs</b> are a quarter tougher and hit a quarter harder.',
+      ] },
+      { t: 'The island', icon: 'tree', items: [
+        '<b>Birds sing from trees of their own</b>, ninety of them across the island. A song grows as you come near its tree and is lost twenty metres off. Between them it is quiet. Fell the tree and its bird is gone.',
+        '<b>The temple\'s paved road</b> carries you on top of its stones, not up to your ankles in them.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-40', name: 'Patch 40', title: 'The Eye', date: '22 December 2026',
+    intro: 'The world comes into focus where you look. Both bosses have a darker, bigger home, the forest of Yleos has closed in, and enemies no longer wait politely for their turn.',
+    sections: [
+      { t: 'What you look at', icon: 'sun', items: [
+        '<b>Your eye has a focus.</b> What the crosshair rests on is sharp, and what is nearer or further goes softly out of focus. Look at the far mountain and it clears after a moment. You can turn it off in the settings.',
+        '<b>Look into the sun</b> and it floods your sight with light, while everything round you sinks into shade.',
+        '<b>The clouds are soft again</b>, with bright towers over darker, bluer bases, and a crowd of them melts together instead of piling up like stones.',
+        '<b>The Minotaur\'s lights, embers and glows</b> are soft, round lights, not squares.',
+      ] },
+      { t: 'The bosses\' lairs', icon: 'bull', items: [
+        '<b>The Chimera\'s lair is bigger and much darker</b>, under a brown pall of smoke, with far more fires round its edge.',
+        '<b>Three great heads of stone stand over it:</b> a lion, a goat and a serpent, worn and cracked.',
+        '<b>The Minotaur\'s arena is grim now:</b> soot on the altar, heaps of bones, old blood dragged across the floor.',
+        '<b>The people turned to stone</b> in both lairs are no longer copies of one statue. There are twelve.',
+      ] },
+      { t: 'Yleos', icon: 'tree', items: [
+        '<b>The forest is thicker</b>, with more trees and thickets of bushes taller than you.',
+        '<b>Trails wind through it</b>, clear of trees and brush. Follow one, or push your way in.',
+        '<b>New rocks and boulders</b> with real cracks and layers, in more shapes, sitting properly in the ground.',
+      ] },
+      { t: 'The fight', icon: 'sword', items: [
+        '<b>Every enemy but the bosses attacks half as often again.</b> Dryads, skeletons, hogs and Giants leave you far less time between blows, and the blows come a little quicker.',
+      ] },
+      { t: 'Speed', icon: 'gear', items: [
+        '<b>The game now aims for your screen\'s own speed.</b> It used to settle for sixty frames a second on every screen and spend the rest on a bigger picture.',
+        '<b>Ultra no longer draws more than your screen can show.</b> It was drawing over twice the pixels.',
+      ] },
+    ],
+  },
+  {
+    id: 'patch-39', name: 'Patch 39', title: 'Light and Mist', date: '22 December 2026',
+    intro: 'Everything you can touch keeps its pixels. Everything that is light is smooth and soft again, and the air has come alive: mist that drifts, catches the sun and glows round your fire.',
+    sections: [
+      { t: 'Light', icon: 'fire', items: [
+        '<b>Fireflies</b> are soft, round sparks again, each with a small hot heart and a wide glow.',
+        '<b>The moon, the stars, the Milky Way and the aurora</b> are smooth again. The moon has its dark seas back, and a soft ring of light round it.',
+        '<b>Zeus\'s pillar of light</b> over the temple is a smooth shaft with veils of light rising in it, and the motes round you while his blessing lasts are soft.',
+        '<b>The Roar\'s blast, and a boss going to gold,</b> are light now, not squares.',
+        '<b>Lightning</b> keeps its jagged line of blocks, but the light round it is smooth.',
+        '<b>Still in pixels:</b> the world itself, flames, sparks, smoke, blood and reflections.',
+      ] },
+      { t: 'Mist', icon: 'fire', items: [
+        '<b>A living mist lies on the ground.</b> It is thickest at first light, gathers in banks with clear air between them, and drifts with the wind. Sun and moonlight fall through it.',
+        '<b>Fires glow in the air.</b> At night a campfire, a brazier or your torch has a warm haze of light round it, and the mistier it is the more it glows.',
+        '<b>The forest\'s deep fog</b> no longer hides the near trees while the far ones stand clear.',
+        '<b>Zeus\'s storm</b> is a smooth, heavy sky instead of bands, and no longer shows through a misty wood as dark holes between the leaves.',
+      ] },
+      { t: 'Colour', icon: 'fire', items: [
+        '<b>Nights are blue and can be read to the corners.</b> The edges of the screen used to be cut off in pure black. It is still dark, and a fire is still what you want.',
+        '<b>Meadow grass is a dry, sunlit olive</b> instead of a bright lime, and the woods are deep and rich in shade.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-38', name: 'Patch 38', title: 'Three Heads', date: '21 December 2026',
     intro: 'The Chimera now fights in three phases, one for each of its heads, and the sky changes with each. And every fire and effect in the game is now drawn in pixels, like the flames of its lair. Now the whole world follows, near and far.',
     sections: [

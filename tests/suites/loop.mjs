@@ -4,7 +4,7 @@
 // copying olives, summoning, offering), and the guide itself decides whether each step is done.
 const at = (kind, extra = '') => `const u = g.structures.uses.find((u) => u.kind === '${kind}'${extra}); if (!u) return 'no ${kind} site'; P.spawn(u.at.x, u.at.z + 0.6); P.pos.y = u.at.y; const t = g.trial.interactable(P.pos); if (!t) return 'nothing to use at ${kind}'; t.use();`;
 const kill = (who) => `g.creatures.hurt(${who}, [[99999, 'force']], P, { sure: true });`;
-const pick = (kind) => `const v = g.pickups.visible.filter((v) => v.kind === '${kind}').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!v) return 'no ${kind} nearby'; P.spawn(v.x, v.z - 0.9); P.yaw = 0; g.interact();`;
+const pick = (kind) => `const v = g.pickups.visible.filter((v) => v.kind === '${kind}').sort((a, b) => Math.hypot(a.x - P.pos.x, a.z - P.pos.z) - Math.hypot(b.x - P.pos.x, b.z - P.pos.z))[0]; if (!v) return 'no ${kind} nearby'; P.spawn(v.x, v.z - 0.9); await gaze(v.x, v.y + 0.15, v.z); g.interact();`;
 const guide = (n) => `g.guide.update(1); return g.guide.cur >= ${n} || 'guide at step ' + (g.guide.cur + 1) + ': ' + g.guide.steps[g.guide.cur]?.t;`;
 
 export default {
@@ -21,7 +21,7 @@ export default {
     await t.step('7 build a workbench', `const x = P.pos.x + 12, z = P.pos.z + 12; B.place('workbench', new V(x, AG.heightAt(x, z), z), 0); window._wb = { x, z }; ${guide(7)}`);
     await t.step('8 hunt a deer', `const deer = g.creatures.spawn('deer', P.pos.x + 3, P.pos.z); ${kill('deer')} return true;`);
     await t.wait(800);
-    await t.step('8 …pick up what it dropped (a hide)', `for (const v of g.pickups.visible.filter((v) => Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 8 && v.item)) { P.spawn(v.x, v.z - 0.9); P.yaw = 0; g.interact(); } if (!inv.count('deerHide')) g.give('deerHide'); ${guide(8)}`);
+    await t.step('8 …pick up what it dropped (a hide)', `for (const v of g.pickups.visible.filter((v) => Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 8 && v.item)) { P.spawn(v.x, v.z - 0.9); await gaze(v.x, v.y + 0.15, v.z); g.interact(); } if (!inv.count('deerHide')) g.give('deerHide'); ${guide(8)}`);
     await t.step('9 make a crude axe at the bench', `P.spawn(window._wb.x - 2, window._wb.z); g.give('stone', 10); C.discover(true); C.make('crudeAxe'); g.guide.update(1); return g.guide.cur >= 9 || 'axe ' + inv.count('crudeAxe') + ': ' + C.blocker(C.list().find((r) => r.key === 'crudeAxe'));`);
     await t.step('10 fell a tree with the axe, then split the log', `
       const { SPECIES } = await import('/src/world/flora.js');

@@ -3,7 +3,7 @@
 // station. Workbench recipes need a workbench close by, and (except rope) a roof over it. Some need a tier that a boss's
 // head unlocks. The Build tab lists structures for the hammer (build/pieces.js): as in Valheim, a piece that needs a
 // workbench (every building piece) is learned only once you've built one or stood by one, and is built within its reach.
-import { ITEMS, RECIPES, SOURCES } from './items.js';
+import { ITEMS, RECIPES, SOURCES, heldSpeed, isHeld } from './items.js';
 import { PIECES, BENCH_R } from '../build/pieces.js';
 import { icon } from '../ui/icons.js';
 
@@ -162,7 +162,7 @@ export class Crafting {
     const short = Object.entries(r.mats).filter(([m, n]) => this.g.inv.count(m) < n && SOURCES[m]).map(([m]) => m);   // (where to find what's short)
     const stats = [];
     if (d.dmg) stats.push('Damage ' + d.dmg.map(([n, k]) => `${n} ${k}`).join(' + ')); if (d.block) stats.push(`Block ${d.block}`); if (d.armor) stats.push(`Armour ${d.armor}`);
-    if (d.food) stats.push(`+${d.food.health} health · +${d.food.stamina} stamina`); if (d.hp) stats.push(`${d.hp} hit points`); if (d.speed) stats.push(`${d.speed > 0 ? '+' : ''}${Math.round(d.speed * 100)}% speed`); if (d.resist) stats.push(`Resists ${d.resist.join(', ')}`); if (d.regen) stats.push(`+${Math.round(d.regen * 100)}% health regeneration`);
+    if (d.food) stats.push(`+${d.food.health} health · +${d.food.stamina} stamina`); if (d.hp) stats.push(`${d.hp} hit points`); const sp = Math.round((isHeld(d) ? heldSpeed(d) : d.speed || 0) * 100); if (sp) stats.push(`${sp > 0 ? '+' : ''}${sp}% speed${isHeld(d) ? ' in the hand' : ''}`); if (d.resist) stats.push(`Resists ${d.resist.join(', ')}`); if (d.regen) stats.push(`+${Math.round(d.regen * 100)}% health regeneration`);
     $('craftDetail').innerHTML = `<div class="big">${icon(r.icon)}</div><h3>${r.name}</h3><p class="desc">${d.desc || d.note || ''}${stats.length ? `<br>${stats.join(' · ')}` : ''}</p>
       <div class="cost">${Object.entries(r.mats).map(([m, n]) => { const have = this.g.inv.count(m); return `<div class="slot${have < n ? ' no' : ''}" title="${ITEMS[m].name}: ${n} needed, ${have} carried${SOURCES[m] ? ` · ${SOURCES[m]}` : ''}">${icon(ITEMS[m].icon)}<em>${have >= n ? n : `${have}/${n}`}</em></div>`; }).join('')}</div>
       ${short.length ? `<p class="srcs">${short.map((m) => `<b>${ITEMS[m].name}</b>: ${SOURCES[m]}`).join('<br>')}</p>` : ''}

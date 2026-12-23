@@ -5,14 +5,18 @@ import { PATCHES, notesPanel, notesUnread } from './patchnotes.js';
 import { characterCreator } from './creator.js';
 import { summitScene } from './summit.js';
 import { introsPanel } from './intros.js';
-import { backToTitle } from './film.js';
+import { backToTitle, introFilm } from './film.js';
+import { glyph } from './icons.js';
+import { fillAll } from './menu.js';
+import { party } from './party.js';
+import { PARTY, onParty } from '../net/party.js';
 import { SETTINGS, PRESETS, ULTRA_NOTE, RES, applyGraphics, setGraphics, setRes, setVol, setMusic, setSfx, setAmbience, setSens, setCalmFlash, setFocusBlur, setSubtitles, setColour, SHAKES, setShake, setPerfOverlay, toggleFullscreen, isFullscreen, onFullscreenChange } from './settings.js';
 // which build this is (the commit and date the deploy stamps into index.html), so we can tell what GitHub Pages is serving
 const BUILD = document.querySelector('meta[name=build]')?.content || '';
 
 // The title screen is a main menu over the world: the hero sits on a ledge at the top of Olympos, legs over the drop,
 // and the camera turns slowly round him while the island streams in (ui/summit.js), the HUD hidden, the menu on the left
-// (Continue, New Game, Patch Notes, Fullscreen). Starting goes through a short loading screen (Valheim's way): it fades
+// (Continue, New Game, Join a Friend, Patch Notes, Fullscreen). Starting goes through a short loading screen (Valheim's way): it fades
 // in over the summit, the hero is set down where the game was behind it and the land round him streamed in, then it
 // fades out into play (the world only runs from then: g.started).
 // (local: served from this computer or the local network, where the intro film's samples can be watched)
@@ -23,14 +27,18 @@ export function titleScreen(g, ready, local = false) {
   // (the previous good save, a quarter of an hour or more before the last: to go back to if the last went wrong, or
   // couldn't be read at all: save.js PREV)
   const prev = prevSave(), prevAgo = prev?.at ? agoText(Date.now() - prev.at) : '';
+  const apart = g.net?.apart;   // (your own island, open to friends, whose room can't be reached: why. net/room.js)
   const item = (id, name, sub, extra = '') => `<button class="titem" id="${id}"><b>${name}</b>${extra}${sub ? `<small>${sub}</small>` : ''}</button>`;
   el.innerHTML = `<div class="tcover"></div><div class="tside">
       <div class="tlogo"><div class="sup">The Trial of Zeus</div><h1>Argonisos</h1><div class="meander"></div></div>
       <div class="tload"><div class="load"><i></i></div><p class="tip">The island is rising from the sea…</p></div>
       ${g.saveLost ? `<p class="tlost">${SAVE_LOST}</p>` : ''}
+      ${apart ? `<p class="tlost">${apart === 'none' ? 'Your shared island is no longer kept for you and your friends. <b>Continue</b> plays your own copy, as you left it.' : 'Your shared island can\'t be reached just now. <b>Continue</b> plays your own copy, as you left it, and closes it to your friends.'}</p>` : ''}
       <nav class="tmenu hidden">
+        ${apart && apart !== 'none' ? item('tAgain', 'Try Again', 'Look for your shared island once more') : ''}
         ${g.loaded ? item('tCont', 'Continue', `Day ${g.S.day}${ago ? ` · saved ${ago}` : ''}`) : ''}
         ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake up by a river in Argonisos')}
+        ${item('tJoin', 'Join a Friend', 'Go aboard with the code they give you')}
         ${prev ? item('tPrev', 'Restore previous save', `Day ${prev.day ?? '?'}${prevAgo ? ` · saved ${prevAgo}` : ''}`) : ''}
         ${item('tNotes', 'Patch Notes', `${PATCHES[0].name} · ${PATCHES[0].title}`, notesUnread() ? '<em class="new">New</em>' : '')}
         ${local ? item('tIntros', 'Intros', 'Five looks for the intro film, to choose from') : ''}
@@ -45,25 +53,29 @@ export function titleScreen(g, ready, local = false) {
   const bar = el.querySelector('.load i');
   // (the menu once the summit is in, its shaders compiled and the hero standing on his crag; and the picture fading in
   // from dark behind it, slowly: .tcover)
-  const tick = () => { if (!el.isConnected) return; const k = Math.min(ready(), scene.ready ? 1 : 0.97); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); el.querySelector('.tcover').classList.add('gone'); } else requestAnimationFrame(tick); };
+  const tick = () => { if (!el.isConnected) return; const k = Math.min(ready(), scene.ready ? 1 : 0.97); bar.style.width = Math.round(k * 100) + '%'; if (k >= 1) { el.querySelector('.tload').classList.add('hidden'); el.querySelector('.tmenu').classList.remove('hidden'); el.querySelector('.tcover').classList.add('gone'); party(g).linked(); } else requestAnimationFrame(tick); };
   tick();
   // into the game: the title fades as the loading screen comes up over it; behind that the hero goes back where the game
   // was and the land round him comes in (main.js arrival); then it fades out and the game begins. (The pointer is taken
   // now, while the click still counts as the player's: the browser lets a page take it only then.)
   let going = false;
-  const start = () => {
+  const start = async ({ film = !g.loaded, line = '' } = {}) => {
     if (going) return; going = true; lock(); el.classList.add('out'); setTimeout(() => el.remove(), 900);
-    const L = loadingScreen(g.loaded ? 'You come down from the mountain…' : 'You wake up by a river in Argonisos…');
+    if (film) await introFilm();   // (a new trial: the story first, then the river)
+    const L = loadingScreen(line || (g.loaded ? 'You come down from the mountain…' : 'You wake up by a river in Argonisos…'));
     L.shown(() => {
       scene.end(); const arrived = g.arrival(), rouse = g.loaded ? null : g.acts.rouse();   // (a new trial: he wakes in the grass, game/acts.js)
       const wait = () => { const k = Math.min(arrived(), rouse ? rouse() : 1); L.bar(k); if (k < 1) { requestAnimationFrame(wait); return; } document.body.classList.remove('titling'); input.uiOpen = false; g.started = true; L.hide(); };
       wait();
     });
   };
-  el.querySelector('#tCont')?.addEventListener('click', start);
+  el.querySelector('#tCont')?.addEventListener('click', () => start());
   // a new trial: who wakes by the river first (the character creator, the hero on his feet on the summit), then the trial begins
-  const create = () => { el.classList.add('hidden'); scene.stand(); g.creator.show({ first: true, onDone: start, onBack: () => { scene.down(); el.classList.remove('hidden'); } }); };
+  const create = (how) => { el.classList.add('hidden'); scene.stand(); g.creator.show({ first: true, onDone: () => start(how), onBack: () => { scene.down(); el.classList.remove('hidden'); party(g).linked(true); } }); };
+  g.enter = (how) => (g.loaded ? start(how) : create(how));   // (aboard a friend's ship: ui/party.js. Who has no hero yet makes one first)
   el.querySelector('#tNew').addEventListener('click', () => { if (g.loaded) { if (!confirm('Start a new trial? Your saved world will be lost.')) return; clearSave(); removeEventListener('beforeunload', g.save); g.save = () => false; g.leaving = true; backToTitle(); location.reload(); return; } create(); });
+  el.querySelector('#tAgain')?.addEventListener('click', () => { g.leaving = true; backToTitle(); location.reload(); });
+  el.querySelector('#tJoin').onclick = () => party(g).join();
   el.querySelector('#tNotes').onclick = () => notes.open(() => el.querySelector('#tNotes .new')?.remove());
   if (local) { const intros = introsPanel(el); el.querySelector('#tIntros').onclick = () => intros.open(); }
   el.querySelector('#tPrev')?.addEventListener('click', () => {
@@ -91,36 +103,59 @@ function loadingScreen(line) {
 const LOADING = { fadeIn: 650, fadeOut: 1100 };
 const agoText = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 60 * 24 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 
-// ---- the pause menu (Esc or P), with the settings
+// ---- the pause menu (Esc or P): what you can do down the left, large, and beside it the settings in three, Picture, Sound
+// and Play, one of them open at a time (the one last looked at)
 export function pauseMenu(g) {
   const pm = document.createElement('div'); pm.id = 'pause'; pm.className = 'hidden';
+  const item = (id, ic, name, sub = '', cls = '') => `<button class="pitem ${cls}" id="${id}">${glyph(ic)}<b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const set = (name, sub, control) => `<div class="set"><span>${name}${sub ? `<small>${sub}</small>` : ''}</span>${control}</div>`;
+  const onoff = (id, name) => `<button class="onoff" id="${id}" aria-label="${name}"></button>`, seg = (id, list) => `<div class="seg" id="${id}">${list.map(([v, l, t]) => `<button data-v="${v}"${t ? ` title="${t}"` : ''}>${l}</button>`).join('')}</div>`;
+  const range = (id, min, max, name) => `<span class="rng"><input type="range" id="${id}" min="${min}" max="${max}" aria-label="${name}"><span class="num" data-of="${id}"></span></span>`;
+  const PANES = [['picture', 'Picture', 'eye', `
+      ${set('Fullscreen', 'F11. Hold Esc to leave it', onoff('sFs', 'Fullscreen'))}
+      ${set('Graphics', '', seg('sGfx', Object.entries(PRESETS).map(([k, q]) => [k, q.name, k === 'ultra' ? ULTRA_NOTE : ''])))}
+      <p class="hint gfxNote hidden">${ULTRA_NOTE}</p>
+      ${set('Resolution', 'Lower is faster', seg('sRes', RES))}
+      ${set('Colour', '', range('sCol', 0, 100, 'Colour'))}
+      ${set('Focus blur', 'What you are not looking at goes soft', onoff('sFocus', 'Focus blur'))}
+      ${set('Reduce flashing', 'Softer lightning, and still menus', onoff('sCalm', 'Reduce flashing'))}
+      ${set('Performance overlay', 'F3', onoff('sPerf', 'Performance overlay'))}`],
+    ['sound', 'Sound', 'lyre', `
+      ${set('Volume', 'All of it together', range('sVol', 0, 100, 'Volume'))}
+      ${set('Effects', '', range('sSfx', 0, 100, 'Effects'))}
+      ${set('Ambience', 'Wind, water, birds and beasts', range('sAmb', 0, 100, 'Ambience'))}
+      ${set('Music', '', range('sMus', 0, 100, 'Music'))}
+      ${set('Subtitles', 'In the intro film', onoff('sSubs', 'Subtitles'))}`],
+    ['play', 'Play', 'hands', `
+      ${set('Mouse sensitivity', '', range('sSens', 30, 250, 'Mouse sensitivity'))}
+      ${set('Camera shake', 'At blows, falling trees and thunder', seg('sShake', SHAKES.map(([v, l]) => [v, l])))}`]];
   pm.innerHTML = `<div class="pnl"><h2>Paused</h2><div class="pbody">
-    <div class="pcol"><button class="btn" id="pResume">Resume</button><button class="btn" id="pSave">Save</button><button class="btn ghost" id="pOwl">The Owl's counsel</button><button class="btn ghost" id="pLook">Appearance</button><button class="btn ghost" id="pNotes">Patch notes</button><button class="btn ghost" id="pDev">Dev tools</button><button class="btn ghost" id="pMain">Return to Main Menu</button><button class="btn ghost" id="pNew">New trial</button></div>
-    <p class="psub">Settings</p>
-    <div class="set"><span>Fullscreen</span><button class="btn small" id="sFs"></button></div>
-    <div class="set"><span>Graphics</span><div class="seg" id="sGfx">${Object.entries(PRESETS).map(([k, q]) => `<button data-v="${k}"${k === 'ultra' ? ` title="${ULTRA_NOTE}"` : ''}>${q.name}</button>`).join('')}</div></div>
-    <p class="hint gfxNote hidden">${ULTRA_NOTE}</p>
-    <div class="set"><span>Resolution</span><div class="seg" id="sRes">${RES.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div></div>
-    <div class="set"><span>Focus blur</span><button class="btn small" id="sFocus"></button></div>
-    <div class="set"><span>Subtitles <small>(intro film)</small></span><button class="btn small" id="sSubs"></button></div>
-    <div class="set"><span>Colour</span><input type="range" id="sCol" min="0" max="100"></div>
-    <div class="set"><span>Volume</span><input type="range" id="sVol" min="0" max="100"></div>
-    <div class="set"><span>Effects</span><input type="range" id="sSfx" min="0" max="100"></div>
-    <div class="set"><span>Ambience</span><input type="range" id="sAmb" min="0" max="100"></div>
-    <div class="set"><span>Music</span><input type="range" id="sMus" min="0" max="100"></div>
-    <div class="set"><span>Mouse sensitivity</span><input type="range" id="sSens" min="30" max="250"></div>
-    <div class="set"><span>Reduce flashing</span><button class="btn small" id="sCalm"></button></div>
-    <div class="set"><span>Camera shake</span><div class="seg" id="sShake">${SHAKES.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div></div>
-    <div class="set"><span>Performance overlay <small>(F3)</small></span><button class="btn small" id="sPerf"></button></div>
-    <p class="hint">Esc or P pauses · F11 for fullscreen, where Esc still pauses: hold it to leave · the world saves itself every minute</p></div></div>`;
-  document.body.appendChild(pm);
+    <nav class="pcol">
+      ${item('pResume', 'sprint', 'Resume')}
+      ${item('pFriends', 'ship', 'Call Your Friends', ' ', 'call')}
+      ${item('pSave', 'tablet', 'Save', 'It also saves itself every minute')}
+      ${item('pOwl', 'owl', "The Owl's Counsel", 'What she has told you, to read again')}
+      ${item('pLook', 'helmet', 'Appearance')}
+      ${item('pMain', 'temple', 'Return to Main Menu')}
+      <div class="pmore"><button id="pNotes">Patch notes</button><button id="pNew">New trial</button><button id="pDev">Dev tools</button></div>
+    </nav>
+    <section class="psets"><div class="tabs" role="tablist">${PANES.map(([k, n, ic]) => `<button role="tab" data-tab="${k}">${glyph(ic)}${n}</button>`).join('')}</div>
+      ${PANES.map(([k, , , body]) => `<div class="pane" data-pane="${k}">${body}</div>`).join('')}</section></div></div>`;
+  document.body.appendChild(pm); party(g);   // (and the list of who is with you, on the screen from the start)
+  const tab = (k) => { pm.querySelectorAll('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === k); b.setAttribute('aria-selected', b.dataset.tab === k); }); pm.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== k)); };
+  pm.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab(b.dataset.tab); g.sound?.('ui'); } }; tab('picture');
+  const RANGES = { sVol: 'volume', sMus: 'music', sSfx: 'sfx', sAmb: 'ambience', sSens: 'sens', sCol: 'colour' }, num = (id) => { pm.querySelector(`[data-of="${id}"]`).textContent = pm.querySelector('#' + id).value + '%'; };
   const sync = () => {
-    pm.querySelector('#sFs').textContent = isFullscreen() ? 'On' : 'Off'; const tf = document.querySelector('#tFs b'); if (tf) tf.textContent = isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen';
-    pm.querySelectorAll('#sGfx button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.graphics)); pm.querySelector('.gfxNote').classList.toggle('hidden', SETTINGS.graphics !== 'ultra');
-    pm.querySelectorAll('#sRes button').forEach((b) => b.classList.toggle('on', +b.dataset.v === SETTINGS.res));
-    pm.querySelector('#sCalm').textContent = SETTINGS.calmFlash ? 'On' : 'Off'; pm.querySelector('#sFocus').textContent = SETTINGS.focusBlur ? 'On' : 'Off'; pm.querySelector('#sSubs').textContent = SETTINGS.subtitles ? 'On' : 'Off'; pm.querySelector('#sPerf').textContent = SETTINGS.perf ? 'On' : 'Off'; pm.querySelectorAll('#sShake button').forEach((b) => b.classList.toggle('on', b.dataset.v === SETTINGS.shake));
-    pm.querySelector('#sVol').value = Math.round(SETTINGS.volume * 100); pm.querySelector('#sMus').value = Math.round(SETTINGS.music * 100); pm.querySelector('#sSfx').value = Math.round(SETTINGS.sfx * 100); pm.querySelector('#sAmb').value = Math.round(SETTINGS.ambience * 100); pm.querySelector('#sSens').value = Math.round(SETTINGS.sens * 100); pm.querySelector('#sCol').value = Math.round(SETTINGS.colour * 100);
+    const flag = (id, on) => { const b = pm.querySelector('#' + id); b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', !!on); }, pick = (id, v) => pm.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
+    flag('sFs', isFullscreen()); const tf = document.querySelector('#tFs b'); if (tf) tf.textContent = isFullscreen() ? 'Exit Fullscreen' : 'Fullscreen';
+    pick('sGfx', SETTINGS.graphics); pm.querySelector('.gfxNote').classList.toggle('hidden', SETTINGS.graphics !== 'ultra'); pick('sRes', SETTINGS.res); pick('sShake', SETTINGS.shake);
+    flag('sCalm', SETTINGS.calmFlash); flag('sFocus', SETTINGS.focusBlur); flag('sSubs', SETTINGS.subtitles); flag('sPerf', SETTINGS.perf);
+    for (const [id, k] of Object.entries(RANGES)) { pm.querySelector('#' + id).value = Math.round(SETTINGS[k] * 100); num(id); } fillAll(pm);
   };
+  pm.addEventListener('input', (e) => { if (RANGES[e.target.id]) num(e.target.id); });
+  // (your crew: who is aboard, or the call to make: party.js)
+  const crew = () => { const n = PARTY.players.length, on = PARTY.state === 'on' || PARTY.state === 'lost'; pm.querySelector('#pFriends b').textContent = on ? 'Your Crew' : 'Call Your Friends'; pm.querySelector('#pFriends small').textContent = on ? `${n} of ${PARTY.max} aboard` : `Play together, up to ${PARTY.max} of you`; };
+  onParty(crew); crew(); pm.querySelector('#pFriends').onclick = () => { pm.classList.add('hidden'); party(g).invite(() => { if (g.paused) pm.classList.remove('hidden'); }); };
   pm.querySelector('#sFs').onclick = async () => { await toggleFullscreen((m) => g.hud.toast(m)); sync(); };
   // (to or from Ultra, its view distances come only with a reload: settings.js)
   pm.querySelector('#sGfx').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (setGraphics(b.dataset.v)) g.hud.toast(`<b>${PRESETS[b.dataset.v].name}</b>: reload the page (F5) for its view distance. The rest has changed already.`); sync(); };
@@ -161,7 +196,9 @@ export function pauseMenu(g) {
   // bot (navigator.webdriver), whose reloads it would hold up. The world saves itself as the page goes either way (game.js)
   addEventListener('beforeunload', (e) => { if (!g.started || g.leaving || navigator.webdriver) return; e.preventDefault(); e.returnValue = true; });   // (returnValue: for the browsers before preventDefault was enough)
   // the browser keeps the Esc press that frees the mouse to itself, so losing the mouse mid-game pauses too
-  input.onUnlock = () => { if (g.started && !g.paused && !input.uiOpen && !g.player.dead) g.pause(true); };
+  // (Escape lets go of the mouse before any key is heard, so with a piece in your hands it means that, not the pause menu:
+  // it puts the piece down, and a click takes hold of the mouse again)
+  input.onUnlock = () => { if (!g.started || g.paused || input.uiOpen || g.player.dead) return; if (g.build?.sel && g.build.hammer && document.hasFocus()) { g.build.stop(); g.pausedAt = performance.now(); return; } g.pause(true); };
   // Fullscreen asks for Esc for itself (Keyboard Lock, settings.js), so a tap pauses and you hold it to leave. Where the
   // browser won't give it (Safari, Firefox), Esc leaves fullscreen and the page never hears it, and with the pack or the
   // map open the mouse is free already: so leaving fullscreen mid-game pauses as well, any panel closed so the menu shows

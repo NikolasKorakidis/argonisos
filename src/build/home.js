@@ -167,7 +167,7 @@ export class Home {
     const wet = (this.g.weatherRain?.() ?? 0) > 0.3, B = this.B, n = B.placed.length; let asks = 24;
     if (wet) for (let i = 0; i < 8 && i < n; i++) { const p = B.placed[this.wearI = (this.wearI + 1) % n]; if (weathers(p.def)) this.exposed(p); }
     if ((this.wearT -= dt) > 0) return; this.wearT = WEAR.step;
-    if (!wet) return;
+    if (!wet || this.g.net?.lead === false) return;   // (in company one computer's rain does the wearing)
     for (const p of B.placed) {
       const d = p.def; if (!weathers(d) || p.hp <= d.hp * WEAR.min || !(p.exposedV !== B.version && asks-- > 0 ? this.exposed(p) : p.exposed)) continue;
       p.hp = Math.max(d.hp * WEAR.min, p.hp - (d.hp * (1 - WEAR.min) * WEAR.step) / WEAR.per);

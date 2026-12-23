@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rooms } from '../../server/local.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TYPES = {
@@ -15,7 +16,9 @@ const TYPES = {
 // (never served, compared lower-cased because the Mac's disk ignores case: the private design docs and the git histories)
 const PRIVATE = new Set(['concept', '.git', '.assets-git']);
 export function serve() {
+  const R = rooms();   // (the rooms for playing together, forgotten with the run: tests/suites/coop*.mjs)
   const server = http.createServer((req, res) => {
+    if (R.http(req, res)) return;
     let file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (!file.startsWith(ROOT) || PRIVATE.has(path.relative(ROOT, file).split(path.sep)[0].toLowerCase())) { res.writeHead(403).end(); return; }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
@@ -25,5 +28,6 @@ export function serve() {
       res.end(data);
     });
   });
-  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() })));
+  server.on('upgrade', R.upgrade);
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, rooms: R, close: () => server.close() })));
 }

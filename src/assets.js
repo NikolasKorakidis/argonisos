@@ -37,9 +37,9 @@ export function loadTex(file, srgb = true) {
   const t = texLoader.load(new URL(file, ROOT).href); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // One geometry from all of a loaded model's meshes (positions, normals, UVs), in the model's own frame
-// (or, with colours, positions, normals and vertex colours as plain RGB floats)
+// (or, with colours, positions, normals and vertex colours as plain RGB floats; 'uv', the UVs as well)
 export function bake(root, colours = false, only = () => true) {
-  root.updateMatrixWorld(true); const geos = [], want = colours ? [['position', 3], ['normal', 3], ['color', 3]] : [['position', 3], ['normal', 3], ['uv', 2]];
+  root.updateMatrixWorld(true); const geos = [], want = colours === 'uv' ? [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]] : colours ? [['position', 3], ['normal', 3], ['color', 3]] : [['position', 3], ['normal', 3], ['uv', 2]];
   root.traverse((m) => { if (m.isMesh && only(m)) { const g = m.geometry.clone().applyMatrix4(m.matrixWorld); geos.push(g.index ? g.toNonIndexed() : g); } });
   const n = geos.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
   for (const [k, size] of want) {

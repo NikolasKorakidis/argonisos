@@ -23,18 +23,20 @@ const NOISE = [/favicon/i];
 const H = 'const g = AG.game, P = g.player, B = g.build, V = AG.THREE.Vector3, inv = g.inv, C = g.crafting;';
 // ...and, one scope out (so a snippet may still declare its own), ways to wait for something instead of a fixed sleep:
 // until(f, ms) checks f (which may be async) every frame and gives its first truthy value, or false after ms;
+// gaze(x, y, z) turns the camera until the crosshair is on that point (what E goes by: src/game/crosshair.js), the hero facing it.
 // frames(n) waits n frames of the game; sleep(ms) is the plain timer, for the waits that really are about time.
 const WAITS = 'const frames = async (n = 1) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); },'
+  + ' gaze = async (x, y, z) => { const P = AG.game.player, c = AG.camera, d = new AG.THREE.Vector3(); P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); P.camYaw = P.yaw + Math.PI; for (let i = 0; i < 40; i++) { await frames(2); c.getWorldDirection(d); const dx = x - c.position.x, dy = y - c.position.y, dz = z - c.position.z, h = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - Math.atan2(d.x, d.z), da = Math.atan2(Math.sin(a), Math.cos(a)), dp = Math.atan2(dy, h) - Math.asin(d.y); if (Math.abs(da) < 0.004 && Math.abs(dp) < 0.004) return true; P.camYaw += da; P.camPitch += dp; } return false; },'
   + ' sleep = (ms) => new Promise((r) => setTimeout(r, ms)),'
   + ' until = async (f, ms = 10000) => { const t0 = performance.now(); for (;;) { const v = await f(); if (v) return v; if (performance.now() - t0 > ms) return false; await frames(1); } };';
 const wrap = (code) => `(async () => { ${WAITS} return (async () => { ${H} ${code} })(); })()`;
 
-export async function openGame(browser, base, { w = 1100, h = 620, setup = true, query = 'play' } = {}) {
+export async function openGame(browser, base, { w = 1100, h = 620, setup = true, query = 'play', init = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-  const page = await ctx.newPage(); page.setDefaultTimeout(120000);
+  if (init) await ctx.addInitScript(init); const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1]?.trim() || ''}`));
-  page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300)); });
+  page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300) + (/Failed to load/.test(m.text()) ? ' ' + (m.location()?.url || '') : '')); });
   try {   // (a page that never loads is closed, so a second try starts clean: run.mjs)
     await page.goto(`${base}/?${query}`);
     await page.waitForFunction(() => window.AG?.player.hero.model && AG.terrain.pending === 0, null, { timeout: 120000 });

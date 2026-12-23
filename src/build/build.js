@@ -15,7 +15,7 @@ import { clearGrass } from '../world/grass.js';
 import { setCut, SHAPE, groundAt } from '../world/groundcut.js';
 import { waterAt } from '../world/river.js';
 import { camera } from '../render/core.js';
-import { input, hit } from '../input.js';
+import { input, hit, consume } from '../input.js';
 import { burst, dust, addShake } from '../render/fx.js';
 import { ITEMS } from '../game/items.js';
 import { icon } from '../ui/icons.js';
@@ -180,7 +180,8 @@ const inRect = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.r
 // (and how far outside it the point lies: 0 inside)
 const rectOut = (r, x, z) => { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.rot), s = Math.sin(r.rot); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - r.hx), Math.max(0, Math.abs(dx * s + dz * c) - r.hz)); };
 // (the room round a piece kept bare of what grows, how high over the ground it still clears, and the grass's own room)
-const CLEAR_M = 0.5, CLEAR_H = 2.2, GRASS_M = 0.15;
+// (the tester, 22 Dec: all of it gone where you build: the grass half a metre back, as its blades lean, and whatever reaches in at all)
+const CLEAR_M = 0.6, CLEAR_H = 2.2, GRASS_M = 0.5;
 // (a piece with no solid parts or surfaces, as a cooking stand: its carved shape's box, [x0, x1, y0, y1, z0, z1])
 const boxOf = (def) => { const b = new THREE.Box3(); for (const { geo } of def.carved()) { geo.computeBoundingBox(); b.union(geo.boundingBox); } return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; };
 // How far a point is from a piece placed at pos, rot: for a flat piece (a floor, a beam laid level) from the nearest point
@@ -231,6 +232,8 @@ export class Build {
   // the hammer in hand and in use: not while asleep, getting up or under the night's shot (acts.js held), when its aim,
   // ghost, support colours and prompts are put away
   get hammer() { return this.g.equippedTool('build') && !this.g.acts?.held; }
+  // no piece in your hands any more
+  stop() { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
   select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">Q</span> ${this.free ? 'snap again' : 'free placement'} · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
   // a pack's piece's model, loaded the first time it's wanted: then whatever stands of it and the ghost take it on
   look(def) {
@@ -696,7 +699,7 @@ export class Build {
     const veg = this.g.veg; let col = false; if (!R.length && !veg.covered.size) return false;
     for (let i = 0; i < items.length / STRIDE; i++) {
       const o = i * STRIDE, sp = SPECIES[items[o]]; if (sp.res === 'tree' || sp.res === 'rock' || !(items[o + 6] > 0)) continue;
-      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.7; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
+      const x = items[o + 2], y = items[o + 3], z = items[o + 4], s = veg.spread(items[o], items[o + 1]) * items[o + 6] * 0.95; if (box && (x < box[0] || x > box[2] || z < box[1] || z > box[3])) continue;
       if (veg.cover(cx, cz, i, R.some((r) => r.y0 < y + CLEAR_H && Math.abs(x - r.x) < r.hx + r.hz + s && Math.abs(z - r.z) < r.hx + r.hz + s && rectOut(r, x, z) <= s)) && sp.col) col = true;
     }
     return col;
@@ -873,7 +876,7 @@ export class Build {
     this.preview(null);
     const obj = new THREE.Group(); obj.position.copy(pos); obj.rotation.y = rot;
     const inner = new THREE.Group(); obj.add(inner);
-    const p = { uid: opts.uid ?? 'pc' + this.seq++, id, def, obj, inner, pos: pos.clone(), rot, hp: opts.hp ?? def.hp, state: opts.state || {}, support: 1, grounded: false, mats: [], nb: [] };
+    const p = { uid: opts.uid ?? (this.tag || 'pc') + this.seq++, id, def, obj, inner, pos: pos.clone(), rot, hp: opts.hp ?? def.hp, state: opts.state || {}, support: 1, grounded: false, mats: [], nb: [] };
     this.dress(p); this.look(def);
     p.snaps = this.snapsOf(def, pos, rot); p.boxes = this.boxes(def, pos, rot); p.mid = midOf(def, pos, rot);
     this.index(p, true); this.placed.push(p);
@@ -911,10 +914,10 @@ export class Build {
   remove(p, refund) {
     p.obj.removeFromParent(); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
     this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
-    const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
-    for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
-    for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)
-    if (p.inv) for (const s of p.inv.slots) if (s) this.g.pickups.drop(s.id, s.n, p.pos.x + Math.random() - 0.5, p.pos.z + Math.random() - 0.5, s.dur !== undefined ? { dur: s.dur } : undefined, p.pos.y);
+    const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos)), theirs = this.holding;   // (another player's doing: what it held and was made of are theirs to drop)
+    if (!theirs) for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
+    if (!theirs) for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)
+    if (p.inv && !theirs) for (const s of p.inv.slots) if (s) this.g.pickups.drop(s.id, s.n, p.pos.x + Math.random() - 0.5, p.pos.z + Math.random() - 0.5, s.dur !== undefined ? { dur: s.dur } : undefined, p.pos.y);
     if (p.flame) p.flame = null;
     if (this.chest === p) this.closeChest();
     // (the bed you wake by gone, taken down or broken: you wake where a new trial does until you sleep in another; the map
@@ -939,7 +942,7 @@ export class Build {
       const set = this.component(this.dirty); this.dirty.clear();
       for (const [p, s] of this.spread(set)) p.support = s;
       let falling = [...set].filter((p) => p.support < MIN_SUPPORT);
-      if (o.hold) { for (const p of falling) if (p.nb.length) { p.held = true; p.support = MIN_SUPPORT; } falling = falling.filter((p) => !p.held); if (!falling.length) break; }
+      if (o.hold || this.holding) { for (const p of falling) if (p.nb.length || this.holding) { p.held = true; p.support = MIN_SUPPORT; } falling = falling.filter((p) => !p.held); if (!falling.length) break; }
       if (!falling.length) break;
       for (const p of falling) this.breakPiece(p, false, fx++ < 24);   // (the dust and the crash of the first few: a whole house is one great fall)
     }
@@ -996,7 +999,7 @@ export class Build {
     if (fx) { dust(c, 16, 0xa08060, 0.5); burst(c, { color: 0x8a6440, n: 14, speed: 3.5, size: 0.1 }); this.g.sound?.('break', { at: c }); }
     this.remove(p, false); if (recompute) this.recompute();
   }
-  damage(p, n) { if (p.gone) return; p.hp -= n; burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
+  damage(p, n, at) { if (p.gone) return; p.hp -= n; this.g.hud.damageNumber?.(at || p.pos.clone().setY(p.pos.y + 1), n, { thing: true }); burst(p.pos.clone().setY(p.pos.y + 1), { color: 0x8a6440, n: 5, speed: 2.5 }); if (p.hp > 0) this.g.sound?.('pieceHit', { at: p.pos }); if (p.hp <= 0) this.breakPiece(p); }
   updateTint() {
     const on = this.hammer;
     for (const p of this.placed) this.glow(p, on ? supportColor(p.support, p.grounded) : 0, on ? 0.2 : 0);
@@ -1057,15 +1060,27 @@ export class Build {
     const g = new THREE.Group(), big = p.def.fire, [fy, fs] = p.def.flame || [1.62, 1];   // (a brazier's: its own height and size, pieces.js FURN)
     const f1 = fireBundle({ seed: fireSeed(p.pos.x, p.pos.z), w: big ? 1.1 : 0.26, h: big ? 1.3 : 0.4, tongues: big ? 4 : 1 }, lift); f1.position.y = big ? -0.04 : -0.02; g.add(f1); g.position.y = big ? 0.1 : fy; g.scale.setScalar(big ? 1 : fs); p.obj.add(g); p.flame = g; g.visible = !!p.state.lit;   // (in texels, as the lair's: render/pixfx.js)
   }
-  interactable(pos, fwd) {
-    let best = null, bd = 2.6;
+  // (X: the crosshair, and then only the piece it is on: crosshair.js. By its own shape, a door's as it hangs, or its box)
+  interactable(pos, fwd, X) {
+    const u = this.usable(pos, fwd, X); if (!u) return null; const o = this.does(u[0]); if (o) o.t = u[1]; return o;
+  }
+  usable(pos, fwd, X) {
+    let best = null, bd = X ? Infinity : 2.6;
     for (const p of this.near(pos.x, pos.z, 4)) {
       const d = p.def; if (!(d.door || d.fire || d.torch || d.bed || d.chest || d.station || d.cook)) continue;
       const c = p.boxes[0] ? p.boxes[0].getCenter(new THREE.Vector3()) : p.pos, dist = Math.hypot(c.x - pos.x, c.z - pos.z) - 0.4;
+      if (X) {
+        if (dist > 2.8) continue; let t = null; _ray.set(X.origin, X.dir); _ray.far = 20; const h = _ray.intersectObjects(p.inner.children, false)[0]; if (h) t = h.distance;
+        if (t === null && !d.door) { for (const b of p.boxes) { const q = X.box(b, 0.06); if (q !== null && (t === null || q < t)) t = q; } if (t === null && !p.boxes.length) { const m = p.mid || p.pos; t = X.post(m.x, p.pos.y, m.z, 0.45, d.cook ? 1.4 : 0.9); } }
+        if (t !== null && t < bd) { bd = t; best = p; } continue;
+      }
       if ((c.x - pos.x) * fwd.x + (c.z - pos.z) * fwd.z < -0.3) continue;
       if (dist < bd) { bd = dist; best = p; }
     }
-    if (!best) return null;
+    return best && [best, bd];
+  }
+  // what E does at a piece
+  does(best) {
     // a cooking stand over a fire: E goes to the stand only when it has something to do (food to take off, or meat to put
     // on over a burning fire); otherwise to the fire, so you can always light it or feed it, meat in your pack or not
     const stand = best.def.cook ? best : best.def.fire ? [...this.near(best.pos.x, best.pos.z, 2)].find((q) => q.def.cook && q.pos.distanceTo(best.pos) < 1.5) : null;
@@ -1082,7 +1097,7 @@ export class Build {
       if (!p.state.lit) this.g.sound?.('fireStart', { at: p.pos }); inv.take('wood', 1); p.state.fuel = Math.min(full, (p.state.lit || p.state.doused ? p.state.fuel : 0) + 1);   /* a fire you put out keeps its wood */ p.state.lit = true; p.state.doused = false; p.state.rainT = 0; p.flame.visible = true; burst(p.pos.clone().setY(p.pos.y + 0.4), { color: 0xffa040, n: 10, speed: 1.5, grav: -2 }); } };
     if (d.torch) return { label: p.state.lit ? 'Burning' : inv.count('resin') ? 'Light it (resin)' : 'Needs resin', sub: d.name, use: () => { if (!p.state.lit && inv.take('resin', 1)) { p.state.lit = true; p.state.fuel = 4; p.flame.visible = true; this.g.sound?.('fireStart', { at: p.pos }); } } };
     if (d.bed) return { label: 'Sleep', sub: 'Bed', use: () => this.sleep(p) };
-    if (d.chest) return { label: 'Open', sub: 'Chest', use: () => this.openChest(p) };
+    if (d.chest) { const who = this.g.net?.on && this.g.net.chestOf(p); return { label: who ? 'In use' : 'Open', sub: who ? `${who.name} is looking in it` : 'Chest', use: () => { if (!who) this.openChest(p); } }; }
     if (d.station) return { label: 'Craft', sub: d.name, use: () => { this.g.hud.toggle(true); this.g.crafting.open('craft'); } };
     if (d.cook) {
       // every piece cooks on its own timer; one press puts on all the raw meat that fits, or takes off all that's done
@@ -1159,7 +1174,7 @@ export class Build {
   takeOut(i) { const C = this.chest.inv, it = C.slots[i]; if (!it) return; const left = this.g.inv.add(it.id, it.n, it.dur !== undefined ? { dur: it.dur } : {}); if (left) it.n = left; else C.slots[i] = null; }
   openChest(p) { this.chest = p; this.chestEl.classList.remove('hidden'); document.getElementById('craftPanel').classList.add('hidden'); this.g.hud.toggle(true); this.drawChest(); this.g.sound?.('chest'); }
   closeChest() { if (this.chest) this.g.sound?.('chest', false); this.chest = null; this.chestEl.classList.add('hidden'); document.getElementById('craftPanel').classList.remove('hidden'); }
-  drawChest() { if (!this.chest) return; const [c] = this.chest.def.chest; const el = document.getElementById('chestGrid'); el.style.gridTemplateColumns = `repeat(${c}, 56px)`; el.innerHTML = this.chest.inv.slots.map((s, i) => (s ? `<div class="slot" data-i="${i}" title="${ITEMS[s.id].name}">${icon(ITEMS[s.id].icon)}${s.n > 1 ? `<em>${s.n}</em>` : ''}${ITEMS[s.id].dur ? `<div class="dur"><i style="width:${(s.dur / ITEMS[s.id].dur) * 100}%;${s.dur / ITEMS[s.id].dur < 0.25 ? 'background:#d65446' : ''}"></i></div>` : ''}</div>` : `<div class="slot empty" data-i="${i}"></div>`)).join(''); }
+  drawChest() { if (!this.chest) return; const [c] = this.chest.def.chest; const el = document.getElementById('chestGrid'); el.style.gridTemplateColumns = `repeat(${c}, var(--slot))`; el.innerHTML = this.chest.inv.slots.map((s, i) => (s ? `<div class="slot" data-i="${i}" title="${ITEMS[s.id].name}">${icon(ITEMS[s.id].icon)}${s.n > 1 ? `<em>${s.n}</em>` : ''}${ITEMS[s.id].dur ? `<div class="dur"><i style="width:${(s.dur / ITEMS[s.id].dur) * 100}%;${s.dur / ITEMS[s.id].dur < 0.25 ? 'background:#d65446' : ''}"></i></div>` : ''}</div>` : `<div class="slot empty" data-i="${i}"></div>`)).join(''); }
   // Taking a piece down (MMB or X): at once if nothing rests on it. One that holds others up (review: one stray click took a
   // whole storey down) first flashes red all that would fall with it, and comes down at a second press within a few
   // seconds, or with X held; a chest with things in it stays until it's emptied
@@ -1183,7 +1198,7 @@ export class Build {
   // ---- per frame
   update(dt) {
     const g = this.g, hammer = this.hammer; this.dt = dt;
-    if (hammer !== this.tint) this.updateTint();
+    if (hammer !== this.tint) { if (!hammer) this.stop(); this.updateTint(); }   // (put away, the piece goes with it)
     this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }
     if (hammer && !input.uiOpen && !g.player.dead) {
@@ -1200,7 +1215,7 @@ export class Build {
           if (hit('KeyR')) this.rot += step;
           if (input.wheel) { this.rot += input.wheel * step; input.wheel = input.wheelPx = 0; }
         }
-        if (hit('Escape')) { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
+        if (hit('Escape') || hit('Tab') || hit('KeyC')) { this.stop(); consume('Escape', 'Tab', 'KeyC'); return; }   // (used up: the first press puts the piece down, the next opens the pack)
       }
       const target = this.aim(), tp = target?.piece && target.p.distanceTo(g.player.pos) <= REACH ? target.piece : null;   // (taken down and mended within the hero's reach, as placed)
       this.takeDown(tp, dt);   // (MMB or X)
@@ -1255,6 +1270,17 @@ export class Build {
     for (const p of lights) { const b = p.lightPos.burn; askLight(p.lightPos, (p.def.fire ? 82 : 9.2) * b.k * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, b.col, p.def.fire ? 2 : 1.6, true, undefined, b.at); }
     if (this.chest && !input.uiOpen) this.closeChest();
     this.home.update(dt);
+  }
+  // ---- what the others of a room build and take down (net/island.js): put in and taken away as they did it, nothing dropped or
+  // given for it here, and nothing let fall that they haven't said fell (holding)
+  rowOf(p) { const { smoke: _s, rainT: _r, ...state } = p.state; if (p.inv) state.slots = p.inv.slots; return { id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: Math.round(p.hp * 10) / 10, state }; }
+  leave(p) { this.holding = true; try { dust(p.pos.clone().setY(p.pos.y + 0.6), 8, 0xa08060, 0.4); this.remove(p, false); } finally { this.holding = false; } }
+  settle() { this.holding = true; try { this.recompute(); } finally { this.holding = false; } }
+  join(list) {
+    this.holding = true; try {
+      if (list.length > 12) { this.load(list); return; }
+      for (const o of list) { const p = this.place(o.id, new THREE.Vector3(o.x, o.y, o.z), o.rot, { uid: o.uid, hp: o.hp, state: o.state }); if (p) { dust(p.pos.clone().setY(p.pos.y + 0.2), 6, 0xb8a684, 0.3); this.g.sound?.('build', { at: p.pos }); } }
+    } finally { this.holding = false; }
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }
   // A save loading: every piece in first, then the ground shaped to them all and their support worked out once (placed one

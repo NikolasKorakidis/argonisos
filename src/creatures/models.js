@@ -15,7 +15,7 @@ import { pixelate } from '../render/pixel.js';
 import { bossSkin, newSkin } from '../render/bossskin.js';
 import { applyPosture, newPosture } from './posture.js';
 import { ChimeraBody } from './chimera.js';
-import { renderer, scene, camera, sceneTarget } from '../render/core.js';
+import { sendAhead } from '../render/ahead.js';
 
 const flat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true, ...o });
 // When a creature goes, free what its body put on the GPU: the geometry built for it, its own materials and its
@@ -68,6 +68,8 @@ export const BLOWS = {
   skeleton: { attack: [['Attack1', { hit: 0.85, to: 1.45, rate: 1.1, tense: [0.5, 0.22] }], ['Attack2', { hit: 0.88, to: 1.6, rate: 1.1, tense: [0.42, 0.22] }], ['Attack3', { hit: 0.75, to: 1.9, rate: 1.1, tense: [0.5, 0.22] }]] },
 };
 const TENSE_K = 0.15;
+// How much quicker every creature but a boss makes its blows than their clips are timed for (creatures.js HASTE)
+export const SWIFT = 1.2;
 // A stagger (a blow parried: creatures.js stagger) plays the body's flinch slowed to this share of its pace, so the reel
 // lasts about as long as the stagger (an animal's 0.88 s flinch over about 1.5 s); the hero's rig its big hit reaction
 // (hitLarge, moves.glb), the skeletons their own GotHit
@@ -174,7 +176,7 @@ class PackBody {
     const l = this.lean, f = Math.min(1, dt * (st === 'attack' || st === 'stagger' ? 30 : 10)); l.z += (z - l.z) * f; l.x += (x - l.x) * f; l.r += (r - l.r) * f;
     m.position.z = rest.z + l.z; m.rotation.x = rest.x + l.x; m.rotation.z = rest.r + l.r;
   }
-  cue(st) { return cueMove(this, BLOWS.hog[st], st); }
+  cue(st) { return cueMove(this, BLOWS.hog[st], st, SWIFT); }
   point(name) { let b = null; this.obj.traverse((o) => { if (!b && o.isBone && o.name === name) b = o; }); return at(b); }
   flash(k) { for (const m of this.mats) { m.emissive?.setRGB(k * 0.6, 0, 0); } }
   dispose() { this.gone = true; this.mixer?.stopAllAction(); free(this.obj); }
@@ -302,7 +304,7 @@ class RigBody {
     A.run && (A.run.setEffectiveWeight(k * (1 - w) * jog), A.run.timeScale = clamp(speed / runV, 0.4, 1.4) * ((this.dir ?? 1) < -0.3 ? -1 : 1)); A.idle && A.idle.setEffectiveWeight((1 - k) * (1 - w));
     this.mixer.update(dt);
   }
-  cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, this.dress.pace); }
+  cue(st) { return cueMove(this, BLOWS[this.dress.blows || 'rig'][st], st, (this.dress.pace ?? 1) * SWIFT); }
   point(name) { return at(this.bones?.[name]); }
   hand() { return this.point('mixamorigRightHand'); }
   feet(dt, ground, rootY, active) { if (this.ready && this.bones) plantFeet(this, dt, ground, rootY, active); }
@@ -439,7 +441,7 @@ class KitBody {
       f.lo = Math.min(f.lo + dt * up * 0.5, y); const lift = y - f.lo; if (lift > up) f.up = true; else if (f.up && lift < down) { f.up = false; out.push(p); } });
     return out;
   }
-  cue(st) { return cueMove(this, BLOWS[this.kind]?.[st], st, this.pace); }
+  cue(st) { return cueMove(this, BLOWS[this.kind]?.[st], st, this.pace * (this.kind === 'minotaur' ? 1 : SWIFT)); }
   point(name) { return at(this.bones?.[name]); }
   // (glow: a warm light over it, a boss spent and open to blows: trial.js)
   flash(k, glow = 0) { if (this.skin) this.skin.uSkinT.value = performance.now() / 1000 % 1000; for (const m of this.mats) m.emissive?.setRGB(k * 0.6 + glow * 0.42, glow * 0.26, glow * 0.05); }
@@ -476,14 +478,15 @@ export function makeBody(kind, level = 0, x = 0, z = 0, young, size = 1, pace = 
 // out of sight, compiled for the buffer the scene is drawn into and with the scene's lights, each new program linked, and
 // then let go, its material kept (KEPT) and the programs with it. Without it the first wave of the Minotaur's dead stalled
 // the frame they rose in, some 250 ms.
-export function warmKind(kind) {
+// (render/ahead.js: asked for, then looked at once the browser has made them, its pictures and shapes sent a little a frame)
+export function warmKind(kind, first = true) {
   const b = makeBody(kind); let tries = 0;
   const go = () => {
     if (!b.mats.length) { if (++tries < 150) setTimeout(go, 200); else b.dispose(); return; }   // (its model still loading)
-    const rt = renderer.getRenderTarget(), had = new Set(renderer.info.programs);
-    try { scene.add(b.obj); b.obj.updateMatrixWorld(true); renderer.setRenderTarget(sceneTarget()); renderer.compile(b.obj, camera, scene); for (const p of renderer.info.programs) if (!had.has(p)) p.getUniforms(); } catch { /* a warm-up only */ }
-    scene.remove(b.obj); renderer.setRenderTarget(rt); b.dispose();
+    b.obj.updateMatrixWorld(true); sendAhead(b.obj, { first, then: () => b.dispose() });
   };
   go();
 }
+// every kind you may meet, once you are in the world, one after another
+export function warmKinds() { for (const k of ['deer', 'hog', 'rabbit', 'fox', 'dryad', 'dryadling', 'skeleton', 'skeletonArcher', 'giant']) warmKind(k, false); }
 export function preloadBodies() { for (const k of ['calf', 'rabbitCub']) packTemplate(k); rigTemplate('dryad'); rigTemplate('dryadling'); }

@@ -27,6 +27,7 @@ export const REMAINS = {
   dryadling: dryad(0.75, 0.6), dryad: dryad(1.15, 0.95), skeleton: dead, skeletonArcher: dead,
   giant: { size: 2.8, drops: [[0x4a080e, 0x640f12, 0x34050a], 60], gobs: 16, bits: [[0x7a6a58, 0x5e5044, 0x8f2a24, 0x6e1a18], 30, 0.3], bones: [11, 0.75], mist: [0x5a0204, 36], stain: ['giant', 2.7] },
 };
+export const goreOf = (type) => REMAINS[type]?.gobs ? REMAINS[type].drops[0] : null;   // (what of it sticks to whoever stands near: its blood or sap, player/hero-look.js splatter)
 export const KILLS = { n: 0, last: null };   // (for the tests: how many endings so far, and the last one's)
 const _p = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), rr = (a, b) => a + Math.random() * (b - a), any = (l) => l[Math.floor(Math.random() * l.length)];
 const G = 15;

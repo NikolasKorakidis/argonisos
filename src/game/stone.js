@@ -35,12 +35,12 @@ export function stoneStart(trial, c) {
   const g = trial.g; c.stoned = true; trial.cancelMove(c); trial.unspend(c); trial.calm(); c.rageDue = false; c.next = null; c.hitT = 0; c.poise = 0; c.homing = false; c.ctl = { want: 0, face: c.yaw, dec: 14 };
   c.stone = { ph: 'kneel', t: 0, did: {}, wave: 0, foes: [], due: 0, next: 0, told: false };
   // (what stands of his ordinary help falls with him: the waves are counted from nothing)
-  for (const k of [...g.creatures.list]) if (k.summoned && !k.dead) g.creatures.hurt(k, [[9999, 'force']], null, { sure: true });
+  if (!c.far) for (const k of [...g.creatures.list]) if (k.summoned && !k.dead) g.creatures.hurt(k, [[9999, 'force']], null, { sure: true });
   c.body.act?.('GotHit', { rate: 0.75, fade: 0.12 }); g.sound?.('roar', { boss: true, at: c.pos.clone() }); punch(0.5, away(g, c)); addShake(0.35);
 }
 const away = (g, c) => ({ x: g.player.pos.x - c.pos.x, z: g.player.pos.z - c.pos.z });
 const near = (g, c, far = 60) => Math.max(0, 1 - g.player.pos.distanceTo(c.pos) / far);
-export const foesLeft = (S) => S.due + S.foes.filter((f) => !f.out).length;
+export const foesLeft = (S) => S.left ?? S.due + S.foes.filter((f) => !f.out).length;
 
 export function stoneStep(trial, c, dt) {
   const S = c.stone, g = trial.g, body = c.body, K = body.skin, Po = body.posture, once = (k) => !S.did[k] && (S.did[k] = true); S.t += dt; const t = S.t;
@@ -58,7 +58,7 @@ export function stoneStep(trial, c, dt) {
   }
   if (S.still > 0 && --S.still === 0) body.still = true;
   // (the stone holding him cracks a little further with each wave you beat, so he is seen to be coming out of it)
-  if (S.ph === 'waves') { waves(trial, c, S, dt); FX.holdFx(c, dt); if (K) K.uCrack.value += ((HOLD[S.wave] ?? HOLD.at(-1)) - K.uCrack.value) * Math.min(1, dt * 1.6); }
+  if (S.ph === 'waves') { if (!c.far) { S.left = undefined; waves(trial, c, S, dt); } FX.holdFx(c, dt); if (K) K.uCrack.value += ((HOLD[S.wave] ?? HOLD.at(-1)) - K.uCrack.value) * Math.min(1, dt * 1.6); }
   if (S.ph === 'wake') {
     if (S.t > T.hush) { const u = clamp((S.t - T.hush) / T.crack, 0, 1); if (once('crack')) g.sound?.('stoneCrack', { at: c.pos.clone(), dur: T.crack }); if (K) K.uCrack.value = HOLD.at(-1) + (1 - HOLD.at(-1)) * u * u; FX.gatherFx(c, u * 0.5, dt * 0.5); addShake(dt * 2.5 * u * near(g, c)); }
     if (S.t > T.hush + T.crack) { burst(trial, c); return; }
@@ -72,11 +72,12 @@ function waves(trial, c, S, dt) {
   if (trial.away) { if (S.foes.length || S.due) { for (const f of S.foes) if (!f.out && !f.k.gone && !f.k.dead) { dust(f.k.pos.clone().setY(f.k.pos.y + 0.5), 12, 0x8a7a68, 0.5); g.creatures.remove(f.k); } S.foes = []; S.due = 0; S.up = false; S.t = 0; } S.next = T.breath; return; }
   if (P.dead) return;
   if (!S.up) { if (S.t < S.next) return; S.up = true; S.foes = []; S.due = WAVES[S.wave]; S.gap = 0;
-    g.hud.region(S.wave === 0 ? 'The Minotaur is stone' : S.wave === WAVES.length - 1 ? 'The last of his dead rise' : 'His dead rise again', S.wave === 0 ? `No blow can hurt him. ${COUNT[S.due]} of his dead rise to guard him` : `${COUNT[S.due]} of them`); S.waves = (S.waves || 0) + 1; }
+    waveSaid(trial, S.wave); if (g.net?.on) g.net.tellAll('say', { k: 'wave', n: S.wave }); S.waves = (S.waves || 0) + 1; }
   if (S.due > 0 && (S.gap -= dt) <= 0) { S.gap = T.apart; const at = place(trial, c, S); S.due--; const k = g.creatures.spawn(c.T.helpers, at.x, at.z, { summoned: true, aware: true, level: 0 }); k.state = 'chase'; S.foes.push({ k, at, p: k.pos.clone(), idle: 0, moved: 0, out: false }); rise(k.pos); }
   for (const f of S.foes) { if (f.out) continue; const k = f.k; if (k.dead || k.gone) { f.out = true; continue; } lost(trial, c, S, f, dt); }
   if (S.due <= 0 && S.foes.every((f) => f.out)) { S.wave++; FX.crackFx(c); g.sound?.('stoneClang', { at: c.pos.clone().setY(c.pos.y + 4) }); S.up = false; S.t = 0; S.next = T.breath; S.foes = []; if (S.wave >= WAVES.length) { S.ph = 'wake'; S.did = {}; } }
 }
+export function waveSaid(trial, w) { const n = COUNT[WAVES[w]]; if (n) trial.g.hud.region(w === 0 ? 'The Minotaur is stone' : w === WAVES.length - 1 ? 'The last of his dead rise' : 'His dead rise again', w === 0 ? `No blow can hurt him. ${n} of his dead rise to guard him` : `${n} of them`); }
 const rise = (p) => { dust(p.clone().setY(p.y + 0.5), 14, 0x8a7a68, 0.5); FX.riseFx(p.clone()); };
 // (one that isn't getting to you: standing about far from you, carried off, fallen under the world)
 function lost(trial, c, S, f, dt) {
@@ -105,9 +106,10 @@ function burst(trial, c) {
   const g = trial.g, K = c.body.skin; c.stone = null; c.body.still = false; c.body.act?.(null); c.unbend = 0; c.floor = 0; c.atkCd = 1; c.rest = 0; trial.helperT = 30;
   if (K) { K.uStone.value = 0; K.uFront.value = 0; K.uCrack.value = 1; }
   FX.shatterFx(c); g.sound?.('stoneBurst', { at: c.pos.clone() }); punch(0.9 * near(g, c), away(g, c)); addShake(0.8 * near(g, c)); g.flashSky?.(0.25);
-  g.hud.region('The Minotaur breaks free', 'His blows come faster and harder'); trial.enrage(c, true); c.state = 'chase';
+  g.hud.region('The Minotaur breaks free', 'His blows come faster and harder'); if (c.far) { trial.barName(); return; } trial.enrage(c, true); c.state = 'chase';
   c.move = { k: 'roar', ph: 0, bellow: true, enrage: true, ...trial.timed(c, 'roar', 1.3) }; trial.barName();
 }
+export const stoneOver = (trial, c) => burst(trial, c);   // (a friend's computer says he is out of the stone: trial.js follow)
 // getting up off his knee, over the first of the bellow, and the light in the cracks dying (each frame, once the stone is off)
 export function stoneAfter(c, dt) {
   if (c.unbend === undefined) return; c.unbend += dt; const k = 1 - smooth(0, T.rise, c.unbend), P = c.body.posture, K = c.body.skin;

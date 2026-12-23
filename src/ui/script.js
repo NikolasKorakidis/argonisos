@@ -35,7 +35,7 @@ export const SCRIPT = `
 
 <h3>4 · The Minotaur (Pedias)</h3>
 <ul>
-<li><b>Clues:</b> five ancient olive trees in Pedias carry glowing marks. Copy them (${K('E')}); each copied tree marks the next on your map and compass. <b>Three</b> reveal the <b>Labyrinth</b>, far in the east in the <b>Dead Lands</b>, over the crags by the old road.</li>
+<li><b>Clues:</b> five ancient olive trees in Pedias carry glowing marks. Copy them (${K('E')}); each copied tree marks the next on your map and compass. <b>Three</b> reveal the <b>Labyrinth</b>, far in the east in <b>Skotos</b>, over the crags by the old road.</li>
 <li><b>Tribute</b> on its altar: <b>5 deer hides + 10 olives</b>.</li>
 <li><b>The fight:</b> 4,500 health. Axe swings, a charge, a roar that can stun. A skeleton rises every 30 seconds. At half his health he kneels and turns to stone, and nothing hurts him until his dead are beaten: two, then four, then six. Weak to piercing (bow, spear), resists slashing and blunt. Leave the arena and he heals until you come back.</li>
 <li><b>His end:</b> he falls, Zeus's lightning turns him to gold, and he goes to light. What he leaves lies where he fell, under a light.</li>

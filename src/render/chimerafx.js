@@ -10,7 +10,7 @@ import { scorch } from './bossblows.js';
 import { LIGHTNING } from '../world/lightning.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), soft = () => (LIGHTNING.soft ? 0.45 : 1), some = (n) => Math.floor(n + Math.random());
-const FIRE = 0xff7a20, DEEP = 0xff5210, HOT = 0xfff0c0, SMOKE = 0x1e1a18, VENOM = 0x9aff30, MIST = 0x7aba28;
+const FIRE = 0xff7a20, DEEP = 0xff5210, HOT = 0xfff0c0, SMOKE = 0x1e1a18, VENOM = 0xa6bc3c, MIST = 0x66762e;
 // the fire gathering (k: how full its throat is, 0..1): embers drawn in to its jaws, the glow between its teeth, its light on its own neck
 export function fillFx(p, f, k, dt) {
   for (let i = some(dt * (30 + 120 * k)); i > 0; i--) { const a = rr(0, 6.283), b = rr(-1, 1), r = rr(1.5, 3.2), o = V(Math.cos(a) * r, b * r * 0.7, Math.sin(a) * r).addScaledVector(f, 1), L = rr(0.3, 0.5); spawn(p.clone().add(o), o.multiplyScalar(-0.95 / L), { life: L, size: rr(0.07, 0.16), col: FIRE, k: 3.4 * soft(), cover: 0, flick: 0.4, fade: 0.3 }); }
@@ -35,11 +35,32 @@ export function poolFx(p, r, k, dt, venom) {
 }
 // a gob of fire (or venom) on its way: the burning heart of it and what streams off behind
 export function gobFx(p, v, dt, venom) {
-  for (let i = some(dt * 90); i > 0; i--) spawn(p.clone().add(V(rr(-0.25, 0.25), rr(-0.25, 0.25), rr(-0.25, 0.25))), v.clone().multiplyScalar(0.25), venom ? { life: rr(0.2, 0.5), size: rr(0.4, 0.9), col: VENOM, k: 1.6 * soft(), cover: 0.3, soft: 0.6 } : { life: rr(0.2, 0.5), size: rr(0.7, 1.3), col: Math.random() < 0.4 ? HOT : FIRE, k: 2.4 * soft(), cover: 0.1, soft: 1, heat: 0.9 });
+  for (let i = some(dt * 90); i > 0; i--) spawn(p.clone().add(V(rr(-0.25, 0.25), rr(-0.25, 0.25), rr(-0.25, 0.25))), v.clone().multiplyScalar(0.25), venom ? { life: rr(0.2, 0.5), size: rr(0.4, 0.9), col: VENOM, k: 1.6 * soft(), cover: 0.3, soft: 0.6 } : { life: rr(0.2, 0.5), size: rr(0.5, 1.1), col: Math.random() < 0.16 ? 0xffc070 : Math.random() < 0.5 ? FIRE : DEEP, k: 1.9 * soft(), cover: 0.4, soft: 1, heat: 1, flick: 0.3 });
   if (Math.random() < dt * 30) spawn(p, v.clone().multiplyScalar(0.1), { life: rr(0.8, 1.4), size: rr(0.7, 1.2), col: venom ? MIST : SMOKE, cover: 0.6, grow: 2, soft: 1, wind: 0.4, fade: 0.2 }); askLight(p.clone(), (venom ? 8 : 18) * soft(), 14, venom ? VENOM : 0xff8a30, undefined, false);
 }
+// the fire screamed up at the sky, each frame: a column of it out of the goat's jaws, breaking apart as it climbs
+export function fountainFx(p, dt) {
+  for (let i = some(dt * 170); i > 0; i--) { const hot = Math.random() < 0.3; spawn(p.clone().add(V(rr(-0.3, 0.3), 0.6, rr(-0.3, 0.3))), V(rr(-2.2, 2.2), rr(20, 32), rr(-2.2, 2.2)), hot ? { life: rr(0.3, 0.55), size: rr(0.6, 1), col: HOT, k: 3 * soft(), cover: 0.05, grow: 2, soft: 1, heat: 0.5 } : { life: rr(0.5, 1.1), size: rr(0.8, 1.6), col: Math.random() < 0.5 ? FIRE : DEEP, k: 2.3 * soft(), cover: 0.12, drag: 0.7, grow: 2, soft: 1, heat: 1, flick: 0.3 }); }
+  for (let i = some(dt * 40); i > 0; i--) spawn(p.clone().setY(p.y + 2), V(rr(-5, 5), rr(12, 24), rr(-5, 5)), { life: rr(1.2, 2.4), size: rr(0.06, 0.12), col: 0xffa040, k: 4 * soft(), cover: 0, grav: 11, drag: 0.4, heat: 0.9, flick: 0.4 });
+  askLight(p.clone().setY(p.y + 4), 60 * soft(), 40, 0xff8a30, undefined, false);
+}
+// what runs from its jaws when it does nothing: the goat's embers and a thread of smoke, the serpent's venom off its fangs
+export function drip(p, dt, venom) {
+  if (!p) return;
+  if (venom) { if (Math.random() < dt * 9) spawn(p.add(V(rr(-0.7, 0.7), -0.8, rr(-0.7, 0.7))), V(rr(-0.2, 0.2), -0.4, rr(-0.2, 0.2)), { life: rr(0.9, 1.5), size: rr(0.09, 0.2), col: VENOM, k: 1.7 * soft(), cover: 0.5, grav: 11 }); if (Math.random() < dt * 3) spawn(p.clone().setY(p.y - 0.4), V(rr(-0.4, 0.4), rr(-0.5, 0), rr(-0.4, 0.4)), { life: rr(1.4, 2.2), size: rr(0.7, 1.3), col: MIST, k: 0.6, cover: 0.25, grow: 1.8, soft: 1, wind: 0.4, turb: 0.4, fade: 0.35 }); return; }
+  if (Math.random() < dt * 12) spawn(p.clone().add(V(rr(-0.3, 0.3), 0, rr(-0.3, 0.3))), V(rr(-0.5, 0.5), rr(-0.6, 0.8), rr(-0.5, 0.5)), { life: rr(0.8, 1.6), size: rr(0.05, 0.11), col: Math.random() < 0.4 ? 0xffa040 : DEEP, k: 3.4 * soft(), cover: 0, grav: 2.5, wind: 0.5, heat: 0.9, flick: 0.5 }); if (Math.random() < dt * 5) smokeFx(p, 1);
+}
+// where a gob comes down. Fire: flames thrown out low over the ground, each covering what is behind it (added together they
+// went to one white ball), a short white heart, clods of ash and rock out of the hole, embers, and smoke rolling up after
 export function splashFx(p, r, venom) {
-  for (let i = 0; i < 46; i++) { const a = rr(0, 6.283), s = rr(1.5, 4) * r; spawn(p.clone().setY(p.y + 0.3), V(Math.cos(a) * s, rr(2, 7), Math.sin(a) * s), venom ? { life: rr(0.5, 1), size: rr(0.1, 0.24), col: VENOM, k: 2.2 * soft(), cover: 0.4, grav: 12, drag: 0.8 } : { life: rr(0.35, 0.8), size: rr(0.8, 1.6), col: i % 3 ? FIRE : HOT, k: 2.2 * soft(), cover: 0.12, drag: 2.5, grow: 1.6, soft: 1, heat: 1, grav: -1 }); }
+  if (!venom) {
+    for (let i = 0; i < 34; i++) { const a = rr(0, 6.283), d = Math.sqrt(Math.random()) * r * 0.7, s = rr(1.2, 3.4) * r, c = Math.cos(a), n = Math.sin(a); spawn(V(p.x + c * d, p.y + 0.25, p.z + n * d), V(c * s, rr(1.5, 6.5), n * s), { life: rr(0.35, 0.85), size: rr(0.5, 1.15), col: i % 4 ? DEEP : 0xffa040, k: 1.7 * soft(), cover: 0.55, drag: 3, grow: 1.5, soft: 1, heat: 1, grav: -2, flick: 0.35 }); }
+    for (let i = 0; i < 4; i++) spawn(p.clone().add(V(rr(-0.4, 0.4), 0.4, rr(-0.4, 0.4))), V(0, rr(1, 3), 0), { life: rr(0.1, 0.18), size: rr(0.7, 1.1), col: HOT, k: 1.8 * soft(), cover: 0.3, grow: 1.6, soft: 1, heat: 0.6 });
+    for (let i = 0; i < 22; i++) { const a = rr(0, 6.283), s = rr(1, 3.2) * r; spawn(p.clone().setY(p.y + 0.3), V(Math.cos(a) * s, rr(5, 12), Math.sin(a) * s), { life: rr(0.9, 1.6), size: rr(0.08, 0.26), col: 0x241d19, cover: 1, grav: 17, drag: 0.2 }); }
+    for (let i = 0; i < 26; i++) { const a = rr(0, 6.283), s = rr(0.6, 2.6) * r; spawn(p.clone().setY(p.y + 0.4), V(Math.cos(a) * s, rr(4, 13), Math.sin(a) * s), { life: rr(0.8, 1.7), size: rr(0.05, 0.1), col: 0xffa040, k: 3.6 * soft(), cover: 0, grav: 8, drag: 0.5, heat: 0.9, flick: 0.5, wind: 0.3 }); }
+    for (let i = 0; i < 9; i++) spawn(p.clone().add(V(rr(-1, 1) * r * 0.5, rr(0.4, 1.4), rr(-1, 1) * r * 0.5)), V(rr(-1.2, 1.2), rr(2, 4.5), rr(-1.2, 1.2)), { life: rr(1.6, 2.8), size: rr(1.1, 1.9), col: SMOKE, cover: 0.75, drag: 1, grow: 2.3, soft: 1, grav: -1, wind: 0.6, turb: 0.5, fade: 0.25, delay: rr(0.05, 0.3) });
+  }
+  if (venom) for (let i = 0; i < 46; i++) { const a = rr(0, 6.283), s = rr(1.5, 4) * r; spawn(p.clone().setY(p.y + 0.3), V(Math.cos(a) * s, rr(2, 7), Math.sin(a) * s), { life: rr(0.5, 1), size: rr(0.1, 0.24), col: VENOM, k: 2.2 * soft(), cover: 0.4, grav: 12, drag: 0.8 }); }
   if (!venom) scorch(p, { r: r * 1.05, glow: 6 }); askLight(p.clone().setY(p.y + 1.5), 30 * soft(), 20, venom ? VENOM : 0xff9a40, undefined, false);
 }
 // one of the lair's flames: the ground hissing and glowing before it (k 0..1), then the fire standing up out of it

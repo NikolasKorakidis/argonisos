@@ -7,9 +7,10 @@
 // light. Where the game was (the save's place, or the new trial's by the river) is kept and given back as it was when
 // the game starts (end); meanwhile nothing saves, the clock stands and nothing of the game runs (main.js: the world isn't
 // started), so up here the hero is only a picture.
+import { FOCUS } from '../render/focus.js';
 import * as THREE from 'three';
 import { camera } from '../render/core.js';
-import { ATMO, GRADE, BLUR } from '../render/atmosphere.js';
+import { GRADE, BLUR } from '../render/atmosphere.js';
 import { heightAt } from '../world/gen.js';
 import { setWeather, snapWeather } from '../world/weather.js';
 import { CLOUDS } from '../world/clouds.js';
@@ -59,7 +60,7 @@ const N = 96;   // (bearings round the hero at which how high the camera must ke
 
 export function summitScene(g) {
   const P = g.player, H = P.hero, S = g.S, O = SUMMIT.view;
-  let home = null, seat = null, need = null, t = 0, phi = 0, hold = 0, focus0 = 0, save0 = null, standing = null, birds = null;
+  let home = null, seat = null, need = null, t = 0, phi = 0, hold = 0, save0 = null, standing = null, birds = null;
   const noSave = () => false, C = new THREE.Vector3();
   // How high the camera must keep at each bearing round the hero: over the ground where it stands, and its line to him
   // clear of the ground between (the summit's dome behind him), smoothed round the circle so it rises and falls gently
@@ -116,7 +117,7 @@ export function summitScene(g) {
       seat = g.structures.ledge; if (!seat || SUMMIT.on) return false;
       home = { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw, pitch: P.camPitch, dist: P.camDist, time: S.time, scale: S.timeScale };
       SUMMIT.on = true; S.time = SUMMIT.time; S.timeScale = 0; setWeather('clear'); snapWeather(); Object.assign(CLOUDS.HOLD, SUMMIT.clouds);
-      focus0 = ATMO.focus.value; ATMO.focus.value = 0; GRADE.hold = SUMMIT.grade; BLUR.hold = SUMMIT.blur;
+      FOCUS.hold = true; GRADE.hold = SUMMIT.grade; BLUR.hold = SUMMIT.blur;
       save0 = g.save; g.save = noSave;   // (the hero is up here only for the picture: nothing of it saved; the game's own saving comes back with end)
       C.set(seat.x, seat.y + 1.0, seat.z); lay(); t = 0; hold = 0;
       this.down(); return true;
@@ -133,7 +134,7 @@ export function summitScene(g) {
       if (!SUMMIT.on) return; SUMMIT.on = false;
       H.stopActions(0); standing = null; H.calm = false; delete P.updateCamera; if (birds) { g.scene.remove(birds); birds = null; } hands(true);
       P.spawn(home.x, home.z); P.pos.y = home.y; P.yaw = home.yaw; P.root.rotation.y = home.yaw; P.camYaw = home.cam; P.camPitch = home.pitch; P.camDist = home.dist;
-      S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); ATMO.focus.value = focus0; GRADE.hold = null; BLUR.hold = null;
+      S.time = home.time; S.timeScale = home.scale; Object.assign(CLOUDS.HOLD, { mtn: null, deck: null, cumulus: null }); setWeather(null); snapWeather(); FOCUS.hold = false; GRADE.hold = null; BLUR.hold = null;
       if (g.save === noSave) g.save = save0;   // (unless something has taken saving away meanwhile: a new trial begun over the old)
     },
   };

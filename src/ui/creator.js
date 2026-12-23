@@ -3,11 +3,11 @@
 // the right while the choices sit down the left: body, skin, hair and its colour, beard, eyes, clothes and a wreath.
 // Every choice shows at once (hero.setLook); the look goes with the saved game, and is remembered here as the next
 // creator's starting point. Drag to turn the hero, the wheel (or the face rows) to look closer.
+import { FOCUS } from '../render/focus.js';
 import * as THREE from 'three';
 import { BODIES, SKINS, HAIRS, HAIR_COLOURS, BEARDS, EYES, CLOTHS, WREATHS, normLook, randomLook } from '../player/hero.js';
 import { HEIGHT, BODY_REF } from '../player/speeds.js';
 import { rememberLook } from './settings.js';
-import { ATMO } from '../render/atmosphere.js';
 import { camera } from '../render/core.js';
 import { lightDir } from '../world/sky.js';
 
@@ -33,7 +33,7 @@ export function characterCreator(g) {
       <p class="chint">Drag to turn · scroll to look closer</p>
     </div>`;
   document.body.appendChild(el);
-  let look = normLook(H.look), before = look, done = null, back = null, view = 0, viewAim = 0, viewV = 0, orbit = 0, dragX = null, idle = 0, focus0 = 3, raf = 0, last = 0;
+  let look = normLook(H.look), before = look, done = null, back = null, view = 0, viewAim = 0, viewV = 0, orbit = 0, dragX = null, idle = 0, raf = 0, last = 0;
   const C = { open: false };
 
   // ---- the rows
@@ -107,12 +107,12 @@ export function characterCreator(g) {
     el.classList.remove('hidden'); document.body.classList.add('creating'); draw();
     // the hero turned to the light, the camera ours (the player's own camera does nothing meanwhile), the focus blur off
     P.yaw = Math.atan2(lightDir.x, lightDir.z); P.root.rotation.y = P.yaw;
-    P.updateCamera = () => {}; focus0 = ATMO.focus.value; ATMO.focus.value = 0; H.calm = true;   // (no looking round while the face is framed)
+    P.updateCamera = () => {}; FOCUS.hold = true; H.calm = true;   // (no looking round while the face is framed)
     orbit = 0; idle = 0; view = viewAim = viewV = 0; last = performance.now(); raf = requestAnimationFrame(frame);
   };
   function close(keep) {
     C.open = false; cancelAnimationFrame(raf); el.classList.add('hidden'); document.body.classList.remove('creating');
-    delete P.updateCamera; ATMO.focus.value = focus0; H.calm = false; P.camYaw = P.yaw + Math.PI;   // (back over the hero's shoulder, looking the way they face)
+    delete P.updateCamera; FOCUS.hold = false; H.calm = false; P.camYaw = P.yaw + Math.PI;   // (back over the hero's shoulder, looking the way they face)
     if (keep) { rememberLook(look); done?.(look); } else { if (look !== before) H.setLook(before); back?.(); }
   }
   C.close = close;

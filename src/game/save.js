@@ -19,7 +19,7 @@ export const SAVE_LOST = 'Your saved world could not be loaded (it is damaged, o
 export const savePart = (parts) => `Part of your saved world could not be read (${parts.join(', ')}). Everything else is as you left it, and a copy of the save is kept in this browser.`;
 export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
 // (a new trial: the save and the one before it both go; a save kept as damaged stays, as it's the player's only copy)
-export function clearSave() { try { localStorage.removeItem(KEY); localStorage.removeItem(PREV); localStorage.removeItem(PREV_AT); } catch { /* private mode */ } }
+export function clearSave() { try { localStorage.removeItem(KEY); localStorage.removeItem(PREV); localStorage.removeItem(PREV_AT); localStorage.removeItem(HERO); } catch { /* private mode */ } }
 // The previous good save, if there is one: when it was made and its day (the title screen's Restore), or null
 export function prevSave() { try { const raw = localStorage.getItem(PREV); if (!raw) return null; const d = JSON.parse(raw); return d?.v === 1 && d.player ? { at: d.at, day: d.S?.day } : null; } catch { return null; } }
 // Go back to it: the save as it is now kept as BAK (going back can be undone by hand), the previous one put in its place.
@@ -54,8 +54,34 @@ const fogData = (g, wait) => { if (FOG.url && (FOG.v === fogV(g) || !wait)) retu
 // field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground; 12: the
 // Labyrinth moved to the Dead Lands in the far eastern hills, its old field meadow again: resettle.js; 13: the Chimera's shrine become a lair on the
 // island's southern end, the southern Giants' cave in the far north, the old places of both forest again) an older save keeps
-// everything else but lets the trees and pickups come back.
-const WORLD_LAYOUT = 13;
+// everything else but lets the trees and pickups come back. 15: half as many fiber bushes again; 16: Olympos carved anew, all that
+// grows and lies on it moved: resettle.js.
+export const WORLD_LAYOUT = 16;
+// ---- Playing together (src/net/): which parts of a save are the world's, held by the room and shared by all in it, and which
+// the hero's own, who goes from world to world with them. Of the trial: SHARED_TRIAL the world's (lists of what was found, maps
+// of what was done), OWN_TRIAL the hero's (the power in you, the day you last prayed, Olympos's sight)
+export const SHARED_TRIAL = { lists: ['scraps', 'carvings', 'looted'], maps: ['revealed', 'down', 'offered', 'paid', 'broken', 'labDead', 'guards'] };
+const OWN_TRIAL = ['power', 'powerCd', 'prayDay', 'olympos', 'shown'], pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+// HERO: a hero with no world of their own on this computer yet (who has only ever played in a friend's)
+const HERO = 'argonisos.hero.v1', read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+// the room the saved world is open in, if it is (second: a second window of this browser, whose hero isn't the save's: net/room.js)
+export const savedRoom = (second) => (second ? null : read(KEY)?.room || null);
+const heroOf = (d) => ({ S: { ...pick(d.S, ['map', 'owl', 'guide', 'quest', 'held']), trial: pick(d.S.trial, OWN_TRIAL) }, player: pick(d.player, ['stats', 'look']), inv: d.inv, fog: d.fog });
+// A friend's save: their hero as they are now, put into the save of their own world, or by themselves with none
+function saveHero(g, data) {
+  if (g.net.second) return true; const h = heroOf(data), own = read(KEY);
+  try {
+    if (own?.v === 1 && own.S && own.player) { Object.assign(own.S, { ...h.S, trial: { ...own.S.trial, ...h.S.trial } }); Object.assign(own.player, h.player); own.inv = h.inv; own.fog = h.fog; own.at = Date.now(); localStorage.setItem(KEY, JSON.stringify(own)); }
+    else localStorage.setItem(HERO, JSON.stringify({ v: 1, ...h })); return true;
+  } catch (e) { console.warn('save failed', e); return false; }
+}
+// A room's world with your hero in it, in the shape of a save: the world from the room (net/island.js worldOf), the hero from
+// the save here if there is one; where you stand, where you last stood in that world, or else beside whoever is host
+function shared(g) {
+  const w = g.net.world(), own = g.net.second ? null : read(KEY), h = own?.v === 1 && own.S && own.player ? heroOf(own) : g.net.second ? null : read(HERO), home = g.net.home(), by = home || g.net.host() || g.spawnAt, side = home ? 0 : 1.6;
+  return { v: 1, world: WORLD_LAYOUT, hero: !!h?.inv, S: { ...h?.S, trial: { ...h?.S?.trial, ...w.trial }, time: w.time.time, day: w.time.day, tier: w.tier, bed: home?.bed || null }, player: { ...h?.player, x: by.x + side, z: by.z + side, y: side ? undefined : by.y, yaw: by.yaw, cam: by.yaw === undefined ? undefined : by.yaw + Math.PI },
+    inv: h?.inv, build: w.build, harvest: w.harvest, pickups: w.pickups, graves: w.graves.map((q) => ({ ...q, theirs: q.pid !== g.net.pid })), fog: h?.fog };
+}
 // Save now. auto: the minute's save, which takes the map's fog as last made (freshenFog) rather than making it here
 export function save(g, { auto = false } = {}) {
   const P = g.player, S = g.S;
@@ -69,11 +95,12 @@ export function save(g, { auto = false } = {}) {
   const stats = P.stats.toJSON(); if (dead) Object.assign(stats, { health: BASE.health, stamina: BASE.stamina, food: [], cond: { zeusBuff: CONDITIONS.zeusBuff.time, noSkillDrain: CONDITIONS.noSkillDrain.time } });
   const data = {
     v: 1, world: WORLD_LAYOUT, at: Date.now(),
-    S: { time: S.time, day: S.day, tier: S.tier || 0, bed: dead && S.bed && !bed ? null : S.bed, trial: S.trial, map: S.map, owl: S.owl, guide: S.guide, held: g.lastHeld || [] },
+    S: { time: S.time, day: S.day, tier: S.tier || 0, bed: dead && S.bed && !bed ? null : S.bed, trial: S.trial, map: S.map, owl: S.owl, guide: S.guide, quest: S.quest, held: g.lastHeld || [] },
     player: { x: wake ? wake.x : P.pos.x, y: wake ? wake.y : P.pos.y, z: wake ? wake.z : P.pos.z, yaw: P.yaw, cam: P.camYaw, stats, look: P.hero.look },
     inv: g.inv.toJSON(), build: g.build.toJSON(), harvest: g.harvest.toJSON(), pickups: g.pickups.toJSON(),
-    fog: fogData(g, !auto), graves: g.graves?.toJSON() || [], offered: g.trial.st.offered,
+    fog: fogData(g, !auto), graves: g.graves?.toJSON() || [], offered: g.trial.st.offered, ...(g.net?.code && g.net.mine ? { room: g.net.code } : {}),
   };
+  if (g.net?.code && !g.net.mine) return saveHero(g, data);
   const raw = JSON.stringify(data);
   try {
     // the previous good save kept (PREV) once the save is a quarter of an hour on from it: only a save known good (it
@@ -100,6 +127,8 @@ export function save(g, { auto = false } = {}) {
 // could be read is loaded on its own (loadSave), so one damaged part loses only itself: g.saveDamaged names them, and the
 // save as it was is kept as KEY.bak too
 export function load(g) {
+  if (g.net?.store) { const d = shared(g), failed = loadSave(g, d); if (failed.length) g.saveDamaged = failed; return d.hero; }   // (into a room: false for one with no hero yet, who is made first, as at a new game)
+  if (g.net?.second) return false;
   let raw; try { raw = localStorage.getItem(KEY); g.saveLost = !!sessionStorage.getItem(LOST); sessionStorage.removeItem(LOST); } catch { return false; }
   if (!raw) return false;
   let d;
@@ -134,13 +163,14 @@ function loadSave(g, d) {
   });
   part('the map', () => { if (d.S.map) Object.assign(g.map.st, d.S.map); });
   part('the Owl', () => { if (d.S.owl) Object.assign(g.owl.st, d.S.owl); if (d.S.guide) Object.assign(g.guide.st, d.S.guide); });
+  part('the first steps', () => { if (d.S.quest) Object.assign(g.quest.st, d.S.quest); else if (d.hero !== false) g.quest?.finish(); });   // (a game from before there were any is well past them)
   // the pack and the hero
-  part('your pack', () => {
+  if (d.hero !== false) part('your pack', () => {
     g.inv.load({ slots: regrid(d.inv.slots || [], d.inv.cols || 8), seen: d.inv.seen || [] });   // (seen keeps more than items: '@workbench'; inventory.js leaves out unknown slots; a save without cols is from the 8-wide pack, before Patch 25)
     for (const s of g.inv.slots) if (s?.worn && !wearable(s)) delete s.worn;
     g.lastHeld = (d.S.held || []).filter((id) => ITEMS[id]);   // (what R takes up again: game.js holster)
   });
-  part('your health and skills', () => {
+  if (d.hero !== false) part('your health and skills', () => {
     const st = d.player.stats || {}; P.stats.health = st.health ?? BASE.health; P.stats.stamina = st.stamina ?? BASE.stamina; P.stats.cond = st.cond || {};
     for (const k of Object.keys(SKILLS)) Object.assign(P.stats.skills[k], st.skills?.[k]);
     P.stats.food = (st.food || []).filter((f) => ITEMS[f.id]?.food).map((f) => ({ id: f.id, t: f.t, def: ITEMS[f.id].food }));
@@ -152,7 +182,7 @@ function loadSave(g, d) {
     part('the trees felled', () => {
       for (const id of d.harvest.removed || []) g.veg.removed.add(id);
       g.harvest.hp = new Map(d.harvest.hp || []); g.harvest.picked = new Map(d.harvest.picked || []); g.harvest.bare = new Map(d.harvest.bare || []);   // (bare: the tomato bushes picked, drawn so once loaded: harvest.js growBack)
-      for (const s of d.harvest.stumps || []) g.harvest.addStump(s.x, s.y, s.z, s.r);
+      for (const s of d.harvest.stumps || []) g.harvest.addStump(s.x, s.y, s.z, s.r, s);
       g.harvest.loadLogs(d.harvest.logs || []);   // (the felled trees' logs, where they came to rest: harvest.js)
     });
     part('what lies on the ground', () => { g.pickups.load({ taken: d.pickups?.taken || [], drops: (d.pickups?.drops || []).filter((q) => ITEMS[q.item]) }); });
@@ -202,15 +232,16 @@ export class Graves {
   }
   // on death: put everything you carry in a grave, each thing with its slot and whether it was worn (inventory.js graveOf)
   fall() { const P = this.g.player, slots = graveOf(this.g.inv.slots); if (!slots.length) return; this.make(P.pos.x, P.pos.y, P.pos.z, slots); this.g.inv.slots.fill(null); this.g.inv.onChange?.(); }
-  interactable(pos) { for (const gr of this.list) if (Math.hypot(gr.x - pos.x, gr.z - pos.z) < 2.2) return { label: 'Take back your belongings', sub: 'Your grave', use: () => this.recover(gr) }; return null; }
+  interactable(pos, X) { for (const gr of this.list) { const t = X ? X.post(gr.x, gr.y ?? pos.y, gr.z, 0.6, 1) : 0; if (Math.hypot(gr.x - pos.x, gr.z - pos.z) < 2.6 && t !== null) return gr.theirs ? { t, label: 'Theirs to take back', sub: `${gr.name || 'A friend'}'s grave`, use: () => {} } : { t, label: 'Take back your belongings', sub: 'Your grave', use: () => this.recover(gr) }; } return null; }
   // taking it all back: into the pack as it was, the gear you fell in worn again (inventory.js regain), what won't fit at
   // your feet; and a short Corpse Run to carry it home (Valheim's: stats.js)
   recover(gr) {
     for (const s of regain(this.g.inv, gr.slots)) this.g.pickups.drop(s.id, s.n, gr.x, gr.z, extraOf(s), gr.y);
-    this.g.scene.remove(gr.grp); this.list.splice(this.list.indexOf(gr), 1); this.g.sound?.('chime');
+    this.lift(gr); this.g.sound?.('chime');
     this.g.player.stats.add('corpseRun'); this.g.hud.toast('You take back what was yours. <b>Corpse Run</b>: you carry more and go quicker for a while');
   }
+  lift(gr) { this.g.scene.remove(gr.grp); this.list.splice(this.list.indexOf(gr), 1); }
   update(dt) { const t = performance.now() * 0.001; for (const gr of this.list) gr.beam.material.opacity = 0.14 + Math.sin(t * 2) * 0.05; void dt; }
-  toJSON() { return this.list.map((g) => ({ x: g.x, y: g.y, z: g.z, slots: g.slots })); }
-  load(list) { for (const o of list) this.make(o.x, o.y, o.z, o.slots); }
+  toJSON() { return this.list.map((g) => ({ x: g.x, y: g.y, z: g.z, slots: g.slots, ...(g.theirs ? { pid: g.pid, key: g.key, name: g.name, theirs: true } : {}) })); }
+  load(list) { for (const o of list) Object.assign(this.make(o.x, o.y, o.z, o.slots), o.pid ? { pid: o.pid, key: o.key, name: o.name, theirs: !!o.theirs } : {}); }
 }

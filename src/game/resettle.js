@@ -1,12 +1,12 @@
 // An older save loaded onto the land as it is now, when places have moved since (WORLD_LAYOUT in save.js): the Labyrinth, gone
 // to the Dead Lands (layout 12), and the Chimera's shrine and the southern Giants' cave (layout 13), the shrine now the
-// lair on the island's southern end, the cave in the far north. The ground has changed under whatever was left at each of
+// lair on the island's southern end, the cave in the far north; and Olympos, carved anew (layout 16). The ground has changed under whatever was left at each of
 // them, where it stood and where it now stands. Anything there goes to where it can be found again: what lies loose is
 // set on the ground, whoever stood there too (by the way in, if it was in what is now crags, a maze or a den), and a
 // building whose ground went from under it is taken down whole, what it was made of and what its chests held kept in a
 // grave of its own, by the way in or where it stood. The save's data is changed in place, before any of it is loaded;
 // nothing else in it is touched.
-import { heightAt, caveGround, caveWorld, caveLocal, CAVE_FORM } from '../world/gen.js';
+import { heightAt, caveGround, caveWorld, caveLocal, CAVE_FORM, PEAK } from '../world/gen.js';
 import { SITES, OLD_LAB, OLD_SHRINE, OLD_CAVE } from '../world/sites.js';
 import { DEAD, ROAD, landWas } from '../world/dead-form.js';
 import { LAIR, WAY, lairWas, wayAt } from '../world/lair-form.js';
@@ -31,6 +31,8 @@ function places(w) {
     all.push({ at: inHill(c.form), was: null, to: mouth });
     all.push({ at: (x, z) => near(LAIR, LAIR.r)(x, z) || !!wayAt(x, z), was: land, inside: near(LAIR, 125), to: WAY.pts[5] });
   }
+  if (w === 13) all.push({ at: near(LAIR, 124), was: null, to: WAY.pts[5] });   // (layout 14: the Chimera's ring and its terrace grown wider, whatever stood on them)
+  if (w < 16) all.push({ at: near(PEAK, 515), was: null, to: [PEAK.route[0].x - 6, PEAK.route[0].z + 10] });   // (Olympos: the whole massif another shape, its paths elsewhere; what was on it waits at the foot of the way up)
   return all;
 }
 // piece: a building piece's definition by its id (build.js). Returns what the player should be told of, or null: { built: how many pieces came down }

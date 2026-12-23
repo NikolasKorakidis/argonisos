@@ -9,7 +9,7 @@
 const GO = (id) => `const S = g.structures, st = S.stores.find((q) => q.id === ${JSON.stringify(id)}); if (!st) return 'no store ' + ${JSON.stringify(id)};
   const free = (x, z) => !S.solids.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 0.45 && c.y < st.at.y + 1.6 && c.y + c.h > st.at.y + 0.1) && g.loot.interactable(new V(x, st.at.y, z), new V(st.at.x - x, 0, st.at.z - z).normalize())?.st === st;
   let at = null; for (const d of [1.25, 1.5]) for (let k = 0; k < 16 && !at; k++) { const a = (k / 16) * Math.PI * 2, x = st.at.x + Math.sin(a) * d, z = st.at.z + Math.cos(a) * d; if (free(x, z)) at = [x, z]; }
-  if (!at) return 'nowhere free to stand by ' + st.id; P.spawn(at[0], at[1]); P.yaw = Math.atan2(st.at.x - at[0], st.at.z - at[1]); P.camYaw = P.yaw + Math.PI + 0.7; P.camPitch = -0.45; P.camDist = 4.2; window._st = st;`;
+  if (!at) return 'nowhere free to stand by ' + st.id; P.spawn(at[0], at[1]); P.yaw = Math.atan2(st.at.x - at[0], st.at.z - at[1]); P.camYaw = P.yaw + Math.PI + 0.7; P.camPitch = -0.45; P.camDist = 4.2; await gaze(st.at.x, st.at.y + 0.4, st.at.z); window._st = st;`;
 const prompt = `document.getElementById('prompt').textContent`;
 // the sum of a store's corners where they stand now, to see them move when it's emptied and stay so after a reload
 const SUM = `const sum = (st) => { let s = 0; for (const { mesh, o, n } of st.ranges) { const p = mesh.geometry.attributes.position.array; for (let i = o * 3; i < (o + n) * 3; i++) s += p[i] * ((i % 3) + 1); } return Math.round(s * 100) / 100; };`;
@@ -72,7 +72,7 @@ export default {
 
     // the old chest in the farmhouse: as before, the guide's step reads it
     await t.step('the farmhouse\'s old chest still opens: Search the old chest, rope inside, kept as looted', `const u = g.structures.uses.find((q) => q.kind === 'loot' && q.id === 'houseChest'); P.spawn(u.at.x, u.at.z + 0.6); P.pos.y = u.at.y; P.yaw = Math.PI;
-      const tr = g.trial.interactable(P.pos); if (!tr || !/Search the old chest/.test(tr.label)) return 'chest: ' + tr?.label; const r0 = inv.count('rope'); g.interact();
+      const tr = g.trial.interactable(P.pos); if (!tr || !/Search the old chest/.test(tr.label)) return 'chest: ' + tr?.label; const r0 = inv.count('rope'); await gaze(u.at.x, u.at.y + 0.3, u.at.z); g.interact();
       return (inv.count('rope') >= r0 + 6 && g.trial.st.looted.includes('houseChest') && g.trial.interactable(P.pos)?.label === 'Empty') || 'rope ' + (inv.count('rope') - r0);`);
 
     // what isn't a store: the roadside shrine's offerings, a bench in the town

@@ -1,5 +1,6 @@
 // Renderer, scene, camera, lights and post-processing. A light base grade (saturation, warm push, teal shadows) lives
 // inside tone mapping (AgX), so every material runs it for free; the grade for each place and hour is in the atmosphere pass.
+import { FocusPass } from './focus.js';
 import * as THREE from 'three';
 import { EffectComposer } from '../../vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../../vendor/three/jsm/postprocessing/RenderPass.js';
@@ -11,6 +12,7 @@ import { tileNoise, hash21, seeded } from '../util/math.js';
 import { ULTRA } from './quality.js';
 import { CAPS } from './caps.js';
 import { patchIndoor } from './indoor.js';
+import { patchBodies } from './bodyshade.js';
 import { PXA_GLSL, PX_ART } from './pixel.js';
 import { REFL_GLSL, PX_REFL, pxReflSize } from './pxrefl.js';
 
@@ -246,6 +248,7 @@ THREE.ShaderChunk.lights_fragment_end = `
 }
 
 patchIndoor();   // (under the Labyrinth's roof: no light through its walls, and the sky's only by its holes, render/indoor.js)
+patchBodies();   // (the soft shadows bodies throw by the fires that draw no map, render/bodyshade.js)
 // (after indoor.js's, which looks for three's own lines: reflections in squares, render/pxrefl.js REFL_GLSL: a fire's light and every glint worked out at the middle of the square
 // the point lies in on its face's plane, the sky's mirror (lights_fragment_maps) the same; not on a moving body, where the
 // squares would crawl, nor in pixel art's own texels, which do it already)
@@ -292,6 +295,8 @@ const postRT = composer.renderTarget2; postRT.samples = 0; postRT.depthBuffer = 
 composer.setPixelRatio(GFX.scale); composer.setSize(innerWidth, innerHeight); pxReflSize(innerHeight * GFX.scale, GFX.art);
 composer.addPass(new RenderPass(scene, camera));
 export const atmosphere = new AtmospherePass(); atmosphere.light = sun; atmosphere.far = sunFar; composer.addPass(atmosphere);   // (it marches the woods' haze through the sun's far shadow map)
+// (what the eye looks at sharp, the rest softly out of focus, before the bloom so bright things open into round lights)
+const focusPass = atmosphere.eye = new FocusPass(ATMO); composer.addPass(focusPass);
 export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 0.92); composer.addPass(bloom);
 fitLens(bloom, { camera, scene, atmo: ATMO, gfx: GFX });   // (light on the lens, the sun in the fog and halos round fires, in the bloom's last step: lensdirt.js)
 // (the vignette lives in the atmosphere pass now: one full-screen pass fewer)
@@ -382,18 +387,32 @@ export function render() {
 // once it is back a step lower, not tried again for a minute: a card that dropped the picture was likely asked too much.)
 // (busy: the loop's own word that the world is still streaming in, main.js: a backlog, not the few patches always on
 // their way as you walk)
-export const ADAPT = { on: true, k: 1, t: 3, frame: 16.7, until: {}, min: 0.7, max: 1, changes: 0, drop: false };
+export const ADAPT = { on: true, k: 1, t: 3, frame: 16.7, until: {}, min: 0.7, max: 1, changes: 0, drop: false, hz: 60, was: 0, stuck: 0 };
+// The screen's own refresh, by the quickest usual frame of any second since the page opened (behind the film, with nothing
+// drawn, every frame is as quick as the screen allows): what the frame time is held to. It was sixty a second for everyone:
+// on a fast screen a card with twice that to spare was handed a bigger picture until it was back at sixty (the user, 22
+// Dec, on an RTX 5080: "I'm barely having 60 FPS", with Ultra drawing one and a half times the screen each way).
+const BEAT = new Float32Array(60), BEAT_S = new Float32Array(60); let beatN = 0, beatMin = 1000 / 60 + 0.4;
+export function screenBeat(ms) {
+  BEAT[beatN++] = ms; if (beatN < 60) return; beatN = 0; BEAT_S.set(BEAT); BEAT_S.sort();
+  if (BEAT_S[30] < beatMin && BEAT_S[30] > 3) { beatMin = BEAT_S[30]; ADAPT.hz = Math.round(1000 / beatMin); }
+}
+// (held to: the screen's refresh, to 120 at most. Below nine tenths of the size chosen, only what keeps it under sixty
+// counts: sharpness isn't given away for frames past that. EASED: a step down that didn't make frames any quicker is taken
+// back, for it isn't the size of the picture that holds them up, and not tried again for two minutes)
+const GOAL = 120, KEEP = 0.9, EASED = 0.95;
 const RECENT = new Float32Array(90), SORTED = new Float32Array(90); let recentN = 0, recentI = 0;
 export function adaptResolution(dt, loading) {
-  const ms = Math.min(dt, 0.1) * 1000; ADAPT.frame += (ms - ADAPT.frame) * 0.05; RECENT[recentI] = ms; recentI = (recentI + 1) % RECENT.length; recentN = Math.min(recentN + 1, RECENT.length);
+  const ms = Math.min(dt, 0.1) * 1000, beat = 1000 / Math.min(ADAPT.hz, GOAL); ADAPT.frame += (ms - ADAPT.frame) * 0.05; RECENT[recentI] = ms; recentI = (recentI + 1) % RECENT.length; recentN = Math.min(recentN + 1, RECENT.length);
   if (CONTEXT.gone) { ADAPT.t = Math.max(ADAPT.t, 1); recentN = 0; return; }
   if (ADAPT.drop && ADAPT.on) { ADAPT.drop = false; const k = Math.max(ADAPT.min, +(ADAPT.k - 0.1).toFixed(1)); ADAPT.until[ADAPT.k] = performance.now() + 60000; if (k !== ADAPT.k) { ADAPT.k = k; recentN = 0; ADAPT.t = 2.5; setScale(); return; } }
   ADAPT.t -= dt; if (!ADAPT.on || ADAPT.t > 0) return;
   if (loading) { ADAPT.t = 1; return; }
   const n = recentN, q = SORTED.subarray(0, n); q.set(RECENT.subarray(0, n)); q.sort(); const mid = q[n >> 1], p90 = q[Math.floor(n * 0.9)];
-  const now = performance.now(), slow = mid > 19.5, up = Math.min(ADAPT.max, +(ADAPT.k + 0.1).toFixed(1)), roomy = p90 < 17.3 && !(ADAPT.until[up] > now) && !(up > 1 && !bigEnough(up));
-  const k = slow ? Math.max(ADAPT.min, +(ADAPT.k - 0.1).toFixed(1)) : roomy ? up : ADAPT.k;
-  if (slow && k !== ADAPT.k) ADAPT.until[ADAPT.k] = now + (ADAPT.k > 1 ? 600000 : 20000);
+  const now = performance.now(), held = ADAPT.was && ADAPT.k < 1 && mid > ADAPT.was * EASED && mid < 19.5, slow = mid > (ADAPT.k > KEEP ? Math.min(19.5, beat * 1.17) : 19.5) && !(now < ADAPT.stuck && mid < 19.5), up = Math.min(ADAPT.max, +(ADAPT.k + 0.1).toFixed(1)), roomy = p90 < Math.min(17.3, beat * 1.05) && !(ADAPT.until[up] > now) && !(up > 1 && !bigEnough(up));
+  const k = held ? up : slow ? Math.max(ADAPT.min, +(ADAPT.k - 0.1).toFixed(1)) : roomy ? up : ADAPT.k; if (held) ADAPT.stuck = now + 120000; ADAPT.was = 0;
+  if (slow && k < ADAPT.k) ADAPT.was = mid;
+  if (slow && k < ADAPT.k) ADAPT.until[ADAPT.k] = now + (ADAPT.k > 1 ? 600000 : 20000);
   if (k !== ADAPT.k) { ADAPT.k = k; ADAPT.t = 2.5; recentN = 0; setScale(); } else ADAPT.t = 0.5;   // (the frames before the change don't count after it)
 }
 // (above the screen's own resolution: never more pixels drawn than 4K's, 3840 × 2160. It was 5120 wide: on a 4K screen

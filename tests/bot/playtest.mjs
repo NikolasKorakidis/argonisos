@@ -90,7 +90,7 @@ const ACTIVITIES = {
       if (!v) { await walkFor(5000); continue; }
       if (!(await walkFor(15000, { target: { ...v, r: 1.2 } }))) { skip.add(v.id); continue; }
       const d = await ev(`return Math.hypot(${v.x} - P.pos.x, ${v.z} - P.pos.z);`); if (d > 1.6) { skip.add(v.id); continue; }
-      await ev(`P.yaw = Math.atan2(${v.x} - P.pos.x, ${v.z} - P.pos.z); return true;`); const n0 = await ev('return inv.slots.reduce((a, s) => a + (s?.n || 0), 0);');
+      await ev(`P.yaw = Math.atan2(${v.x} - P.pos.x, ${v.z} - P.pos.z); return gaze(${v.x}, AG.heightAt(${v.x}, ${v.z}) + 0.15, ${v.z});`); const n0 = await ev('return inv.slots.reduce((a, s) => a + (s?.n || 0), 0);');
       await page.keyboard.press('KeyE'); await wait(400);
       // (E takes whatever lies nearest in front, which may be another stone than the one aimed at: judge by the pack)
       const got = (await ev('return inv.slots.reduce((a, s) => a + (s?.n || 0), 0);')) > n0;

@@ -31,7 +31,7 @@ const LEAD = 0.3;   // (how long before a bolt lands its strike begins: the clou
 const LIFT = 1.2;   // (how long after his body starts to go you are lifted up)
 const back = (u) => 1 - (1 - u) ** 2;
 
-export function startEnd(trial, c) {
+export function startEnd(trial, c, told) {
   const g = trial.g, staged = c.type === 'minotaur' && !!c.body.posture && !!c.body.mixer, E = { c, t: 0, did: {}, T: TIMES[c.type] || TIMES.chimera, staged, p0: c.pos.clone(), yaw0: c.yaw };
   if (staged) {
     c.staged = true; c.body.act('GotHit', { rate: 0.7, fade: 0.1 });
@@ -39,6 +39,7 @@ export function startEnd(trial, c) {
     const P = g.player.pos; let best = c.yaw, bs = -1e9; for (const o of [0, 0.5, -0.5, 1, -1]) { const a = c.yaw + o, s = Math.min(10, g.creatures.clearTo(c, a, 10)) - Math.abs(o) * 1.5, d = Math.hypot(P.x - c.pos.x, P.z - c.pos.z), under = d < 11 && Math.abs(angDiff(Math.atan2(P.x - c.pos.x, P.z - c.pos.z), a)) < 0.45 ? 4 : 0; if (s - under > bs) { bs = s - under; best = a; } }
     E.yaw = best; E.back = Math.min(2.2, Math.max(0, g.creatures.clearTo(c, c.yaw + Math.PI, 4) - c.T.r));
   } else E.yaw = c.yaw;
+  if (Array.isArray(told?.e) && told.e.every(Number.isFinite)) { E.yaw = told.e[0]; E.back = told.e[1]; }   // (it falls the way it does for the friend whose it was)
   return E;
 }
 // the fall's own motion (the Minotaur's): where he stands, which way he faces and how he is bent, at t seconds in
@@ -112,7 +113,9 @@ export function stepEnd(trial, E, dt) {
   if (E.released && E.asc?.done && !dissolving()) trial.dying = null;
 }
 // what he leaves is there to be taken
-function release(trial, E, lit) { if (E.released) return; E.released = true; drain(0, 2); lay(trial, lit); if (!lit) trial.dying = null; }
+function release(trial, E, lit) { if (E.released) return; E.released = true; drain(0, 2); if (E.c.far) left(trial, E, lit); else lay(trial, lit); if (!lit) trial.dying = null; }
+// (a friend's computer lays it, where he fell for them: here it is only told of)
+function left(trial, E, lit) { if (lit) trial.g.hud.toast(`What ${E.c.type === 'chimera' ? 'the Chimera' : 'the Minotaur'} leaves lies <b>under the light</b>. Take it.`); }
 // let go of it all at once (the arena's reset, src/dev/arena.js)
 export function dropEnd(trial) { const A = trial.dying?.asc; if (A?.end) { A.did.card = true; trial.g.acts.endCine(); } trial.dying = null; delete trial.st.spoils; endBits(); drain(0, 9); for (const L of LIGHTS) { L.b.visible = false; L.k = 0; } }
 
@@ -126,7 +129,7 @@ export function decide(trial, c, E) {
     if (best) Object.assign(at, best);
   }
   const ri = (a, b) => Math.floor(rr(a, b + 1)), items = []; for (const [id, a, b, ch] of c.T.drops) if (Math.random() < ch) items.push([id, Math.round(ri(a, b) * (1 + 0.25 * c.level))]); c.dropped = new Set(c.T.drops.map(([id]) => id));   // (so his body, going, leaves nothing more: creatures.js vanish)
-  trial.st.spoils = { kind: c.type, x: at.x, y: c.pos.y, z: at.z, items };
+  trial.st.spoils = { kind: c.type, x: at.x, y: c.pos.y, z: at.z, items, ...(g.net?.on ? { by: g.net.pid } : {}) };
 }
 export function lay(trial, shown = false) {
   const g = trial.g, S = trial.st.spoils; if (!S) return; delete trial.st.spoils;
@@ -139,7 +142,7 @@ const LIGHTS = ['minotaur', 'chimera'].map((kind) => ({ kind, b: beacon(new THRE
 let lookT = 0, clock = 0;
 export function lootLights(trial, dt) {
   const g = trial.g; clock += dt; const look = (lookT -= dt) <= 0; if (look) lookT = 0.25;
-  if (trial.st.spoils && !trial.dying && !trial.boss) lay(trial);   // (a game left before it was laid down: there as it's taken up again)
+  if (trial.st.spoils && !trial.dying && !trial.boss && (!g.net?.on || g.net.lays(trial.st.spoils.by))) lay(trial);   // (a game left before it was laid down: there as it's taken up again)
   for (const L of LIGHTS) {
     if (look) { let n = 0, x = 0, y = 0, z = 0; for (const d of g.pickups.drops) if (d.extra?.lit === L.kind) { n++; x += d.x; y += d.y; z += d.z; } L.n = n; if (n) { L.at.set(x / n, y / n, z / n); if (L.k < 0.01) L.b.position.copy(L.at); } }
     L.k += ((L.n ? 1 : 0) - L.k) * Math.min(1, dt * 2); if (!L.n && L.k < 0.01) { L.b.visible = false; L.k = 0; continue; }

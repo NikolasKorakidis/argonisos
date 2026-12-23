@@ -39,7 +39,7 @@ function dirtTexture() {
   const t = new THREE.CanvasTexture(c); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 }
 
-const PARS = `uniform sampler2D tDirt, tScene, tDepth; uniform mat4 projInv, camWorld; uniform vec2 camNF, fogNF, sunUV, sceneTexel; uniform vec3 sunDir, sunTint, fogCol;
+const PARS = `uniform sampler2D tDirt, tScene, tDepth, tEye; uniform float glare; uniform mat4 projInv, camWorld; uniform vec2 camNF, fogNF, sunUV, sceneTexel; uniform vec3 sunDir, sunTint, fogCol;
   uniform float aspect, dirtSun, dirtBloom, fogGlow, halo; uniform vec4 lights[${NL}]; uniform vec3 lightCol[${NL}];
   float lensLum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
   float lensLinD(float d) { return camNF.x * camNF.y / (camNF.y - d * (camNF.y - camNF.x)); }
@@ -51,6 +51,13 @@ const PARS = `uniform sampler2D tDirt, tScene, tDepth; uniform mat4 projInv, cam
       float toSun = max(dot(rd, sunDir), 0.0), fogA = sky > 0.5 ? 1.0 : smoothstep(fogNF.x, fogNF.y, z);
       add += sunTint * lensLum(fogCol) * fogA * fogGlow * (pow(toSun, 3.0) * 0.22 + pow(toSun, 16.0) * 0.6);
     }
+    // the sun looked at: the whole picture floods with its light, most round it, with a wide pale ring and long soft rays that
+    // turn slowly as the view does (Valheim's: "like I'm getting blinded by it", the user, 22 Dec); as much as is seen of it
+    if (glare > 0.001) { float sv = glare * texture2D(tEye, vec2(0.5)).g; if (sv > 0.002) {
+      vec2 q = (vUv - sunUV) * vec2(aspect, 1.0); float r = length(q), a = atan(q.y, q.x) + sunUV.x * 1.7;
+      float ray = pow(0.5 + 0.5 * sin(a * 5.0 + 0.6), 6.0) * 0.6 + pow(0.5 + 0.5 * sin(a * 8.0 - 1.1), 10.0) * 0.4;
+      float g = 0.022 + 0.27 * exp(-r * 2.7) + 0.6 * exp(-r * 6.5) + 0.12 * ray * exp(-r * 3.0) + 0.03 * smoothstep(0.05, 0.0, abs(r - 0.42));
+      add += mix(sunTint, vec3(1.0), 0.25) * g * sv; } }
     // fires in the fog: a soft halo round each, dimmed where the flame itself is hidden or something stands before it
     if (halo > 0.0) for (int i = 0; i < ${NL}; i++) { vec4 L = lights[i]; if (L.w <= 0.0) continue;
       float r = length((vUv - L.xy) * vec2(aspect, 1.0)), h = exp(-r / L.w) * 0.55 + exp(-r / (L.w * 0.25)) * 0.45;
@@ -78,7 +85,7 @@ const _f = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color()
 // laid over the picture weighed by its own alpha, so ours is divided by it to come out at its own strength)
 export function fitLens(bloom, { camera, scene, atmo, gfx }) {
   const M = bloom.compositeMaterial, A = atmo;
-  const U = { tDirt: { value: dirtTexture() }, tScene: { value: null }, tDepth: A.tDepth, projInv: A.projInv, camWorld: A.camWorld, camNF: A.camNF, sunUV: A.sunUV, sunDir: A.sunDir,
+  const U = { tEye: A.tEye, glare: { value: 0 }, tDirt: { value: dirtTexture() }, tScene: { value: null }, tDepth: A.tDepth, projInv: A.projInv, camWorld: A.camWorld, camNF: A.camNF, sunUV: A.sunUV, sunDir: A.sunDir,
     fogNF: { value: new THREE.Vector2() }, sceneTexel: { value: new THREE.Vector2() }, sunTint: { value: new THREE.Color() }, fogCol: { value: new THREE.Color() },
     aspect: { value: 1 }, dirtSun: { value: 0 }, dirtBloom: { value: 0 }, fogGlow: { value: 0 }, halo: { value: 0 },
     lights: { value: Array.from({ length: NL }, () => new THREE.Vector4()) }, lightCol: { value: Array.from({ length: NL }, () => new THREE.Vector3()) } };
@@ -98,7 +105,7 @@ export function fitLens(bloom, { camera, scene, atmo, gfx }) {
     camera.getWorldDirection(_f); const ahead = _f.dot(A.sunDir.value), facing = THREE.MathUtils.smoothstep(ahead, -0.15, 0.85);
     const thick = 1 - THREE.MathUtils.smoothstep(fog.far, 14, 220);   // (how thick the air is: 1 in a fog, nothing in the meadows' haze)
     U.dirtSun.value = out * k * day * facing * facing * (0.12 + 0.65 * veil * Math.max(veil, thick));
-    U.dirtBloom.value = k * 0.5;
+    U.dirtBloom.value = k * 0.5; U.glare.value = A.glare.value * (LENS.calm ? 0.45 : 1);
     U.fogGlow.value = out * k * day * thick * (LENS.calm ? 0.7 : 1);
     // the lights, where they are on the screen and how far off, their halo's radius on the screen (a few metres across
     // in the fog), and their colour; those behind the camera are left out

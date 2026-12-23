@@ -43,14 +43,15 @@ const mat = new THREE.ShaderMaterial({
       vec2 e = abs(xz - uCam.xz); float edge = 1.0 - smoothstep(${BOX * 0.36}, ${BOX * 0.48}, max(e.x, e.y));
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z;
       vA = (0.08 + 0.92 * blink) * edge * smoothstep(0.8, 2.0, d) * (1.0 - smoothstep(uFogR.x, uFogR.y * 1.4, d));   // (a glow reaches a little further through the fog than a leaf does)
-      gl_PointSize = clamp(0.5 * uScale / max(d, 0.1), 3.0, 22.0);
+      gl_PointSize = clamp(0.95 * uScale / max(d, 0.1), 5.0, 46.0);
       gl_Position = projectionMatrix * mv;
     }`,
-  // a hot core in a halo, in four texels across as the effects are (render/pixfx.js; the bloom spreads it further)
+  // a small hot heart in a wide soft halo, round, never in squares (the user, 22 Dec: "how they used to look before… nice,
+  // not pixelated… and even better"): what is light is smooth, what is a thing has its texels (render/pixfx.js)
   fragmentShader: `uniform float uAmount; varying float vA;
-    void main() { float r = length((floor(gl_PointCoord * 4.0) + 0.5) / 4.0 - 0.5) * 2.0, core = r < 0.4 ? 1.0 : 0.0, halo = r < 0.8 ? 0.14 : 0.0;
-      float a = (core + halo) * vA; if (a < 0.004) discard;
-      gl_FragColor = vec4(vec3(0.82, 1.0, 0.32) * (core * 4.0 + halo) * vA, 1.0); }`,
+    void main() { float r = length(gl_PointCoord - 0.5) * 2.0, core = exp(-r * r * 26.0), halo = pow(max(1.0 - r, 0.0), 2.6);
+      float a = (core + halo * 0.6) * vA; if (a < 0.003) discard;
+      gl_FragColor = vec4((mix(vec3(0.62, 1.0, 0.22), vec3(1.0, 1.0, 0.66), core) * core * 5.0 + vec3(0.6, 0.95, 0.2) * halo * 0.8) * vA, 1.0); }`,
 });
 const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 4; over.add(pts);   // (over the air: render/over.js)
 

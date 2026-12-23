@@ -70,7 +70,7 @@ export class Ascend {
     if (t < this.burstAt) {
       rumble(0.1 * up + 0.34 * soft * soft); updateLevitate(dt, soft); haloHero(h, 1.5 + 3 * soft, (0.1 + 1.5 * soft * soft) * up); askLight(h, (6 + 130 * soft * soft) * up, 14 + 12 * soft, 0xffc060, undefined, false);
       // (sparks drawn in to him along the ground and up his legs, more and more of them)
-      if (Math.random() < dt * (14 + 70 * soft)) { const a = Math.random() * 6.283, r = rr(1.5, 5), life = rr(0.7, 1.2); _w.set(h.x + Math.cos(a) * r, this.at.y + rr(0, 1.2), h.z + Math.sin(a) * r); spawn(_w, _d[0].subVectors(h, _w).multiplyScalar(1 / life), { life, size: rr(0.04, 0.1), col: 0xffcf70, k: 4, cover: 0, flick: 0.5, fade: 0.2, near: true }); }
+      if (Math.random() < dt * (14 + 70 * soft)) { const a = Math.random() * 6.283, r = rr(1.5, 5), life = rr(0.7, 1.2); _w.set(h.x + Math.cos(a) * r, this.at.y + rr(0, 1.2), h.z + Math.sin(a) * r); spawn(_w, _d[0].subVectors(h, _w).multiplyScalar(1 / life), { life, size: rr(0.04, 0.1), col: 0xffcf70, k: 4, glow: true, flick: 0.5, fade: 0.2, near: true }); }
       if (once('in', this.in)) g.sound?.('gatherIn', { dur: IN });
       if (t >= this.in) gather(h);
     } else {

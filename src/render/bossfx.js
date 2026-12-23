@@ -35,11 +35,16 @@ const COMMON = `${AIR_GLSL}
   float fog(float d) { return 1.0 - smoothstep(uFogR.x, uFogR.y * 1.2, d); }`;
 // (vC.rgb the colour, vC.a how opaque; soft: a puff fading to its edge (smoke, dust), else a disc with a soft rim (embers,
 // ash, the body's bits); cover: how much it hides what's behind it, the rest of it adding light)
-// (in the effects' texels, render/pixfx.js, as the particles of the pool are: emit.js)
+// (the smoke and dust in the effects' texels, render/pixfx.js, as the particles of the pool are: emit.js; the embers light, so smooth)
 const FRAG = `varying vec4 vC; varying float vSoft, vCover, vCells;
-  void main() { float r = vCells < 1.5 ? 0.0 : length((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; if (r > 1.0) discard;
+  void main() { if (vCells < 0.5) { float g = length(gl_PointCoord - 0.5) * 2.0, l = (exp(-g * g * 20.0) + 0.22 * pow(max(1.0 - g, 0.0), 2.0)) * vC.a; if (g > 1.0 || l < 0.003) discard; gl_FragColor = vec4(vC.rgb * l, 0.0); return; }   // (an ember: a small round light, as the fireflies are)
+    float r = vCells < 1.5 ? 0.0 : length((floor(gl_PointCoord * vCells) + 0.5) / vCells - 0.5) * 2.0; if (r > 1.0) discard;
     float a = mix(smoothstep(1.0, 0.6, r), pow(1.0 - r, 1.6), vSoft); a = (a > 0.62 ? 1.0 : a > 0.3 ? 0.6 : a > 0.08 ? 0.28 : 0.0) * vC.a; if (a < 0.003) discard;
     gl_FragColor = vec4(vC.rgb * a, a * vCover); }`;
+
+// (the body going to light is light and nothing else: each bit a round, soft spark, not a square: the user, 22 Dec)
+const FRAG_LIGHT = `varying vec4 vC;
+  void main() { float r = length(gl_PointCoord - 0.5) * 2.0, a = (exp(-r * r * 7.0) + 0.25 * pow(max(1.0 - r, 0.0), 2.0)) * vC.a; if (r > 1.0 || a < 0.003) discard; gl_FragColor = vec4(vC.rgb * a, 0.0); }`;
 
 // ---- the aura
 const N = 1100;
@@ -104,7 +109,7 @@ const auraMat = new THREE.ShaderMaterial({ uniforms: AURA_U, ...BLEND,
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.3) return;
       // (gone before they reach the lens: the boss camera is close, and a glowing fleck a metre or two away blooms into a disc)
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 4.5, d)); vSoft = soft; vCover = cover;
-      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
+      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); if (cover < 0.5) { vCells = 0.0; gl_PointSize = max(2.0, px(size * 2.6, d)); } gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: FRAG,
 });
@@ -176,9 +181,9 @@ const disMat = new THREE.ShaderMaterial({ uniforms: DIS_U, ...BLEND,
       col *= mix(0.42 + 0.7 * heat, 2.2 + 3.6 * heat, step(0.89, fract(aSeed.w * 91.3 + aSeed.y))) * tw * uSoft;
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = -mv.z; if (d < 0.2) return;
       vC = vec4(col, alpha * fog(d) * air(p) * smoothstep(1.2, 5.0, d)); vSoft = soft;   // (gone right by the lens, where a bit would fill the view; nothing of it covers: it is light)
-      gl_PointSize = px(size, d); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
+      gl_PointSize = max(px(size * 1.5, d), 2.0); vCells = max(1.0, min(min(floor(size * ${FX_TEXEL.toFixed(1)}), ${FX_CELLS.toFixed(1)}), floor(gl_PointSize / ${FX_MIN_PX.toFixed(1)}))); gl_Position = projectionMatrix * mv;
     }`,
-  fragmentShader: FRAG,
+  fragmentShader: FRAG_LIGHT,
 });
 const dis = new THREE.Points(new THREE.BufferGeometry(), disMat); dis.frustumCulled = false; dis.visible = false; dis.renderOrder = 4; over.add(dis);
 const D = { on: false, t: 0, end: 0, job: null, ready: null };
@@ -257,7 +262,7 @@ function pulse(at) {
 
 // ---- a soft round glow in the air (its heart burning, the last pulse), turned to the eye: one standing (haloAt, asked for
 // each frame) and one that flares and fades (flare)
-const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'), g = x.createRadialGradient(20, 20, 0, 20, 20, 20); for (const [s, a] of [[0, 1], [0.12, 0.62], [0.3, 0.27], [0.55, 0.08], [0.8, 0.015], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 40, 40); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t; })();   // (40 squares across: in pixels, as all the effects are)
+const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [s, a] of [[0, 1], [0.12, 0.62], [0.3, 0.27], [0.55, 0.08], [0.8, 0.015], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c);  return t; })();   // (smooth: it is light)
 const HALO = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), airy(new THREE.MeshBasicMaterial({ map: haloTex, color: new THREE.Color(1.0, 0.66, 0.28), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }))); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; over.add(m); return m; });
 let haloK = 0, heroK = 0, flareT = null;
 export function haloAt(p, r, k) { const m = HALO[0]; m.position.copy(p); m.scale.setScalar(r); m.material.opacity = k; haloK = k; }

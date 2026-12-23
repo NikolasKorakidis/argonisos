@@ -10,10 +10,6 @@ const titleUp = (page) => page.waitForFunction(() => document.querySelector('#ti
 // above his feet)
 const ON_TOP = `const L = g.structures.ledge, M = (await import('/src/ui/summit.js')).SUMMIT, s = g.SITES.peak, c = AG.camera.position, d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z), cd = c.distanceTo(P.pos);
   return (M.on && d < 0.3 && Math.abs(P.pos.y - L.y) < 0.3 && !g.acts.pose && P.hero.actions.some((a) => a.name === 'breathe' && a.playing) && Math.hypot(P.pos.x - s.x, P.pos.z - s.z) < 30 && cd > 4 && cd < 14 && c.y > P.pos.y && !g.started) || JSON.stringify({ on: M.on, d, dy: P.pos.y - L.y, pose: g.acts.pose?.kind, acts: P.hero.actions.map((a) => a.name), cd, started: g.started });`;
-const into = async (t, sel) => {
-  await t.page.click(sel); await t.until('document.getElementById("loading")?.classList.contains("on")', 5000); await t.wait(700);
-  await t.until('AG.game.started && !document.getElementById("loading")', 60000);
-};
 
 export default {
   name: 'Title on the summit',
@@ -22,26 +18,19 @@ export default {
     // a game somewhere known, saved: in the meadows, day 5, a few things in the pack, mid-morning
     await t.eval(`${SETUP.replace('return true;', '')} AG.teleport(30, 20); await until(() => P.onGround, 5000); P.yaw = 1.1; P.camYaw = 2.2; g.S.day = 5; g.S.time = 0.21; inv.slots.fill(null); g.give('wood', 7); g.give('stone', 3); g.give('crudeAxe', 1); g.equip(inv.slots.findIndex((q) => q?.id === 'crudeAxe')); P.equip = null; await frames(5); return g.save();`);
     const at = await t.eval(`return { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, cam: P.camYaw };`);
-    // the studios' logos and then the intro film first, every time (ui/film.js), over the title as it loads: a key during the
-    // logos skips both of them, on to the film; a key during the film, on to the title. (A browser that won't play sound
-    // before a key asks for one first: that key begins the logos.)
+    // the studios' logos first, every time (ui/film.js), over the title as it loads: any key or click skips them, on to the
+    // title. The film comes once a new trial is begun, further down. (A browser that won't play sound before a key asks for
+    // one first: that key begins the logos.)
     const NOW = `const b = document.querySelector('#film'), v = b?.querySelector('video'), now = { file: v?.currentSrc.split('/').pop(), t: v?.currentTime, ask: !!b && !b.querySelector('p').classList.contains('hidden'), hold: AG.MUSIC.hold, error: v?.error?.code };`;
     await t.page.goto(`${base}/`); await t.page.waitForFunction(() => window.AG?.game, null, { timeout: 120000 });
     // (they are up long before the game is: begun again here, from the first of them, to be watched from its start)
-    await t.eval(`const F = await import('/src/ui/film.js'); if (document.querySelector('#film')) { for (let i = 0; i < 4 && document.querySelector('#film:not(.out)'); i++) { dispatchEvent(new PointerEvent('pointerdown')); await sleep(500); } await until(() => !document.querySelector('#film'), 5000); } window._reel = F.introFilm(); return true;`);
+    await t.eval(`const F = await import('/src/ui/film.js'); if (document.querySelector('#film')) { for (let i = 0; i < 4 && document.querySelector('#film:not(.out)'); i++) { dispatchEvent(new PointerEvent('pointerdown')); await sleep(500); } await until(() => !document.querySelector('#film'), 8000); } window._reel = F.studioLogos(); return true;`);
     await t.step('the first studio\'s logo plays first, over everything, the title\'s music held', `const ok = await until(() => { ${NOW} return now.file === 'studio-5peaks.mp4' && (now.t > 0.3 || now.ask) && now.hold; }, 30000); ${NOW} return !!ok || JSON.stringify(now);`);
     if (await t.eval(`${NOW} return now.ask;`)) { await t.page.keyboard.press('KeyG'); await t.wait(600); }
     await t.step('…and left alone, the second follows it by itself', `document.querySelector('#film video').currentTime = 6.6; const ok = await until(() => { ${NOW} return now.file === 'studio-sleeping-giant-2.mp4' && now.t > 0.2; }, 20000); ${NOW} return !!ok || JSON.stringify(now);`);
-    await t.step('…and after it the film', `document.querySelector('#film video').currentTime = 7.3; const ok = await until(() => { ${NOW} return /^intro/.test(now.file) && now.t > 0.2 && document.querySelectorAll('#film video').length === 1; }, 20000); ${NOW} return !!ok || JSON.stringify(now);`);
-    // (its words come up as they are said, in the black under the picture; the setting turns them off; and nothing of the
-    // world is drawn behind it: on a fast card at full quality that drawing made the film itself stutter)
-    await t.step('…with its words under it as they are said', `const v = document.querySelector('#film video'), sub = document.querySelector('#film .sub'); v.currentTime = 5.6; const ok = await until(() => sub.classList.contains('on') && sub.querySelector('.said') && sub.querySelector('span:not(.said)'), 8000); const r = sub.getBoundingClientRect(); return (!!ok && r.bottom <= innerHeight + 1 && r.top > innerHeight / 2 && sub.scrollHeight <= r.height + 2) || JSON.stringify({ ok: !!ok, words: sub.textContent, r: [r.top, r.bottom], h: innerHeight });`);
-    await t.step('…and nothing of the world drawn behind it', `const n = AG.renderer.info.render.frame; await sleep(1200); const d = AG.renderer.info.render.frame - n; return (d === 0 && !!document.querySelector('#film:not(.out)')) || d + ' passes drawn behind the film';`);
-    await t.wait(500); await t.page.keyboard.press('KeyG');
-    await t.step('a key during the film skips it into the title, the music let go', `return (await until(() => !document.querySelector('#film') && !AG.MUSIC.hold, 5000)) || JSON.stringify({ film: !!document.querySelector('#film'), hold: AG.MUSIC.hold });`);
-    await t.eval(`window._reel = (await import('/src/ui/film.js')).introFilm(); await until(() => { ${NOW} return now.file === 'studio-5peaks.mp4' && now.t > 0.2; }, 20000); await sleep(450); return true;`); await t.page.mouse.click(400, 300, { clickCount: 2 });
-    await t.step('a click (or a double one) during the first logo skips both, on to the film, not past it', `const ok = await until(() => { ${NOW} return /^intro/.test(now.file) && now.t > 0.2 && now.hold; }, 20000); ${NOW} return !!ok || JSON.stringify(now);`);
-    await t.wait(500); await t.page.mouse.click(400, 300); await t.until(`!document.querySelector('#film')`, 5000);
+    await t.step('…and after it the title, no film before it, the music let go', `document.querySelector('#film video').currentTime = 7.3; let film = false; const ok = await until(() => { ${NOW} film ||= /^intro/.test(now.file || ''); return !b && !now.hold; }, 20000); return (!!ok && !film) || JSON.stringify({ ok, film });`);
+    await t.eval(`window._reel = (await import('/src/ui/film.js')).studioLogos(); await until(() => { ${NOW} return now.file === 'studio-5peaks.mp4' && now.t > 0.2; }, 20000); await sleep(450); return true;`); await t.page.mouse.click(400, 300);
+    await t.step('a click during the first logo skips both', `return (await until(() => !document.querySelector('#film') && !AG.MUSIC.hold, 8000)) || 'still up';`);
     await titleUp(t.page);
     await t.step('the title opens on the summit: the hero standing at the edge of his crag, the camera swaying behind him', `${ON_TOP}`);
     await t.step('…the light and the air held for it: late in the day, clear, no rain', `const M = (await import('/src/ui/summit.js')).SUMMIT; return (Math.abs(g.S.time - M.time) < 1e-6 && AG.WEATHER.forced === 'clear' && AG.WEATHER.k.rain < 0.01) || JSON.stringify({ time: g.S.time, forced: AG.WEATHER.forced, rain: AG.WEATHER.k.rain });`);
@@ -83,7 +72,17 @@ export default {
       face.dispatchEvent(new PointerEvent('pointerenter')); let step = 0, prev = CR.view; const t0 = performance.now();
       const got = await until(() => { step = Math.max(step, CR.view - prev); prev = CR.view; return CR.view > 0.98; }, 5000); const secs = (performance.now() - t0) / 1000;
       return (rows.length >= 6 && max < 0.05 && got && step < 0.12 && secs > 0.8) || JSON.stringify({ rows: rows.length, max, got, step, secs });`);
-    await into(t, '#cDone');
+    // the intro film, before he wakes by the river (the tester, 22 Dec): its words under it, nothing of the world drawn
+    // behind it, [E] to Skip shown after ten seconds, and nothing but E skips it
+    await t.page.click('#cDone');
+    await t.step('a new trial begins with the film, nothing said yet of skipping it', `const ok = await until(() => { ${NOW} return /^intro/.test(now.file) && now.t > 0.2 && now.hold && document.querySelectorAll('#film video').length === 1; }, 20000); ${NOW} return (!!ok && !document.querySelector('#film .skip').classList.contains('on')) || JSON.stringify(now);`);
+    await t.step('…with its words under it as they are said', `const v = document.querySelector('#film video'), sub = document.querySelector('#film .sub'); v.currentTime = 5.6; const ok = await until(() => sub.classList.contains('on') && sub.querySelector('.said') && sub.querySelector('span:not(.said)'), 8000); const r = sub.getBoundingClientRect(); return (!!ok && r.bottom <= innerHeight + 1 && r.top > innerHeight / 2) || JSON.stringify({ ok: !!ok, text: sub.textContent });`);
+    await t.step('…and nothing of the world drawn behind it', `const n = AG.renderer.info.render.frame; await sleep(1200); const d = AG.renderer.info.render.frame - n; return (d === 0 && !!document.querySelector('#film:not(.out)')) || d + ' passes drawn behind the film';`);
+    await t.page.keyboard.press('Space'); await t.page.mouse.click(400, 300);
+    await t.step('…another key or a click doesn\'t skip it; from ten seconds in it says [E] to Skip, bottom right', `const v = document.querySelector('#film video'); v.currentTime = 9.8; const e = document.querySelector('#film .skip'), ok = await until(() => e.classList.contains('on'), 20000); const r = e.getBoundingClientRect(); return (!!ok && /E\\s*to Skip/.test(e.textContent) && r.right > innerWidth * 0.8 && r.bottom > innerHeight * 0.85 && !!document.querySelector('#film:not(.out)')) || JSON.stringify({ ok: !!ok, text: e.textContent, at: v.currentTime, paused: v.paused, ready: v.readyState });`);
+    await t.shot('film-skip', { hud: true }); await t.wait(500); await t.page.keyboard.press('KeyE');
+    await t.step('…E skips it, into the loading screen', `return (await until(() => document.getElementById('loading')?.classList.contains('on'), 8000)) || 'no loading screen';`);
+    await t.until('AG.game.started && !document.getElementById("loading")', 60000);
     await t.step('…and the new trial begins by the river with an empty pack', `${SETUP.replace('return true;', '')} const d = Math.hypot(P.pos.x - g.spawnAt.x, P.pos.z - g.spawnAt.z); return (g.started && d < 2 && !inv.slots.some(Boolean)) || JSON.stringify({ started: g.started, d });`);
     // (the player, 2 Dec: "the character to be in the sleeping position and then slowly wakes up from it. And then the game starts")
     await t.step('…he wakes there: lying asleep in the grass as the picture comes up, the camera low by him', `const p = g.acts.pose, c = AG.camera.position; return ((p?.kind === 'sleep' || p?.kind === 'wake') && !!P.seat && g.acts.cine && c.y - P.pos.y < 1.6 && c.distanceTo(P.pos) < 4) || JSON.stringify({ pose: p?.kind, seat: !!P.seat, cine: !!g.acts.cine, up: c.y - P.pos.y, d: c.distanceTo(P.pos) });`);

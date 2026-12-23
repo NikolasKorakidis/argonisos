@@ -129,8 +129,8 @@ export default {
     const lose = await t.eval(`${SETUP} window._unmaze(); window._clear(); const O = window._C; window._maze(window._grid(${N}, ${S}, 11), O.x, O.z); const a = window._cellAt(${N}, ${S}, 2, 2), b = window._cellAt(${N}, ${S}, 2, 0);
       const post = { x: O.x + a.x, z: O.z + a.z }; window._pin(post.x + 1, post.z + 4); await sleep(300); const c = window._sk(post.x, post.z, { post: { yaw: 0 } }); const w = window._watch([c]); void b;
       const seen = await until(() => c.state === 'chase', 5000); await sleep(600); window._pin(O.x - 40, O.z - 40);   // (taken off out of the maze altogether)
-      const t0 = performance.now(), seq = []; let at = null; await until(() => { if (seq[seq.length - 1] !== c.state) seq.push(c.state); if (c.state === 'search' && c.arrived && !at) at = c.pos.clone(); return c.state === 'idle' && Math.hypot(c.pos.x - post.x, c.pos.z - post.z) < 2.2; }, 50000);
-      clearInterval(w.iv); return { seen: !!seen, seq, home: +Math.hypot(c.pos.x - post.x, c.pos.z - post.z).toFixed(1), secs: +((performance.now() - t0) / 1000).toFixed(1), searched: at ? +Math.hypot(at.x - c.lastSeen.x, at.z - c.lastSeen.z).toFixed(1) : null, worst: +w.worst.toFixed(1), seenT: +c.seenT.toFixed(1), none: !!c.navNone, d: +c.pos.distanceTo(P.pos).toFixed(1) };`);
+      const t0 = performance.now(), seq = []; let at = null, frames_ = 0, slow = 0, last = t0; await until(() => { const now = performance.now(); frames_++; slow = Math.max(slow, now - last); last = now; if (seq[seq.length - 1] !== c.state) seq.push(c.state); if (c.state === 'search' && c.arrived && !at) at = c.pos.clone(); return c.state === 'idle' && Math.hypot(c.pos.x - post.x, c.pos.z - post.z) < 2.2; }, 50000);
+      clearInterval(w.iv); return { seen: !!seen, seq, home: +Math.hypot(c.pos.x - post.x, c.pos.z - post.z).toFixed(1), secs: +((performance.now() - t0) / 1000).toFixed(1), searched: at ? +Math.hypot(at.x - c.lastSeen.x, at.z - c.lastSeen.z).toFixed(1) : null, worst: +w.worst.toFixed(1), seenT: +c.seenT.toFixed(1), none: !!c.navNone, d: +c.pos.distanceTo(P.pos).toFixed(1), fps: +(frames_ * 1000 / (performance.now() - t0)).toFixed(1), slowest: Math.round(slow), ...(c.state === 'idle' ? {} : { gone: !!c.gone, dead: !!c.dead, listed: g.creatures.list.includes(c), paused: !!g.paused, held: !!g.creatures.hold, arrived: c.arrived, searchT: c.searchT, searchE: c.searchE }) };`);   // (once in a while it stops thinking here, before co-op too: what had stopped it, to catch it by)
     t.metric('losing you (states it went through, how far from its post at the end, s, how far its search was from where it lost you)', lose);
     t.check('one that loses sight of you searches where it last saw you, then goes back to its post and stands watch', lose.seen && lose.seq.includes('search') && lose.seq.includes('return') && lose.seq.at(-1) === 'idle' && lose.home < 2.2 && lose.searched !== null && lose.searched < 8 && lose.worst <= 2, JSON.stringify(lose));
 
@@ -154,8 +154,8 @@ export default {
     t.metric('a wall between (s till its first blow landed round it, swings begun through the wall, all blows in the suite)', wall);
     t.check('with a wall between, it never swings at you through it, but comes round and strikes from your side', wall.walledStart === 0 && wall.landed >= 1 && wall.side < 0, JSON.stringify(wall));
     t.check('no blow in all of this landed through a wall or from beyond reach', wall.bad.length === 0 && wall.all > 0, JSON.stringify(wall.bad));
-    const unread = await t.eval(`return window._blows.filter((b) => b.type === 'skeleton' && (!b.tense || b.e < 0.8));`);
-    t.check('…and every skeleton\'s blow came after its held wind-up (0.8 s at least)', unread.length === 0, JSON.stringify(unread.slice(0, 4)));
+    const unread = await t.eval(`return window._blows.filter((b) => b.type === 'skeleton' && (!b.tense || b.e < 0.66));`);   // (0.8 before Patch 40's quicker enemies)
+    t.check('…and every skeleton\'s blow came after its held wind-up (0.66 s at least)', unread.length === 0, JSON.stringify(unread.slice(0, 4)));
 
     // ---- the shield: between its blows, once it's raised (plain to see), it takes every blow from in front; none just
     // after its swing (open), none from behind; a heavy blow breaks its guard and it reels
