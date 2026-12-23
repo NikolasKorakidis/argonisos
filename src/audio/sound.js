@@ -337,7 +337,7 @@ const SFX = {
     if (play('whoosh', { vol: v, at, near: heavy ? 8 : 3, far: heavy ? 70 : 25, delay, wet: 0.04, rate: [r * 0.94, r * 1.06], gap: 0.08 })) return;
     noise(0.22 / r, { freq: 900 * r, q: 0.9, vol: v * 0.35, attack: 0.08 / r, slide: 1200 * r, delay, wet: 0.04 }); },
   // an axe in wood (p: pitch, about 1; a thin trunk or a stump rings higher, a great trunk lower; every blow a little different)
-  chop: (p = 1) => { if (play('hitTree', { vol: 0.75, wet: 0.2, rate: [0.93 * p, 1.05 * p] })) return;
+  chop: (p = 1) => { if (play('hitTree', { vol: 0.95, wet: 0.2, rate: [0.93 * p, 1.05 * p] })) return;
     p *= 0.93 + Math.random() * 0.14; noise(0.09, { freq: 1500 * p, q: 3, vol: 0.32, wet: 0.25 }); tone(170 * p, 0.14, { type: 'triangle', vol: 0.22, slide: -60 * p, wet: 0.3 }); noise(0.25, { type: 'lowpass', freq: 400 * p, vol: 0.12, brown: true }); },
   creak: () => { tone(95, 1.6, { type: 'sawtooth', vol: 0.045, slide: -30, attack: 0.4, wet: 0.4 }); tone(140, 1.2, { type: 'sawtooth', vol: 0.025, slide: 40, attack: 0.3, delay: 0.5, wet: 0.4 }); },
   thud: () => { noise(0.9, { type: 'lowpass', freq: 200, vol: 0.7, slide: -120, brown: true, wet: 0.4 }); tone(48, 0.7, { vol: 0.4, slide: -18 }); for (let i = 0; i < 6; i++) noise(0.2, { freq: 2500 + Math.random() * 2000, q: 1, vol: 0.05, delay: 0.1 + Math.random() * 0.5 }); },

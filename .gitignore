@@ -35,3 +35,4 @@ assets/video/intros/
 /*.zip
 # The rooms of the dev server (playing together on this computer: tools/dev-server.mjs)
 .rooms/
+__pycache__/

@@ -107,6 +107,19 @@ export function impact(at, kind, k = 0.5) {
 }
 // a few hot, quick sparks (they fly fast, fall and burn out within a third of a second)
 export function spark(at, n = 3) { burst(at, { color: 0xffc070, n, speed: 4.5, size: 0.045, grav: 9, life: 0.3, up: 2, glow: true }); }
+// A blow that bites (the user, 23 Dec: "I wanted the effect to be a little bit harder… for rocks even harder. The smacking
+// effect and the camera hit"): what it breaks off flies back out at whoever struck, along the way the blow came (dir), in
+// lumps that turn in the air, hit the ground and lie there a moment. Wood: pale chips and dark bark, long and flat. Stone:
+// shards, a spray of sparks and a flash where the pick struck, and the dust of it. floor: the ground there; k: how hard
+const _fv = new THREE.Vector3(), CHIPS = [0xc79a5e, 0xd9b27a, 0xb98a52, 0x5a4430, 0x46352a], SHARDS = [0x8f897f, 0x7a756d, 0xa39d92, 0x605b54];
+export function bite(at, dir, kind, k = 0.6, floor = -1e9) {
+  const l = Math.hypot(dir.x, dir.z) || 1, bx = -dir.x / l, bz = -dir.z / l, stone = kind === 'stone', n = Math.round((stone ? 9 : 11) * (0.5 + k));
+  for (let i = 0; i < n; i++) {
+    const a = (Math.random() - 0.5) * 2.4, ca = Math.cos(a), sa = Math.sin(a), sp = (1.6 + Math.random() * 3.6) * (0.7 + 0.5 * k); _fv.set((bx * ca - bz * sa) * sp, 1.4 + Math.random() * 3.4 * (0.7 + 0.4 * k), (bz * ca + bx * sa) * sp);
+    fling(at, _fv, { size: (stone ? 0.05 : 0.055) + Math.random() * Math.random() * (stone ? 0.15 : 0.13) * (0.7 + 0.5 * k), life: 1.4 + Math.random() * 1.4, color: stone ? SHARDS[i % 4] : CHIPS[i % 5], floor, grav: 16 });
+  }
+  if (stone) { spark(at, Math.round(8 + 10 * k)); lit.push({ at: at.clone(), t: 0, life: 0.14, k: 9 * k * (FLASH.soft ? 0.4 : 1) }); dust(at, Math.round(4 + 4 * k), 0x6d675e, 0.26); } else dust(at, Math.round(2 + 3 * k), 0x7a684c, 0.18);
+}
 // ---- The guard meeting a blow (combat.js hitPlayer, Patch 29). A parry rings out: a white-hot flash where the blow
 // met the guard, a spray of sparks flung back the way it came, a ring of light and the place lit for a moment (the
 // fire's light pool, lights.js), all of it in the GPU pool (emit.js) and the glints, so nothing new to compile. A plain

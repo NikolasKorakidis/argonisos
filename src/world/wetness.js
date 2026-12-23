@@ -2,7 +2,7 @@
 // the sun. Wet surfaces turn darker and glossier and reflect more of the sky; up-facing ones get wettest, undersides stay
 // dry. On flat open ground puddles gather, growing as the rain goes on, rippled by the drops.
 // Shelter (plan 1.3): two small top-down depth maps of what stands over the ground round the player, drawn again as you
-// move on and as what stands there changes: solid cover (roofs, buildings, the sites) and tree crowns. Below either the ground stays dry; no rain falls
+// move on and as what stands there changes: solid cover (roofs, buildings, the sites, boulders) and tree crowns. Below either the ground stays dry; no rain falls
 // under a roof, and only a little gets through the leaves.
 import * as THREE from 'three';
 
@@ -62,13 +62,15 @@ function gather(o) {
 }
 // what keeps the rain off within reach of at: the pieces you built (their batches, and what moves, doors and gates and
 // beds, by its own meshes) and the sites
-function gatherSolid(at, { build, structures }) {
+function gatherSolid(at, { build, structures, veg }) {
   plain.length = inst.length = 0; sum = 0; const R = SIZE * 0.71;
   if (build) {
     for (const b of build.batches.map.values()) inst.push(b.mesh); mix(build.batches.v);
     for (const p of build.placed) if (!p.slots && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < R + 6) { p.obj.updateMatrixWorld(); gather(p.inner); }
   }
   for (const g of structures?.groups || []) if (g.visible && Math.hypot(g.position.x - at.x, g.position.z - at.z) < R + (g.userData.reach ?? 200) + 30) gather(g);   // (reach: how far its parts lie from its middle, less 30: structures.js tallestNear)
+  // (and the boulders: solid, so no rain falls through one, and the drops break on its top, world/rain.js)
+  if (veg) mix(veg.crowns(at.x, at.z, SIZE / 2, inst, true));
   return sum;
 }
 function draw(renderer, t, at) {

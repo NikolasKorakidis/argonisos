@@ -49,6 +49,7 @@ import { warmKinds } from './creatures/models.js';
 import { studioLogos, backToTitle, FILM_UP } from './ui/film.js';
 import { SUMMIT } from './ui/summit.js';
 import { devMenu } from './ui/devmenu.js';
+import { WETTED } from './world/rain.js';
 import { wettable, updateShelter, SHELTER_MAPS, WET } from './world/wetness.js';
 import { updateWindLines, WIND } from './world/wind.js';
 import { perfBegin, perfEnd, lap, PERF, copyPerf } from './ui/perf.js';
@@ -104,6 +105,8 @@ const SPAWN = { x: START.x, z: START.z };   // (by the river: world/sites.js)
 
 // ---- Player, pack and HUD
 const player = new Player(scene); player.hero.root.userData.nearShadow = true;   // (the hero moves: near shadow map only, render/core.js)
+// (the drops break on the hero's head and shoulders as on anything else out in the rain: world/rain.js)
+WETTED.at = (v) => { const B = player.hero.bones, b = B?.[['mixamorigHeadTop_End', 'mixamorigLeftArm', 'mixamorigRightArm'][Math.floor(Math.random() * 3)]] || B?.mixamorigHead; return b && player.hero.root.visible && !player.swimming && !player.stats.has('underRoof') ? b.getWorldPosition(v) : null; };
 player.spawn(SPAWN.x, SPAWN.z); player.camYaw = START.yaw; player.yaw = player.camYaw + Math.PI;
 const inv = new Inventory(), hud = new HUD();
 hud.bind(player, inv);

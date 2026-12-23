@@ -8,9 +8,9 @@ import * as THREE from 'three';
 // - punch(k, dir): an impact, a blow landing or taken. A quick kick that peaks within PUNCH_T0 and is gone by about a
 //   quarter of a second, nodding the view along the blow (dir, across the ground) and jolting the camera that way, with a
 //   short rattle over it. k from 0 to 1 for the everyday ones, more for a giant's (to 1.5). The ladder (combat.js,
-//   harvest.js): a twig 0.15; your weapon in a beast 0.3 to 0.6 by its heft and the damage; an axe in a trunk 0.35 to
-//   0.55; a beast's blow taken 0.45 to 0.9 by how much it hurt (a guard that held it 0.3 to 0.45, a parry 0.65); a pickaxe
-//   on rock 0.75 to 0.85, the hardest of them (Valheim's pick on stone); a tree crashing down beside you 0.6, a boss's
+//   harvest.js): a twig 0.15; your weapon in a beast 0.3 to 0.6 by its heft and the damage; an axe in a trunk 0.55 to
+//   0.85; a beast's blow taken 0.45 to 0.9 by how much it hurt (a guard that held it 0.3 to 0.45, a parry 0.65); a pickaxe
+//   on rock 1.05 to 1.2, the hardest of them (Valheim's pick on stone); a tree crashing down beside you 0.8, a boss's
 //   blow 1 and over.
 // - addShake(k): a rumble that dies away over a second or so (a boss's slam, thunder, the storm wall's buffeting).
 // SHAKE.k is the setting (On 1, Reduced 0.35, Off 0: settings.js); every shake goes through it. CAP is the most the view

@@ -41,13 +41,16 @@ def leaf_mask(kind, X, Y):   # (X along the leaf, 0 at its stalk to 1 at its tip
 def tile(paint):
     n = S * K; img = np.zeros((n, n, 4), np.float32); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n; paint(img, xx, yy)
     im = img.reshape(S, K, S, K, 4); a = im[..., 3:4]; s = a.sum((1, 3)); rgb = (im[..., :3] * a).sum((1, 3)) / np.maximum(s, 1e-6); return np.concatenate([rgb, s / (K * K)], -1)
+def part(img, xx, yy, x0, y0, x1, y1): n = img.shape[0]; a, b, c, d = (int(min(n, max(0, v * n))) for v in (x0, x1 + 0.01, y0, y1 + 0.01)); return img[c:d, a:b], xx[c:d, a:b], yy[c:d, a:b]   # (only where the stroke lies)
 def put(img, xx, yy, x, y, ang, L, kind, col, thin=1):
+    img, xx, yy = part(img, xx, yy, x - L, y - L, x + L, y + L)
     c, s = math.cos(ang), math.sin(ang); X = ((xx - x) * c + (yy - y) * s) / L; Y = (-(xx - x) * s + (yy - y) * c) / L / thin; m = leaf_mask(kind, X, Y)
     if not m.any(): return
     sh = np.where(Y > 0, 1.09, 0.88) * (0.86 + 0.26 * np.clip(X, 0, 1)); rib = np.abs(Y) < 0.022; sh = np.where(rib, sh * 1.2, sh)
     for k in range(3): img[..., k][m] = (col[k] * sh)[m]
     img[..., 3][m] = 1
 def stick(img, xx, yy, x0, y0, x1, y1, w, col):
+    img, xx, yy = part(img, xx, yy, min(x0, x1) - w, min(y0, y1) - w, max(x0, x1) + w, max(y0, y1) + w)
     dx, dy = x1 - x0, y1 - y0; l2 = dx * dx + dy * dy; t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / l2, 0, 1); d = np.hypot(xx - x0 - t * dx, yy - y0 - t * dy); m = d < w * (1 - 0.6 * t)
     for k in range(3): img[..., k][m] = col[k]
     img[..., 3][m] = 1
@@ -97,12 +100,36 @@ def plume(base, seed):
                 u = j / m; px, py = x + L * u * math.cos(g), y + L * u * math.sin(g); s = 0.034 * (1 - 0.75 * u)
                 for q in (-1, 1): b = g + q * 0.6; stick(img, xx, yy, px, py, px + s * 1.5 * math.cos(b), py + s * 1.5 * math.sin(b), 0.013 * (1.2 - 0.7 * u), [c * k * (0.8 + 0.35 * u) for c in base])
     return go
+# the broom's: green whips standing up (to the picture's right), hung with yellow flowers towards their ends
+def whips(base, flower, seed):
+    r = random.Random(seed)
+    def go(img, xx, yy):
+        for i in range(30):
+            f = i / 30; x, y = r.uniform(0.0, 0.2), 0.5 + r.uniform(-0.2, 0.2); g = (y - 0.5) * 1.6 + r.uniform(-0.2, 0.2); L = r.uniform(0.55, 0.8); x1, y1 = x + L * math.cos(g), min(0.98, max(0.02, y + L * math.sin(g))); k = lerp(0.5, 1.1, f)
+            stick(img, xx, yy, x, y, x1, y1, 0.012, [c * k for c in base])
+            for j in range(9):
+                u = r.uniform(0.3, 1.0)
+                if r.random() < 0.3: continue
+                px, py = lerp(x, x1, u), lerp(y, y1, u); b = g + r.choice((-1, 1)) * 0.9; stick(img, xx, yy, px, py, px + 0.032 * math.cos(b), py + 0.032 * math.sin(b), 0.021 * r.uniform(0.8, 1.2), [c * k * r.uniform(0.9, 1.1) for c in flower])
+    return go
+# a fern's frond, along the picture from the left: leaflets off both sides, longest a third of the way up
+def frond(base, seed):
+    r = random.Random(seed)
+    def go(img, xx, yy):
+        n = 15   # (few and broad: finer ones fell under half a texel and the whole frond was cut away)
+        for i in range(n):
+            t = (i + 0.5) / n; x = 0.03 + 0.93 * t; l = 0.46 * (math.sin(math.pi * min(1, t * 0.8 + 0.18)) ** 1.1) * (1 - t * 0.35) + 0.015
+            for s in (-1, 1): put(img, xx, yy, x, 0.5, s * (1.25 - 0.35 * t), l * r.uniform(0.94, 1.05), 'oval', [c * (0.82 + 0.3 * t) * (1.0 if s > 0 else 0.86) * (1.08 if i % 2 else 0.92) for c in base], 0.62)
+        stick(img, xx, yy, 0, 0.5, 0.97, 0.5, 0.016, (0.3, 0.33, 0.16))
+    return go
 C = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
 LEAF = {
     'oak': lambda i: bunch('lobed', C('6f8a3c'), C('9a8a3e'), 60, 0.25, seed=i), 'olive': lambda i: bunch('slim', C('8b9a72'), C('b3bb98'), 95, 0.27, seed=10 + i),
     'plane': lambda i: bunch('hand', C('7d9a40'), C('b09a42'), 40, 0.27, seed=20 + i), 'holm': lambda i: bunch('oval', C('566f38'), C('7c8a50'), 78, 0.2, seed=30 + i),
     'poplar': lambda i: bunch('round', C('93a468'), C('c0bd7a'), 62, 0.17, seed=40 + i), 'fig': lambda i: bunch('fig', C('6c9040'), C('a8a048'), 34, 0.29, seed=50 + i),
     'pome': lambda i: bunch('oval', C('7f9c42'), C('b8803a'), 80, 0.19, 0.8, seed=60 + i), 'pine': lambda i: tuft(C('5f7d48'), 70 + i), 'fir': lambda i: bough(C('4c6b48'), 80 + i), 'cypress': lambda i: plume(C('4c6740'), 90 + i),
+    'myrtle': lambda i: bunch('oval', C('5d7f3e'), C('e8e4d4'), 95, 0.16, 0.9, seed=100 + i), 'sumach': lambda i: bunch('oval', C('a8502c'), C('c98a35'), 85, 0.21, 0.75, seed=110 + i), 'laurel': lambda i: bunch('oval', C('7a9844'), C('a8b060'), 70, 0.2, seed=120 + i),
+    'broom': lambda i: whips(C('6a8440'), C('e0b52a'), 130 + i), 'fern': lambda i: frond(C('6f9440'), 140 + i),
 }
 def leaves(kind):
     A = np.zeros((2 * S, 2 * S, 4), np.float32)
@@ -322,6 +349,27 @@ def dead(H, r, n, L, tone, sub=1, lean=0.08, broken=True):   # (a snag: its top 
     return dict(W=[T] + A + B + roots(r * 0.95, 6, 0.9), tw=tw, cards=[], leaf=None, tone=tone, tris=1050, fuse=dict(flute=(5, 0.14), twist=0.35, lump=0.06))
 
 # (as our light shows them: several times paler than they are here)
+def shrub(H, R, leaf, size=0.6, per=70, clump=0.55, n=7, tone=(0.12, 0.095, 0.07), squash=0.85, stems=6):   # (a mound of clumps down to the ground, on stems that fork from its foot)
+    cl = []; tw = []
+    for i in range(n):
+        u = i / max(1, n - 1); a = i * 2.39996 + rnd(-0.4, 0.4); c = clump * rnd(0.75, 1.2); d = max(0, R - c) * math.sqrt(1 - u) * rnd(0.8, 1.1); z = lerp(c * squash * 0.72, H - c * squash * 0.9, u ** 0.8 * rnd(0.8, 1.05) if u else 0); cl.append((on(a, 0) * d + UP * max(z, c * squash * 0.7), Vector((c, c * rnd(0.85, 1.15), c * squash * rnd(0.9, 1.15)))))
+    for i in range(stems): q = cl[i % n][0]; tw.append(reach_to(on(i * 1.05, 0) * 0.07 - UP * 0.15, UP + on(rnd(0, 6.283), 0) * 0.7, q, 0.045, 0.014, 4, 0.12, core=False))
+    return dict(W=[], tw=tw, cards=crown(cl, size, per, 0.25, 0.7), leaf=leaf, tone=tone)
+def broomy(H, R, tone=(0.12, 0.1, 0.06)):   # (whips fanning up out of one foot)
+    cards = []; n = 46
+    for i in range(n):
+        a = i * 2.39996 + rnd(-0.3, 0.3); u = (i + 0.5) / n; lean = lerp(0.12, 0.95, u); d = (UP * math.cos(lean) + on(a, 0) * math.sin(lean)).normalized(); L = H * rnd(0.75, 1.05) * lerp(1.0, 0.82, u); y = d.cross(on(rnd(0, 6.283), 0)).normalized(); p = on(a, 0) * 0.06 + d * L * 0.5
+        cards.append(Card(p, d * L * 0.5, y * L * 0.3, (on(a, 0) * 0.7 + UP * 0.7).normalized(), lerp(0.72, 1.05, rnd(0, 1)), (1, 1, 1), int(rnd(0, 4))))
+    return dict(W=[], tw=[grow(on(i * 1.26, 0) * 0.05 - UP * 0.15, UP + on(i * 1.26, 0) * 0.5, H * 0.5, 0.03, 0.01, 3, 0.1, 0, core=False) for i in range(5)], cards=cards, leaf='broom', tone=tone)
+def ferny(L, n, tone=(0.1, 0.08, 0.05)):   # (fronds arching out all round from one crown, each a shallow roof of two wings)
+    W = []
+    for i in range(n):
+        a = 6.283 * (i + rnd(-0.25, 0.25)) / n; l = L * rnd(0.75, 1.15); e = rnd(0.95, 1.3); p = on(a, 0) * 0.04; d = on(a, e); pic = int(rnd(0, 4)); side = Vector((-math.sin(a), math.cos(a), 0)); w = l * 0.27; hue = rnd(-1, 1); q = [p]
+        for j in range(3): q.append(q[-1] + on(a, e - j * rnd(0.5, 0.65)) * l / 3)
+        for s in (-1, 1):
+            for j in range(3):
+                lift = UP * w * 0.22; W.append((q[j], q[j + 1], q[j] + side * s * w + lift, q[j + 1] + side * s * w + lift, j / 3, (j + 1) / 3, s, pic, (UP + on(a, 0) * 0.3 - side * s * 0.25).normalized(), lerp(0.72, 1.05, j / 2), hue))
+    return dict(W=[], tw=[Limb([Vector((0, 0, -0.1)), Vector((0, 0, 0.1))], [0.05, 0.02], False)], wings=W, leaf='fern', tone=tone, seg=6)
 BARK = dict(oak=(0.095, 0.072, 0.052), olive=(0.125, 0.108, 0.086), plane=(0.165, 0.152, 0.118), holm=(0.082, 0.066, 0.052), poplar=(0.235, 0.232, 0.205), fig=(0.14, 0.127, 0.108), pome=(0.115, 0.083, 0.058), pine=(0.125, 0.07, 0.043), fir=(0.088, 0.071, 0.058), cypress=(0.1, 0.076, 0.056), dead=(0.165, 0.152, 0.132))
 KINDS = {
     'cv_oak0': lambda: broad(13.6, 0.52, 4.2, 5.4, 4.0, ((6, 1), (5, 0.62), (1, 0)), 1.95, 'oak', BARK['oak'], flute=(6, 0.16), lean=0.03),
@@ -355,12 +403,17 @@ KINDS = {
     'cv_dead0': lambda: dead(9.0, 0.34, 5, 2.5, BARK['dead']),
     'cv_dead1': lambda: dead(10.5, 0.36, 6, 2.6, BARK['dead'], broken=False),
     'cv_snag0': lambda: dead(6.6, 0.38, 4, 2.0, BARK['dead'], lean=0.16),
+    'cv_myrtle0': lambda: shrub(1.5, 1.05, 'myrtle', 0.55, 247, 0.55, 8), 'cv_myrtle1': lambda: shrub(1.8, 0.95, 'myrtle', 0.55, 247, 0.55, 9),
+    'cv_sumach0': lambda: shrub(1.35, 1.0, 'sumach', 0.6, 208, 0.5, 7, stems=7), 'cv_sumach1': lambda: shrub(1.6, 1.1, 'sumach', 0.6, 208, 0.55, 8, stems=7),
+    'cv_broom0': lambda: broomy(1.6, 1.0), 'cv_broom1': lambda: broomy(1.35, 0.9),
+    'cv_bush0': lambda: shrub(0.95, 0.85, 'laurel', 0.5, 273, 0.45, 6), 'cv_bush1': lambda: shrub(1.2, 1.0, 'laurel', 0.5, 273, 0.5, 8), 'cv_bush2': lambda: shrub(0.7, 0.75, 'holm', 0.45, 299, 0.38, 6), 'cv_bush3': lambda: shrub(0.85, 1.05, 'holm', 0.45, 299, 0.42, 8, squash=0.75),
+    'cv_fern0': lambda: ferny(0.95, 11), 'cv_fern1': lambda: ferny(0.75, 9),
     'cv_snag1': lambda: dead(5.6, 0.42, 3, 1.8, BARK['dead'], lean=0.1),
 }
-def wings_mesh(name, W, leaf, n=1, k=1):   # (the fir's: every nth bough, both its wings, grown k about its stem)
+def wings_mesh(name, W, leaf, n=1, k=1, seg=4):   # (the fir's: every nth bough, both its wings, grown k about its stem)
     me = bpy.data.meshes.new(name); V, F, U, N, Cc = [], [], [], [], []
     for i, (p0, p1, q0, q1, u0, u1, s, pic, nn, L, hue) in enumerate(W):
-        if (i // 4) % n: continue
+        if (i // seg) % n: continue
         a, b = p0 + (q0 - p0) * k, p1 + (q1 - p1) * k; j = len(V); x, y = (pic % 2) * 0.5, 0.5 - (pic // 2) * 0.5; uu = lambda t, v: (x + 0.004 + 0.492 * t, y + 0.25 + v * 0.246)
         V += [p0, p1, b, a] if s > 0 else [p1, p0, a, b]; U += [uu(u0, 0), uu(u1, 0), uu(u1, s), uu(u0, s)] if s > 0 else [uu(u1, 0), uu(u0, 0), uu(u0, s), uu(u1, s)]; F.append((j, j + 1, j + 2, j + 3)); N += [nn] * 4
         dark = [0.6 if u0 == 0 else 0.92, 0.92 if u0 == 0 else 1.12]; c = [dark[0], dark[1], dark[1], dark[0]] if s > 0 else [dark[1], dark[0], dark[0], dark[1]]; Cc += [(clamp(L * q * (1 + hue * 0.05)), clamp(L * q), clamp(L * q * (1 - hue * 0.06)), 1) for q in c]
@@ -377,7 +430,8 @@ def write(name, objs):
 for i, (name, make) in enumerate(KINDS.items()):
     if os.environ.get('LEAVES') or (ONLY and name not in ONLY): continue
     random.seed(500 + i * 13); bpy.ops.wm.read_factory_settings(use_empty=True); T = make(); W = T['W']
-    wood = fuse(W, T['tris'], seed=i, **T['fuse'])
+    if W: wood = fuse(W, T['tris'], seed=i, **T['fuse'])
+    else: wood = bpy.data.objects.new('wood', bpy.data.meshes.new('wood')); bpy.context.scene.collection.objects.link(wood)   # (a shrub: stems alone)
     def finish(o, twigs):
         limbs = list(W)
         if twigs:
@@ -388,12 +442,12 @@ for i, (name, make) in enumerate(KINDS.items()):
         for p in o.data.polygons: p.use_smooth = False
         return o
     copies = []
-    for tag, ratio, tw in (('_mid', 0.5, T['tw'][::3] if not T.get('wings') else T['tw'][::2]), ('_far', 0.2, [])):
-        c = wood.copy(); c.data = wood.data.copy(); bpy.context.scene.collection.objects.link(c); mod(c, 'DECIMATE', ratio=ratio); copies.append((tag, finish(c, tw)))
+    for tag, ratio, tw in (('_mid', 0.5, T['tw'][::3] if not T.get('wings') else T['tw'][::2]), ('_far', 0.2, [] if W else T['tw'][::3])):
+        c = wood.copy(); c.data = wood.data.copy(); bpy.context.scene.collection.objects.link(c); W and mod(c, 'DECIMATE', ratio=ratio); copies.append((tag, finish(c, tw)))
     finish(wood, T['tw']); out = [('', wood)] + copies
     for tag, w in out:
         o = [w]
-        if T.get('wings'): o.append(wings_mesh('leaves', T['wings'], T['leaf'], *{'': (1, 1), '_mid': (2, 1.55), '_far': (4, 2.4)}[tag]))
+        if T.get('wings'): o.append(wings_mesh('leaves', T['wings'], T['leaf'], *{'': (1, 1), '_mid': (2, 1.55), '_far': (4, 2.4)}[tag], seg=T.get('seg', 4)))
         elif T['cards']: o.append(cards_mesh('leaves', {'': T['cards'], '_mid': thin(T['cards'], 2, 1.36), '_far': thin(T['cards'], 6, 2.1)}[tag], T['leaf']))
         write(name + tag, o)
 for k in LEAF:

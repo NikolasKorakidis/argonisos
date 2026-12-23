@@ -152,11 +152,11 @@ const ROCK_TEX = (() => {
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
 // ---- Each biome's own floor (the reviewer, 16 Nov: the biomes must look different underfoot). The forest floor gets a
-// litter of needles and twigs, cushions of moss (with a little relief that catches the light) and roots snaking
-// across it; the marsh dark sodden hollows that shine where water stands; the meadows keep their plain painted
+// litter of needles and twigs and cushions of moss (with a little relief that catches the light; no roots drawn across it
+// since Patch 45, thin dark lines that read as cracks: the trees have roots of their own now); the marsh dark sodden hollows that shine where water stands; the meadows keep their plain painted
 // strokes (the grass covers them). How much of each from the 'bio' attribute (the forest's and the marsh's weights:
 // terrain-worker.js).
-// One tileable texture, made at start-up: R litter (0.5 bare, darker and lighter strokes), G moss, B roots, A wet hollows.
+// One tileable texture, made at start-up: R litter (0.5 bare, darker and lighter strokes), G moss, B nothing, A wet hollows.
 const FLOOR_TEX = (() => {
   const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), r = seeded(53);
   // the litter and the roots drawn on a canvas, nine times over so they wrap round the tile's edges
@@ -168,11 +168,9 @@ const FLOOR_TEX = (() => {
   g.lineCap = 'round'; g.fillStyle = 'rgb(128,128,128)'; g.fillRect(0, 0, N, N);
   strokes(2200, [3, 9], [0.6, 1.3], () => { const v = r() < 0.55 ? 40 + r() * 50 : 170 + r() * 70; return `rgb(${v},${v},${v})`; }, false);
   const litter = g.getImageData(0, 0, N, N).data;
-  g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.filter = 'blur(1.2px)'; strokes(7, [140, 260], [2, 4.5], () => '#fff', true); strokes(16, [40, 90], [1, 2], () => '#bbb', true);
-  const roots = g.getImageData(0, 0, N, N).data; g.filter = 'none';   // (the roots soft-edged, so up close they don't step texel by texel)
   const moss = tileNoise(N, 6, 4, (x, z) => hash21(x + 41, z - 17)), grain = tileNoise(N, 48, 2, (x, z) => hash21(x - 5, z + 23)), wet = tileNoise(N, 3, 3, (x, z) => hash21(x + 77, z + 3));
   const d = new Uint8Array(N * N * 4);
-  for (let k = 0; k < N * N; k++) d.set([litter[k * 4], Math.min(255, (moss[k] * 0.85 + grain[k] * 0.15) * 255), roots[k * 4], wet[k] * 255], k * 4);
+  for (let k = 0; k < N * N; k++) d.set([litter[k * 4], Math.min(255, (moss[k] * 0.85 + grain[k] * 0.15) * 255), 0, wet[k] * 255], k * 4);
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 })();
@@ -185,11 +183,10 @@ const FLOOR = `
       // (its colour in texels when the Pixel texture setting is on, render/pixel.js; the moss's relief, and so the light,
       // from the smooth look)
       vec4 fl = pixelTexL(uFloorTex, vRockP.xz / 9.0, uTexel * 9.0, PX_REACH * uTexel), fs = pixelTexL(uFloorTex, vRockP.xz / 3.3 + 0.43, uTexel * 3.3, PX_REACH * uTexel), flr = texture2D(uFloorTex, vRockP.xz / 9.0);
-      float fmoss = smoothstep(0.56, 0.74, fl.g), froot = fl.b * (1.0 - fmoss) * fd, fpool = smoothstep(0.52, 0.68, fl.a + (fs.a - 0.5) * 0.15) * fv;
+      float fmoss = smoothstep(0.56, 0.74, fl.g), fpool = smoothstep(0.52, 0.68, fl.a + (fs.a - 0.5) * 0.15) * fv;
       vec3 fc = diffuseColor.rgb;
       fc *= mix(1.0, 0.62 + mix(fl.r, fs.r, 0.6) * 0.75, fy * fd * (1.0 - fmoss * 0.7));          // needles and twigs, light and dark
       fc = mix(fc, fc * vec3(0.78, 1.22, 0.7), fmoss * fy * 0.75);                                  // the moss greener
-      fc *= 1.0 - froot * fy * 0.28;                                                               // the roots dark
       fc *= mix(1.0, 0.82 + fs.a * 0.3, fv) * (1.0 - fpool * 0.45);                                // the marsh's mud, darker where it's sodden
       // bare earth, paths and sand a little darker (warm grounds, redder than green), and all the soil darker by night: its
       // pale colour under the moon's silver light read as frost or snow among the dark grass
@@ -198,7 +195,7 @@ const FLOOR = `
       if (uTexel > 0.0) { vec2 q = vRockP.xz * uTexel * 2.0, w = fwidth(q), l = PX_REACH * uTexel * 2.0; float g = pxGrowL(q, l.x, l.y); vec4 pe = pxPaint(q * g, w * g, g, 3.0);
         fc *= mix(vec3(1.0), pe.r * pxPaintHue(pe.b), mix(0.5, 1.0, smoothstep(-0.02, 0.05, fc.r - fc.g)) * (1.0 - vRock)); }
       diffuseColor.rgb = fc;
-      float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up; the roots only darken: thin lines in relief caught the firelight texel by texel)`;
+      float floorRelief = smoothstep(0.56, 0.74, flr.g) * (0.4 + flr.g * 0.4) * fy * fd, fpoolR = smoothstep(0.52, 0.68, flr.a) * fv;   // (the pools' shine from the smooth look too)   // (the moss cushions stand up)`;
 export function rockGround(mat) {
   pxaMat(mat);   // (pixel art's ground and rock: render/pixel.js)
   (mat.defines ||= {}).LAB_NONE = '';   // (no ground shows under the Labyrinth's roof, and this is the material with the most textures: render/indoor.js)

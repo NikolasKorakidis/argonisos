@@ -53,7 +53,7 @@ function send(attr, n) { if (n <= 0) return; attr.clearUpdateRanges(); attr.addU
 // the time: the fader's two rays from the camera to the hero every 80 ms took up to 1.7 ms (4.5 on Ultra) in the woods,
 // testing every leaf of every tree within a ray's length of the camera, on either side of it.
 // (a thing lower than this, metres, shelters nothing: the ground and the hero under it are within a step of its top)
-const COVER_LOW = 1.2;
+const COVER_LOW = 1.2, STONE_SP = new Set(['rock', 'boulder']);
 const _rim = new THREE.Matrix4(), _rmesh = new THREE.Mesh(), _rhits = [];
 function batchRaycast(raycaster, out) {
   const n = this.count, geo = this.geometry, a = this.instanceMatrix.array, b = this.userData.batch, slot = this.userData.far ? b.slot2 : b.slot, cen = b.cen; if (!n) return;
@@ -539,12 +539,14 @@ export class Vegetation {
   // either way from (x, z), whichever way you look (the map is drawn once and kept as you turn), by the crown of the
   // light stand-in that casts its shade; not what is too low to shelter anything. The meshes go into out; returned, a sum that
   // tells one set of trees from another, so the map is drawn again only when the trees in it have changed.
-  crowns(x, z, half, out) {
+  // (stone: the boulders instead, by their own near shape, which belong with the roofs: nothing drips through one)
+  crowns(x, z, half, out, stone = false) {
     let sum = 0;
     for (const [key, b] of this.batches) {
+      if (STONE_SP.has(SPECIES[Math.floor(key / 64)].name) !== stone) continue;
       let c = this.covers.get(key), n = 0; const up = b.sphere.center.y + b.sphere.radius;
       for (let k = 0; k < b.n; k++) {
-        const r = b.cen[k * 4 + 3]; if (Math.abs(b.cen[k * 4] - x) > half + r || Math.abs(b.cen[k * 4 + 2] - z) > half + r || up * r / b.sphere.radius < COVER_LOW) continue;
+        const r = b.cen[k * 4 + 3]; if (Math.abs(b.cen[k * 4] - x) > half + r || Math.abs(b.cen[k * 4 + 2] - z) > half + r || up * r / b.sphere.radius < (stone ? 0.5 : COVER_LOW)) continue;
         if (!c || n === c.cap) c = this.crownsGrow(key, b, c, n);
         const m = b.mats, o = k * 16; for (let e = 0; e < 16; e++) c.m[n * 16 + e] = m[o + e];
         n++; sum = (sum + Math.imul(Math.round(m[o + 12] * 10) ^ key, 73856093) + Math.imul(Math.round(m[o + 14] * 10), 19349663)) | 0;
@@ -554,9 +556,9 @@ export class Vegetation {
     return sum;
   }
   crownsGrow(key, b, old, n) {
-    const P = this.geoFor(Math.floor(key / 64), key % 64), cap = Math.max(16, Math.ceil(n * 1.6)), cards = b.shade.length ? P.loCards : P.cards, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
+    const P = this.geoFor(Math.floor(key / 64), key % 64), cap = Math.max(16, Math.ceil(n * 1.6)), light = b.shade.length && !STONE_SP.has(SPECIES[Math.floor(key / 64)].name), cards = light ? P.loCards : P.cards, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
     im.setUsage(THREE.DynamicDrawUsage); if (old) { im.array.set(old.m.subarray(0, n * 16)); for (const q of old.meshes) q.dispose(); }
-    const meshes = [b.shade.length ? P.lo : P.geo, cards].filter(Boolean).map((g) => { const q = new THREE.InstancedMesh(g, propMat, 0); q.instanceMatrix = im; q.frustumCulled = false; return q; });
+    const meshes = [light ? P.lo : P.geo, cards].filter(Boolean).map((g) => { const q = new THREE.InstancedMesh(g, propMat, 0); q.instanceMatrix = im; q.frustumCulled = false; return q; });
     const c = { meshes, cap, m: im.array }; this.covers.set(key, c); return c;
   }
   // The mid band (light versions, out to MID_R): every block in reach together, one batch per species (the variants share

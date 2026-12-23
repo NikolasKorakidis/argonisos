@@ -24,10 +24,10 @@ const LIST = {
   rock: ['cv_rock0', 'cv_rock1', 'cv_rock2', 'cv_rock3'],   // (carved for the island, tools/assets/boulders.py: the pack's were smooth eggs set down on the grass)
   boulder: ['cv_boulder0', 'cv_boulder1', 'cv_boulder2', 'cv_boulder3', 'cv_boulder4', 'cv_boulder5'],
   reeds: ['fl_reeds0', 'fl_reeds1', 'fl_reeds2', 'fl_reeds3', 'fl_reeds4', 'fl_reeds5'],
-  myrtle: ['fl_myrtle0'],
-  broom: ['fl_broom0'],
-  redbush: ['fl_redbush0'],
-  fern: ['fl_fern0', 'fl_fern1'],
+  myrtle: ['cv_myrtle0', 'cv_myrtle1'],
+  broom: ['cv_broom0', 'cv_broom1'],
+  redbush: ['cv_sumach0', 'cv_sumach1'],
+  fern: ['cv_fern0', 'cv_fern1'],
   colfall: ['fl_colfall0', 'fl_colfall1', 'fl_colfall2'],
   colstand: ['fl_colstand0'],
   wallruin: ['fl_wallruin0', 'fl_wallruin1', 'fl_wallruin2', 'fl_wallruin3', 'fl_wallruin4'],
@@ -37,7 +37,7 @@ const LIST = {
   // the ground between (Patch 12): these keep the pack's own sizes
   flowers: ['fl_flowers0', 'fl_flowers1', 'fl_flowers2', 'fl_flowers3', 'fl_flowers4', 'fl_flowers5', 'fl_flowers6', 'fl_flowers7'],
   tallgrass: ['fl_tallgrass0', 'fl_tallgrass1', 'fl_tallgrass2'],
-  bush: ['fl_bush0', 'fl_bush1', 'fl_bush2', 'fl_bush3'],
+  bush: ['cv_bush0', 'cv_bush1', 'cv_bush2', 'cv_bush3'],
   pebbles: ['fl_pebbles0', 'fl_pebbles1'],
   stump: ['fl_stump0', 'fl_stump1', 'fl_stump2', 'fl_stump3', 'fl_stump4'],
   log: ['fl_log0', 'fl_log1', 'fl_log2', 'fl_log3'],
@@ -55,11 +55,11 @@ const LIST = {
 // and the trees planted at the sites all agree.
 export const TREE_TALL = 1.3;
 // (the species converted with lighter versions too: fl_…_mid and fl_…_far, tools/assets manifest "mid" and "far")
-const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'rock', 'boulder']);
+const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'bush', 'rock', 'boulder']);
 // Ours are made in metres as they stand at scale 1, foot at 0, their crowns clear of your head already: nothing here fits,
 // stretches, sinks, prunes or darkens them. Their wood carries where each point lies on its bark (aBark, wood.js) and their
 // leaves a shade of their own (the clump's round, dark within and under).
-export const OWN = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'qdead', 'dead']);
+export const OWN = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'qdead', 'dead', 'myrtle', 'broom', 'redbush', 'fern', 'bush']);
 const STONES = new Set(['rock', 'boulder']), GROWN = { boulder: 1.16, rock: 1.08 };   // (no middle version of these; and how much bigger than the carved ones' place they stand: what has fallen off them lies round about and counts in their length)
 const NATURAL = new Set(SPECIES.filter((s) => s.natural).map((s) => s.name));
 // species → per model: its solid parts, vertex-coloured (geo), and the see-through ones that keep their texture (cards:
