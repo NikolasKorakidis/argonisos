@@ -22,7 +22,7 @@
 // the far north: again all but the plants; and later on 20 December for every fire drawn in texels, a few cards to a fire
 // (render/pixfx.js): the groups alone)
 const FINGERPRINT = {
-  solids: 'd7f347d9', tops: '19f2909d', uses: 'f116d425', colliders: 'a18bb009', plants: '635a3674', groups: '311f5124',
+  solids: '519934e7', tops: 'ea1a6164', uses: '3a27805b', colliders: '9f232f1d', plants: '635a3674', groups: '7d2b0a28',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
