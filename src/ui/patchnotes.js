@@ -4,6 +4,20 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-43', name: 'Patch 43', title: 'Something Breathes', date: '23 December 2026',
+    intro: 'The Labyrinth knows how you walk, and there is more song in the woods.',
+    sections: [
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>You are not alone in there.</b> Run, and something comes after you: its breath nearer and quicker, its hooves under your own steps. Stop, and listen for the step that isn\'t yours.',
+        '<b>It goes by what you do.</b> Walk and it hangs back. Sneak or stand still and it loses you. Turn and face it and it draws off.',
+        '<b>The fires feel it too.</b> As it nears, the flames bow away from each breath, your torch with them. Don\'t let it catch you up.',
+      ] },
+      { t: 'The island', icon: 'sun', items: [
+        '<b>A hundred and fifty singing trees</b>, where there were ninety. The new ones are spread over the meadows and the far hills, so a long walk has song along it.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-42', name: 'Patch 42', title: 'Three Heads', date: '22 December 2026',
     intro: 'The Chimera is a new beast: bigger, darker, and with a viper worth fearing. What lies on the ground, from a boss\'s warning to the light under its spoils, now looks like it belongs there.',
     sections: [

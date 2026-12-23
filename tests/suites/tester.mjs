@@ -42,7 +42,7 @@ export default {
       const want = [/Crafting Menu/, /Craft a Wooden Hammer/, /Equip/, /Building Menu/, /10 Stone/, /10 Wood/, /5 Ropes/, /Temple of Zeus/, /enjoy the game/i]; return (want.every((w, i) => w.test(out[i])) && gone && Q.over) || JSON.stringify({ out, gone });`);
 
     // ---- birds
-    await t.step('birdsong under one of the ninety trees, less as you walk off, none past 20 m', `const { BIRDS } = await import('/src/world/bird-points.js'), S = await import('/src/audio/sound.js'); S.AUDIO.log = []; if (BIRDS.length !== 90) return BIRDS.length; const b = BIRDS[2], lv = () => S.AUDIO.levels().beds.bedBirds; const run = S.AUDIO.ctx()?.state; const at = async (d) => { AG.teleport(b[0] + d, b[2]); await sleep(2600); return lv(); }; const a = await at(2), m = await at(12), f = await at(23); window._bl = { a, m, f, run }; if (run && run !== 'running') return true; return (a > 0.3 && m < a * 0.7 && m > 0.02 && f < 0.004) || JSON.stringify(window._bl);`);
+    await t.step('birdsong under one of the hundred and fifty trees, less as you walk off, none past 20 m', `const { BIRDS } = await import('/src/world/bird-points.js'), S = await import('/src/audio/sound.js'); S.AUDIO.log = []; if (BIRDS.length !== 150) return BIRDS.length; const b = BIRDS[2], lv = () => S.AUDIO.levels().beds.bedBirds; const run = S.AUDIO.ctx()?.state; const at = async (d) => { AG.teleport(b[0] + d, b[2]); await sleep(2600); return lv(); }; const a = await at(2), m = await at(12), f = await at(23); window._bl = { a, m, f, run }; if (run && run !== 'running') return true; return (a > 0.3 && m < a * 0.7 && m > 0.02 && f < 0.004) || JSON.stringify(window._bl);`);
     t.metric('birds: level at 2, 12 and 23 m', await t.eval('return window._bl;'));
 
     // ---- blood on the hero

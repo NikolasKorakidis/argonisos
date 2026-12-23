@@ -43,6 +43,7 @@ import { Quest } from './quest.js';
 import { stepGore } from '../player/hero-look.js';
 import { flushBirds, updateFlush } from '../render/flush.js';
 import { BIRDS, BIRD_R } from '../world/bird-points.js';
+import { updateDread } from './dread.js';
 import { CONDITIONS, CORPSE_RUN } from '../player/stats.js';
 
 const REACH = 2.9, _wall = new THREE.Vector3();   // (how far from where you stand a thing on the ground can be to be picked up, metres)
@@ -289,7 +290,7 @@ export function installGame(g) {
       const rel = _a.set(q.x * c - q.z * s, q.y, q.x * s + q.z * c), ease = fresh ? 1 : 1 - Math.exp(-dt / (0.15 + 1.1 * going)); torchRel.on = true; torchRel.p.lerp(rel, ease); torchRel.yaw += Math.atan2(Math.sin(yaw - torchRel.yaw), Math.cos(yaw - torchRel.yaw)) * (fresh ? 1 : 1 - Math.exp(-dt / 0.22)); torchRel.y = fresh || Math.abs(player.pos.y - torchRel.y) > 1.5 ? player.pos.y : torchRel.y + (player.pos.y - torchRel.y) * (1 - Math.exp(-dt / 0.12));
       { const c2 = Math.cos(torchRel.yaw), s2 = Math.sin(torchRel.yaw), r = torchRel.p; torchAt.set(player.pos.x + r.x * c2 + r.z * s2, torchRel.y + r.y, player.pos.z - r.x * s2 + r.z * c2); }
       const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
-    stepGore(dt, player.swimming ? 14 : player.stats.has('underRoof') ? 0 : 1.5 * WEATHER.k.rain); updateFlush(dt); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
+    stepGore(dt, player.swimming ? 14 : player.stats.has('underRoof') ? 0 : 1.5 * WEATHER.k.rain); updateFlush(dt); updateDread(dt, g); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open) { hud.prompt(null); return; }
     if (hit('KeyM') || (hit('Escape') && g.map.open)) g.map.toggle();

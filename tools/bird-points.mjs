@@ -12,8 +12,8 @@ import { deadAt } from '../src/world/dead-form.js';
 import { burntAt } from '../src/world/lair-form.js';
 import { hash21 } from '../src/util/math.js';
 
-const BIRDS_N = 90;
-const HOME = 40, HOME_R = 560, LAND_R = 1500, APART = 62;   // (how many near the start, how near; how far out the rest go; the least distance between two)
+const BIRDS_N = 150;   // (ninety until 23 Dec: long walks had no song at all)
+const HOME = 60, HOME_R = 560, LAND_R = 1500, APART = 62;   // (how many near the start, how near; how far out the rest go; the least distance between two)
 // [x, y, z, cell x, cell z, index in the cell] for each, y up in the crown
 function birdPoints() {
   const out = [], w = {}, apart = (x, z) => out.every((b) => Math.hypot(b[0] - x, b[2] - z) >= APART);
@@ -28,7 +28,7 @@ function birdPoints() {
 }
 
 const P = birdPoints();
-writeFileSync(new URL('../src/world/bird-points.js', import.meta.url), `// Where birds sing (the tester, 22 Dec: "bird sounds to have particular points, on trees, 90 in the whole world", loud under the tree
+writeFileSync(new URL('../src/world/bird-points.js', import.meta.url), `// Where birds sing (the tester, 22 Dec: "bird sounds to have particular points, on trees, 90 in the whole world"; the user, 23 Dec: 150; loud under the tree
 // and gone from 20 m away): each a tree of the layout, [x, y up in its crown, z, cell x, cell z, index in the cell]. Written by
 // tools/bird-points.mjs; a tree felled takes its bird with it (game.js).
 export const BIRD_R = 20;   // (how far one is heard, metres)

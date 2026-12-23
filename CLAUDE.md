@@ -266,6 +266,9 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   moment after you reach it). Jobs wait in one queue and run most urgent first (`PRIORITY`: the grass under your feet,
   then near terrain, trees and pickups, then distant blocks); a worker runs one job at a time and its reply is that job's.
   Anything a worker imports must stay free of three.js and the DOM.
+- **Something follows you in the Labyrinth** (`game/dread.js`): `DREAD.near` rises as you sprint and falls as you walk, stand, sneak or face it; it
+  keeps to the trail of your own steps, bows every flame through `DRAUGHT` (`render/flame.js`), never shows itself and never hurts. Off under `S.still`,
+  in the arena, in a fight and once the maze has fallen. `tests/suites/dread.mjs` steps it by hand.
 - Shared helpers (`clamp`, `lerp`, `smooth`, `seeded`, `hash21`, `tileNoise`) are in `src/util/math.js`; don't define
   them again. The world's own noise (`noise`, `fbm`, `hash2`) belongs to `gen.js`.
 - **Weather look** (graphics plan in `docs/plans/graphics-plan.md`): one wetness (`wetness.js`: `wettable()` patches a
@@ -313,7 +316,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   `icon-set.js`, shared with the prototype). `src/audio/sound.js`: the team's recordings, synthesis where there are none (its context opens while the world
   loads): effects, ambience and music each on a bus (the settings' sliders); `play()` picks a variant (never the last),
   varies pitch and volume, places a sound with `at` (pan and fall-off from the camera, `listen()`; muffled indoors) and
-  skips a repeat in the same instant; beds load when first wanted (`bed()`), fires crackle where they burn (`fires()`); birds sing only from ninety trees (`birds()`, `world/bird-points.js`, baked by `node tools/bird-points.mjs`: again after any change to the trees);
+  skips a repeat in the same instant; beds load when first wanted (`bed()`), fires crackle where they burn (`fires()`); birds sing only from a hundred and fifty trees (`birds()`, `world/bird-points.js`, baked by `node tools/bird-points.mjs`: again after any change to the trees);
   `AUDIO.log` and `AUDIO.meters()` for the tests (`tests/suites/audio.mjs`). `src/audio/music.js`: the music, Valheim's
   way (a land's track on coming into it, at dawn and dusk, then minutes of quiet; home by your fire; the bosses' fights;
   the title's and the story's), streamed from `<audio>` when it first plays.

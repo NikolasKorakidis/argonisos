@@ -11,6 +11,8 @@ import { FLASH } from './fx.js';
 
 // (the fires' clock: held while the screenshot tests hold the world still, game.js)
 export const FIRE_T = { t: 0 };
+// (a draught on every fire at once, k how strong, x and z the way it blows: what breathes in the Labyrinth, game/dread.js)
+export const DRAUGHT = { k: 0, x: 0, z: 0 };
 const h1 = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
 // (a smooth noise, -1 to 1, of unit wavelength)
 const n1 = (t, s) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return (h1(i, s) * (1 - u) + h1(i + 1, s) * u) * 2 - 1; };
@@ -24,6 +26,7 @@ export function burn(seed, out = {}, wild = 1, t = FIRE_T.t) {
   let dip = 0; if (!calm) { const i = Math.floor(a / GUTTER.every), at = h1(i, seed + 5) * 0.7 + 0.1, e = (a / GUTTER.every - i - at) * GUTTER.every; if (h1(i, seed + 9) < GUTTER.share && e > 0 && e < 0.75) dip = (e < 0.12 ? e / 0.12 : 1 - (e - 0.12) / 0.63) * (0.3 + 0.3 * h1(i, seed + 13)); }
   const up = 0.11 * breath + 0.12 * sway + 0.13 * flutter + 0.07 * shiver; out.k = Math.max(0.25, (1 + up * w) * (1 - dip * w)); out.h = Math.max(0.35, (1 + (0.9 * up + 0.08 * flutter) * w) * (1 - dip * w * 0.9));
   out.x = (0.62 * n1(a * 1.5, seed + 21) + 0.3 * n1(a * 4.6, seed + 23) + (calm ? 0 : 0.14 * n1(a * 11, seed + 25))) * w; out.z = (0.62 * n1(a * 1.35, seed + 31) + 0.3 * n1(a * 5.1, seed + 33) + (calm ? 0 : 0.14 * n1(a * 12, seed + 35))) * w; out.y = (out.h - 1) * 1.1;
+  if (DRAUGHT.k > 0) { const d = DRAUGHT.k * (calm ? 0.6 : 1); out.k *= 1 - 0.85 * d; out.h *= 1 - 0.55 * d; out.x += DRAUGHT.x * d * 1.6; out.z += DRAUGHT.z * d * 1.6; }
   const c = out.col ||= new THREE.Color(), q = out.k - 1; c.copy(MID).lerp(q < 0 ? LOW : HIGH, Math.min(1, Math.abs(q) * (q < 0 ? 1.5 : 2)));
   return out;
 }

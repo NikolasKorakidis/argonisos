@@ -598,6 +598,18 @@ const SFX = {
     noise(0.65, { ...o, type: 'bandpass', freq: 380, q: 1.4, vol: 0.32 * v, attack: 0.35, slide: 160 }); noise(0.5, { freq: 1300, q: 1, vol: 0.06 * v, attack: 0.3, slide: 300, pan: s.pan * 0.5, wet: 0.2 });
     noise(0.9, { ...o, type: 'bandpass', freq: 300, q: 1.2, vol: 0.42 * v, attack: 0.06, slide: -170, delay: 0.72 }); tone(62, 0.8, { type: 'sawtooth', vol: 0.05 * v, slide: -14, attack: 0.08, delay: 0.72, wet: 0.3, pan: s.pan * 0.5 });
     sub(0.7, { f0: 44, f1: 30, k: 0.35 * k, at, near: 15, far: 120, delay: 0.72, attack: 0.1, rumble: 0.3 }); },
+  // ---- what walks behind you in the Labyrinth (game/dread.js; at: where, k: how near, 0 far off to 1 at your neck). Its breath
+  // (in through the nose, then out, longer and lower, his growl slowed in it): far off a murmur, dulled and drowned in the
+  // echo; near, dry and plain and quick. hoof: one set down (side: which); heart: your own; neck: the breath at your neck
+  dread: ({ at, k = 0, what = 'breath', side = 1 } = {}) => {
+    const p = at ? spatial(at, 4, 200).pan : 0, v = labK * (0.05 + 0.4 * Math.pow(k, 1.4)), o = { bus: deepBus, brown: true, pan: p, wet: 1 - 0.75 * k }, dull = 0.55 + 0.75 * k; if (v < 0.004) return; note('dread:' + what, v);
+    if (what === 'heart') { for (const [d, f] of [[0, 1], [0.17, 0.7]]) tone(54, 0.16, { vol: 0.16 * k * f * labK, slide: -20, attack: 0.008, delay: d, wet: 0, bus: deepBus }); return; }
+    if (what === 'hoof') { noise(0.3, { ...o, type: 'lowpass', freq: 170 * dull, vol: 1.1 * v, attack: 0.006, pan: p + side * 0.1 }); tone(58, 0.24, { bus: deepBus, pan: p, vol: 0.45 * v, slide: -22, attack: 0.005, wet: o.wet }); if (k > 0.5) noise(0.05, { bus: deepBus, freq: 1500, q: 1.2, vol: 0.2 * v, pan: p, wet: 0.4 }); return; }
+    const neck = what === 'neck', q = neck ? 1.5 : 1, a = neck ? 0.5 : 1.05 - 0.45 * k, b = neck ? 2.1 : 1.7 - 0.6 * k;
+    if (!neck) { noise(a, { ...o, type: 'bandpass', freq: 330 * dull, q: 1.5, slide: 150, vol: 0.7 * v, attack: a * 0.6 }); if (k > 0.35) noise(a * 0.9, { bus: deepBus, freq: 1250, q: 1, slide: 300, vol: 0.1 * v * k, attack: a * 0.5, pan: p, wet: o.wet }); }
+    noise(b, { ...o, type: 'bandpass', freq: 290 * dull * q, q: 1.1, slide: -170, vol: 1.05 * v * q, attack: neck ? 0.05 : b * 0.18, delay: neck ? 0 : a + 0.08 }); if (k > 0.35) noise(b * 0.8, { bus: deepBus, freq: 1100, q: 0.7, slide: -600, vol: 0.2 * v * k * q, attack: 0.06, delay: neck ? 0 : a + 0.08, pan: p, wet: o.wet });
+    play('growl', { bus: deepBus, pan: p, wet: o.wet, vol: (neck ? 0.6 : 0.42) * v, rate: [0.38, 0.46], lp: 380 + 700 * k, delay: neck ? 0 : a, dur: b + 0.4, gap: 0.3 }); if (neck) { noise(0.16, { bus: deepBus, brown: true, type: 'lowpass', freq: 700, vol: 0.5 * v, pan: p, wet: 0.2 }); sub(1.2, { f0: 46, f1: 28, k: 0.35 * labK, attack: 0.05, rumble: 0.8 }); }
+  },
   // the snort and the scrape of a hoof as he lowers his horns to charge: the warning, so it's heard over the fight (some
   // 15 dB up, with the first pack's growl slowed in it for the bull's chest), the music dipping under it
   snort: ({ at } = {}) => { const s = place(at, 15, 160); if (s.k < 0.01) return; note('snort', s.k); duck(1, 0, { hold: 1, warn: true }); const v = 4.5 * s.k;
@@ -919,8 +931,8 @@ function undying(dt, k, rain) {
 // thin voices of it rising and falling each on its own slow clock, never together, over the team's gale slowed to half
 // its pace and dulled to a hollow rush; the weight of the stone under it, felt more than heard, and a low drone that
 // comes and goes. And now and then, far off in the dark and drowned in the echo: water dripping, the stone groaning as
-// it settles, and, rarely, something breathing. All on deepBus: not dulled as the world outside is (ambW).
-let labK = 0, labIn = 0, dripT = 3, groanT = 14, bullT = 45, humT = 6;
+// it settles. (What breathes in there goes by how you go: game/dread.js, SFX.dread.) All on deepBus: not dulled as the world outside is (ambW).
+let labK = 0, labIn = 0, dripT = 3, groanT = 14, humT = 6;
 export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
 function labyrinth(dt, rain, wind) {
   const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
@@ -932,10 +944,6 @@ function labyrinth(dt, rain, wind) {
   if ((dripT -= dt) <= 0) { dripT = rnd(2.5, 11) * (1 - 0.5 * rain); const p = rnd(-0.9, 0.9), n = Math.random() < 0.3 ? 2 : 1; for (let i = 0; i < n; i++) { const f = rnd(900, 1900); tone(f, 0.07, { vol: rnd(0.012, 0.035) * k, attack: 0.002, slide: f * 0.7, wet: 1, pan: p, delay: i * rnd(0.18, 0.5), bus: deepBus }); } }
   if ((groanT -= dt) <= 0) { groanT = rnd(22, 55); const p = rnd(-0.8, 0.8), o = { pan: p, wet: 1, bus: deepBus };   // (the stone settling: a block's grinding, slowed right down)
     if (!play(Math.random() < 0.5 ? 'boulder' : 'creak', { ...o, vol: 0.2 * e, rate: [0.3, 0.42], lp: 420 })) { const f = rnd(48, 70); tone(f, 3.2, { ...o, type: 'sawtooth', vol: 0.03 * e, slide: -f * 0.3, attack: 0.9 }); noise(2.6, { ...o, type: 'lowpass', freq: 220, slide: -90, vol: 0.12 * e, attack: 0.8, brown: true }); } LAB_LOG('groan'); }
-  if ((bullT -= dt) <= 0) { bullT = rnd(50, 120); const p = rnd(-0.7, 0.7), o = { pan: p, wet: 1, bus: deepBus }, kind = Math.random();   // (him: a breath let go through the nose, or a hoof set down, a long way in)
-    if (kind < 0.6) { if (!play('growl', { ...o, vol: 0.14 * e, rate: [0.38, 0.46], lp: 380 })) for (const [d, l] of [[0, 1.1], [1.5, 1.6]]) noise(l, { ...o, type: 'bandpass', freq: 300, q: 1.2, slide: -140, vol: 0.12 * e, attack: l * 0.35, brown: true, delay: d }); }
-    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { noise(0.35, { ...o, type: 'lowpass', freq: 130, vol: 0.3 * e, attack: 0.01, brown: true, delay: i * 0.95 }); tone(52, 0.3, { ...o, vol: 0.1 * e, slide: -18, delay: i * 0.95 }); }
-    LAB_LOG('beast'); }
 }
 const LAB_LOG = (k) => AUDIO.log?.push({ k: 'lab:' + k, i: -1, t: now(), bus: 'amb' });
 // (the filter that makes the gale hollow: made once, the first time it is wanted)

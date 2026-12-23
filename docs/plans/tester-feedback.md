@@ -59,7 +59,7 @@ machines. **What we need from them:** an F4 report from their PC, taken just aft
 
 | They asked for | What it does now | How to try it |
 |---|---|---|
-| 90 singing trees, loud up close, silent from 20 m | Ninety, each a real tree. Fell it and its song is gone. **Extra:** strike it and the birds burst out of the crown, and it stays quiet until they come back | Follow a song to its tree |
+| 90 singing trees, loud up close, silent from 20 m | Each a real tree; ninety at first, 150 since Patch 43. Fell it and its song is gone. **Extra:** strike it and the birds burst out of the crown, and it stays quiet until they come back | Follow a song to its tree |
 | Feet sinking in the temple's paved road | You walk on top of the stones | Walk up to the temple |
 | Map markers: double click to place, right click to choose, five kinds | All five, on the big map and the small one. **Extra:** your markers stand on the compass with their distance | M, then double click |
 
@@ -77,10 +77,8 @@ In the order we would do them.
 
 1. **Ask them three questions, not one.** Where did it stop? Where did you get lost? What did you do that the game ignored?
    The next list writes itself from those answers.
-2. **The Labyrinth answers you.** The breathing comes nearer if you run, and further off if you walk. It costs little, and it
-   is the horror they asked for.
-3. **Names on markers.** Type a word when you place one, as Valheim lets you.
-4. **Quiet between the birds.** Ninety trees over the whole island is sparse, and long walks have no song at all. If they
-   find it too quiet, 150 trees is one number to change in `tools/bird-points.mjs`.
-5. **A second quest line, by the owl.** The first ends at the temple. The next three steps could lead to a first house and a
+2. **Names on markers.** Type a word when you place one, as Valheim lets you.
+3. **A second quest line, by the owl.** The first ends at the temple. The next three steps could lead to a first house and a
    first night.
+
+Done since, in Patch 43: the Labyrinth answers how you walk (`tests/suites/dread.mjs`), and 150 singing trees instead of 90.
