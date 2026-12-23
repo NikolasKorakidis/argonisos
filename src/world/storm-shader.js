@@ -131,7 +131,8 @@ const STORM_AIR = `uniform vec3 fogCol; uniform float fogV, fogMax, hiK, mzR0, m
 const VIEW = `uniform sampler2D tDepth; uniform mat4 projInv, camWorld; uniform vec3 camPos; uniform vec2 halfRes, quartRes, fullRes, off; uniform vec2 camNF;
   vec3 rayAt(vec2 uv) { vec4 v = projInv * vec4(uv * 2.0 - 1.0, 1.0, 1.0); return normalize((camWorld * vec4(v.xyz / v.w, 0.0)).xyz); }`;
 
-// STEPS: how many strides at most (stormwall.js, by the preset); FINE: whether the smallest heads are looked up
+// STEPS: how many strides at most (stormwall.js, by the preset), LONG: how long they are in the cloud; FINE: whether the
+// smallest heads are looked up
 export const MARCH_FRAG = `${SHAPE}
   ${VIEW}
   layout(location = 1) out highp vec4 oFar;
@@ -143,13 +144,13 @@ export const MARCH_FRAG = `${SHAPE}
   // the cloud's surface at a point (metres inside it), and for the light how far out on a head it lies (0 in a cleft, 1 on
   // the crest)
   float envAt(vec3 p, float m, float h, vec2 c, float t, out float crest) {
-    vec2 w = wound(c, h); float R = rough(h); LOOKS += 2.0 + (t < 2600.0 ? 1.0 : 0.0) + (t < 800.0 ? 1.0 : 0.0);
+    vec2 w = wound(c, h); float R = rough(h); LOOKS += 2.0;
     vec4 L = textureLod(tNoise, vec3(rot(turnA, w), p.y * 0.7 - rise.x).xzy / 1600.0, 0.0);
     vec3 q = vec3(rot(turnB, w), p.y * 0.85 - rise.y).xzy + (L.a - 0.5) * vec3(150.0, 90.0, 150.0);
     float M = textureLod(tNoise, q / 640.0, max(LOD - 2.3, 0.0)).g, D = 0.5, F = 0.0;
+    if (t < 2600.0) { LOOKS += 1.0; D = textureLod(tNoise, (vec3(rot(turnC, w), p.y - rise.z).xzy + (L.a - 0.5) * 60.0 + (M - 0.5) * 20.0) / 215.0, max(LOD - 0.7, 0.0)).g; }
     #ifdef FINE
-    if (t < 2600.0) D = textureLod(tNoise, (vec3(rot(turnC, w), p.y - rise.z).xzy + (L.a - 0.5) * 60.0 + (M - 0.5) * 20.0) / 215.0, max(LOD - 0.7, 0.0)).g;
-    if (t < 800.0) F = (dot(textureLod(tNoise, (vec3(rot(turnC, w), p.y - rise.z * 1.3).xzy + (D - 0.5) * 9.0) / 61.0, max(LOD + 1.1, 0.0)).gb, vec2(0.7, 0.45)) - 0.56) * (1.0 - smoothstep(450.0, 800.0, t));
+    if (t < 800.0) { LOOKS += 1.0; F = (dot(textureLod(tNoise, (vec3(rot(turnC, w), p.y - rise.z * 1.3).xzy + (D - 0.5) * 9.0) / 61.0, max(LOD + 1.1, 0.0)).gb, vec2(0.7, 0.45)) - 0.56) * (1.0 - smoothstep(450.0, 800.0, t)); }
     #endif
     // (the shelf and the foot are layered, not lumpy: tiers one over another, round-lipped, a little uneven; and the tower
     // is wound about with faint bands, as the updraught turns it)
@@ -203,7 +204,7 @@ export const MARCH_FRAG = `${SHAPE}
         scud = smoothstep(0.58, 0.8, s34.x * 0.6 + s2 * 0.5) * smoothstep(12.0, 34.0, h) * smoothstep(-215.0, -150.0, fg.x);
         low = rain * 0.0075 + dust * 0.026 + scud * 0.03; form = mix(mix(s1, s3, clamp(dust * 0.026 / max(low, 1e-5), 0.0, 1.0)), 0.12 + 0.5 * s34.y, clamp(scud * 0.03 / max(low, 1e-5), 0.0, 1.0));
       }
-      float fine = (1.5 + t * 0.0095) * (1.0 + float(i) * 0.015), dt = max(fine, -env * 0.8); if (under) dt = min(dt, 8.0 + t * 0.018);
+      float fine = LONG * (1.5 + t * 0.0095) * (1.0 + float(i) * 0.015), dt = max(fine, -env * 0.8); if (under) dt = min(dt, 8.0 + t * 0.018);
       // (a long stride that lands inside the cloud goes back to where it went in, so its skin is met everywhere at the same
       // depth: left where it fell, the strides drew hatching over it)
       if (env > 0.0 && last < 0.0 && gone > fine * 1.2) { t -= gone * min(env / (env - last), 0.98) - fine * jit * 0.8; last = 1.0; continue; }
@@ -223,7 +224,7 @@ export const MARCH_FRAG = `${SHAPE}
         // one look towards the sun (or, where none of it comes through, out over the land, where the sky's light comes in under
         // the shelf from): how deep the cloud lies that way tells the lit side of a head from its shaded one
         // (while there is much of it still to be seen: deep in, the last answer does)
-        if (dens > 0.0 && T > 0.55) { float e = 5.0 + 4.0 * smoothstep(40.0, 260.0, t) + t * 0.009, cr; vec2 o2 = c / max(q, 1.0); vec3 ps = p + normalize(mix(vec3(o2.x, 0.12, o2.y), sunDir, smoothstep(0.02, 0.35, V.r))) * e; vec2 f2 = fieldAt(ps.xz), c2 = ps.xz - centre; float h2 = ps.y - f2.y;
+        if (dens > 0.0 && T > 0.55 * LONG) { float e = 5.0 + 4.0 * smoothstep(40.0, 260.0, t) + t * 0.009, cr; vec2 o2 = c / max(q, 1.0); vec3 ps = p + normalize(mix(vec3(o2.x, 0.12, o2.y), sunDir, smoothstep(0.02, 0.35, V.r))) * e; vec2 f2 = fieldAt(ps.xz), c2 = ps.xz - centre; float h2 = ps.y - f2.y;
           float m2 = m + f2.x - fg.x, e2 = mix(envAt(ps, m2, h2, c2, t * 1.8, cr), env - sunDir.y * e, bandK); float k = (e2 - env) / e; lit = mix(max(e2, 0.0) * 0.062, clamp(0.62 + k * 0.62, 0.0, 1.3), 0.6); relief = clamp(0.62 - k * 0.75, 0.06, 1.5); }
         float od = -log(max(V.r, 1e-3)) / ${GRID_K} + lit * 2.4;
         float S = ph0 * exp(-od) * 1.6 + ph1 * 0.62 * exp(-od * 0.36) + 0.075 * exp(-od * 0.11);
@@ -272,7 +273,7 @@ export const RESOLVE_FRAG = `
     float mv = smoothstep(0.02, 0.6, length((pu - uv) * halfRes));   // (0 while the view is held)
     vec4 old = textureLod(tOld, pu, 0.0), of = textureLod(tOldFar, pu, 0.0);
     vec4 lo = min(now, min(min(a, b), min(c, d))), hi = max(now, max(max(a, b), max(c, d))), pad = (hi - lo) * mix(0.9, 0.2, max(mv, hot)) + abs(hi) * mix(0.06, 0.01, max(mv, hot));
-    vec4 held = clamp(old, lo - pad, hi + pad);
+    vec4 held = mix(old, clamp(old, lo - pad, hi + pad), mine ? 1.0 : clamp(mv * 4.0 + hot, 0.0, 1.0));   // (while the view is held only in its own turn: by the others' rays, which fall beside its own, an edge of the cloud came and went)
     float k = mine ? mix(fresh, 0.55, hot) : max(mv * 0.1, hot * 0.18);   // (a flash is followed within a few frames: any sooner, and the strides showed as hatching while it lasted)
     gl_FragColor = mix(held, now, k); oFar = mix(of, nf, mine ? max(k, 0.5) : k);
   }`;

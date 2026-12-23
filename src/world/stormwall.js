@@ -18,7 +18,7 @@ import { scene, camera, composer, atmosphere, renderer, GFX, hemi, CONTEXT } fro
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
 import { WEATHER } from './weather.js';
-import { strike, flashP, flashI, boltGeo, BOLT_U, boltsLit, BOLT_VERT, BOLT_FRAG } from './lightning.js';
+import { LIGHTNING, strike, flashP, flashI, boltGeo, BOLT_U, boltsLit, BOLT_VERT, BOLT_FRAG } from './lightning.js';
 import { addShake } from '../render/fx.js';
 import { stormAmbience } from '../audio/sound.js';
 import { NOISE_FRAG, GRID, GRID_FRAG, MARCH_FRAG, RESOLVE_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
@@ -28,8 +28,9 @@ import { lerp } from '../util/math.js';
 
 const WALL_V = 0.3, TOP = 860;   // (where the anvil spreads: the dome over the middle climbs some 300 m higher)
 // The picture kept from frame to frame is this many times smaller than the frame each way (the march itself twice that:
-// storm-shader.js), and by the preset how many strides a ray may take and whether the smallest heads are looked up
-const SCALE = ULTRA ? 1 : 2, QUALITY = { medium: [56, false], high: [84, true], ultra: [110, true] };
+// storm-shader.js), and by the preset how many strides a ray may take, how long they are, and whether the smallest heads
+// are looked up
+const SCALE = ULTRA ? 1 : 2, QUALITY = { medium: [64, 1.6, false], high: [84, 1, true], ultra: [110, 1, true] };
 const E = 2600, FS = 20, FN = Math.round((2 * E) / FS) + 1;   // (the border field: ±E metres, a texel every FS)
 const CENTRE = new THREE.Vector2(-950, 950);                   // (the marsh's middle, which the storm turns round)
 const _w = { p: 0, y: 0, v: 0, r: 0 };
@@ -47,7 +48,7 @@ export function stormWallOut(x, z, out = new THREE.Vector2()) {
 // ---- The border field: the signed distance to the border (inside Valtos positive) from the biome field's crossings
 // spread outward (a two-pass chamfer), and the ground under it, smoothed, for the cloud's heights. Also the border's
 // points and which way is in, where the lightning strikes.
-let FIELD = null;
+const HOLDS = [62, 100, 250, 500, 800, 880, 1000, 1250]; let FIELD = null;
 function buildField() {
   const N = FN, f = new Float32Array(N * N), d = new Float32Array(N * N).fill(1e9), pts = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) f[j * N + i] = vAt(-E + i * FS, -E + j * FS) - WALL_V;
@@ -69,11 +70,13 @@ function buildField() {
   for (let r = 0; r < 2; r++) for (const [src, dst, step] of [[g, g2, 1], [g2, g, N]]) for (let k = 0; k < N * N; k++) {
     let s = 0, n = 0; for (let o = -3; o <= 3; o++) { const m = k + o * step; if (m >= 0 && m < N * N && (step === N || Math.floor(m / N) === Math.floor(k / N))) { s += src[m]; n++; } } dst[k] = s / n;
   }
+  // whether any of the storm can be over a place, its billows pushed all the way out: its shelf and what hangs under it, its body or its anvil
+  const holds = (k, i, j) => { const sd = (f[k] > 0 ? 1 : -1) * d[k]; if (sd < -720) return false; const x = -E + i * FS, z = -E + j * FS, q = Math.hypot(x - CENTRE.x, z - CENTRE.y), R = Math.hypot(x, z); return HOLDS.some((h) => macro(sd, h, q, R) > -140); };
   const data = new Uint16Array(N * N * 2); let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, sd = (f[k] > 0 ? 1 : -1) * Math.min(d[k], 3000);
     data[k * 2] = THREE.DataUtils.toHalfFloat(sd); data[k * 2 + 1] = THREE.DataUtils.toHalfFloat(g[k]);
-    if (sd > -720) { const x = -E + i * FS, z = -E + j * FS; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }   // (the box the march stays in: the anvil and its billows reach some 550 m past the border)
+    if (holds(k, i, j)) { const x = -E + i * FS, z = -E + j * FS; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }   // (the box the march stays in)
   }
   const tex = new THREE.DataTexture(data, N, N, THREE.RGFormat, THREE.HalfFloatType);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
@@ -81,7 +84,7 @@ function buildField() {
   // against each frame to tell whether the wall can be seen at all
   const T = 20, tiles = [];
   for (let tj = 0; tj < N; tj += T) for (let ti = 0; ti < N; ti += T) {
-    let any = false; for (let j = tj; j < Math.min(N, tj + T + 1) && !any; j++) for (let i = ti; i < Math.min(N, ti + T + 1); i++) if (f[j * N + i] > 0 || d[j * N + i] < 720) { any = true; break; }
+    let any = false; for (let j = tj; j < Math.min(N, tj + T + 1) && !any; j++) for (let i = ti; i < Math.min(N, ti + T + 1); i++) if (holds(j * N + i, i, j)) { any = true; break; }
     if (any) tiles.push(new THREE.Box3(new THREE.Vector3(-E + ti * FS - 20, -40, -E + tj * FS - 20), new THREE.Vector3(-E + (ti + T) * FS + 20, TOP + 420, -E + (tj + T) * FS + 20)));
   }
   return { tex, pts, tiles, bounds: new THREE.Vector4(x0, z0, x1, z1) };
@@ -163,7 +166,7 @@ const U = {
   turnA: { value: new THREE.Vector2(1, 0) }, turnB: { value: new THREE.Vector2(1, 0) }, turnC: { value: new THREE.Vector2(1, 0) }, turnS: { value: new THREE.Vector2(1, 0) }, rise: { value: new THREE.Vector3() }, uFall: { value: 0 }, bands: { value: BANDS.map(() => new THREE.Vector3(0, 0, 1e5)) }, bandsAt: { value: BANDS.map(() => new THREE.Vector4()) },
   sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, ambCol: { value: new THREE.Color() }, gndCol: { value: new THREE.Color() }, dustCol: { value: new THREE.Color(1.05, 0.8, 0.56) }, fogCol: { value: new THREE.Color() },
   flashCol: { value: new THREE.Color(0.62, 0.7, 1.0).multiplyScalar(1.5) }, flashOn: { value: 0 }, fogV: { value: 2400 }, fogMax: { value: 0.62 }, hiK: { value: 0 },
-  flashP: { value: flashP }, flashI: { value: flashI }, ...BOLT_U,
+  flashP: { value: flashP }, flashI: { value: [0, 0, 0, 0] }, ...BOLT_U,
   caves: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },   // (x, floor, z, radius of the Giants' caves near the wall: no cloud in them)
   mzR0: ATMO.mzR0, mzR1: ATMO.mzR1, mzAmt: ATMO.mzAmt, mzTop: ATMO.mzTop, mzSoft: ATMO.mzSoft, mzCol: ATMO.mzCol, mzColUp: ATMO.mzColUp, mzSun: ATMO.mzSun, mzSunDir: ATMO.sunDir,   // (the player's mist, over the wall's foot as over the land)
 };
@@ -182,7 +185,7 @@ class StormPass extends Pass {
     this.grid = new THREE.WebGL3DRenderTarget(...GRID, { depthBuffer: false }); const g = this.grid.texture; g.magFilter = g.minFilter = THREE.LinearFilter; g.wrapS = g.wrapT = g.wrapR = THREE.ClampToEdgeWrapping; g.generateMipmaps = false;
     this.marches = {}; this.resolve = quad(RESOLVE_FRAG); this.gridQ = quad(GRID_FRAG); this.keep = quad(KEEP_FRAG);
   }
-  get march() { const k = ULTRA ? 'ultra' : GFX.level === 'high' ? 'high' : 'medium', [steps, fine] = QUALITY[k]; STORM_COST.steps = steps; return (this.marches[k] ??= quad(MARCH_FRAG, fine ? { STEPS: steps, FINE: 1 } : { STEPS: steps })); }
+  get march() { const k = ULTRA ? 'ultra' : GFX.level === 'high' ? 'high' : 'medium', [steps, long, fine] = QUALITY[k], D = { STEPS: steps, LONG: long.toFixed(2) }; STORM_COST.steps = steps; return (this.marches[k] ??= quad(MARCH_FRAG, fine ? { ...D, FINE: 1 } : D)); }
   setSize(w, h) {
     const hw = Math.max(1, Math.ceil(w / SCALE)), hh = Math.max(1, Math.ceil(h / SCALE)), qw = Math.ceil(hw / 2), qh = Math.ceil(hh / 2); this.rt.setSize(qw, qh); for (const t of this.hist) t.setSize(hw, hh); this.lin.setSize(w, h); this.good = 0;
     U.fullRes.value.set(w, h); U.halfRes.value.set(hw, hh); U.quartRes.value.set(qw, qh); STORM_COST.march = qw * qh; STORM_COST.kept = hw * hh;
@@ -199,7 +202,7 @@ class StormPass extends Pass {
     U.fogCol.value.copy(scene.fog.color).multiplyScalar(0.8); U.fogV.value = Math.max(scene.fog.far * 2.2, 170);   // (the fog as it is drawn: high up it has opened out)
     // (by a clear day its own aerial perspective, thicker than the land's: it stands slate-blue across the island and
     // deepens towards its foot, never black against a bright sky; by night and in bad weather the fog's)
-    U.fogV.value = lerp(U.fogV.value, Math.min(U.fogV.value, 1500), HAZE.day); U.fogMax.value = 0.62 + 0.04 * HAZE.day;
+    U.fogV.value = lerp(U.fogV.value, Math.min(U.fogV.value, 1500), HAZE.day); U.fogMax.value = 0.62 - 0.06 * HAZE.day;
     // (how high the eye stands, as the fog clears with it in main.js: up there the wall takes the sky's haze, storm-shader.js)
     U.hiK.value = Math.min(1, Math.max(0, (camera.position.y - 90) / 140));
     const veil = Math.min(1, Math.max(0, (60 - scene.fog.far) / 40)); U.fogV.value += (scene.fog.far * 0.5 - U.fogV.value) * veil; U.fogMax.value += (1 - U.fogMax.value) * veil; U.fogCol.value.multiplyScalar(1 + 0.25 * veil);   // (a thick fog veils the wall as it does the land, in the fog's own colour)
@@ -336,7 +339,9 @@ export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunD
   U.gndCol.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity * 0.22);
   HAZE.day = Math.min(1, light.day + light.dusk * 0.4) * (1 - atmo.overcast) * (1 - WEATHER.storm);
   // (lightning in it: told apart from the frames without, as its light must not lag behind in the picture kept)
-  let fl = 0; for (let k = 0; k < 4; k++) fl += flashI[k]; U.flashOn.value = fl > 0.002 ? 1 : 0; U.hot.value = still ? 0 : Math.min(1, Math.abs(fl - lastFl) * 6 + (fl > 0.05 ? 0.35 : 0)); lastFl = fl;
+  // (the flashes as the cloud takes them: at once, or with "reduce flashing" on, coming up over a fifth of a second or so)
+  const ease = LIGHTNING.soft ? 1 - Math.exp(-dt / 0.13) : 1, I = U.flashI.value; let fl = 0; for (let k = 0; k < 4; k++) { I[k] += (flashI[k] - I[k]) * ease; if (I[k] < 0.002) I[k] = 0; fl += I[k]; }
+  U.flashOn.value = fl > 0.002 ? 1 : 0; U.hot.value = still ? 0 : Math.min(1, Math.abs(fl - lastFl) * 6 + (fl > 0.05 ? 0.35 : 0)); lastFl = fl;
   // how near the wall the player is: 1 at the border, nothing 350 m out
   const [D] = fieldAt(focus.x, focus.z), near = open ? 0 : Math.max(0, Math.min(1, 1 + D / 350)); STORM_WALL.near = near; STORM_WALL.away = open ? 9999 : Math.max(0, -D);
   // near it: the wind turns to blow in, harder; rain; the light darkens; dust and leaves are swept in

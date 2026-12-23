@@ -49,12 +49,18 @@ Counted in looks into its textures a ray (the same on every machine), with one r
 
 | View (960 × 540 or more, High) | Old | New |
 | --- | --- | --- |
-LOOKS_TABLE
+| From the summit | 49 | 60 |
+| Across the meadows (1300 m) | 44 | 53 |
+| At the shelf's edge (420 m) | 103 | 128 |
+| Under the shelf (140 m) | 178 | 184 |
+| At its face (30 m) | 223 | 154 |
+| From the sea (450 m) | 98 | 88 |
 
 The old one also drew its bands as see-through meshes, kept the depth every frame and blurred itself with a dear filter
 in the frame's own pass; those are gone, so a whole frame of it is no dearer than it was (timings in the patch's report).
-Medium takes 56 strides a ray for High's 84 and leaves out the smallest heads; Ultra 110, and keeps its picture at the full size. Low, which
-has no passes after the scene, has a plain curtain. None of it is drawn while out of view.
+Medium's strides are longer and at most 64 to High's 84, and it leaves out the smallest heads (a tenth to a quarter fewer
+looks); Ultra takes up to 110 and keeps its picture at the full size. Low, which has no passes after the scene, has the
+same great shape as a mesh (`shellGeo`), lit in its own shader. None of it is drawn while out of view.
 
 ## Things that bite
 - `macro` is written twice (GLSL and JS). Change both.
