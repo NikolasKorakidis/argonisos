@@ -96,6 +96,10 @@ edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `gam
   things to use and colliders, and every plant's geometry, hashed in the page. Run it before and after moving code in
   `structures.js`, `town.js`, `greek.js`, `site-pack.js` or `trees.js`; when the sites are *meant* to change,
   `--update` and paste the new fingerprint.
+- `node tests/run.mjs rooms` (no browser) and `node tests/run.mjs coop` (`coop`, `coop-island`, `coop-fight`, `coop-minotaur`,
+  `coop-chimera`: two games each, opened by `duo` in `tests/lib/pair.mjs`): after any change in `src/net/`, `server/`, or to what a
+  creature, a boss, a building or the save does. The dev server holds the rooms (kept in the git-ignored `.rooms/`): two windows of
+  one browser are two players.
 - `npm run test:update`: accept new screenshot baselines after an intended look change (check
   `tests/reports/visual.html` first). Never to make a refactor pass: a changed picture means the game changed.
 - Timings depend on the machine: check `uptime` first; with another heavy app running, perf numbers mean nothing.
@@ -247,6 +251,17 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
 - **Where you are has a mood** (`MOOD.place`/`dead`/`maze` and `LOOKS` in `render/mood.js`): the lair's pall, Skotos (the players' name
   for the Dead Lands: half the sky's light, `deadRed` in atmosphere.js) and the maze; the fights' moods lie over them.
 - **Yleos has trails** (`trailOff`, `TRAIL` in gen.js, a distance from a noise's zero line): whatever grows or lies there asks it.
+- **Playing together** (`src/net/`, `server/`; `docs/plans/coop.md`): playing alone must stay exactly as it was, so everything
+  asks `g.net?.on` (a room is up) or `g.net.together` (somebody is in it with you: menus then don't stop the world, nothing slows down).
+  Only what has *changed* on the island goes over the line, as keys and values, a shelf for each kind (`island.js`, looked over a
+  few times a second): anything new that is saved with the world needs a shelf there, or friends never see it. `net.lead` (the first
+  in the room who isn't away) sets the hour and the weather and wears what the rain wears.
+  **A creature is run by the computer of the player it is hunting** (`beasts.js`): `c.far` is the friend who runs it, nothing when it
+  is ours, so the AI goes on aiming at `g.player`. New code that makes a creature *decide* or *do* something once (choose a move, call
+  help, break a building, drop loot, end a phase) must be skipped when `c.far`, and told by its owner (`net.tellAll` / `net.hear`);
+  what is only seen is played on both. Whether a blow lands on you is always worked out on your own computer. A field added to a
+  creature is handed over with it unless `SKIP` lists it (list what isn't plain data). A blow takes less off a beast with friends near (`burden`).
+  What comes over the line is other people's word: check numbers and names, and never put it in as markup.
 - **Hitches come from shader compiles and uploads** (`docs/plans/perf-audit.md`). A material disposed takes its program
   with it: keep materials you will make again (the fader's copies are pooled), give patched copies a program key shared
   by every copy with the same shader (not their uuid), and put anything that first appears later into `warmUp`
@@ -309,6 +324,7 @@ occlusion) → HUD → `veg.cull` (packs the visible near trees into their batch
   the night in bed as a picture (the camera out over the house, the clock run on to morning, the weather left as it is, a
   saying of the Greeks from `sayings.js`) and a new trial's first waking in the grass · `items.js` items and recipes · `inventory.js` · `crafting.js` ·
   `harvest.js` · `loot.js` what searching the sites' jars, baskets, sacks and woodpiles with E gives (each remembered by site and place in `trial.looted`) · `combat.js` · `trial.js` bosses, clues, offerings · `chimera-fight.js` the Chimera's fight, a phase for each head (`PHASES`: the lion; the burn, nothing hurting it (`c.ward`) behind waves of fire; the goat, whose fire breaks three of the lair's rocks, `Lair.crack`/`shatter`/`mend`; the fall and its silence (`MUSIC.hush`); the serpent over the body lying slain, grown by `ChimeraRig.swell`, killed by its own fangs, or thrown down by a parry for three seconds, `floored`; `c.low` is where its head lies within a sword's reach, creatures.js `inArc`), each with its sky (`render/mood.js`, in the grade and the fog); `FIGHT` its numbers, `ZONE` where each blow falls, `threats()` the same for the tests and the bot: keep them in step; its fire, venom and claws in `render/chimerafx.js`; after changing any of it run `node tests/run.mjs chimera` (three suites, `chimera-moves`, `chimera-body` and `chimera-phases`, which can run side by side) and `node tests/bot/chimera.mjs --fights 7`, which plays it through the controls as three kinds of player · `guide.js` the guided steps · `quest.js` the first steps, at the side of the screen (`S.quest`; a save from before it counts as finished) · `owl.js` · `save.js` (`resettle.js`: what an older save left where the ground has since changed).
+- `src/net`: `room.js` the room as the game sees it (`game.net`: opening, joining, leaving, who is here, the night), `line.js` the socket and `LIVE`, the live rooms' address, `party.js` what the menus read and ask for (`PARTY`, `DOES`), `others.js` the other players' heroes, shown `LATE` ms behind, `island.js` the shared island's shelves, `beasts.js` the shared creatures and bosses. `server`: `room.js` the room itself (knows nothing of the game), `ws.mjs` and `local.mjs` for the dev server and the tests, `worker.js` + `wrangler.toml` for Cloudflare.
 - `src/build`: `pieces.js` piece definitions · `build.js` placement, snapping, support · `home.js` comfort and Rested, a fire's smoke under a closed roof, wood weathering in the rain. `src/creatures`: `creatures.js`
   AI and spawning · `models.js` bodies · the Chimera's: `chimera.js` its body (`chimera4.glb`, sculpted by `tools/assets/chimera4.py` with `sculpt.py`: solid forms skinned, painted corner by corner, on the old one's bones; `chimeraHead.glb` for the trophy stand; three r160 brightens vertex colours, so its script darkens them last; near the camera it thins away, `clearing`), `chimera-rig.js` its bones and planted paws, `chimera-moves.js` its moves as keys (`MOVES`: its poses and its damage both read them, so what is seen is what hurts). `src/ui`: `hud.js` the HUD and the inventory, `map.js` the map, its markers (`MARKS`, `S.map.marks`) and the compass, `title.js` the title and pause menu, `film.js` the two studios' logos at every start (`studioLogos`; any key or click skips) and the intro film after Begin the Trial (`introFilm`; only E skips, offered at ten seconds; `?nofilm` leaves both out; the videos are in the git-ignored `assets/video/pack/`, which `backup.mjs` carries to the live site; missing, the title just comes up), `intros.js` the local-only Intros menu,
   `buildmenu.js` the hammer's menu (`thumbs.js` its pictures: each piece's model drawn by a small renderer of its own, a few a frame while it's open), `creator.js` the character creator, `settings.js`, `patchnotes.js`, `devmenu.js` the dev
