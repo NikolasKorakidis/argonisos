@@ -22,6 +22,9 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).filt
   const src = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
   for (const m of src.matchAll(/'(all\/[\w-]+\/[\w-]+[a-z0-9])'/g)) used.add(m[1]);
   for (const m of src.matchAll(/\[([^[\]]*)\]\.map\(\(k\) => '(all\/[\w-]+\/[\w-]*)' \+ k\)/g)) for (const k of m[1].matchAll(/'([\w-]+)'/g)) used.add(m[2] + k[1]);
+  // (and lists on a prefix kept under a name of its own: const A = 'all/<pack>/<prefix>' … [...].map((k) => A + 'more-' + k);
+  // the rocks of the Chimera's lair, lair.js, were missed, and the live site lacked them)
+  for (const c of src.matchAll(/\b(\w+) = '(all\/[\w-]+\/[\w-]*)'/g)) for (const m of src.matchAll(new RegExp(`\\[([^[\\]]*)\\]\\.map\\(\\(k\\) => ${c[1]} \\+ (?:'([\\w-]*)' \\+ )?k\\)`, 'g'))) for (const k of m[1].matchAll(/'([\w-]+)'/g)) used.add(c[2] + (m[2] || '') + k[1]);
 }
 // (and any quoted '<pack>/<model>' that names a file there, for lists spelled without the 'all/' they're loaded with)
 for (const f of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).filter((f) => f.endsWith('.js') && !f.startsWith('dev'))) {
