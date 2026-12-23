@@ -84,7 +84,7 @@ export function farMapGround(mat) {
         vec3 mid = vRockP + dFdx(vRockP) * d.x + dFdy(vRockP) * d.y;
         if (vFar.x >= 0.0 && uFarOn > 0.5 && uTexel > 0.0) {
           float h1 = fract(sin(dot(cell + vFar.yz * 0.37, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 157.31 + 0.37);
-          fxK = step(h1, smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)));   // (each texel takes over at its own distance)
+          fxK = h1 < smoothstep(${FN0}.0, ${FN1}.0, length(vViewPosition)) ? 1.0 : 0.0;   // (each texel takes over at its own distance; never at none: this dice is so coarse that one in 256 throws a nought, and those lay about at your feet as pale squares)
           if (fxK > 0.5) {
             vec2 mc = clamp(floor((mid.xz - vFar.yz) / ts), 0.0, ${FAR_T - 1}.0);   // (the picture's texel under the middle)
             vec4 fc = textureLod(uFarAtlas, (vec2(mod(vFar.x, ${PER}.0), floor(vFar.x / ${PER}.0)) * ${FAR_T}.0 + mc + 0.5) / ${ATLAS}.0, 0.0);

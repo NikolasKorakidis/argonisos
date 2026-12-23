@@ -3,7 +3,7 @@
 // 4 km. Patches are built in a small pool of workers and swapped in only when ready: while children are still being
 // built the parent stays on screen, so the ground never has holes. Skirts hide the seams between detail levels.
 import * as THREE from 'three';
-import { WORLD } from './gen.js';
+import { WORLD, heightAt } from './gen.js';
 import { seeded, hash21, tileNoise } from '../util/math.js';
 import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
@@ -68,7 +68,7 @@ export class Terrain {
   // Pick the patches to draw around point p (camera). Returns true if the ground near p is fully covered. The children's
   // picks go straight into out, and are taken back out again if this patch is drawn in their place: no lists made.
   select(nd, p, out) {
-    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + Math.max(0, p.y - 120) * 0.5;
+    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + this.up;
     nd.lastUsed = this.frame; nd.d = d;
     if (nd.size > MIN_SIZE && d < nd.size * SPLIT) {
       const h = nd.size / 2, start = out.length;
@@ -85,6 +85,8 @@ export class Terrain {
   }
   update(camPos) {
     const f = ++this.frame, sel = this.sel; sel.length = 0;
+    const { x, z } = camPos, g = Math.max(0, heightAt(x, z), heightAt(x + 60, z), heightAt(x - 60, z), heightAt(x, z + 60), heightAt(x, z - 60));   // (the highest ground about: at a cliff's edge what lies straight below changes by hundreds of metres in a step)
+    this.up = Math.max(0, camPos.y - g - 120) * 0.5;   // (from high in the air everything is further off; by the height over the ground, not over the sea: standing on Olympos, the ground at your feet was drawn as coarsely as from a bird's height)
     this.select(this.node(-ROOT / 2, -ROOT / 2, ROOT), camPos, sel);
     for (const nd of sel) { nd.shown = f; if (nd.mesh) nd.mesh.visible = !nd.empty; }
     for (const nd of this.visible) if (nd.shown !== f && nd.mesh) nd.mesh.visible = false;
