@@ -365,6 +365,8 @@ body.titling > *:not(canvas):not(#title):not(#notes):not(#creator):not(#loading)
 #title .titem:hover, #title .titem:focus-visible { padding-left:2.625rem; outline:0; } #title .titem:hover::before, #title .titem:focus-visible::before { opacity:1; }
 #title .titem:is(:hover, :focus-visible) :is(b, small) { color:var(--ink); text-shadow:none; } #title .titem:active { padding-left:2.375rem; }
 #title .titem .new { justify-self:start; font:700 1rem/1 var(--sans); padding:.3125rem .625rem .375rem; border-radius:2px; color:#fff6e0; background:var(--red); font-style:normal; }
+/* (a long list, or a warning over it: closer together, so all of it stays clear of the foot of the page) */
+#title .tmenu:has(> :nth-child(7)) .titem { min-height:4rem; padding-top:.3125rem; padding-bottom:.4375rem; } #title .tside:has(.tlost) h1 { font-size:5.25rem; } #title .tside:has(.tlost) .meander { margin-bottom:.75rem; }
 #title .tlost { max-width:35rem; margin:.875rem 0 0; padding:.875rem 1.125rem; border-radius:var(--r); font:1.1875rem/1.4 var(--sans); color:#f4e6c4; background:rgba(122,38,20,.8); }
 #title .tfoot { position:absolute; left:max(1.75rem,6.4vw); right:max(1.25rem,3vw); bottom:1.5rem; display:flex; justify-content:space-between; gap:1.25rem; font:1.0625rem var(--sans); color:#cdb78e; }
 @keyframes tIn { from { opacity:0; transform:translateY(.75rem); } to { opacity:1; transform:none; } }

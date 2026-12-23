@@ -4,6 +4,32 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-44', name: 'Patch 44', title: 'All Aboard', date: '23 December 2026',
+    intro: 'The island is no longer yours alone, unless you want it to be. And every menu has been made again, larger and finer.',
+    sections: [
+      { t: 'Playing together', icon: 'ship', items: [
+        '<b>Up to four of you on one island.</b> Open the pause menu, choose Call Your Friends, and send them the link or read them the six letters on the sail. No account, nothing to install.',
+        '<b>What one does, all have.</b> Trees felled, houses built, chests filled, fires lit and secrets found are there for everyone, and the hour and the weather are the same for all.',
+        '<b>Your hero is your own.</b> Whoever visits a friend brings their hero, pack and skills along, and takes them home again.',
+        '<b>The island stays.</b> When you go to bed your friends can play on, and you find what they have done when you come back.',
+        '<b>Fight side by side.</b> Beasts go for whoever is nearest or has just hurt them. They are harder to bring down with friends about, and hit a little harder.',
+        '<b>The Minotaur and the Chimera come for all of you.</b> Either can turn from one of you to another, anyone\'s parry can stagger them, and everyone there when they fall is given their power.',
+        '<b>You can find each other.</b> Friends have their name over their head, a colour of their own, and a mark on the map, the small map and the compass.',
+        '<b>The night passes once everyone is in bed.</b> With friends about, a menu doesn\'t stop the world, so find somewhere safe first.',
+        '<b>Your grave opens only to you</b>, and a chest somebody is looking in is theirs until they close it.',
+      ] },
+      { t: 'The menus', icon: 'temple', items: [
+        '<b>Everything is larger and easier to read</b>, and grows with your screen: pictures, words, buttons and bars.',
+        '<b>Made of what the island is made of:</b> dark wood, fired clay and bronze, painted like an old vase.',
+        '<b>The pack</b> shows what you point at in a large picture, how much you carry as a bar, and a sign for every skill.',
+        '<b>The pause menu</b> puts what you can do first, with the settings beside it: Picture, Sound and Play.',
+        '<b>The map</b> fills the window, with your markers in a row under it to pick from.',
+        '<b>The hammer\'s menu</b> has a picture on every tab.',
+        '<b>The keys work everywhere:</b> arrows or Tab to move, Enter to choose, Escape to go back.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-43', name: 'Patch 43', title: 'Something Breathes', date: '23 December 2026',
     intro: 'The Labyrinth knows how you walk, and there is more song in the woods.',
     sections: [

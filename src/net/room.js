@@ -52,7 +52,7 @@ export class Net {
   // ---- the line
   dial(code, make) {
     this.code = code; PARTY.code = code; PARTY.link = `${location.origin}${location.pathname}?room=${code}`; const line = this.line = new Line(code, (first) => ({ v: 1, layout: WORLD_LAYOUT, pid: this.pid, name: this.name, look: this.g?.player.hero.look || this.look || null, ...(make && first ? { make: true } : {}) }), {
-      up: (first, m) => { PARTY.max = m.max; if (make && first) this.upload(); },
+      up: (first, m) => { PARTY.max = m.max; this.list = m.players || []; if (make && first) this.upload(); },
       all: (w) => { this.store = new Map(w.filter(([k]) => !this.island || KEPT.test(k))); if (this.island) this.again(w); else { this.pending = []; this.ok?.(true); } },
       keys: (e) => this.heard(e), who: (m) => this.who(m), state: (m) => this.others.get(m.i)?.hear(m) ?? this.early(m), event: (m) => this.event(m),
       down: (lost) => { for (const k of lost) this.island?.forget(k); this.state('lost'); this.clear(); }, refused: (why) => this.refused(why),
@@ -216,5 +216,5 @@ export async function setSail(query) {
   // (linked: this page was opened by a link, good or not; sure: by Come aboard on the title, so it isn't asked again; mine: your own
   // island, open to friends, is looked for, and what to do if it can't be reached is the title's to ask: ui/title.js)
   net.asked = asked; net.linked = query.has('room'); net.sure = query.has('aboard'); net.wanted = asked || own; if (query.has('room') && !asked) { net.no = 'none'; net.state('refused', say('none')); }
-  if (net.wanted && !await net.board(net.wanted, null) && own) { net.apart = PARTY.why; net.state('off'); } return net;
+  if (net.wanted && !await net.board(net.wanted, null) && own) { net.apart = net.no; net.state('off'); } return net;
 }

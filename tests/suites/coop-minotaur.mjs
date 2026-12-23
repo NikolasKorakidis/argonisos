@@ -25,7 +25,7 @@ export default {
     // ---- a parry by the one he isn't after
     await f.eval(`const c = g.trial.boss; await until(() => g.trial.reel(c, 2.5), 12000); return 1`); const reels = await all('["tired", "reel"].includes(g.trial.boss?.move?.k) || g.trial.boss?.tired > 0', 5000); s.check('a parry by either makes him reel, seen by both', reels.every(Boolean), JSON.stringify(reels));
     // ---- handed over between his moves
-    [o, f] = await own(); const to = await f.eval('return g.net.id'); await o.eval(`const c = g.trial.boss; await until(() => !c.move && !(c.intro > 0), 15000); g.net.beasts.give(c, ${JSON.stringify(to)}); return 1`);
+    [o, f] = await own(); const to = await f.eval('return g.net.id'); await o.eval(`const c = g.trial.boss; await until(() => c.far || (!c.move && !(c.intro > 0)), 15000); if (!c.far) g.net.beasts.give(c, g.net.others.get(${JSON.stringify(to)})); return 1`);   // (or he has turned by himself meanwhile)
     await f.step('he turns to the other, whole', `const c = await until(() => g.trial.boss && !g.trial.boss.far && g.trial.boss, 4000); return c && c.hp > c.max * 0.5 && c.state === 'chase' && c.arena ? true : c ? [c.hp, c.max, c.state, !!c.arena].join() : 'still theirs';`);
     await o.step('and is theirs for the one who had him', `return await until(() => g.trial.boss?.far, 4000) ? true : 'no';`);
     // ---- stone

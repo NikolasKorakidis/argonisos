@@ -33,9 +33,9 @@ export function titleScreen(g, ready, local = false) {
       <div class="tlogo"><div class="sup">The Trial of Zeus</div><h1>Argonisos</h1><div class="meander"></div></div>
       <div class="tload"><div class="load"><i></i></div><p class="tip">The island is rising from the sea…</p></div>
       ${g.saveLost ? `<p class="tlost">${SAVE_LOST}</p>` : ''}
-      ${apart ? `<p class="tlost">${apart}. Your island is open to friends, and what they have done there since cannot be fetched now. <b>Continue</b> plays your own copy, as you left it, and closes it to them.</p>` : ''}
+      ${apart ? `<p class="tlost">${apart === 'none' ? 'Your shared island is no longer kept for you and your friends. <b>Continue</b> plays your own copy, as you left it.' : 'Your shared island can\'t be reached just now. <b>Continue</b> plays your own copy, as you left it, and closes it to your friends.'}</p>` : ''}
       <nav class="tmenu hidden">
-        ${apart ? item('tAgain', 'Try Again', 'Look for your shared island once more') : ''}
+        ${apart && apart !== 'none' ? item('tAgain', 'Try Again', 'Look for your shared island once more') : ''}
         ${g.loaded ? item('tCont', 'Continue', `Day ${g.S.day}${ago ? ` · saved ${ago}` : ''}`) : ''}
         ${item('tNew', g.loaded ? 'New Game' : 'Begin the Trial', g.loaded ? 'Start a new trial (your saved world is lost)' : 'You wake up by a river in Argonisos')}
         ${item('tJoin', 'Join a Friend', 'Go aboard with the code they give you')}
