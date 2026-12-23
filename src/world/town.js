@@ -129,7 +129,7 @@ export function buildTown(st, s) {
   chest('townHouseE', ...at(24, -5.6, 0, -1.3, -1.75), 0, [['throwerHelmet', 1], ['leather', 2], ['resin', 1]]);
   put('twStatueBroken', 11.2, -8.6, 2.6, 0.5); put('twColumn', -31, -5, 0, 0.4); put('twColumnBase', -31, 5, 0, 0.45); put('twDrum', -29.5, 9, 1.2, 0);
   // and the green that has come back: cypresses at the street ends, olives and figs in the yards, bushes in the ruins
-  for (const [n, v, x, z, sc, r] of [['cypress', 0, -4.2, -36, 1, 0.4], ['cypress', 1, 4.2, -36, 0.95, 0.4], ['cypress', 0, -4.2, 36, 1.05, 0.4], ['cypress', 1, 4.2, 36, 1, 0.4], ['cypress', 0, -36, -4.2, 0.95, 0.4], ['cypress', 1, 36, 4.2, 1, 0.4],
+  for (const [n, v, x, z, sc, r] of [['spire', 0, -4.2, -36, 1, 0.4], ['spire', 1, 4.2, -36, 0.95, 0.4], ['spire', 0, -4.2, 36, 1.05, 0.4], ['spire', 1, 4.2, 36, 1, 0.4], ['spire', 0, -36, -4.2, 0.95, 0.4], ['spire', 1, 36, 4.2, 1, 0.4],
     ['olive', 1, -15.5, -31, 0.95, 0.5], ['olive', 0, 22.5, -24.5, 1, 0.5], ['fig', 0, -29, -12, 0.9, 0.4], ['olive', 2, 31, -9, 0.9, 0.5], ['pomegranate', 1, -27, 13, 0.85, 0.35],
     ['broom', 0, -21.4, -18.2, 1, 0], ['myrtle', 1, -23.4, -15, 1.1, 0], ['broom', 1, 26.4, 6.2, 1, 0], ['myrtle', 0, -3.9, 18.4, 1, 0], ['broom', 0, 13, -14, 1.1, 0], ['redbush', 0, 17.6, -19.5, 1, 0], ['fern', 0, -6, -26, 1, 0]]) {
     st.plant(ctx, n, v, x, 0, z, sc); if (r) st.solid(ctx, x, z, r);
@@ -146,7 +146,7 @@ export function buildSpot(st, s) {
     case 0:   // a roadside shrine: a goddess with her water jar on a pedestal, censers, offerings, two cypresses and a bench
       put('twPlinth', 0, -1, 0, 0.45); put('twStatue', 0, -1, 0, 0, 1, 1.0); put('twCenser', -0.9, -0.3, 0, 0.25); put('twCenser', 0.9, -0.3, 0.5, 0.25);
       put('twBowl', 0, 0.2, 0, 0, 0.5); put('twVase', -1.4, -1.2, 0.3, 0.35, 1, 0, false); put('twJar', 1.3, -1.4, 1.2, 0.35, 1, 0, false); put('twBench', 0, 2.6, Math.PI, 0.6);
-      plant('cypress', 0, -2.6, -2, 0.9, 0.4); plant('cypress', 1, 2.6, -2, 0.95, 0.4); break;
+      plant('spire', 0, -2.6, -2, 0.9, 0.4); plant('spire', 1, 2.6, -2, 0.95, 0.4); break;
     case 1:   // a cart lost on the way to market: its load spilt, a sack split open, straw, a broken jar
       put('twCart', 0, 0, 0.3, 1.5); put('twSacks', 1.8, 1.4, 0.8, 0.8); put('twSack', -1.6, 1.8, 1.9, 0.3); put('twBaskets', -1.9, -1.2, 0.5, 0.8);
       put('twStrawBundle', 2.2, -1.5, 1.4, 0.3); put('twJar', 0.6, 2.6, 2.2, 0.35, 1, 0, false); plant('broom', 0, -3, 2.5, 1); break;

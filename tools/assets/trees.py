@@ -450,6 +450,8 @@ KINDS = {
     'cv_roots0': lambda: humps(1.6, 0.08, 2), 'cv_roots1': lambda: humps(1.5, 0.1, 3), 'cv_roots2': lambda: humps(1.9, 0.11, 3),
     'cv_drift0': lambda: windfall(2.2, 0.15, False, (0.24, 0.225, 0.195), 0, 4, 0.13, 240, 0.9, 0.05), 'cv_drift1': lambda: windfall(2.7, 0.17, True, (0.225, 0.208, 0.178), 0, 5, 0.16, 300, 0.8, 0.05), 'cv_drift2': lambda: windfall(1.4, 0.13, False, (0.25, 0.235, 0.205), 0, 3, 0.12, 190, 1.0, 0.05),
     'cv_titan0': lambda: giant(17.6, 0.5, 11.6, 3.9, ((6, 1), (6, 0.8), (4, 0.42), (1, 0)), 1.5), 'cv_titan1': lambda: giant(19.0, 0.54, 12.6, 3.7, ((5, 1), (6, 0.88), (5, 0.55), (1, 0)), 1.5, lean=0.035), 'cv_titan2': lambda: giant(16.6, 0.47, 10.8, 4.1, ((7, 1), (5, 0.62), (1, 0.1)), 1.6, lean=0.01),
+    # (the sanctuaries' cypresses, planted and clipped by the priests: in leaf nearly to the ground)
+    'cv_spire0': lambda: cypress(11.0, 0.2, 0.75, 1.02, 1.05, BARK['cypress']), 'cv_spire1': lambda: cypress(12.2, 0.21, 0.7, 0.95, 1.05, BARK['cypress']),
 }
 def wings_mesh(name, W, leaf, n=1, k=1, seg=4):   # (the fir's: every nth bough, both its wings, grown k about its stem)
     me = bpy.data.meshes.new(name); V, F, U, N, Cc = [], [], [], [], []

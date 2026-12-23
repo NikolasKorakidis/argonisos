@@ -389,7 +389,7 @@ function thinCards(g, n, k) {
   out.computeBoundingSphere(); return out;
 }
 const STONY = new Set(['rock', 'boulder', 'pebbles']);   // (drawn in stone: rock.js)
-const BARKY = new Set([...SPECIES.filter((s) => s.res === 'tree').map((s) => s.name), 'birch', 'aleppo', 'carob', 'arbutus', 'autumn', 'stump', 'log', 'branch', 'roots', 'driftwood']);   // (in bark: wood.js)
+const BARKY = new Set(['spire', ...SPECIES.filter((s) => s.res === 'tree').map((s) => s.name), 'birch', 'aleppo', 'carob', 'arbutus', 'autumn', 'stump', 'log', 'branch', 'roots', 'driftwood']);   // (in bark: wood.js)
 const RUINS = new Set(['colfall', 'colstand', 'herm', 'wallruin']);   // (in stone without the rocks' edges)
 const FLOWERY = new Set(['flowers', 'lavender', 'mushrooms']);   // (small and bright: in texels of their own size, FLOWER_MAT)
 const TREE_TYPES = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'qdead', 'dead']);   // (fitted by height; the rest by bulk)

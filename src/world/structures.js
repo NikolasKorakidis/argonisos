@@ -19,7 +19,7 @@ import { groundDetail, SHADOW } from '../render/core.js';
 import { sendAhead, sent } from '../render/ahead.js';
 import { dust, burst, addShake } from '../render/fx.js';
 import { clamp, seeded } from '../util/math.js';
-import { propGeo, propMat, leafMat } from './trees.js';
+import { propGeo, propMat, leafMat, TREE_BUILDERS } from './trees.js';
 import { GMAT, amphora, pithos, bowl, jug, tripod, acroterion, antefixes, cartWheel, firewood, leaves, dice } from './greek.js';
 import { wettable } from './wetness.js';
 import { stony } from './rock.js';
@@ -77,7 +77,8 @@ const friezeTex = canvasTex((g, n) => {   // triglyphs and painted metopes
 friezeTex.repeat.set(1, 2);
 // An Italian cypress, the tree of the Greek sanctuaries (the packs have none: their "cypress" is a spreading pine): a dark
 // spire of foliage, widest a quarter of the way up and a little lumpy, on a short trunk, about 11 m tall; vertex-coloured
-// (dark: our light brightens vertex colours a lot), cut into facets like the packs' trees, drawn instanced (cypresses())
+// (dark: our light brightens vertex colours a lot), cut into facets, drawn instanced (cypresses()): what stands where ours,
+// tools/assets/trees.py's `cv_spire`, can't be loaded
 const CYPRESS = (() => {
   const H = 11, R = 1.15, N = 16, f = (t) => Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.28) / 2), 0.55) * Math.pow(1 - t, 0.85), top = Math.max(...Array.from({ length: N + 1 }, (_, i) => f(i / N)));
   const crown = new THREE.LatheGeometry(Array.from({ length: N + 1 }, (_, i) => new THREE.Vector2((R * f(i / N)) / top, 0.7 + (i / N) * (H - 0.7))), 9).toNonIndexed(), trunk = new THREE.CylinderGeometry(0.15, 0.24, 1.3, 6).translate(0, 0.45, 0).toNonIndexed();
@@ -88,6 +89,7 @@ const CYPRESS = (() => {
   const out = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) { const A = parts.map(([g]) => g.attributes[a].array), arr = new Float32Array(A[0].length + A[1].length); arr.set(A[0]); arr.set(A[1], A[0].length); out.setAttribute(a, new THREE.BufferAttribute(arr, 3)); }
   out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2)); return out;
 })();
+TREE_BUILDERS.spire = () => CYPRESS;
 export const SMAT = {
   marble: new THREE.MeshStandardMaterial({ map: marbleTex, roughness: 0.72, color: 0xc8c0b1, envMapIntensity: 0.45 }),   // (no brighter or shinier: it burned out white and mirrored the sky)
   ivory: new THREE.MeshStandardMaterial({ color: 0xe6d3ad, roughness: 0.42, emissive: 0x1c140a }),
@@ -1479,9 +1481,13 @@ export class Structures {
   }
   // Italian cypresses (CYPRESS) at site-local [x, z, size, stretch] on the ground, in one batch, each turned its own way
   cypresses(ctx, list) {
-    const m = new THREE.InstancedMesh(CYPRESS, propMat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
-    list.forEach(([x, z, s, k = 1], i) => { m.setMatrixAt(i, m4.compose(p.set(x, this.groundY(ctx, x, z) - 0.2, z), q.setFromAxisAngle(up, (x * 5.1 + z * 2.3) % 6.28), sc.set(s, s * k, s))); this.solid(ctx, x, z, 0.35 * s); });
-    m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); ctx.grp.add(new THREE.Group().add(m));   // (in a group of its own: occlusion.js fades a site's meshes whole, and one tree in the way would fade the avenue)
+    const g = new THREE.Group(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    for (const v of [0, 1]) { const pg = propGeo('spire', v), mine = list.filter((_, i) => i % 2 === v); if (!mine.length) continue;
+      for (const [geo, mat] of [[pg.geo, pg.mat || propMat], pg.cards ? [pg.cards, pg.cardMat || leafMat] : null].filter(Boolean)) {
+        const m = new THREE.InstancedMesh(geo, mat, mine.length); mine.forEach(([x, z, s, k = 1], i) => m.setMatrixAt(i, m4.compose(p.set(x, this.groundY(ctx, x, z) - 0.05, z), q.setFromAxisAngle(up, (x * 5.1 + z * 2.3) % 6.28), sc.set(s, s * k, s))));
+        m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); } }
+    for (const [x, z, s] of list) this.solid(ctx, x, z, 0.35 * s);
+    ctx.grp.add(g);   // (in a group of its own: occlusion.js fades a site's meshes whole, and one tree in the way would fade the avenue)
   }
   // a stand of one plant or stone from the vegetation set at given places [x, y, z, size, turn] (site-local), one batch
   // (in a group of its own, like the cypresses, so the occlusion fade takes one at a time)

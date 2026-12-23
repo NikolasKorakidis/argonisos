@@ -229,7 +229,10 @@ export function rockGround(mat) {
       // of 20 Nov, item 15: a featureless cone at middle distance): pale and darker beds some 9 m thick, wandering with the
       // noise, faded out where they would be finer than a pixel or two; nothing finer than the broad channels
       float rfar = smoothstep(45.0, 170.0, length(vViewPosition));
-      float rsl = vRockP.y / 9.0 + (rmacro - 0.5) * 3.0 + (rpatch - 0.5) * 1.5, rsb = sin(rsl * 6.2832) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl)));
+      // (each bed a tone and a thickness of its own, over broader ones of thirty metres and more, and here strong, there hardly
+      // to be made out: as an even wave they were the rows of a knitted jumper all over the mountain)
+      float rsl = vRockP.y / 11.0 + dot(vRockP.xz, vec2(0.013, -0.009)) + (rmacro - 0.5) * 6.0 + (rpatch - 0.5) * 2.0, rsw = rsl * 0.31 + 0.6 * sin(rsl * 0.7) + 5.0, rsi = floor(rsl + 0.35 * sin(rsl * 2.1)), rsf = smoothstep(0.6, 1.0, rsl + 0.35 * sin(rsl * 2.1) - rsi), rsj = floor(rsw), rsg = smoothstep(0.7, 1.0, rsw - rsj);
+      float rsb = (mix(fract(sin(rsi * 12.9898) * 43758.5453), fract(sin((rsi + 1.0) * 12.9898) * 43758.5453), rsf) - 0.5) * (1.0 - smoothstep(0.2, 0.5, fwidth(rsl))) * (0.35 + 1.3 * smoothstep(0.35, 0.7, rbroad)) + (mix(fract(sin(rsj * 78.233) * 43758.5453), fract(sin((rsj + 1.0) * 78.233) * 43758.5453), rsg) - 0.5) * 1.3;
       rtone *= mix(1.0, 0.72 + rbroad * 0.56, rfar * 0.7) * (1.0 + rsb * 0.12 * rmtn);
       float rmean; vec4 rst = stoneWall(vRockP, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)) * mat3(viewMatrix)), stoneK(), PX_REACH, uRockTex, rmean);   // (the island's stone, painted as the boulders on these slopes are: rock.js)
       // (the drawing's slabs are lit as faces of a cliff are; lying flat each was a patch of another shade with a toothed edge,
