@@ -7,12 +7,12 @@ const SETUP = `localStorage.removeItem('argonisos.world.v1'); g.save = () => fal
   for (const c of [...g.creatures.list]) g.creatures.remove(c); g.owl.update = () => {}; g.owl.o.g.visible = false; return true;`;
 const D = `const D = await import('/src/world/dead-form.js'), S = await import('/src/world/sites.js'), H = AG.heightAt, L = D.DEAD;`;
 // where every other place stood before the Labyrinth moved (19 Dec), to a tenth of a metre: [x, z, height] (the second cave
-// and the Chimera's shrine where they moved to on 20 Dec: tests/suites/lair.mjs)
+// and the Chimera's shrine where they moved to on 20 Dec: tests/suites/lair.mjs; the peak and what stands on Olympos where they came when it was carved anew on 23 Dec)
 const PLACES = {
   temple: [[80.6, -255, 23]], house: [[-17, -177, 13.5]], olives: [[262.5, 209.7, 12.4], [-159, 149.3, 14.3], [-200.7, -38.7, 14], [-256.3, -228.2, 12], [254.7, -231.7, 15.5]],
-  caves: [[1020.9, 355, 80.9], [-234, -1212, 17.8], [-943.2, -554.2, 78.8], [-446.6, -968.6, 91.5]], chimera: [[325, 1125, 57]], peak: [[349.8, -1021.8, 518]], town: [[-564.1, 219.1, 14.1]],
+  caves: [[1020.9, 355, 80.9], [-234, -1212, 17.8], [-943.2, -554.2, 78.8], [-446.6, -968.6, 91.5]], chimera: [[325, 1125, 57]], peak: [[349.8, -1021.8, 602]], town: [[-564.1, 219.1, 14.1]],
   spots: [[596, 119.7, 9.1], [279.5, 325, 14.6], [165.2, 552.9, 16.4], [-280.8, 670.4, 12.6], [-603.3, 378.8, 12.7], [-661, 232.7, 17.1], [-638.3, -11, 15.1], [-154.3, -231.5, 12.4], [-161.4, -395.3, 13.6], [177.5, -354.4, 16], [411.7, -402.2, 13.3], [111.8, -45.3, 11.1]],
-  mtn: [[323.9, -809.5, 276.1], [213.3, -780.2, 208.7], [391.7, -995.1, 506.5], [335.7, -1085, 465.5]],
+  mtn: [[433.1, -724.3, 276.3], [383.7, -715.9, 253.9], [434.7, -784.6, 347.6], [399.2, -992.5, 623.2], [451, -879.4, 491], [235.8, -1054.5, 396.4], [209.2, -1118.7, 448]],
 };
 // how many of the Labyrinth's highest points (its outer wall's towers and horns all round, the crown of its dome) an eye
 // at (x, z) has a clear line to over the land: 2.2 m up, looking every 4 m
