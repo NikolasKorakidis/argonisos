@@ -8,7 +8,7 @@ export const PATCHES = [
     intro: 'The woods have been grown again from the root, Olympos carved anew, and the Labyrinth is dark once more.',
     sections: [
       { t: 'The woods', icon: 'tree', items: [
-        '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates. Real limbs, real roots, and leaves you can tell apart.',
+        '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates, and the giants of the old wood. Real limbs, real roots, and leaves you can tell apart.',
         '<b>The forest floor too:</b> mossy trunks the wind brought down long ago, rotted stumps, dead boughs, and pale driftwood along the shore.',
         '<b>No more black lines</b> across bark, boulders, marble and the ground. Fallen columns are real marble, dulled by the rain.',
         '<b>A felled tree parts where you cut it.</b> The stump shows its rings and splinters, and the log has the bark and the thickness of the tree it came from.',
