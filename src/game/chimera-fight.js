@@ -374,7 +374,7 @@ function serpent(tr, c, dt) {
 function strike(tr, c, m, dt, H) {
   const g = tr.g, P = g.player, D = FIGHT.strike, M = MOVES.strike, B = c.body, e = m.e, r = root(c), reach = (B.rig?.longS ?? 15) * 0.92;
   if (c.far && !m.to) return 'strike'; if (!c.far && (e < M.lock || !m.to)) { const dx = P.pos.x - r.x, dz = P.pos.z - r.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, reach) / l; m.to = V(r.x + dx * k, 0, r.z + dz * k); m.to.y = groundAt(tr, V(m.to.x, P.pos.y, m.to.z)); }
-  if (e > 0.35 && !m.hit2) { m.mark ||= mark(m.to, { r: D.r, color: 0x9aff40, life: 3 }); m.mark.m.position.set(m.to.x, m.to.y + 0.12, m.to.z); m.mark.set(clamp((e - 0.35) / (M.hit - 0.35), 0, 1) * 0.7, D.r); }
+  if (e > 0.35 && !m.hit2) { m.mark ||= mark(m.to, { r: D.r, color: 0xb4c44a, life: 3 }); m.mark.m.position.set(m.to.x, m.to.y + 0.12, m.to.z); m.mark.set(clamp((e - 0.35) / (M.hit - 0.35), 0, 1) * 0.7, D.r); }
   B.tailTo = (m.tip ||= V()).copy(m.to).setY(m.to.y + 0.6); if (H.once('sw', M.hit - 0.4)) g.sound?.('sting', { at: B.point('snakeHead') || r });
   if (H.once('hit2', M.hit)) { m.mark?.done(); const s = H.blow('strike', D.dmg, V(lerp(m.to.x, r.x, 0.3), m.to.y + 1, lerp(m.to.z, r.z, 0.3))); if (typeof s === 'number' && s > 0) P.stats.add('poisoned', D.venom);
     const q = m.to.clone().setY(m.to.y + 0.3); if (c.move === m) { FX.stingFx(B.point('snakeHead') || q.clone().setY(q.y + 3), q); dust(q, 12, 0x7a6c5c, 0.9); }   // (parried, it spills no venom and strikes no ground: either would hide its head from you)

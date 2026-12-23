@@ -1,4 +1,4 @@
-// The Chimera's body in the game: the three-headed model (tools/assets/chimera4.py), its hide (pixel texture, the light and
+// The Chimera's body in the game: the three-headed model (tools/assets/chimera5.py), its hide (pixel texture, the light and
 // the gold of its end: render/bossskin.js) and what moves it (chimera-rig.js, posed by chimera-moves.js). The same small
 // interface as every other body (models.js): obj, animate(state, speed, dt), feet, footfalls, cue, point, act, flash, dispose.
 // What it plays is told by the fight each frame (game/chimera-fight.js): play(move, seconds into it, which way round),
@@ -15,7 +15,7 @@ import { MOVES, hitOf, pose } from './chimera-moves.js';
 
 let kit = null;
 // (what each of its materials is, by the name the model gives it: how its texels lie on it (pixel.js), and whose eyes they are)
-const SKIN = { hide: 'coat', scale: 'scales', wet: 'wet' }, EYES = { eyeLion: 'lion', eyeGoat: 'goat', eyeSnake: 'snake' };
+const SKIN = { hide: 'hide', scale: 'hide', wet: 'wet' }, EYES = { eyeLion: 'lion', eyeGoat: 'goat', eyeSnake: 'snake' };
 // an eye lit from within by its own colour, as bright as k: it goes out with its head
 function lit(mat, k) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + '|eye'; mat.onBeforeCompile = (s, r) => { base?.call(mat, s, r); s.uniforms.uEye = k; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uEye;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uEye;'); };
@@ -37,8 +37,10 @@ function steady(mat) {
   mat.customProgramCacheKey = () => key; return mat;
 }
 // (the models before it stand in where the pack folder hasn't the new one yet: the rig does without what they lack)
-const template = () => (kit ||= loadPack('chimera4').catch(() => loadPack('chimera3')).catch(() => loadPack('chimera')).then((gl) => { gl.scene.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.geometry.userData.shared = true; for (const t of [].concat(m.material)) t.userData.shared = true; } }); return gl.scene; }));
+const template = () => (kit ||= loadPack('chimera5').catch(() => loadPack('chimera4')).catch(() => loadPack('chimera3')).catch(() => loadPack('chimera')).then((gl) => { gl.scene.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.geometry.userData.shared = true; for (const t of [].concat(m.material)) t.userData.shared = true; } }); return gl.scene; }));
 const STATES = { roar: 'roar', dead: 'death', stagger: 'down', tired: 'tired' };   // (the states others put it in that have a pose of their own)
+// (how much of a blow the tail's lash is, e seconds into it: all of it from as it is let go until it has gone by)
+const whipAt = (M, n) => (M?.whip && n.e > M.hit - 0.1 && n.e < M.over + 0.08 ? M.whip : 0);
 const _p = new THREE.Vector3(), ease = (a, b, k) => a + (b - a) * k, TAILK = ['ta', 'tr', 'ty', 'tk', 'sj', 'sl', 'wave', 'tl'], _t = {};
 
 export class ChimeraBody {
@@ -76,7 +78,7 @@ export class ChimeraBody {
     const g = this.floor, f = g ? g(o.position.x, o.position.z, o.position.y) : o.position.y, off = o.position.y - f, air = this.air ?? (off > 0.7 ? off : 0);
     this.heat += ((M?.heat ?? (this.worn || 0)) - this.heat) * Math.min(1, dt * 1.5); R.heat = this.heat;
     if (this.see) R.lookAt.copy(this.see); else R.lookAt.set(Math.sin(o.rotation.y) * 18, 3, Math.cos(o.rotation.y) * 18).add(o.position); if (this.tailTo) R.tailAt.copy(this.tailTo); R.goatAt = this.goatTo; R.groundAt = g; R.want = w;
-    R.grow = this.grow; R.update(dt, { v: air > 0 || R2 ? 0 : this.speed || 0, w: R2 ? 0 : this.turn || 0, air, quick: M?.quick ?? 1, whip: M?.whip ?? 0, still: R2 || (n && (n.k === 'death' || n.k === 'down')) });
+    R.grow = this.grow; R.update(dt, { v: air > 0 || R2 ? 0 : this.speed || 0, w: R2 ? 0 : this.turn || 0, air, quick: M?.quick ?? 1, whip: whipAt(M, n), nose: M?.nose, bite: n?.k === 'bitten', slow: M?.coil?.[1] ?? (this.slain ? 11 : 9.5), calm: M?.coil?.[0], still: R2 || (n && (n.k === 'death' || n.k === 'down')) });
   }
   // the paws that came down since the last frame: where each is in the world (creatures.js stomp)
   footfalls() { return this.rig ? this.rig.falls.map((f) => f.p) : null; }
