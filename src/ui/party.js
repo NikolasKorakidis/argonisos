@@ -59,7 +59,7 @@ function build(g) {
   }
   // ---- the words and the buttons, by how things stand
   const line = (t, bad = false) => { const e = $('ptLine'); if (e.textContent !== t) e.textContent = t; e.classList.toggle('bad', bad); };
-  const main = (t, on = true) => { const b = $('ptMain'); if (t && performance.now() > said) b.textContent = t; b.classList.toggle('hidden', !t); b.disabled = !on; };
+  const main = (t, on = true) => { const b = $('ptMain'); if (t && (performance.now() > said || t !== 'Copy the link')) b.textContent = t; b.classList.toggle('hidden', !t); b.disabled = !on; };
   function sync() {
     if (el.classList.contains('hidden')) return;
     const s = PARTY.state, ask = waiting(), join = mode === 'join' && (!aboard() || ask), n = PARTY.players.length, up = join || (s === 'on' || s === 'lost'); draw();
@@ -111,7 +111,7 @@ function build(g) {
     coming = true; found = { ...found }; sync(); try { await DOES.join(c); } catch { /* the state says so */ }
     coming = false; if (PARTY.state === 'refused') found = null; else if (aboard() || PARTY.state === 'opening') spent(); if (aboard()) close(); else sync();
   }
-  const tell = async (b, text, was) => { const ok = await copy(text); said = performance.now() + 1500; b.textContent = ok ? 'Copied' : 'Could not copy it'; setTimeout(() => { b.textContent = was; said = 0; sync(); }, 1500); };
+  const tell = async (b, text, was) => { const ok = await copy(text); said = performance.now() + 1500; b.textContent = ok ? 'Copied' : 'Could not copy it'; setTimeout(() => { if (b.textContent === (ok ? 'Copied' : 'Could not copy it')) b.textContent = was; said = 0; sync(); }, 1500); };
   $('ptMain').onclick = () => { if (waiting()) aboardNow(); else if (mode === 'join' && !aboard()) board(); else if (aboard()) tell($('ptMain'), PARTY.link || dashed(PARTY.code), 'Copy the link'); else raise(); };
   $('ptAlso').onclick = $('ptCode').onclick = () => tell($('ptAlso'), dashed(PARTY.code), 'Copy the code');
   $('ptLeave').onclick = async () => { const n = PARTY.players.length - 1; if (n > 0 && !confirm('Leave your crew and play alone again?')) return; try { await DOES.leave(); } catch { /* the state says so */ } sync(); };
