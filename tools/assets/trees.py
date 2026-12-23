@@ -323,6 +323,8 @@ def broad(H, r, h, R, low, rings, clump, leaf, tone, size=1.2, per=34, lr=0.3, f
         p, rr, _ = T.at((h * rnd(0.6, 0.75) + 0.6) / (h + 0.6)); a = rnd(0, 6.283); A.append(grow(p, on(a, 0.4), r * 2.2, r * 0.3, r * 0.12, 3, 0.15, 0.08))
     mid = [(q, c) for q, c, _ in cl]; cards = crown(mid, size, per, under)
     return dict(W=[T, lead] + A + B + extra + roots(r * 0.95, rootn, reach), tw=tw, cards=cards, leaf=leaf, tone=tone, tris=tris, fuse=dict(flute=flute, twist=twist, hollow=hollow, lump=lump))
+def giant(H, r, h, R, rings, clump, k=2.6, lean=0.02, seed=0):   # (a giant of the old forest: an oak drawn small and grown k times over once it is one solid, on great roots like walls; bare for thirty metres, its crown the forest's roof)
+    T = broad(H, r, h, R, h - 0.9, rings, clump, 'oak', (0.13, 0.09, 0.058), 1.05, 40, 0.27, (8, 0.17), lean, rootn=0, top=0.56, wander=0.12, tris=1750, lump=0.05); T['W'] += roots(r * 0.92, 8, 1.15, z=0.85) + roots(r * 0.8, 5, 0.6, 0.4, 0.5); T['k'] = k; return T
 def pine(H, r, bare, n, L, size, per, tone, flat=0.42, lean=0.05, clump=1.25):   # (the black pine: a bare trunk, then arms with flat clouds of needles on them, wider and flatter to the top)
     T = trunk(H * 0.93, r, 0.09, lean, 0.09, 10, 0.3); A = []; cl = []
     for i in range(n):
@@ -447,6 +449,7 @@ KINDS = {
     'cv_branch0': lambda: bough(1.8, 0.05), 'cv_branch1': lambda: bough(1.4, 0.06), 'cv_branch2': lambda: bough(1.05, 0.04),
     'cv_roots0': lambda: humps(1.6, 0.08, 2), 'cv_roots1': lambda: humps(1.5, 0.1, 3), 'cv_roots2': lambda: humps(1.9, 0.11, 3),
     'cv_drift0': lambda: windfall(2.2, 0.15, False, (0.24, 0.225, 0.195), 0, 4, 0.13, 240, 0.9, 0.05), 'cv_drift1': lambda: windfall(2.7, 0.17, True, (0.225, 0.208, 0.178), 0, 5, 0.16, 300, 0.8, 0.05), 'cv_drift2': lambda: windfall(1.4, 0.13, False, (0.25, 0.235, 0.205), 0, 3, 0.12, 190, 1.0, 0.05),
+    'cv_titan0': lambda: giant(17.6, 0.5, 11.6, 3.9, ((6, 1), (6, 0.8), (4, 0.42), (1, 0)), 1.5), 'cv_titan1': lambda: giant(19.0, 0.54, 12.6, 3.7, ((5, 1), (6, 0.88), (5, 0.55), (1, 0)), 1.5, lean=0.035), 'cv_titan2': lambda: giant(16.6, 0.47, 10.8, 4.1, ((7, 1), (5, 0.62), (1, 0.1)), 1.6, lean=0.01),
 }
 def wings_mesh(name, W, leaf, n=1, k=1, seg=4):   # (the fir's: every nth bough, both its wings, grown k about its stem)
     me = bpy.data.meshes.new(name); V, F, U, N, Cc = [], [], [], [], []
@@ -489,6 +492,10 @@ for i, (name, make) in enumerate(KINDS.items()):
     random.seed(500 + i * 13); bpy.ops.wm.read_factory_settings(use_empty=True); T = make(); W = T['W']
     if W: wood = fuse(W, T['tris'], seed=i, **T['fuse'])
     else: wood = bpy.data.objects.new('wood', bpy.data.meshes.new('wood')); bpy.context.scene.collection.objects.link(wood)   # (a shrub: stems alone)
+    if T.get('k'):   # (a giant, grown to its size: its bark and its shade are worked out at that)
+        k = T['k']; wood.data.transform(Matrix.Scale(k, 4))
+        for l in W + T['tw']: l.p = [p * k for p in l.p]; l.r = [q * k for q in l.r]; l.d = [q * k for q in l.d]; l.under *= k
+        for c in T['cards']: c.p = c.p * k; c.x = c.x * k; c.y = c.y * k
     def finish(o, twigs):
         limbs = list(W)
         if twigs:

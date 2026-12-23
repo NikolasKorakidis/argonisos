@@ -19,6 +19,7 @@ const LIST = {
   qpine: ['cv_pine0', 'cv_pine1', 'cv_pine2'],
   fir: ['cv_fir0', 'cv_fir1', 'cv_fir2'],
   holm: ['cv_holm0', 'cv_holm1', 'cv_holm2'],
+  titan: ['cv_titan0', 'cv_titan1', 'cv_titan2'],
   qdead: ['cv_snag0', 'cv_snag1'],
   dead: ['cv_dead0', 'cv_dead1'],
   rock: ['cv_rock0', 'cv_rock1', 'cv_rock2', 'cv_rock3'],   // (carved for the island, tools/assets/boulders.py: the pack's were smooth eggs set down on the grass)
@@ -55,11 +56,11 @@ const LIST = {
 // and the trees planted at the sites all agree.
 export const TREE_TALL = 1.3;
 // (the species converted with lighter versions too: fl_…_mid and fl_…_far, tools/assets manifest "mid" and "far")
-const FAR = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'bush', 'rock', 'boulder']);
+const FAR = new Set(['titan', 'olive', 'oak', 'cypress', 'pomegranate', 'fig', 'holm', 'plane', 'qtree', 'qpine', 'fir', 'dead', 'qdead', 'myrtle', 'broom', 'redbush', 'fern', 'bush', 'rock', 'boulder']);
 // Ours are made in metres as they stand at scale 1, foot at 0, their crowns clear of your head already: nothing here fits,
 // stretches, sinks, prunes or darkens them. Their wood carries where each point lies on its bark (aBark, wood.js) and their
 // leaves a shade of their own (the clump's round, dark within and under).
-export const OWN = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'qdead', 'dead', 'myrtle', 'broom', 'redbush', 'fern', 'bush', 'stump', 'log', 'branch', 'roots', 'driftwood']);
+export const OWN = new Set(['olive', 'oak', 'cypress', 'pomegranate', 'fig', 'plane', 'qtree', 'qpine', 'fir', 'holm', 'titan', 'qdead', 'dead', 'myrtle', 'broom', 'redbush', 'fern', 'bush', 'stump', 'log', 'branch', 'roots', 'driftwood']);
 const STONES = new Set(['rock', 'boulder']), GROWN = { boulder: 1.16, rock: 1.08 };   // (no middle version of these; and how much bigger than the carved ones' place they stand: what has fallen off them lies round about and counts in their length)
 const NATURAL = new Set(SPECIES.filter((s) => s.natural).map((s) => s.name));
 // species → per model: its solid parts, vertex-coloured (geo), and the see-through ones that keep their texture (cards:
