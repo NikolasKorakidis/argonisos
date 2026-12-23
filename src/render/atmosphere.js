@@ -118,9 +118,9 @@ export const ATMO = {
   ao: { value: 1 }, aoK: { value: 0 }, aoTint: { value: new THREE.Color(0.32, 0.36, 0.46) }, aoRad: { value: 0.9 }, aoProj: { value: 1 },
   tAO: { value: null }, aoTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) }, woodsDark: { value: 0 },
   // Zeus's storm wall (stormwall.js), marched at a fraction of the resolution before this pass and laid over the frame
-  // here, in the same pass (a pass of its own into the frame cost a whole extra resolve): whether there is any, the
-  // march's result and its size, and how many pixels across each of its texels stands for
-  stormOn: { value: 0 }, tStorm: { value: null }, stormRes: { value: new THREE.Vector2(1, 1) }, stormScale: { value: 4 },
+  // here, in the same pass (a pass of its own into the frame cost a whole extra resolve): whether there is any, its
+  // picture (rgb its light, a how much it hides), and how far off it is (one over where it begins, over its middle and over where it closes)
+  stormOn: { value: 0 }, tStorm: { value: null }, tStormFar: { value: null },
   // the sea's reflections (Ultra only, SEA_SSR): the camera's view and projection, the water's ripple normals and their
   // clock (core.js and water.js set them), and how strong (less in rain, whose rings break the mirror up)
   viewProj: { value: new THREE.Matrix4() }, tWaterN: { value: null }, wT: { value: 0 }, seaK: { value: 1 },
@@ -316,7 +316,7 @@ export class AtmospherePass extends Pass {
       fragmentShader: lod0(`${LIGHT_PARS} uniform float uPxA[4]; uniform sampler2D tDiffuse, tHaze, tShafts, tEye; uniform float glare; uniform vec3 sunDir, sunCol, mistCol, hazeCol, lowCol; uniform vec2 hTexel, camNF, farFade; uniform float deadSky, deadRed, deadOut, lowAmt, lowDen, lowH, lowSky;
         uniform float fleckK, shaftK, ao, aoK, woodsDark, colour, colourSky, gContrast, night; uniform sampler2D tAO; uniform vec2 aoTexel; uniform vec3 aoTint;
         uniform vec2 sunUV, cloudOff, texel, mzC; uniform vec3 fogHide; uniform float blurNear, blurFar, blurAmt, aspect, mzR0, mzR1, mzAmt, mzTop, mzSoft, mistAmt, mistBase, mistH, mistDen, hazeAmt, vigOffset, vigDark, gSat, gOlive, cloudCover, cloudK;
-        uniform vec3 gTint, gShadow; uniform sampler2D tStorm; uniform float stormOn, stormScale; uniform vec2 stormRes; uniform float apK, apH; uniform vec3 apBeta, apSun;
+        uniform vec3 gTint, gShadow; uniform sampler2D tStorm, tStormFar; uniform float stormOn, apK, apH; uniform vec3 apBeta, apSun;
         ${MIST_TONE}
         ${LAB_IN}
         float h12(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -338,15 +338,12 @@ export class AtmospherePass extends Pass {
           for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec2 s = texture2D(tAO, b + vec2(float(x), float(y)) * aoTexel).rg;
             float w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) / (1.0 + abs(s.y - z0) / (0.02 * z0 + 0.04)) + 1e-4; acc += s.r * w; tot += w; }
           return acc / tot; }
-        // the storm wall spread back over the screen: the four texels of its march round the pixel, each counted as much as
-        // the depth it was marched against (that of one pixel of the patch it stands for) is the same as this pixel's, so
-        // a tree's edge in front of the storm stays crisp
+        // the storm wall over the screen: how much of it stands before what this pixel shows. It is marched as if nothing stood
+        // in front of it (storm-shader.js), with how far off it begins, its middle lies and it closes kept beside it, so it is
+        // hidden here by each pixel's own distance (zs), and a leaf before it is as sharp as the leaf; what stands in it sinks
+        // into it by how deep it stands
         // (smooth: the storm is air and light, and in squares with its light in steps it lay in bands over half the sky)
-        vec4 stormAt(vec2 uv, float d0) { float z0 = linD(d0); vec2 h = (uv / texel - 0.5) / stormScale, i0 = floor(h), f = h - i0; vec4 acc = vec4(0.0); float tot = 0.0;
-          for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec2 ih = clamp(i0 + vec2(float(x), float(y)), vec2(0.0), stormRes - 1.0);
-            float zt = linD(texture2D(tDepth, (ih * stormScale + 0.5) * texel).x), w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) / (1.0 + abs(zt - z0) * 4.0 / (0.03 * z0 + 0.3)) + 1e-6;
-            acc += texture2D(tStorm, (ih + 0.5) / stormRes) * w; tot += w; }
-          return acc / tot; }
+        float stormHid(vec3 far, float zs) { vec3 t = 1.0 / max(far, vec3(1e-5)); return 0.5 * clamp((zs - t.x + 2.0) / (t.y - t.x + 4.0), 0.0, 1.0) + 0.5 * clamp((zs - t.y) / (t.z - t.y + 4.0), 0.0, 1.0); }
         // the shockwave's rim (boom): where the line of sight grazes its shell it runs longest through the squeezed air, and
         // what lies beyond is seen pushed outward there; everything after reads the frame from where that leaves it (sUv)
         uniform float drain; uniform vec4 boom; uniform vec2 boomK, boomUV; vec2 sUv; float rimK = 0.0;
@@ -431,13 +428,14 @@ export class AtmospherePass extends Pass {
           // again below: sA). Before the low fog and the woods' haze, which hang between you and it: laid over them, it showed
           // through every gap in a misty wood as a hard dark hole
           float sA = 0.0;
-          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = stormAt(vUv, d); s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * mix(vec3(1.0, 0.92, 0.84), vec3(0.4, 0.1, 0.08), deadRed), deadSky * mix(0.85, 0.96, deadRed));   // (from the Dead Lands as leaden as the rest of the sky)
-            sA = s.a; col.rgb = col.rgb * (1.0 - s.a) + s.rgb;
+          if (stormOn > 0.5 && indoor < 0.5) { vec4 s = texture2D(tStorm, vUv); if (s.a > 0.001) { s.rgb = mix(s.rgb, dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)) * mix(vec3(1.0, 0.92, 0.84), vec3(0.4, 0.1, 0.08), deadRed), deadSky * mix(0.85, 0.96, deadRed));   // (from the Dead Lands as leaden as the rest of the sky)
+            float k = stormHid(texture2D(tStormFar, vUv).xyz, min(sTrue, tSea));
             // (an edge against it: the antialiasing has mixed the bright sky behind into the pixel's colour while its depth
             // says leaf or roof, so it stood out as a pale fringe round every crown against the dark wall; as much of the
-            // wall over it as the share of sky round it)
-            if (d < 0.99999) { float sk = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; sk += step(0.99999, texture2D(tDepth, vUv + o).x); }
-              if (sk > 0.0) { vec4 e = stormAt(vUv, 1.0); float f = sk * 0.125; col.rgb = col.rgb * (1.0 - e.a * f) + e.rgb * f; } } }
+            // wall over it as the share of sky round it, and no brighter than the darkest of the leaf or roof beside it)
+            if (d < 0.99999 && k < 0.99) { float sk = 0.0; vec3 dk = vec3(1e3); for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; if (texture2D(tDepth, vUv + o).x > 0.99999) sk += 1.0; else dk = min(dk, texture2D(tDiffuse, vUv + o).rgb); }
+              if (sk > 0.0) { col.rgb = mix(col.rgb, min(col.rgb, dk.r < 1e3 ? dk : s.rgb), s.a); k = max(k, sk * 0.2); } }
+            sA = s.a * k; col.rgb = col.rgb * (1.0 - sA) + s.rgb * k; } }
           // the low fog: as the mist above, but its foot the ground under the point seen (so a trunk's foot is lost in it
           // while its crown, twenty metres up, stands out darker), lit a little towards the sun. The sky too, as seen up
           // through the whole of it (the line of sight to the far plane): pale low down, clearer overhead
@@ -465,10 +463,13 @@ export class AtmospherePass extends Pass {
           // (the sky over it, and what lies far off under that sky, the clouds and the sea: leaden, as through smoke)
           float dz = deadSky * (1.0 - indoor) * (d < 0.99999 ? smoothstep(90.0, 420.0, dist) * (1.0 - dead) : 1.0) * (1.0 - sA);
           if (dz > 0.001) { float ls = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); ls *= 1.0 - 0.42 * smoothstep(0.3, 0.95, ls); col.rgb = mix(col.rgb, mix(ls * mix(vec3(0.98, 0.93, 0.86), vec3(0.34, 0.085, 0.07), deadRed), ashCol, 0.55 * (1.0 - smoothstep(0.0, 0.45, rd.y))), dz * mix(0.78, 0.94, deadRed)); }
+          // (from here on what the storm covers is graded as the sky is, not as the land behind it: it drew a line along the
+          // horizon through the wall, where the land hidden in it ends)
+          float asSky = max(seaFar, sA);
           // shafts of sun (blurred outward from the sun at a quarter of the resolution: see MASK_FRAG and BLUR_FRAG); light
           // scattered by the air between you and what you see, so the hero and the trunk beside you take little of it, and
           // the open sky (which has the sun's own glow) only a little
-          if (shaftK > 0.001) col.rgb += (1.0 - indoor) * sunCol * texture2D(tShafts, vUv).r * shaftK * mix(d < 0.99999 ? 1.0 - exp(-dist / 18.0) : 0.3, 0.3, seaFar);
+          if (shaftK > 0.001) col.rgb += (1.0 - indoor) * sunCol * texture2D(tShafts, vUv).r * shaftK * mix(d < 0.99999 ? 1.0 - exp(-dist / 18.0) : 0.3, 0.3, asSky);
           // the grade: white balance and saturation for the place and the hour, a cool or warm cast in the shadows; and the
           // world's colour drained to the player's setting, as Valheim's is, but before the bloom and not all of it from
           // what glows (the sun, fire, embers, magic: brighter in some colour than any lit surface comes) nor from the sky
@@ -480,30 +481,30 @@ export class AtmospherePass extends Pass {
           // is a fire's, a torch's or an ember's)
           float l0 = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)), glow = max(smoothstep(0.9, 2.2, max(col.r, max(col.g, col.b))), night * smoothstep(0.004, 0.04, col.r - col.b));
           col.rgb *= gTint * mix(vec3(1.0), vec3(0.90, 0.84, 0.79), max(dead, dz) * (1.0 - night)); float l = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722));
-          col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * (1.0 - 0.26 * dead * (1.0 - glow)) * mix(colour, 1.0, max(glow, mix(d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0, 1.0, seaFar) * colourSky))), 0.0);
+          col.rgb = max(mix(mix(vec3(l), l0 * gTint, min(1.0, 2.0 - 2.0 * colour)), col.rgb, gSat * (1.0 - 0.26 * dead * (1.0 - glow)) * mix(colour, 1.0, max(glow, mix(d < 0.99999 ? mistK / max(mzAmt, 1e-3) : 1.0, 1.0, asSky) * colourSky))), 0.0);
           // (the greens: the sunlit grass's lime drawn towards a dry olive, Valheim's meadow, as far as it is greener than anything else)
-          if (gOlive > 0.001 && d < 0.99999) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(0.97, 0.84, 0.23), gOlive * (1.0 - glow) * smoothstep(0.12, 0.7, (col.g - max(col.r, col.b)) / max(lk, 1e-3))); }
+          if (gOlive > 0.001 && d < 0.99999) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(0.97, 0.84, 0.23), gOlive * (1.0 - sA) * (1.0 - glow) * smoothstep(0.12, 0.7, (col.g - max(col.r, col.b)) / max(lk, 1e-3))); }
           // (the ash's land has no cool colours: what the sky's light turns green or teal there goes to a warm grey; reds and fire stay)
           if (dead > 0.002) { float lk = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)); col.rgb = mix(col.rgb, lk * vec3(1.05, 1.0, 0.92), 0.9 * dead * (1.0 - glow) * (1.0 - 0.5 * night) * smoothstep(0.0, 0.12, (max(col.g, col.b) - col.r) / max(lk, 1e-3))); }
           // (and with the colour gone, more contrast in its place, the more the less colour: the shade and the midtones
           // deeper, the brightly sunlit about as it was, so the muted world reads by its light and shade as Valheim's does,
           // not pale and washed out like an old photograph; by day: the night is as dark as the moon makes it)
-          if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK) * (1.0 - seaFar)) * (1.0 - glow) + glow;
+          if (d < 0.99999 && l > 1e-4) col.rgb *= pow(clamp(l, 0.12, 0.8) / 0.8, gContrast * (1.0 - colour) * (1.0 - mistK) * (1.0 - asSky)) * (1.0 - glow) + glow;
           // (and a gentle curve on the light alone, the shade a little deeper and the lit a little brighter: the mist and the soft
           // vignette left the day flat; not under the Labyrinth's roof, where what a torch lights is all there is to see by)
-          if (d < 0.99999) col.rgb *= mix(1.0, pow(clamp(l, mix(0.015, 0.003, night), 1.0) / mix(0.36, 0.06, night), 0.22), (1.0 - mistK) * (1.0 - glow) * (1.0 - seaFar) * (1.0 - uLabP[0] * uLabP[14]));
+          if (d < 0.99999) col.rgb *= mix(1.0, pow(clamp(l, mix(0.015, 0.003, night), 1.0) / mix(0.36, 0.06, night), 0.22), (1.0 - mistK) * (1.0 - glow) * (1.0 - asSky) * (1.0 - uLabP[0] * uLabP[14]));
           col.rgb += mix(gShadow, vec3(dot(gShadow, vec3(0.3333))) * vec3(1.1, 0.95, 0.85), 0.8 * max(dead, dz)) * (1.0 - smoothstep(0.0, 0.35, l)) * 0.06 * (1.0 - indoor);
           if (drain > 0.001) { float gl = max(smoothstep(0.8, 1.6, max(col.r, col.g)) * smoothstep(0.1, 0.5, col.r - col.b), 0.0); col.rgb = mix(col.rgb, vec3(dot(col.rgb, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.86, 0.93, 1.06), drain * (1.0 - gl)); }   // (what burns gold keeps its colour)
           col.rgb *= 1.0 + rimK * 0.35;
           // the sun in your eyes: the lens floods with it (lensdirt.js), and all but the sky round it sinks into shade, more the
           // further from it on the screen, as an eye stopped down against it sees
-          if (glare > 0.001) { float sv = glare * texture2D(tEye, vec2(0.5)).g; col.rgb *= 1.0 - sv * smoothstep(0.08, 0.9, length((vUv - sunUV) * vec2(aspect, 1.0))) * (d < 0.99999 ? 0.56 : 0.34); }
+          if (glare > 0.001) { float sv = glare * texture2D(tEye, vec2(0.5)).g; col.rgb *= 1.0 - sv * smoothstep(0.08, 0.9, length((vUv - sunUV) * vec2(aspect, 1.0))) * mix(d < 0.99999 ? 0.56 : 0.34, 0.34, sA); }
           // the vignette: a share of the light, more towards the corners. (It took so much light away instead, the same by night
           // as by day: a wood or a night, as dark as what it took, was cut off in pure black for a third of the picture)
           vec2 vu = (vUv - 0.5) * vigOffset; col.rgb *= 1.0 - dot(vu, vu) * mix(vigDark + 0.55 * night, 1.0, uLabP[0] * uLabP[14]);
           // (and a soft toe, the darks a little deeper and richer in colour, most towards the corners: what is dark sinks but never
           // reaches black, which is what gave the woods their depth before, without the third of the picture it cost; the sky by its light alone, or a fire's glow on the night goes red)
-          vec3 deep = max(col.rgb, 0.0), toe = d < 0.99999 ? deep : vec3(dot(deep, vec3(0.2126, 0.7152, 0.0722))); col.rgb = deep * toe / (toe + (mix(0.014, 0.0022, night) + dot(vu, vu) * mix(0.1, 0.012, night)) * (1.0 - uLabP[0] * uLabP[14]) * (1.0 - glow) + 1e-5);
+          vec3 deep = max(col.rgb, 0.0), toe = mix(vec3(dot(deep, vec3(0.2126, 0.7152, 0.0722))), deep, d < 0.99999 ? 1.0 - sA : 0.0); col.rgb = deep * toe / (toe + (mix(0.014, 0.0022, night) + dot(vu, vu) * mix(0.1, 0.012, night)) * (1.0 - uLabP[0] * uLabP[14]) * (1.0 - glow) + 1e-5);
           gl_FragColor = col;
         }`),
     });
