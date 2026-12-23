@@ -79,11 +79,14 @@ export class WorldMap {
     const P = (x, z) => [(x - x0) * k, (z - z0) * k];
     // (a name under a mark, in dark ink with the parchment's own colour round it, so it reads over anything)
     const name = (t, x, y, col = '#2b1c0f') => { c.font = '700 17px Cinzel, serif'; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgba(244,230,196,.92)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-    for (const s of this.sites()) {
-      if (!this.isKnown(s)) continue; const [px, py] = P(s.x, s.z), im = iconImg(ICON[s.kind]), done = this.done(s); c.globalAlpha = done ? 0.55 : 1;
+    const known = this.sites().filter((s) => this.isKnown(s)).map((s) => [s, ...P(s.x, s.z)]);
+    for (const [s, px, py] of known) {
+      const im = iconImg(ICON[s.kind]), done = this.done(s); c.globalAlpha = done ? 0.55 : 1;
       c.fillStyle = '#e3a06c'; c.beginPath(); c.arc(px, py, 19, 0, 7); c.fill(); c.strokeStyle = '#1d120a'; c.lineWidth = 2.5; c.stroke(); if (im.complete) c.drawImage(im, px - 14, py - 14, 28, 28);
-      name(LABEL[s.kind] + (done ? (s.kind === 'olive' ? ' (copied)' : ' (taken)') : ''), px, py + 38); c.globalAlpha = 1;
+      c.globalAlpha = 1;
     }
+    // (their names after all of them, each under its mark, or over it where a neighbour's mark stands in the way)
+    for (const [s, px, py] of known) { const done = this.done(s), t = LABEL[s.kind] + (done ? (s.kind === 'olive' ? ' (copied)' : ' (taken)') : ''), taken = (y) => known.some(([o, x2, y2]) => o !== s && Math.abs(x2 - px) < 19 + t.length * 5.5 && Math.abs(y2 - y) < 26); c.globalAlpha = done ? 0.55 : 1; name(t, px, py + (taken(py + 32) && !taken(py - 32) ? -26 : 38)); } c.globalAlpha = 1;
     for (const [k, x, z] of this.st.marks) this.drawMark(c, k, ...P(x, z), 18);
     const gt = this.guideTarget; if (gt) { const [gx, gy] = P(gt.x, gt.z); c.strokeStyle = '#c9973a'; c.lineWidth = 4; c.setLineDash([8, 5]); c.beginPath(); c.arc(gx, gy, 29, 0, 7); c.stroke(); c.setLineDash([]); }
     const b = this.g.S.bed; if (b) { const [px, py] = P(b.x, b.z); this.spawnMark(c, px, py, 1.45); name('Spawn point', px, py + 34, '#7a2614'); }
