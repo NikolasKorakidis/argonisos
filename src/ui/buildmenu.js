@@ -11,6 +11,8 @@ import { input, lock, unlock } from '../input.js';
 // the rest; after them, with the dev tools' Free build on, the building packs' pieces on trial (build/pieces.js packDef),
 // a tab for each pack and kind ("Vikings · Walls"), shown only then
 const CATS = ['Crafting', 'Walls', 'Stone', 'Floors', 'Roofs', 'Gables', 'Beams', 'Fences', 'Decor', 'Furniture', 'Tools'];
+// (each tab's picture)
+const CAT_ICON = { Crafting: 'anvil', Walls: 'wall', Stone: 'stone', Floors: 'floor', Roofs: 'roof', Gables: 'roofEnd', Beams: 'beam', Fences: 'fence', Decor: 'door', Furniture: 'chest', Tools: 'hammer' };
 
 export class BuildMenu {
   constructor(g) {
@@ -23,6 +25,7 @@ export class BuildMenu {
     el.querySelector('nav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { this.cat = b.dataset.c; this.draw(); } });
     const grid = el.querySelector('.bmgrid');
     grid.addEventListener('pointerover', (e) => { const t = e.target.closest('.bmtile'); if (t) { this.hover = t.dataset.id; this.drawInfo(); } });
+    grid.addEventListener('focusin', (e) => { const t = e.target.closest('.bmtile'); if (t) { this.hover = t.dataset.id; this.drawInfo(); } });   // (by the keyboard: ui/menu.js)
     grid.addEventListener('click', (e) => { const t = e.target.closest('.bmtile'); if (t) this.pick(t.dataset.id); });
     el.addEventListener('contextmenu', (e) => e.preventDefault());   // (only that: Windows sends it as the button is let go, so closing on it shut the menu the same click had opened, unless RMB was held; the tester, 22 Dec. RMB pressed again closes it: update)
     // (each tile's picture asked for as it comes into view, or nearly: ui/thumbs.js draws a few a frame, update)
@@ -45,7 +48,7 @@ export class BuildMenu {
   draw() {
     const known = this.pieces();
     // (only the tabs with something in them: a copy of the game without the packs has no Stone, Gables or Decor)
-    this.el.querySelector('nav').innerHTML = this.cats(known).map((c) => { const n = known.filter((p) => (p.cat || 'Tools') === c).length; return n ? `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}${CATS.includes(c) ? '' : ' pk'}">${c} <b>[${n}]</b></button>` : ''; }).join('');
+    this.el.querySelector('nav').innerHTML = this.cats(known).map((c) => { const n = known.filter((p) => (p.cat || 'Tools') === c).length; return n ? `<button data-c="${c}" class="${c === this.cat ? 'on' : ''}${CATS.includes(c) ? '' : ' pk'}">${CAT_ICON[c] ? icon(CAT_ICON[c]) : ''}<span>${c}</span><b>${n}</b></button>` : ''; }).join('');
     const list = known.filter((p) => (p.cat || 'Tools') === this.cat), sel = this.g.build.sel;
     const cells = list.map((p) => `<button class="bmtile${p.id === sel ? ' on' : ''}${this.missing(p) || this.noBench(p) ? ' no' : ''}" data-id="${p.id}" title="${p.name}">${this.pic(p)}<i>${p.name.replace(/^Wooden /, '')}</i></button>`);
     while (cells.length < 18) cells.push('<div class="bmtile empty"></div>');

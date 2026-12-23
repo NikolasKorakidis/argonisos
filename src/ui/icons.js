@@ -78,12 +78,11 @@ for (const [k, of] of Object.entries({ arrowLight: 'arrow', axeLight: 'axe', dag
   spoiledMeat: 'spoiled', spoiledFish: 'spoiled', throwerHelmet: 'helmet', cretanHelmet: 'helmet', corinthianHelmet: 'helmet', throwerArmor: 'armor', cretanArmor: 'armor', corinthianArmor: 'armor', throwerLegs: 'legs', cretanLegs: 'legs', corinthianLegs: 'legs',
   ...Object.fromEntries(['fox', 'deer', 'rabbit', 'boar', 'giant', 'minotaur', 'chimera'].map((a) => [a + 'Hide', 'hide'])) })) ICONS[k] = ICONS[of];
 
-// The pictured models and the interface's SharpUI sprites, if this copy of the game has them (the public one doesn't).
+// The pictured models, if this copy of the game has them (the public one doesn't).
 // Read before anything draws, so the first hotbar already shows them; without them the game looks as it always did.
 const PACK = new URL('../../assets/ui/pack/', import.meta.url);
 const pack = await fetch(new URL('index.json', PACK)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const pictured = new Set(pack?.icons || []), v = encodeURIComponent(pack?.made || '');
-if (pack?.ui?.length) document.documentElement.classList.add('packui');   // (ui.css styles html.packui with the sprites)
 // An item's picture, or its drawing. key: a more particular picture to prefer (a building piece's own, p_<id>)
 function icon(name, cls = '', key) {
   const k = key && pictured.has(key) ? key : pictured.has(name) ? name : null;

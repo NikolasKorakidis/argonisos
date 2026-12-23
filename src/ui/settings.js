@@ -107,7 +107,9 @@ export function setPixel(v) { SETTINGS.pixel = v; applyGraphics(); }
 export function setSubtitles(on) { SETTINGS.subtitles = on; store(); }
 export function setFocusBlur(on) { SETTINGS.focusBlur = on; SETTINGS.focusSet = true; store(); applyGraphics(); }
 // Reduce flashing (for the photosensitive): lightning softer and slower, and nothing blinds (lightning.js)
-export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = FLASH.soft = on; }
+export function setCalmFlash(on) { SETTINGS.calmFlash = on; store(); LIGHTNING.soft = FLASH.soft = on; calmMenus(); }
+// (and nothing moves in the menus either: ui.css, body.calm)
+const calmMenus = () => document.body.classList.toggle('calm', !!SETTINGS.calmFlash); calmMenus();
 // Camera shake: on as in Valheim (Patch 29: about twice what it was), reduced to about a third of that (a little under
 // the old full shake), or off (render/fx.js: blows, felled trees, slams, thunder; the hit-stop stays, it moves nothing)
 export const SHAKES = [['on', 'On', 1], ['reduced', 'Reduced', 0.35], ['off', 'Off', 0]];

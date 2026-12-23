@@ -15,6 +15,7 @@ import { WORLD_LAYOUT, savedRoom } from '../game/save.js';
 import { WEATHER, KINDS, setWeather } from '../world/weather.js';
 import { biomeAt, BIOME_NAMES } from '../world/gen.js';
 import { DAY_SECONDS } from '../world/sky.js';
+import { backToTitle } from '../ui/film.js';
 
 const RATE = 1 / 12, KEPT = /^(h\/|w\/|meta$)/;   // (how often you are told of to the others; and what is remembered here of the room's store once its world is in the game)
 const PART = { n: 300, size: 180000 };   // (a world goes up in parts no bigger than this)
@@ -40,7 +41,7 @@ export async function whoAmI() {
 export class Net {
   constructor(me) {
     this.pid = me.pid; this.name = me.name || 'Traveller'; this.second = me.second; this.on = false; this.lead = true; this.id = 0; this.slot = 0; this.line = null; this.store = null; this.code = ''; this.mine = false; this.others = new Map(); this.g = null; this.island = null;
-    this.t = 0; this.homeT = 6; this.timeT = 2; this.beatT = 0; this.swings = 0; this.kits = 0; this.acts = []; this.fresh = 0; this.asked = new Set(); this.skew = null; this.night = null; this.hooks = [];
+    this.t = 0; this.homeT = 6; this.timeT = 2; this.beatT = 0; this.swings = 0; this.kits = 0; this.acts = []; this.fresh = 0; this.asked = null; this.list = []; this.skew = null; this.night = null; this.hooks = [];
     PARTY.name = me.name || '';
   }
   // Is anyone here with you just now? The world doesn't stop for a menu then, nor slow down for a blow
@@ -104,8 +105,13 @@ export class Net {
   }
   async join(c) {
     const code = codeOf(c); if (!code) return; if (this.line && this.code === code) { this.enter(); return; }
-    this.g?.save?.(); if (this.g) this.g.leaving = true; const u = new URL(location.href); u.searchParams.delete('play'); u.searchParams.set('room', code); location.href = u.href;
+    this.g?.save?.(); if (this.g) this.g.leaving = true; const u = new URL(location.href); u.searchParams.delete('play'); u.searchParams.set('room', code); u.searchParams.set('aboard', '1'); backToTitle(); location.href = u.href;
   }
+  // let in by a link, and not gone in yet: the title asks first (ui/party.js). day: the island's; home(): not going after all, back
+  // to one's own world, with the page begun again, since the land as it stands here is theirs
+  get waiting() { return !!this.asked && !!this.line && !this.entered && !this.g?.started; }
+  get day() { return this.store?.get('w/time')?.day || 0; }
+  turnBack() { this.g.leaving = true; this.g.save = () => false; backToTitle(); const u = new URL(location.href); u.searchParams.delete('room'); u.searchParams.delete('aboard'); location.replace(u.href); }
   // from watching to playing: as the game starts (tick)
   enter() { if (this.entered || !this.line?.up) return; this.entered = this.playing = true; this.line.send({ t: 'me', name: this.name, look: this.g.player.hero.look }); this.line.send({ t: 'enter' }); }
   // back to playing alone. A friend's hero goes home with them (the page begun again on their own world); the one whose world
@@ -113,7 +119,7 @@ export class Net {
   async leave() {
     const g = this.g; if (!this.line) { this.state('off'); return; } if (this.on) this.line.set([['h/' + this.pid, this.place()]]); g.save?.();
     const mine = this.mine; this.line.close(); this.line = null; this.lead = true; this.clear(); this.playing = false; this.code = PARTY.code = PARTY.link = ''; this.state('off');
-    if (mine) { g.save?.(); return; } g.leaving = true; g.save = () => false; const u = new URL(location.href); u.searchParams.delete('room'); u.searchParams.delete('play'); location.replace(u.href);
+    if (mine) { g.save?.(); return; } g.leaving = true; g.save = () => false; backToTitle(); const u = new URL(location.href); u.searchParams.delete('room'); u.searchParams.delete('aboard'); u.searchParams.delete('play'); location.replace(u.href);
   }
   async rename(n) {
     const name = String(n || '').replace(/[^\p{L}\p{M}\p{N} '’._-]/gu, '').trim().slice(0, 16); if (!name) return; this.name = PARTY.name = name;
@@ -123,12 +129,12 @@ export class Net {
 
   // ---- who is here
   who(m) {
-    const was = new Set(this.others.keys()), names = new Map([...this.others].map(([id, o]) => [id, o.name]));
+    const was = new Set(this.others.keys());
     if (m.you) { this.id = m.you; this.on = true; this.opened?.(true); PARTY.state = 'on'; PARTY.why = ''; this.fresh = 0; this.island.live = true; if (this.owed) { this.send(this.owed); this.owed = null; } }
     this.list = m.players; if (!this.on) { this.tell(); return; }
     for (const p of m.players) { if (p.id === this.id) { this.slot = p.slot; continue; } was.delete(p.id); const o = this.others.get(p.id); if (o) o.is(p); else this.others.set(p.id, new Other(this.g, p)); }
-    for (const id of was) { this.others.get(id).remove(); this.others.delete(id); if (id === m.left) this.g.hud.toast(`<b>${esc(names.get(id))}</b> has gone`); }
-    if (m.came && this.others.has(m.came)) { this.g.hud.toast(`<b>${esc(this.others.get(m.came).name)}</b> has come to the island`); this.g.sound('reveal'); }
+    for (const id of was) { this.others.get(id).remove(); this.others.delete(id); }
+    if (m.came && this.others.has(m.came)) this.g.sound('reveal');   // (the word that they have come or gone is the crew list's: ui/party.js)
     this.fresh = 0; this.leads(); this.tell(); for (const f of this.gone || []) for (const id of was) f(id);
   }
   clear() { const ids = [...this.others.keys()]; for (const o of this.others.values()) o.remove(); this.others.clear(); this.on = false; this.entered = false; this.leads(); this.tell(); for (const f of this.gone || []) for (const id of ids) f(id); }
@@ -136,6 +142,8 @@ export class Net {
   leads() { const was = this.lead; let least = document.hidden ? 99 : this.slot; for (const o of this.others.values()) if (!o.away && o.slot < least) least = o.slot; this.lead = !this.on || least === this.slot || (least === 99); if (this.lead && !was && this.on) { setWeather(null); this.timeT = 0; } }
   tell() {
     const g = this.g, P = g?.player, me = { id: this.id, me: true, name: this.name, colour: colourOf(this.slot), look: P?.hero.look, hp: P?.stats.health ?? 0, maxHp: P?.stats.maxHealth ?? 100, dead: !!P?.dead, place: this.where(), ping: Math.round(this.line?.ping || 0) };
+    // (let in by a link and still on the title: those who are there, as the room lists them)
+    if (PARTY.state === 'on' && !this.on) { PARTY.players = [me, ...this.list.filter((p) => p.id !== this.id).map((p) => ({ id: p.id, me: false, name: p.name, colour: colourOf(p.slot), look: p.look }))]; tellParty(); return; }
     PARTY.players = PARTY.state === 'on' || PARTY.state === 'lost' ? [me, ...[...this.others.values()].sort((a, b) => a.slot - b.slot).map((o) => ({ id: o.id, me: false, name: o.name, colour: o.colour, look: o.hero.look, hp: o.hp, maxHp: o.maxHp, dead: o.dead && o.here, place: o.place, ping: o.ping }))] : []; tellParty();
   }
   // (the healths and places read as they are: not worth telling the menus of, each time)
@@ -205,6 +213,8 @@ const esc = (s) => String(s ?? '').replace(/[<>&"]/g, '');
 // had, the save's own copy of the world is what is played
 export async function setSail(query) {
   const me = await whoAmI(), net = new Net(me), asked = query.has('room') ? codeOf(query.get('room')) : null, own = asked || query.has('alone') || query.has('arena') || query.has('olympos') ? null : savedRoom(me.second);
-  net.asked = asked; net.wanted = asked || own; if (query.has('room') && !asked) { net.no = 'none'; net.state('refused', say('none')); }
-  if (net.wanted) await net.board(net.wanted, null); return net;
+  // (linked: this page was opened by a link, good or not; sure: by Come aboard on the title, so it isn't asked again; mine: your own
+  // island, open to friends, is looked for, and what to do if it can't be reached is the title's to ask: ui/title.js)
+  net.asked = asked; net.linked = query.has('room'); net.sure = query.has('aboard'); net.wanted = asked || own; if (query.has('room') && !asked) { net.no = 'none'; net.state('refused', say('none')); }
+  if (net.wanted && !await net.board(net.wanted, null) && own) { net.apart = PARTY.why; net.state('off'); } return net;
 }

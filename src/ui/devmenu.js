@@ -7,6 +7,7 @@ import { SITES, START } from '../world/sites.js';
 import { setWeather, snapWeather, WEATHER } from '../world/weather.js';
 import { STORM_WALL } from '../world/stormwall.js';
 import { icon } from './icons.js';
+import { fillAll } from './menu.js';
 import { SCRIPT } from './script.js';
 
 const KEY = 'argonisos.dev.v1';
@@ -66,7 +67,7 @@ export function devMenu(g) {
   const sync = () => {
     el.querySelectorAll('[data-t]').forEach((b) => { const k = b.dataset.t, on = k === 'fly' ? g.S.fly : DEV[k]; b.textContent = on ? 'On' : 'Off'; b.classList.toggle('ghost', !on); });
     $('#dvSpeed').value = DEV.flySpeed; $('#dvSpd').textContent = `${DEV.flySpeed} m/s`;
-    $('#dvTime').value = Math.round(g.S.time * 1000); $('#dvClock').textContent = document.getElementById('clock')?.textContent.split('·')[1] || '';
+    $('#dvTime').value = Math.round(g.S.time * 1000); $('#dvClock').textContent = document.getElementById('clock')?.textContent.split('·')[1] || ''; fillAll(el);
     el.querySelectorAll('#dvTs button').forEach((b) => b.classList.toggle('on', +b.dataset.v === g.S.timeScale));
     el.querySelectorAll('#dvW button').forEach((b) => b.classList.toggle('on', b.dataset.v === (WEATHER.forced || '')));
   };
