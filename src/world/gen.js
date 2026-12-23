@@ -401,7 +401,8 @@ export function groundColor(x, z, h, slope, w = biomeWeights(x, z, _gw), out = [
     // rock where a hollow or a bed holds it)
     const y = h + (n - 0.5) * 60 + smooth(-1.5, -7, cv) * 75 - smooth(1.5, 6, cv) * 60, high = smooth(PEAK.snow - 25, PEAK.snow + 25, y);
     const snow = high * Math.max(smooth(1.25, 0.8, slope) * smooth(0.24, 0.36, n2 + smooth(-0.5, -4, cv) * 0.3 - smooth(1, 5, cv) * 0.12), smooth(4, 1.8, slope) * smooth(0.4, 0.62, smooth(-0.3, -3.5, cv) * 0.6 + bed * 0.25 + n2 * 0.35));
-    mix3(out, PAL.snow, snow); out[3] *= 1 - snow;
+    const top = smooth(26, 20, Math.hypot(x - PEAK.x, z - PEAK.z)) * smooth(0.46, 0.56, fbm(x * 0.11 + 5, z * 0.11 - 2, 2));   // (and in drifts on the summit's floor)
+    const lies = Math.max(snow, top); mix3(out, PAL.snow, lies); out[3] *= 1 - lies;
   }
   // the path up it: a worn track of packed earth and small stones over its whole width (where the slope rule makes it
   // rock, the rock surface stays, as everywhere: one rule), the snow on it trodden thin, and a fainter band of dust either side, so it still shows from afar, where the

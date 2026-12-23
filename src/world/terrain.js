@@ -180,7 +180,7 @@ const FLOOR = `
       // each biome's floor (FLOOR_TEX), not on bare rock, fading out with distance (where the mipmaps would only grey it);
       // the forest's litter and roots only where there is wood (the woods texture) and above the beach (the review of 20
       // Nov: the forest's weight runs out over the east coast and up Olympos, and drew black roots over the sand and rock)
-      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y);
+      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y) * (1.0 - smoothstep(230.0, 330.0, vRockP.y));   // (nor above the trees on Olympos, whose snow and stone its moss dyed green)
       float fy = vBio.x * (1.0 - vRock) * fw, fv = vBio.y * (1.0 - vRock), fd = 1.0 - smoothstep(25.0, 70.0, length(vViewPosition));
       // (its colour in texels when the Pixel texture setting is on, render/pixel.js; the moss's relief, and so the light,
       // from the smooth look)

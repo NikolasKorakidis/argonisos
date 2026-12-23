@@ -103,7 +103,7 @@ export const SMAT = {
   glyph: new THREE.MeshStandardMaterial({ color: 0xffe7a0, emissive: 0xffc860, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
   flags: new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.95, color: 0xb9ab96 }),
   bone: new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.75 }),
-  crag: new THREE.MeshStandardMaterial({ color: 0x80725f, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the boulders' stone, a touch warmer, at the hero's grain)
+  crag: new THREE.MeshStandardMaterial({ color: 0x9a9388, roughness: 0.92, flatShading: true, envMapIntensity: 0.5 }),   // (the title's crag on the summit, summitLedge: the mountain's own pale limestone, at the hero's grain; the steps cut in the ways up are of it too)
   paving: new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.78, color: 0xbab3a6, envMapIntensity: 0.4 }),   // (a shade under the walls' marble: a whole plaza of it in the sun)
   // a Giant's cave: the stone dripped down from its roof (dark: it hangs in the dark), his supper, his hides and straw,
   // the roots over its mouth
@@ -1214,9 +1214,7 @@ export class Structures {
     this.finish(ctx, { r: 7 });
   }
   // ---- (24 Dec) along the ways up Olympos: where one climbs steeply, steps cut in the rock, worn slabs across it with some gone;
-  // along the drop, stones fallen or set there, so the edge is seen from the path and the path from below; and on the Throne's
-  // comb and the crests, where nobody walks, crags of the island's own boulders standing out of the ridge, their backs to the sky
-  // (loc: world → site-local; dice of its own, so nothing else of the summit's moves)
+  // along the drop, stones fallen or set there, so the edge is seen from the path and the path from below (loc: world → site-local; dice of its own, so nothing else of the summit's moves)
   wayside(ctx, loc) {
     const P = ctx.P, lr = dice(81), near = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) < d, edge = [[], [], []];
     for (const W of PEAK.ways) {
@@ -1225,20 +1223,13 @@ export class Structures {
         const p = R[i], a = R[i - 1], b = R[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / l, uz = (b.z - a.z) / l, grade = (b.y - a.y) / l;
         if (grade > 0.36 && grade < 1.2 && p.y > 150) for (let k = 0; k < 3; k++) {
           const s = p.s + k * 0.72; if (s - last < 0.7 || lr() < 0.12) continue; const x = p.x + ux * k * 0.72, z = p.z + uz * k * 0.72; if (W.steps.some((q) => near(q, { x, z }, 1.6))) continue; last = s;
-          const [lx, lz] = loc(x, z), [mx, mz] = loc(x + ux, z + uz), y = this.groundY(ctx, lx, lz), w = 1.5 + lr() * 0.8; P.push([uvBox(w, 0.3, 0.52 + lr() * 0.16, 1 / 2).rotateZ((lr() - 0.5) * 0.05).rotateY(Math.atan2(mx - lx, mz - lz) + (lr() - 0.5) * 0.14).translate(lx + (lr() - 0.5) * 0.3, y - 0.05 + grade * 0.22, lz), SMAT.stone]);
+          const [lx, lz] = loc(x, z), [mx, mz] = loc(x + ux, z + uz), y = this.groundY(ctx, lx, lz), w = 1.4 + lr() * 0.8; P.push([uvBox(w, 0.7, 0.6 + lr() * 0.14, 1 / 2).rotateZ((lr() - 0.5) * 0.06).rotateY(Math.atan2(mx - lx, mz - lz) + (lr() - 0.5) * 0.14).translate(lx + (lr() - 0.5) * 0.3, y - 0.33 + grade * 0.26, lz), SMAT.crag]);   // (cut from the mountain's own rock and set deep in it: only the tread and the riser show)
         }
         if (p.s < stone || p.y < 150) continue; stone = p.s + 7 + lr() * 12; const nx = uz, nz = -ux, dn = heightAt(p.x + nx * 8, p.z + nz * 8) < heightAt(p.x - nx * 8, p.z - nz * 8) ? 1 : -1, o = 3.2 + lr() * 1.1, x = p.x + nx * dn * o, z = p.z + nz * dn * o;
-        if (SITES.mtn.some((m) => near(m, { x, z }, m.r + 1)) || PEAK.ways.some((V) => V !== W && V.pts.some((q) => near(q, { x, z }, 3)))) continue; const [lx, lz] = loc(x, z); edge[Math.floor(lr() * 3)].push([lx, this.groundY(ctx, lx, lz) - 0.12, lz, 0.45 + lr() * 0.55, lr() * 6]);
+        if (SITES.mtn.some((m) => near(m, { x, z }, m.r + 1)) || PEAK.ways.some((V) => V !== W && V.pts.some((q) => near(q, { x, z }, 3)))) continue; const [lx, lz] = loc(x, z), v = Math.floor(lr() * 3), sz = 0.3 + lr() * 0.4, turn = lr() * 6, ys = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => this.groundY(ctx, lx + i * sz, lz + j * sz)), y = Math.min(...ys); if (Math.max(...ys) - y < 1.1) edge[v].push([lx, y - 0.06, lz, sz, turn]);   // (none on the very lip, where half of one hung in the air)
       }
     }
     edge.forEach((l, v) => this.scatter(ctx, 'rock', v, l));
-    const at = (s, t) => [PEAK.x + s * 0.711 - t * 0.704, PEAK.z + s * 0.704 + t * 0.711], crags = [];   // (the carving's own frame: tools/olympos.mjs)
-    for (const [s0, t0, s1, t1, n] of [[44, -11, 106, -7, 15], [150, 20, 168, 26, 3], [-150, 26, -80, 6, 6], [186, 48, 206, 84, 4]]) for (let k = 0; k < n; k++) {
-      const f = (k + lr() * 0.8) / n; let [x, z] = at(s0 + (s1 - s0) * f, t0 + (t1 - t0) * f), h = -1e9; const v = Math.floor(lr() * 4), sz = 1.6 + lr() * 2.2, turn = lr() * 6;
-      { let bx = x, bz = z; for (let i = -6; i <= 6; i += 1.5) for (let j = -6; j <= 6; j += 1.5) { const y = heightAt(x + i, z + j); if (y > h) { h = y; bx = x + i; bz = z + j; } } x = bx; z = bz; }   // (onto the highest ground there)
-      if (routeAt(x, z).k > 0 || [0, 1, 2, 3, 4, 5].some((q) => routeAt(x + Math.cos(q) * sz * 1.6, z + Math.sin(q) * sz * 1.6).k > 0) || SITES.mtn.some((m) => near(m, { x, z }, m.r + sz + 1)) || crags.some((c) => Math.hypot(c[5] - x, c[6] - z) < 4)) continue; crags.push([v, ...loc(x, z), sz, turn, x, z]);
-    }
-    this.boulders(ctx, crags);
   }
   // ---- (1 Dec) the ledge where the hero sits on the title screen (ui/summit.js), legs over the drop, facing the sun as it
   // sets at the title's hour (sky.js TITLE_HOUR) out over the sea: a spur of the mountain's rock standing out of the top's
@@ -1435,15 +1426,15 @@ export class Structures {
       P.push([new THREE.CylinderGeometry(0.29, 0.29, 0.8, 16).rotateZ(Math.PI / 2).rotateY(0.9).translate(1.7, gy(1.7, 1.4) + 0.25, 1.4), SMAT.marble]);
       for (const [x, z, a] of [[-0.5, 0.4, 0.2], [3.2, 1.2, -0.4]]) { P.push([uvBox(0.5, 1.1, 0.14, 1 / 2).rotateZ((lr() - 0.5) * 0.15).rotateY(a).translate(x, gy(x, z) + 0.45, z), SMAT.marble]); this.solid(ctx, x, z, 0.3); }
       for (const [x, z, n] of [[-2.8, 1.0, 5], [-1.2, 2.2, 4], [0.9, 2.6, 6], [-3.4, -0.6, 3]]) cairn(x, z, n, 0.2 + lr() * 0.08);
-      put('twBowl', -0.4, 0.95, 0, 0, 0.4, gy(-0.4, 0.95)); put('twRubbleA', 3.6, -1.6, 0.7, 0, 0.8, gy(3.6, -1.6));
+      put('twBowl', -0.4, 0.95, 0, 0, 0.4, gy(-0.4, 0.95)); put('twRubbleA', 1.4, -0.7, 0.7, 0, 0.8, gy(1.4, -0.7) - 0.08);
     } else if (s.v === 4) {   // Skolio: a round shrine fallen in, two steps and a ring of columns, three of them still whole under a stretch of their beam, the god's statue broken before it
       const ring = (r, h, y) => { P.push([new THREE.CylinderGeometry(r, r + 0.06, h, 20).translate(0, y + h / 2, 0), SMAT.marble]); };
-      ring(3.9, 0.7, -0.48); ring(3.45, 0.24, 0.22); this.top(ctx, -3.4, 3.4, -2.2, 2.2, 0.46); this.top(ctx, -2.2, 2.2, -3.4, 3.4, 0.46);
-      const H = 3.4, at = (k) => { const a = Math.PI + (k - 3.5) * 0.62; return [Math.sin(a) * 2.95, Math.cos(a) * 2.95, a]; };
+      ring(3.2, 0.7, -0.48); ring(2.8, 0.24, 0.22); P.push([new THREE.CylinderGeometry(3.05, 3.9, 3.4, 11).rotateY(0.4).translate(0, -1.9, 0), SMAT.rock]); this.top(ctx, -2.75, 2.75, -1.8, 1.8, 0.46); this.top(ctx, -1.8, 1.8, -2.75, 2.75, 0.46);   // (on a footing of rough rock, the summit being hardly wider than it is)
+      const H = 3, at = (k) => { const a = Math.PI + (k - 3.5) * 0.62; return [Math.sin(a) * 2.4, Math.cos(a) * 2.4, a]; };
       for (let k = 0; k < 8; k++) { const [x, z] = at(k), gone = [0.62, 0, 0, 0, 0.35, 0.8, 0.5, 0.88][k]; column(P, x, 0.46, z, H, 0.27, SMAT.marble, gone); this.solid(ctx, x, z, 0.36); }
       for (const k of [1, 2]) { const [x0, z0] = at(k), [x1, z1] = at(k + 1); P.push([uvBox(0.55, 0.42, Math.hypot(x1 - x0, z1 - z0) + 0.5, 1 / 2).rotateY(Math.atan2(x1 - x0, z1 - z0)).translate((x0 + x1) / 2, 0.46 + H + 0.18, (z0 + z1) / 2), SMAT.marble]); }
-      for (const [x, z, a] of [[3.9, 2.3, 0.5], [4.4, 0.4, 1.7], [1.5, 0.9, 2.4]]) P.push([new THREE.CylinderGeometry(0.25, 0.25, 0.8, 14).rotateZ(Math.PI / 2).rotateY(a).translate(x, (Math.hypot(x, z) < 3 ? 0.46 : gy(x, z)) + 0.22, z), SMAT.marble]);
-      const f = sitePropAt('broken4', 1) || sitePropAt('broken2', 1); if (f) P.push([f[0].rotateY(0.7).translate(-0.5, 0.46, -0.7), f[1]]); put('twBowl', 0.5, 0.5, 0, 0, 0.4, 0.46); put('twCenser', -0.4, 1.5, 0.4, 0.2, 1, 0.46);
+      for (const [x, z, a] of [[3.0, 2.3, 0.5], [3.7, 0.4, 1.7], [1.2, 0.9, 2.4]]) P.push([new THREE.CylinderGeometry(0.25, 0.25, 0.8, 14).rotateZ(Math.PI / 2).rotateY(a).translate(x, (Math.hypot(x, z) < 3 ? 0.46 : gy(x, z)) + 0.22, z), SMAT.marble]);
+      const f = sitePropAt('broken4', 1) || sitePropAt('broken2', 1); if (f) P.push([f[0].rotateY(0.7).translate(-0.4, 0.46, -0.5), f[1]]); put('twBowl', 0.5, 0.5, 0, 0, 0.4, 0.46); put('twCenser', -0.4, 1.3, 0.4, 0.2, 1, 0.46);
       cairn(-4.2, 2.2, 8, 0.34); cairn(4.6, -2.0, 5, 0.26);
     } else if (s.v === 5) {   // the Plateau of the Muses: nine of them in a half ring, on plinths, looking out over the island round a spring their mountain gives; time has had some of their heads and thrown two down
       const n = 9; for (let k = 0; k < n; k++) {
@@ -1456,11 +1447,10 @@ export class Structures {
       P.push([new THREE.CylinderGeometry(1.25, 1.1, 0.5, 14).translate(0, gy(0, 0) - 0.12, 0), SPRING]); for (let k = 0; k < 13; k++) { const a = (k / 13) * 6.283 + lr() * 0.2, x = Math.cos(a) * 1.45, z = Math.sin(a) * 1.45; rock(x, gy(x, z) + 0.1, z, 0.3 + lr() * 0.14, 1.2, 0.8, 1, lr() * 3, k % 3 ? SMAT.rock : mossy(SMAT.rock)); } this.solid(ctx, 0, 0, 1.4);
       this.scatter(ctx, 'tallgrass', 0, Array.from({ length: 14 }, () => { const a = lr() * 6.283, d = 2 + lr() * 6, x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, gy(x, z) - 0.05, z, 0.6 + lr() * 0.4, a]; })); this.scatter(ctx, 'moss', 0, Array.from({ length: 7 }, () => { const a = lr() * 6.283, d = 1.6 + lr() * 1.6, x = Math.cos(a) * d, z = Math.sin(a) * d; return [x, gy(x, z) - 0.05, z, 0.7 + lr() * 0.4, a]; }));
       put('twBowl', 1.1, 1.9, 0.3, 0, 0.42, gy(1.1, 1.9)); put('twVase', -1.7, 1.6, 1.2, 0.25, 0.8, gy(-1.7, 1.6));
-    } else if (s.v === 6) {   // Profitis Ilias, where the sun was worshipped before the prophet: a dry-stone horseshoe against the wind, open to the path, a rough altar in it with the sun in bronze over it
+    } else if (s.v === 6) {   // Profitis Ilias, where the sun was worshipped before the prophet: a dry-stone horseshoe against the wind, open to the path, a rough altar in it and the sun in bronze, green with weather, leant against its foot
       for (let k = 0; k < 15; k++) { const a = Math.PI + (k - 7) * 0.27, r = 3.5; for (let c = 0; c < (k < 2 || k > 12 ? 1 : k === 6 ? 2 : 3); c++) { const x = Math.sin(a + (c % 2) * 0.12) * r, z = Math.cos(a + (c % 2) * 0.12) * r; rock(x, gy(x, z) + 0.2 + c * 0.42, z, 0.5 - c * 0.05, 1.15, 0.62, 0.9, a + lr() * 0.4); } this.solid(ctx, Math.sin(a) * r, Math.cos(a) * r, 0.5); }
       P.push([uvBox(0.8, 1.0, 0.7, 1 / 2).translate(-0.62, 0.4, -0.9), SMAT.stone], [uvBox(0.75, 1.0, 0.7, 1 / 2).translate(0.62, 0.4, -0.9), SMAT.stone], [uvBox(2.3, 0.24, 1.15, 1 / 2).rotateZ(0.02).translate(0, 1.0, -0.9), SMAT.stone]); this.solid(ctx, 0, -0.9, 0.9);
-      P.push([new THREE.CylinderGeometry(0.05, 0.07, 2.6, 7).translate(0, 1.2, -1.9), GMAT.bronze], [new THREE.CylinderGeometry(0.52, 0.52, 0.06, 18).rotateX(Math.PI / 2).translate(0, 2.75, -1.88), GMAT.bronze]);
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, l = k % 2 ? 0.28 : 0.42; P.push([new THREE.ConeGeometry(0.085, l, 4).translate(0, 0.56 + l / 2, 0).rotateZ(a).translate(0, 2.75, -1.88), GMAT.bronze]); }
+      P.push([new THREE.CylinderGeometry(0.42, 0.42, 0.05, 18).rotateX(Math.PI / 2 - 0.22).translate(0.1, 0.42, -0.36), GMAT.bronze], [new THREE.CylinderGeometry(0.17, 0.2, 0.06, 14).rotateX(Math.PI / 2 - 0.22).translate(0.1, 0.42, -0.33), GMAT.bronze]);
       put('twBowl', 0.35, -0.75, 0, 0, 0.42, 1.13); put('twVase', -1.5, 0.2, 0.6, 0.25, 0.8); cairn(3.9, 1.6, 6, 0.3); cairn(-3.8, 2.3, 9, 0.36);
     } else {   // the eagle's nest on the Throne's highest tooth: a ring of sticks, eggs, and the eagle on its rim looking over to Zeus's altar
       const y0 = gy(0, 0) + 0.15;
