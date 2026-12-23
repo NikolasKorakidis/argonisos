@@ -22,7 +22,7 @@ const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs')).sort();
 const suites = [];
 for (const f of files) {
   const s = (await import(pathToFileURL(path.join(dir, f)))).default; s.file = f.replace('.mjs', '');
-  if (names.length && !names.some((n) => s.file.startsWith(n))) continue;
+  if (names.length && !names.some((n) => (n.endsWith('.mjs') ? f === n : s.file.startsWith(n)))) continue;
   if (flags.has('--quick') && s.slow) continue;
   suites.push(s);
 }
