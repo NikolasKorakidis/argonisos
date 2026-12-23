@@ -47,7 +47,8 @@ export class Serpent {
     const w = mix(o.calm || 3.2, 27, hot * hot), aMax = mix(46, 5200, hot * hot), vMax = mix(o.slow || 9.5, o.top || 95, hot), drag = Math.exp(-h * mix(9, 5, hot)), side = this.side; _a.subVectors(X[N], X[0]).setY(0); if (_a.lengthSq() > 0.5) { _a.normalize(); side.lerp(_b.set(_a.z, 0, -_a.x), Math.min(1, dt * 2.5)).normalize(); }
     for (let k = 0; k < n; k++) {
       // the head
-      const T = _a.copy(o.to); _b.subVectors(T, o.root); const d = _b.length(), most = long * 0.975, least = long * 0.36; if (d > most) T.copy(o.root).addScaledVector(_b, most / d); 
+      const T = _a.copy(o.to); _b.subVectors(T, o.root); const d = _b.length(), most = long * 0.975, least = long * (0.36 - 0.2 * (o.near || 0));   // (nearer its root only thrown down, in a loop)
+      if (d > most) T.copy(o.root).addScaledVector(_b, most / d); 
       const v = this.v; _b.subVectors(T, X[N]).multiplyScalar(w * w).addScaledVector(v, -2 * w); if (_b.length() > aMax) _b.setLength(aMax); v.addScaledVector(_b, h); if (this.kick.lengthSq() > 1e-4) { v.addScaledVector(this.kick, 12 * h); this.kick.multiplyScalar(1 - 12 * h); }
       if (v.length() > vMax) v.setLength(Math.max(vMax, v.length() - Math.max(aMax * 1.5, 900) * h)); O[N].copy(X[N]); X[N].addScaledVector(v, h); if (X[N].y < G[N]) { X[N].y = G[N]; v.y = Math.max(0, v.y); } if (!o.bite) this.clear(X[N], R[N - 1] * (1 - 0.6 * hot), o.solids);
       _b.subVectors(X[N], o.root); const r = _b.length(); if (r < least && r > 0.01 && !o.bite) { _b.divideScalar(r); const inw = v.dot(_b); if (inw < 0) v.addScaledVector(_b, -inw); X[N].addScaledVector(_b, Math.min(least - r, 14 * h)); } else if (r > most) { _b.divideScalar(r); X[N].copy(o.root).addScaledVector(_b, most); const out = v.dot(_b); if (out > 0) v.addScaledVector(_b, -out); }

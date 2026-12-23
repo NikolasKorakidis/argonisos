@@ -122,7 +122,7 @@ export class ChimeraRig {
     }
     this.tail(dt, st, I, M, yaw);
     for (const l of this.legs) this.leg(l);
-    this.write();
+    this.write(dt);
   }
   // ---- the paws
   feet(dt, going, av, v, st, yaw, air) {
@@ -175,7 +175,7 @@ export class ChimeraRig {
     const T = o.to.set(root.x + Math.sin(h) * p.tr * BIG, gy + (p.ty + wv * 0.4 * Math.sin(t * 0.9 + 0.7) - this.go * 0.4) * BIG, root.z + Math.cos(h) * p.tr * BIG), at = p.tk > 0.004, w = this.want.tk;
     // or in a blow, down a straight line from where it was drawn back to, its nose (nose) or its neck at the place it is thrown at
     if (at) { if (!this.thrown) { this.thrown = true; (this.line ||= V()).subVectors(this.tailAt, Sn.set ? Sn.X[11] : T); if (st.nose) this.line.y = Math.min(this.line.y, -0.35 * Math.hypot(this.line.x, this.line.z)); this.line.normalize(); } T.lerp(_b.copy(this.tailAt).addScaledVector(this.line, st.nose ? -HEAD * 0.86 * UNIT * this.gS : 0), p.tk); } else this.thrown = false;
-    o.dir = at && st.nose && p.tk > 0.3 ? (this.nd ||= V()).copy(this.tailAt).sub(Sn.X[11]).addScaledVector(this.line, 0.6).normalize() : null; o.bite = at && !!st.bite; o.hot = Math.max(st.whip || 0, at && (w > p.tk + 0.02 || (w > 0.6 && Sn.v.length() > 5)) ? 1 : 0, st.hot || 0); o.slow = st.slow || 9.5; o.calm = st.calm || 3.2; o.heavy = 0.35 + 0.65 * Math.max(tl, this.low3 || 0); o.rear = (1 - tl) * (1 - p.tk); o.limp = tl; o.weave = wv * (1 - tl); o.head = HEAD * UNIT * this.gS;
+    o.dir = at && st.nose && p.tk > 0.3 ? (this.nd ||= V()).copy(this.tailAt).sub(Sn.X[11]).addScaledVector(this.line, 0.6).normalize() : null; o.bite = at && !!st.bite; o.hot = Math.max(st.whip || 0, at && (w > p.tk + 0.02 || (w > 0.6 && Sn.v.length() > 5)) ? 1 : 0, st.hot || 0); o.slow = st.slow || 9.5; o.calm = st.calm || 3.2; o.heavy = 0.35 + 0.65 * Math.max(tl, this.low3 || 0); o.rear = (1 - tl) * (1 - p.tk); o.limp = tl; o.near = tl * p.tk; o.weave = wv * (1 - tl); o.head = HEAD * UNIT * this.gS;
     o.look.subVectors(this.look, Sn.X[11]).normalize(); if (p.sl < 0.99) { _b.subVectors(Sn.X[11], Sn.X[10]).normalize(); if (_b.lengthSq() > 0.5) o.look.lerp(_b, 1 - clamp(p.sl, 0, 1)).normalize(); }
     for (let j = 0; j < 11; j++) { o.len[j] = this.lenS[j] * UNIT; o.rad[j] = GIRTH[j] * UNIT * S[j]; }
     const [B0, B1] = o.solids; B0.a.copy(P.hips).applyMatrix4(M); B0.b.copy(P.spine4).applyMatrix4(M); if (B1) { B1.a.copy(P.goat1).applyMatrix4(M); B1.b.copy(P.goatHead).applyMatrix4(M); }
@@ -197,10 +197,10 @@ export class ChimeraRig {
     this.lenS = this.len.map((l, j) => l * this.S[j]); this.longS = this.lenS.reduce((a, b) => a + b, 0) * UNIT;
   }
   // the bones written: each turned against the one it hangs from; and the trunk let down next frame if a leg could not reach
-  write() {
+  write(dt) {
     const { D, R, B } = this; for (const n of this.order) { const r = R[n], par = r.par; if (n !== 'hips' && !this.moved(n)) continue; _q.copy(D[n]).multiply(r.q); if (n === 'hips' || !par) { _q.premultiply(this.topQ); B[n].position.copy(this.P[n]).applyMatrix4(this.top); } else _q.premultiply(_r.copy(D[par]).multiply(R[par].q).invert()); B[n].quaternion.copy(_q); }
     // (how far each end of the trunk must come down for its planted legs to reach, and how fast that is growing: taken quickly, but over a few frames, or the whole of it dropped a metre in one; given back slowly)
-    const N = this.needs ||= [0, 0]; let off = 0; for (const e of [0, 1]) { let n = -9, o = -9; for (const L of [this.legs[e * 2], this.legs[e * 2 + 1]]) if (L.air < 0.5) { n = Math.max(n, L.need * MU); o = Math.max(o, L.over * UNIT); } const want = this.low[e] - n - Math.max(0, n - N[e]) * 1.2 - 0.02; N[e] = n; this.low[e] = clamp(want < this.low[e] ? Math.max(want, this.low[e] - 0.09) : Math.min(want, this.low[e] + 0.012), -1.7, 0); off = Math.max(off, o); }
+    const N = this.needs ||= [0, 0]; let off = 0; for (const e of [0, 1]) { let n = -9, o = -9; for (const L of [this.legs[e * 2], this.legs[e * 2 + 1]]) if (L.air < 0.5) { n = Math.max(n, L.need * MU); o = Math.max(o, L.over * UNIT); } const want = this.low[e] - n - Math.max(0, n - N[e]) * 1.2 - 0.02; N[e] = n; this.low[e] = clamp(want < this.low[e] ? Math.max(want, this.low[e] - Math.max(0.09, 18 * dt)) : Math.min(want, this.low[e] + 0.012), -1.7, 0); off = Math.max(off, o); }
     this.off = off;   // (how far short a planted leg falls of its paw, for the tests)
     this.root.updateWorldMatrix(false, true);
   }
