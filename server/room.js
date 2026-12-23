@@ -9,7 +9,8 @@
 //   up { e: [[key, value], …] }              the world put into a room being made, in parts; then ready {}
 //   enter {}                                 from watcher to player
 //   me { name, look }                        a new name or look
-//   k { e: [[key, value] | [key], …] }       set, or without a value forget: the last to say so is right
+//   k { n, e: [[key, value] | [key], …] }    set, or without a value forget: the last to say so is right; answered ak { n },
+//        so whoever sent it knows that what they hear of the same keys before that is older than their own word
 //   add { r, k, v } / take { r, k }          set only if nobody has, forget only if it is there: re { r, ok } to the one who
 //        asked, so only one of two who fell the same tree, or reach for the same sword, gets it
 //   s { … }                                  how I stand, and the creatures I move: to every other player, never kept
@@ -57,7 +58,7 @@ export class Room {
     switch (m.t) {
       case 's': if (p.in) { m.i = p.id; this.others(conn, m, true); } break;
       case 'e': if (p.in) { m.i = p.id; if (m.to) { for (const [c, q] of this.on) if (q.in && q.id === m.to) this.say(c, m); } else this.others(conn, m, true); } break;
-      case 'k': { if (!p.in || !Array.isArray(m.e)) break; const e = m.e.filter((q) => Array.isArray(q) && this.set(q[0], q[1])); if (e.length) this.others(conn, { t: 'k', i: p.id, e }); break; }
+      case 'k': { if (!p.in || !Array.isArray(m.e)) break; const e = m.e.filter((q) => Array.isArray(q) && this.set(q[0], q[1])); if (e.length) this.others(conn, { t: 'k', i: p.id, e }); if (m.n) this.say(conn, { t: 'ak', n: m.n }); break; }
       case 'add': { if (!p.in) break; const ok = !this.data.has(m.k) && this.set(m.k, m.v); this.say(conn, { t: 're', r: m.r, ok }); if (ok) this.others(conn, { t: 'k', i: p.id, e: [[m.k, m.v]] }); break; }
       case 'take': { if (!p.in) break; const ok = this.data.has(m.k) && this.set(m.k); this.say(conn, { t: 're', r: m.r, ok }); if (ok) this.others(conn, { t: 'k', i: p.id, e: [[m.k]] }); break; }
       case 'pi': this.say(conn, { t: 'po', x: m.x, now: this.now() }); break;

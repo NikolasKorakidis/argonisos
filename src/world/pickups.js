@@ -233,7 +233,7 @@ export class Pickups {
     this.taken.set(v.id, this.day); const K = KINDS[v.kind]; return [K.item, K.n[0] + Math.floor(rnd(v.x, v.z) * (K.n[1] - K.n[0] + 1))];
   }
   // fromY: the height it falls from (the player, a creature, a chest), so it lands on a floor rather than the ground below it
-  drop(item, n, x, z, extra, fromY) { const y = this.landAt ? this.landAt(x, z, fromY) : Math.max(heightAt(x, z), -1.2); const d = { id: 'd' + this.seq++, kind: 'drop', item, n, x, y, z, rot: Math.random() * 6.28, extra }; this.drops.push(d); this.dirty = true; return d; }
+  drop(item, n, x, z, extra, fromY) { const y = this.landAt ? this.landAt(x, z, fromY) : Math.max(heightAt(x, z), -1.2); const d = { id: (this.tag || 'd') + this.seq++, kind: 'drop', item, n, x, y, z, rot: Math.random() * 6.28, extra }; this.drops.push(d); this.dirty = true; return d; }
   // (what was taken more than REGROW_DAYS ago has grown back: not kept, or a save held every stone ever picked up)
   toJSON() { return { taken: [...this.taken].filter(([, d]) => this.day - d < REGROW_DAYS), drops: this.drops }; }
   load(o) { this.taken = new Map(o.taken); this.drops = o.drops || []; this.dirty = true; }

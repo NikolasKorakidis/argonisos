@@ -14,7 +14,7 @@ export function rooms({ dir = null, max } = {}) {
   };
   const codeOf = (url) => { const m = /^\/room\/([A-Za-z0-9]{6})(?:[/?]|$)/.exec(url || ''); const c = m?.[1].toUpperCase(); return goodCode(c) ? c : null; };
   return {
-    open,
+    open, make: room,   // (the rooms there are, by code; and one of this code, made if it isn't there: for the tests)
     // (true when it was a room's and is answered)
     http(req, res) { if (!req.url.startsWith('/room/')) return false; const c = codeOf(req.url); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(c ? room(c).peek() : { ok: false, why: 'none', players: [] })); return true; },
     upgrade(req, socket) { const c = codeOf(req.url); if (!c) { socket.destroy(); return; } const r = room(c); const conn = accept(req, socket, { text: (s) => r.message(conn, s), close: () => r.closed(conn) }); if (conn) r.open(conn); },

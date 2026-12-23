@@ -233,7 +233,7 @@ export function installGame(g) {
   }
   g.interact = () => {
     const t = target(); if (!t) return;
-    if (t.kind === 'pickup') { if (t.p.kind !== 'drop') player.stats.learn('gathering'); const [id, n, extra] = g.pickups.take(t.p); g.give(id, n, extraOf(extra)); g.sound('pick'); g.acts.reach(); return; }   // (the first thing picked up off the land finds Gathering)
+    if (t.kind === 'pickup') { if (t.p.kind !== 'drop') player.stats.learn('gathering'); const have = ([id, n, extra]) => { g.give(id, n, extraOf(extra)); g.sound('pick'); }; if (t.p.kind === 'drop' && g.net?.on) g.net.claim(t.p, (ok) => { if (ok) have([t.p.item, t.p.n, t.p.extra]); }); else have(g.pickups.take(t.p)); g.acts.reach(); return; }   // (the first thing picked up off the land finds Gathering)
     if (t.kind === 'fruit') { g.harvest.pick(t.t); return; }
     t.use?.();
   };
@@ -292,7 +292,7 @@ export function installGame(g) {
       const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
     stepGore(dt, player.swimming ? 14 : player.stats.has('underRoof') ? 0 : 1.5 * WEATHER.k.rain); updateFlush(dt); updateDread(dt, g); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
     olympos(player.pos);
-    if (g.owl.open) { hud.prompt(null); return; }
+    if (g.owl.open && !g.net?.together) { hud.prompt(null); return; }
     if (hit('KeyM') || (hit('Escape') && g.map.open)) g.map.toggle();
     g.map.update(dt);
     { const f = g.build.nearFire(player.pos, 9), fd = f ? Math.max(0, 1 - f.pos.distanceTo(player.pos) / 9) : g.structures.nearSacredFire(player.pos) ? 0.5 : 0;
@@ -312,7 +312,7 @@ export function installGame(g) {
       listen(camera.position, camera.getWorldDirection(_look)); fires(g.fires || []); birds(g.birdsNear, player.pos, BIRD_R); waters(riverSounds(camera.position));   // (the river's water: river.js)
       updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, lair: lairAir(player.pos.x, player.pos.z), ...g.amb }); }
     if (hit('KeyC') && !g.map.open && !g.buildMenu.open) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
-    if (input.uiOpen || player.dead) { hud.prompt(null); g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
+    if (input.uiOpen || player.dead) { hud.prompt(null); if (g.net?.on) { g.pickups.update(player.pos, g.S.day); g.harvest.update(dt); } g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)
     if (!g.build.active && !(g.build.hammer && g.build.aimPiece)) hud.prompt(t ? 'E' : null, t?.label, t?.sub, t?.alt);
     // (asleep or getting up, E uses nothing: on the bed it started the night again)
@@ -339,9 +339,9 @@ export function installGame(g) {
     burnTorch(dt); wearCheck(); g.carry();
     g.trial.update(dt);
     // loot from kills is picked up as you walk over it
-    for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
+    for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { if (g.net?.on) { g.net.claim(d, (ok) => { if (ok) { g.give(d.item, d.n); g.sound('pick'); } }); continue; } g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
   };
-  g.lateUpdate = (dt) => { updateFx(dt, camera); updateStains(dt, player.pos, g.weatherRain(), g.underRoof); if (!(g.paused && g.started)) updateLights(dt, g.S.still); g.occlusion.update(dt); };
+  g.lateUpdate = (dt) => { updateFx(dt, camera); updateStains(dt, player.pos, g.weatherRain(), g.underRoof); if (!(g.paused && g.started) || g.net?.together) updateLights(dt, g.S.still); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
   // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
   g.loaded = g.S.arena || g.S.olympos ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)

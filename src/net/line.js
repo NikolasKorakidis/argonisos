@@ -15,9 +15,9 @@ export const codeOf = (s) => { const c = String(s || '').toUpperCase().replace(/
 
 const BACK = [0.5, 1, 2, 4, 8, 15], QUIET = 12000;   // (seconds before each new try; and how long with nothing heard before the line is taken for dead, ms)
 export class Line {
-  // on: { up(first), all(entries) the room's world, whole, keys(entries, from) changes to it, who(message), state(message), event(message), down(), refused(why) }
+  // on: { up(first), all(entries) the room's world, whole, keys(entries, from) changes to it, who(message), state(message), event(message), down(keys whose change may never have got there), refused(why) }
   constructor(code, hello, on) {
-    this.code = code; this.hello = hello; this.on = on; this.ws = null; this.up = false; this.over = false; this.tries = 0; this.ups = 0; this.waits = new Map(); this.r = 1; this.id = 0; this.ping = 0; this.skew = 0; this.sent = 0; this.got = 0;
+    this.code = code; this.hello = hello; this.on = on; this.ws = null; this.up = false; this.over = false; this.tries = 0; this.ups = 0; this.waits = new Map(); this.flying = new Map(); this.n = 1; this.r = 1; this.id = 0; this.ping = 0; this.skew = 0; this.sent = 0; this.got = 0;
   }
   open() {
     if (this.over) return; let ws; try { ws = new WebSocket(`${ROOMS}/room/${this.code}`); } catch { this.over = true; this.on.refused('away'); return; }
@@ -29,6 +29,7 @@ export class Line {
         case 's': this.on.state(m); break;
         case 'k': this.on.keys(m.e, m.i); break;
         case 'e': this.on.event(m); break;
+        case 'ak': for (const [k, n] of this.flying) if (n <= m.n) this.flying.delete(k); break;
         case 're': { const f = this.waits.get(m.r); this.waits.delete(m.r); f?.(m.ok); break; }
         case 'po': { const rtt = performance.now() - m.x; this.ping = this.ping ? this.ping * 0.7 + rtt * 0.3 : rtt; this.skew = m.now + rtt / 2 - Date.now(); break; }
         case 'who': if (m.you) this.id = m.you; this.on.who(m); break;
@@ -42,13 +43,13 @@ export class Line {
   }
   fell() {
     const was = this.up; this.up = false; this.ws = null; for (const f of this.waits.values()) f(false); this.waits.clear(); if (this.over) return;
-    if (was) this.on.down(); else if (this.ups === 0 && this.tries >= 2) { this.over = true; this.on.refused('away'); return; }   // (never yet up: a few tries, and then it is said)
+    if (was) { this.on.down([...this.flying.keys()]); this.flying.clear(); } else if (this.ups === 0 && this.tries >= 2) { this.over = true; this.on.refused('away'); return; }   // (never yet up: a few tries, and then it is said)
     this.timer = setTimeout(() => this.open(), BACK[Math.min(this.tries++, BACK.length - 1)] * 1000);
   }
   close() { this.over = true; clearTimeout(this.timer); for (const f of this.waits.values()) f(false); this.waits.clear(); const ws = this.ws; this.ws = null; this.up = false; ws?.close(); }
   send(m) { if (!this.up || this.ws?.readyState !== 1) return false; const s = JSON.stringify(m); this.sent += s.length; this.ws.send(s); return true; }
-  // a change to the world: set (last word wins), or asked for first (add, take: true if it was yours to do)
-  set(e) { return e.length ? this.send({ t: 'k', e }) : true; }
+  // a change to the world: set (last word wins; flying: the keys whose change is still on its way), or asked for first (add, take: true if it was yours to do)
+  set(e) { if (!e.length) return true; const n = this.n++; if (!this.send({ t: 'k', n, e })) return false; for (const [k] of e) this.flying.set(k, n); return true; }
   ask(t, k, v) { return new Promise((res) => { const r = this.r++; this.waits.set(r, res); if (!this.send({ t, r, k, v })) { this.waits.delete(r); res(false); } }); }
   add(k, v) { return this.ask('add', k, v); }
   take(k) { return this.ask('take', k); }

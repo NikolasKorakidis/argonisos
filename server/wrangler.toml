@@ -1,0 +1,14 @@
+# The rooms for playing together, on Cloudflare (docs/plans/coop.md, "Putting it online"). From this folder:
+#   npx wrangler login      once: opens the browser, to your own Cloudflare account
+#   npx wrangler deploy     puts it up and prints its address; that goes into LIVE in src/net/line.js, as wss://…
+name = "argonisos-rooms"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomObject"]

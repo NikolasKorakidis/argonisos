@@ -272,6 +272,7 @@ export class Player {
     // the hero has turned to where he goes, so the legs keep going his way as he turns, not wheeling through the strafes)
     let moveRel = 0; const facing = this.aiming || this.blocking || this.swing > 0;
     if (speed > 0.3) { const r = angDiff(Math.atan2(this.hv.x, this.hv.z), this.yaw); this.relHeld = facing || (this.relHeld && Math.abs(r) > 0.2); if (this.relHeld) moveRel = r; } else this.relHeld = false;
+    this.told = { moveRel, moving: !!(ix || iz) || this.jumpBuf > 0, baseY: 0 };   // (for those you play with: net/others.js)
     H.update(dt, { baseY: this.sneaking && !H.crouches ? -0.12 : 0, speed, sprinting: this.sprinting, onGround: this.onGround || this.swimming, jumped: this.jumped, vy: this.vel.y, moving: !!(ix || iz) || this.jumpBuf > 0, swimming: this.swimming, water: this.waterLevel, moveRel,
       sneaking: this.sneaking && !this.swimming, guard: this.guard, blocking: this.blocking && !this.dodge, swing: this.swing, swingKind: this.swingKind, strike: this.strikeMove,
       equip: this.equip, bow: this.bow, aimPt: this.aimPt, ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y });
@@ -318,6 +319,7 @@ export class Player {
     this.lean = 0; this.bank = 0; this.lastYaw = this.yaw; this.root.rotation.set(0, this.yaw, 0);
     if (this.equip) { this.equip.t += dt / 0.9; if (this.equip.t >= 1) { this.equip.done?.(); this.equip = null; } }
     s.liftNow = lerp(s.liftNow ?? 0, s.lift ?? 0, Math.min(1, dt * (s.liftEase ?? 4)));
+    this.told = { moveRel: 0, moving: false, baseY: s.liftNow };
     H.update(dt, { baseY: s.liftNow, speed: 0, onGround: true, moving: moving || jump, equip: this.equip, ground: this.groundFn ||= (x, z, y) => this.groundHere(x, z, y), rootY: this.pos.y + s.liftNow, floorY: s.lift ? this.pos.y + s.liftNow : undefined });
     if ((moving || jump) && this.seat === s) s.leave?.(moving ? 'move' : 'jump');
   }

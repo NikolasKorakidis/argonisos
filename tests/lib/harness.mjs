@@ -31,9 +31,9 @@ const WAITS = 'const frames = async (n = 1) => { for (let i = 0; i < n; i++) awa
   + ' until = async (f, ms = 10000) => { const t0 = performance.now(); for (;;) { const v = await f(); if (v) return v; if (performance.now() - t0 > ms) return false; await frames(1); } };';
 const wrap = (code) => `(async () => { ${WAITS} return (async () => { ${H} ${code} })(); })()`;
 
-export async function openGame(browser, base, { w = 1100, h = 620, setup = true, query = 'play' } = {}) {
+export async function openGame(browser, base, { w = 1100, h = 620, setup = true, query = 'play', init = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
-  const page = await ctx.newPage(); page.setDefaultTimeout(120000);
+  if (init) await ctx.addInitScript(init); const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(`${e.message} ${(e.stack || '').split('\n')[1]?.trim() || ''}`));
   page.on('console', (m) => { if (m.type() === 'error' && !NOISE.some((r) => r.test(m.text()))) errors.push(m.text().slice(0, 300) + (/Failed to load/.test(m.text()) ? ' ' + (m.location()?.url || '') : '')); });

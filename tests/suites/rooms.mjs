@@ -42,7 +42,7 @@ export default {
     t.check('a friend is given the whole world', n === 1502, `${n} of 1502 (the trees, the hour and the room's own card)`);
     t.check('and watches before they are in', !a.got.some((m) => m.came), 'came early'); a.say({ t: 'k', e: [['b/x1', { id: 'wall' }]] }); t.check('hearing what changes meanwhile', !!(await b.has((m) => m.t === 'k' && m.e[0][0] === 'b/x1')), 'nothing heard');
     b.say({ t: 'k', e: [['b/evil', 1]] }); b.say({ t: 'enter' }); const wb = await b.has((m) => m.t === 'who' && m.you); t.check('then they are a player, next in line', wb?.players.length === 2 && wb.players[1].slot === 1 && !!(await a.has((m) => m.came === wb.you)), JSON.stringify(wb));
-    t.check('a watcher changes nothing', !s.rooms.get('ABC234').data.has('b/evil'), 'the watcher wrote');
+    t.check('a watcher changes nothing', !s.rooms.open.get('ABC234').data.has('b/evil'), 'the watcher wrote');
     a.say({ t: 's', p: [1, 2, 3] }); const st = await b.has((m) => m.t === 's'); t.check('how one stands reaches the other, signed', st?.i === wa.you && st.p[2] === 3, JSON.stringify(st));
     b.say({ t: 'e', n: 'wave', to: wa.you }); t.check('a word to one is heard', !!(await a.has((m) => m.t === 'e' && m.n === 'wave' && m.i === wb.you)), 'unheard');
     // the same sword, two hands

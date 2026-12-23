@@ -236,6 +236,7 @@ export class Harvest {
     const pivot = new THREE.Group(); pivot.position.set(c.x, c.y + CUT, c.z); pivot.add(obj); this.g.scene.add(pivot);
     const l = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / l, dz = dir.z / l;   // (away from the blow)
     const f = { pivot, obj, sp, s: r.s, th: 0, w: o.w ?? 0.18, dx, dz, axis: new THREE.Vector3(dz, 0, -dx), t: 0, state: 'fall', x: c.x, y: c.y, z: c.z, ...T, chain: !!o.chain, broke: false, met: new Set() };
+    if (o.theirs) f.theirs = true; else this.g.net?.tellAll('fell', { cx: r.cx, cz: r.cz, i: r.i, x: dx, z: dz });   // (another player's: seen to fall, its harm and its log theirs to say, net/island.js)
     f.obs = this.fallObstacles(f); this.falling.push(f); this.addStump(c.x, c.y, c.z, T.girth);
     if (o.chain) return f;
     player.stats.train('gathering', 12.5); this.g.sound?.('creak'); punch(0.6, dir); addShake(0.12); player.hitStop(0.08);   // (the last blow goes through: a heavier kick)
@@ -310,7 +311,7 @@ export class Harvest {
   // freed: vegetation.js), chips and dust all along the log, its leaves and twigs showering down where the crown lay, and
   // a short wooden thud
   pop(f) {
-    this.g.veg.dropSingle(f.pivot); const l = this.spawnLog(f), [a, b] = l.P, big = clamp(l.R * 1.6, 0.5, 1.5), p = new THREE.Vector3();
+    this.g.veg.dropSingle(f.pivot); if (f.theirs) return; const l = this.spawnLog(f), [a, b] = l.P, big = clamp(l.R * 1.6, 0.5, 1.5), p = new THREE.Vector3();
     for (let k = 0; k <= 3; k++) { p.lerpVectors(a, b, k / 3); impact(p, 'wood', 0.4 * big); dust(p, Math.round(2 + 3 * big), 0x8a7a5c, 0.2 + 0.15 * big); }
     const sn = Math.sin(f.th), cs = Math.cos(f.th);
     for (const u of [0.55, 0.72, 0.9]) { const h = f.tall * u, x = f.x + f.dx * h * sn, z = f.z + f.dz * h * sn; impact(p.set(x, Math.max(groundAt(x, z) + 0.6, f.y + CUT + h * cs), z), 'leaves', 1); }
@@ -324,6 +325,7 @@ export class Harvest {
   // at least CRUSH.v, takes its blow, once (f.crushed). The trunk as drawn: it slides out along its length as it falls
   // (topple), so its capsule runs from the cut to its top where the model has got to
   crush(f) {
+    if (f.theirs) return;
     const len = f.tall * 0.95; if (f.w * len < CRUSH.v) return;
     const slide = -CUT + (f.sink + CUT) * smooth(0.3, 1.2, f.th), L = len + slide, sn = Math.sin(f.th), cs = Math.cos(f.th);
     this.base(f, _B); _T.set(_B.x + f.dx * sn * L, _B.y + cs * L, _B.z + f.dz * sn * L);
@@ -376,7 +378,7 @@ export class Harvest {
   // from it, and f falls on through, slowed. Only the one: neither can break another (chain, broke)
   collapse(f, o) {
     o.gone = true; f.broke = true; const c = this.live(o.c);
-    if (!c) return;
+    if (!c || f.theirs) return;
     const bx = c.x - f.x, bz = c.z - f.z, bl = Math.hypot(bx, bz) || 1, sn = Math.sin(f.th), at = new THREE.Vector3(c.x, f.y + CUT + clamp(o.t / Math.max(sn, 0.05), 1, f.tall) * Math.cos(f.th), c.z);
     this.told(at, this.hp.get(`${c.ref.cx},${c.ref.cz},${c.ref.i}`) ?? treeHP(SPECIES[c.ref.sp].name, c.ref.s));   // (all it had left)
     this.fell(c, SPECIES[c.ref.sp], { x: f.dx + bx / bl, z: f.dz + bz / bl }, { chain: true, w: Math.max(0.5, f.w * 0.9) });
@@ -440,7 +442,7 @@ export class Harvest {
   // save; awake: moving, so its physics runs). Its colliders follow it (low: you can hop over), so it can be split even
   // as it rolls
   addLog(d) {
-    const V = () => new THREE.Vector3(), log = { id: 'log' + this.seq++, R: d.R, L: d.L, sp: d.sp, s: d.s, look: d.look ?? 0, hp: d.hp, wood: d.wood, P: [d.a, d.b], V: [V(), V()], old: [V(), V()], pre: [V(), V()],
+    const V = () => new THREE.Vector3(), log = { id: d.id || (this.tag || 'log') + this.seq++, R: d.R, L: d.L, sp: d.sp, s: d.s, look: d.look ?? 0, hp: d.hp, wood: d.wood, P: [d.a, d.b], V: [V(), V()], old: [V(), V()], pre: [V(), V()],
       G: [{ w: 0, n: V(), water: false }, { w: 0, n: V(), water: false }], walls: [], at: d.a.clone(), e: V().subVectors(d.b, d.a).normalize(), spin: 0, turn: 0, bang: 0, asleep: !d.awake, still: 0, life: 0, cd: new Map(), mesh: new THREE.Group(), cols: [], fx: 0 };
     this.dress(log);
     if (d.q) log.mesh.quaternion.fromArray(d.q); else log.mesh.quaternion.setFromUnitVectors(X, log.e);
@@ -751,5 +753,8 @@ export class Harvest {
       logs: [...this.logs.map((l) => ({ a: r(l.P[0].toArray()), b: r(l.P[1].toArray()), q: r(l.mesh.quaternion.toArray(), 4), R: l.R, L: l.L, sp: l.sp, s: l.s, look: l.look, hp: l.hp, wood: l.wood, moving: !l.asleep })),
         ...this.falling.map((f) => { const d = this.logOf(f); return { ...d, a: r(d.a.toArray()), b: r(d.b.toArray()), moving: true }; })] };   // (a tree still coming down: the log it will leave)
   }
+  // (for those you play with, net/island.js: each log with a way to its row; and one taken away as another player split it)
+  logRows(fn) { const r = (v, k = 3) => v.map((x) => +x.toFixed(k)); for (const l of this.logs) fn(l, () => ({ a: r(l.P[0].toArray()), b: r(l.P[1].toArray()), q: r(l.mesh.quaternion.toArray(), 4), R: l.R, L: l.L, sp: l.sp, s: l.s, look: l.look, hp: l.hp, wood: l.wood, moving: !l.asleep })); }
+  dropLog(l) { const i = this.logs.indexOf(l); if (i < 0) return; this.g.colliders.removeGroup(l.id); this.logs.splice(i, 1); clearGrass(l.id, null); l.rumble?.stop(); l.rumble = null; dust(l.mesh.position.clone(), 12, 0x8a7a5c, 0.4); l.mesh.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); l.mesh.removeFromParent(); }
   loadLogs(list) { for (const d of list) this.addLog({ ...d, a: new THREE.Vector3().fromArray(d.a), b: new THREE.Vector3().fromArray(d.b), awake: d.moving }); }
 }

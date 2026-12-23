@@ -215,8 +215,9 @@ export class Acts {
     const g = this.g, P = this.P, spot = this.wakeSpot(bed, P.pos); this.endPose(0); this.endCine();
     if (P.dead || P.swimming || !this.H.has('sleep') || !this.H.has('getUp')) { g.hud.sleep(() => { const S = g.S; if (S.time > 0.5) S.day++; S.time = MORNING; rest?.(); }); return; }
     const p = this.lie(bed, spot);
-    this.cine = new Night(g, bed, { dawn: () => rest?.(), wake: () => { if (this.pose === p && p.kind === 'sleep') this.wake(p); } });
-    this.cine.pose = p;
+    const night = () => { this.cine = new Night(g, bed, { dawn: () => rest?.(), wake: () => { if (this.pose === p && p.kind === 'sleep') this.wake(p); } }); this.cine.pose = p; };
+    // (in company the night passes once everyone is lying down, for all at once: net/room.js sleepers; a move gets you up again)
+    if (g.net?.together) { p.waiting = true; g.waiting = () => { p.waiting = false; p.t = 0; if (this.pose === p) night(); }; } else night();
   }
   // Waking at your bed after a fall (main.js respawn): lying in it a moment, then up off its clear side. S.bed: where the
   // spawn was set (bx, bz: the bed itself; an older save has only where it put you, by the bed's foot). False with no
@@ -377,8 +378,8 @@ export class Acts {
     // things timed off an action (a toss's release, a kick landing), and creatures being shoved back
     for (const l of [...this.later]) if ((l.t -= dt) <= 0) { this.later.splice(this.later.indexOf(l), 1); l.fn(); }
     for (const s of [...this.shoves]) { const k = Math.min(dt, s.left); s.left -= dt; s.c.pos.addScaledVector(s.d, (KICK.shove / KICK.shoveT) * k); if (s.left <= 0 || s.c.dead) this.shoves.splice(this.shoves.indexOf(s), 1); }
-    if (P.dead) { this.reset(); return; }
-    const p = this.pose;
+    if (P.dead) { g.waiting = null; this.reset(); return; }
+    const p = this.pose; if (g.waiting && !p?.waiting) g.waiting = null;
     if (p && P.seat !== p.seat) { this.endPose(); if (this.cine?.pose === p) this.endCine(); }   // (the seat went: a teleport, a respawn)
     else if (p) {
       p.t += dt;
@@ -387,6 +388,7 @@ export class Acts {
       else if (p.kind === 'stand' && (p.h.time >= WAKE.free || p.h.done)) { if (P.seat === p.seat) P.seat = null; this.pose = null; }
       else if (p.kind === 'wake') this.wakeStep(p);
       else if (p.kind === 'sleep' && p.wakeAt !== undefined && p.t >= p.wakeAt) this.wake(p, p.rouse ? ROUSED : {});   // (the first waking, a respawn at the bed)
+      else if (p.waiting) { if (!g.net.together) { const f = g.waiting; g.waiting = null; f?.(); } else if (p.t > 1 && !input.uiOpen && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].some((k) => input.keys[k])) { p.waiting = false; g.waiting = null; this.wake(p); } }
       else if (p.kind === 'sleep' && p.t > 15) this.wake(p);   // (the night should have passed long since)
     }
     // the shot over the camera, the HUD hidden for it

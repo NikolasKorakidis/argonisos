@@ -49,7 +49,7 @@ export class Other {
   hear(m) {
     const now = performance.now(), off = now - m.c; this.offs = this.offs === null ? off : off < this.offs ? off : this.offs + (off - this.offs) * 0.01;   // (the shortest way over the line there has been, easing up should it get longer)
     if (Array.isArray(m.p) && m.p.length >= 10 && m.p.every(Number.isFinite)) { const q = m.p; if (this.states.length && m.c <= this.states[this.states.length - 1].c) this.states.length = 0; this.states.push({ c: m.c, p: q }); if (this.states.length > 12) this.states.shift(); if (!this.here) { this.here = true; this.pos.set(q[0], q[1], q[2]); this.yaw = q[3]; } }
-    if (m.h) { this.hp = +m.h[0] || 0; this.maxHp = +m.h[1] || 100; } if (typeof m.n === 'string') this.place = m.n.slice(0, 40); if (m.g !== undefined) this.ping = +m.g || 0; this.chest = m.x || null;
+    if (m.h) { this.hp = +m.h[0] || 0; this.maxHp = +m.h[1] || 100; } if (typeof m.n === 'string') this.place = m.n.slice(0, 40); if (m.g !== undefined) this.ping = +m.g || 0; this.chest = m.x || null; if (Array.isArray(m.T) && m.T.every(Number.isFinite)) this.T = { said: m.T, at: now }; if (Array.isArray(m.W)) this.W = m.W;
     if (m.w && typeof m.w === 'object') this.wear(m.w);
     if (m.s && m.s[0] !== this.swingN) { const first = this.swingN === undefined; this.swingN = m.s[0]; if (!first) { this.swing = 1; this.kind = String(m.s[1]); try { this.move = strikeOf(this.kind, m.s[2] | 0); } catch { this.swing = 0; } this.g.sound('swing', { kind: this.kind === 'punch' ? 'unarmed' : this.kind, at: this.pos.clone() }); } }
     if (m.q && m.q[0] !== this.kitN) { const first = this.kitN === undefined; this.kitN = m.q[0]; if (!first) this.equip = { kind: m.q[1] === 'equip' ? 'equip' : 'disarm', t: 0 }; }

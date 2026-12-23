@@ -628,3 +628,10 @@ html.packui {
 /* scrollbars in the panels */
 .packui .pnl ::-webkit-scrollbar { width:10px; } .packui .pnl ::-webkit-scrollbar-track { border:3px solid transparent; border-image:var(--sp-scroll) 5 fill / 3px; }
 .packui .pnl ::-webkit-scrollbar-thumb { border:3px solid transparent; border-image:var(--sp-thumb) 5 fill / 3px; }
+
+/* a friend's name over their head (net/others.js), in their own colour, and their health under it when it isn't whole */
+.friend { position:absolute; left:0; top:0; z-index:4; text-align:center; pointer-events:none; will-change:transform; }
+.friend b { display:block; font:600 17px/1.2 Stoix, Cinzel, serif; letter-spacing:.04em; color:var(--mate); text-shadow:0 1px 2px #000, 0 0 7px rgba(0,0,0,.75); white-space:nowrap; }
+.friend span { display:block; width:74px; height:6px; margin:3px auto 0; background:rgba(14,9,6,.78); border:1px solid rgba(0,0,0,.7); }
+.friend u { display:block; height:100%; background:#c0412c; }
+.friend.fallen b { color:#b9aea0; text-decoration:line-through; } .friend.away b { opacity:.55; }

@@ -3,6 +3,7 @@
 // little cubes until the pack's shape loads. What floats is in the GPU pool (emit.js): dust in soft clouds, gold as light.
 // (Dust was a mesh too, a low lump of the pack's: a boss's looked like a field of pale boulders.)
 import * as THREE from 'three';
+import { PARTY } from '../net/party.js';
 import { scene } from './core.js';
 import { loadPack, bake } from '../assets.js';
 import { mergeGeometries } from '../../vendor/three/jsm/utils/BufferGeometryUtils.js';
@@ -203,7 +204,7 @@ export function hitStop(secs) { TIME.stop = Math.max(TIME.stop, Math.min(0.25, s
 export const setTimeBase = (k) => { TIME.base = k; };
 export const timeState = () => ({ stop: TIME.stop, stops: TIME.stops || 0, last: TIME.lastStop || 0, log: TIME.log });   // (for the tests: the last few asked for in log)
 export function timeK(raw) {
-  TIME.raw = raw;
+  TIME.raw = raw; if (PARTY.players.length > 1) { TIME.hold = TIME.stop = 0; TIME.k = 1; return TIME.base; }   // (in company time is everyone's: net/party.js)
   if (TIME.hold > 0) { TIME.hold -= raw; TIME.k += (TIME.low - TIME.k) * Math.min(1, raw * 14); } else { TIME.low = 1; TIME.k += (1 - TIME.k) * Math.min(1, raw * 5); if (TIME.k > 0.995) TIME.k = 1; }
   if (TIME.stop > 0) { const held = Math.min(raw, TIME.stop); TIME.stop -= raw; return TIME.k * TIME.base * (STOP_K + (1 - STOP_K) * (1 - held / Math.max(raw, 1e-6))); }   // (a stop ending partway through a frame lets the rest of it run)
   return TIME.k * TIME.base;

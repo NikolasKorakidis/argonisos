@@ -62,7 +62,9 @@ import { warmGround } from './render/groundlight.js';
 import { warmPixel } from './render/pixel.js';
 import { warmBuild } from './build/build.js';
 import { warmBossFx } from './render/bossfx.js';
+import { setSail } from './net/room.js';
 
+const sailing = setSail(new URLSearchParams(location.search));   // (into a friend's world, if the link or the save says so: asked for at once, while the models load)
 const $ = (id) => document.getElementById(id);
 
 // ---- World
@@ -160,8 +162,8 @@ function updateConditions() {
   if (fire) st.remove('wet');
 }
 // Game systems (crafting, building, creatures...) plug in here
-export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN, fly };
-installGame(game);
+export const game = { player, inv, hud, veg, colliders, scene, S, pool, useSlot, spawnAt: SPAWN, fly, net: await sailing };
+installGame(game); game.net.install(game);
 // Free flight (F9 or the dev menu): the camera flies; leaving it sets the hero down on the ground below
 game.setFly = (on) => {
   if (on === S.fly) return; S.fly = on;
@@ -275,7 +277,8 @@ function loop() {
   requestAnimationFrame(loop); perfBegin(renderer);   // (the performance overlay, F3: ui/perf.js; nothing while it's off)
   warming();   // (also when the title screen is skipped)
   const gap = clock.getDelta(), raw = Math.min(gap, 0.05), dt = raw * timeK(raw), t = S.still ? 100 : clock.elapsedTime;   // (a moment of slow motion as a boss lands: render/fx.js slowMo)
-  if (!game.paused) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
+  const halted = game.paused && !game.net.together;   // (in company the world doesn't stop for one player's menu: net/room.js)
+  if (!halted) S.time += dt * S.timeScale / DAY_SECONDS; if (S.time >= 1) { S.time -= 1; S.day++; hud.toast(`<b>Day ${S.day}</b> dawns`); }
   screenBeat(gap * 1000);
   // keys
   const busy = !game.started || game.paused;
@@ -292,10 +295,10 @@ function loop() {
   if (S.debug !== PERF.on) { S.debug = GPU.on = PERF.on; $('dbg').classList.toggle('hidden', !S.debug); }   // (the overlay and the old debug line together)
   if (hit('F9') && !busy) game.setFly(!S.fly);
   if (S.debug && hit('KeyT')) S.timeScale = S.timeScale === 1 ? 60 : 1;
-  lap('input'); if (!busy) game.update?.(dt, t); updateMusic(dt, game); lap('game');   // (the music on the title screen too: audio/music.js)
-  player.frozen = S.fly || hud.open || input.uiOpen || busy; player.hero.still = S.still; if (!game.paused) player.update(dt);   // (frozen: no control behind any menu, the Owl's cards, the map and the build menu too)
+  lap('input'); if (!busy || (game.started && !halted)) game.update?.(dt, t); game.net.tick(dt); updateMusic(dt, game); lap('game');   // (the music on the title screen too: audio/music.js)
+  player.frozen = S.fly || hud.open || input.uiOpen || busy; player.hero.still = S.still; if (!halted) player.update(dt);   // (frozen: no control behind any menu, the Owl's cards, the map and the build menu too)
   if (S.fly) updateFly(dt); lap('player');
-  if (!busy) { updateConditions(); game.climate(dt); player.stats.update(dt); updateRegion(); }   // (the cold and freezing: game.js climate)
+  if (game.started && !halted) { updateConditions(); game.climate(dt); player.stats.update(dt); updateRegion(); }   // (the cold and freezing: game.js climate)
   const focus = S.fly ? camera.position : player.pos;
   updateSky(S.time, dt, t, atmo.overcast, atmo.dark);
   atmo = updateWeather(dt, focus, LIGHT, { still: S.still });

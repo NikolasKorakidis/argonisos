@@ -874,7 +874,7 @@ export class Build {
     this.preview(null);
     const obj = new THREE.Group(); obj.position.copy(pos); obj.rotation.y = rot;
     const inner = new THREE.Group(); obj.add(inner);
-    const p = { uid: opts.uid ?? 'pc' + this.seq++, id, def, obj, inner, pos: pos.clone(), rot, hp: opts.hp ?? def.hp, state: opts.state || {}, support: 1, grounded: false, mats: [], nb: [] };
+    const p = { uid: opts.uid ?? (this.tag || 'pc') + this.seq++, id, def, obj, inner, pos: pos.clone(), rot, hp: opts.hp ?? def.hp, state: opts.state || {}, support: 1, grounded: false, mats: [], nb: [] };
     this.dress(p); this.look(def);
     p.snaps = this.snapsOf(def, pos, rot); p.boxes = this.boxes(def, pos, rot); p.mid = midOf(def, pos, rot);
     this.index(p, true); this.placed.push(p);
@@ -912,10 +912,10 @@ export class Build {
   remove(p, refund) {
     p.obj.removeFromParent(); this.batches.remove(p); this.meshes = this.meshes.filter((m) => m.userData.piece !== p); this.index(p, false); this.placed.splice(this.placed.indexOf(p), 1);
     this.g.colliders.removeGroup(p.uid); this.bareUnder(p, false); setCut(p.uid, null); if (this.g.pickups) this.g.pickups.dirty = true;
-    const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos));
-    for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
-    for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)
-    if (p.inv) for (const s of p.inv.slots) if (s) this.g.pickups.drop(s.id, s.n, p.pos.x + Math.random() - 0.5, p.pos.z + Math.random() - 0.5, s.dur !== undefined ? { dur: s.dur } : undefined, p.pos.y);
+    const back = (id, n) => (refund ? this.g.give(id, n) : this.spill(id, n, p.pos)), theirs = this.holding;   // (another player's doing: what it held and was made of are theirs to drop)
+    if (!theirs) for (const [id, n] of Object.entries(p.def.mats)) back(id, n);
+    if (!theirs) for (const c of p.state.cook || []) back(this.cookedAs(c), 1);   // (the meat on a stand, raw, cooked or burnt as it was)
+    if (p.inv && !theirs) for (const s of p.inv.slots) if (s) this.g.pickups.drop(s.id, s.n, p.pos.x + Math.random() - 0.5, p.pos.z + Math.random() - 0.5, s.dur !== undefined ? { dur: s.dur } : undefined, p.pos.y);
     if (p.flame) p.flame = null;
     if (this.chest === p) this.closeChest();
     // (the bed you wake by gone, taken down or broken: you wake where a new trial does until you sleep in another; the map
@@ -940,7 +940,7 @@ export class Build {
       const set = this.component(this.dirty); this.dirty.clear();
       for (const [p, s] of this.spread(set)) p.support = s;
       let falling = [...set].filter((p) => p.support < MIN_SUPPORT);
-      if (o.hold) { for (const p of falling) if (p.nb.length) { p.held = true; p.support = MIN_SUPPORT; } falling = falling.filter((p) => !p.held); if (!falling.length) break; }
+      if (o.hold || this.holding) { for (const p of falling) if (p.nb.length || this.holding) { p.held = true; p.support = MIN_SUPPORT; } falling = falling.filter((p) => !p.held); if (!falling.length) break; }
       if (!falling.length) break;
       for (const p of falling) this.breakPiece(p, false, fx++ < 24);   // (the dust and the crash of the first few: a whole house is one great fall)
     }
@@ -1095,7 +1095,7 @@ export class Build {
       if (!p.state.lit) this.g.sound?.('fireStart', { at: p.pos }); inv.take('wood', 1); p.state.fuel = Math.min(full, (p.state.lit || p.state.doused ? p.state.fuel : 0) + 1);   /* a fire you put out keeps its wood */ p.state.lit = true; p.state.doused = false; p.state.rainT = 0; p.flame.visible = true; burst(p.pos.clone().setY(p.pos.y + 0.4), { color: 0xffa040, n: 10, speed: 1.5, grav: -2 }); } };
     if (d.torch) return { label: p.state.lit ? 'Burning' : inv.count('resin') ? 'Light it (resin)' : 'Needs resin', sub: d.name, use: () => { if (!p.state.lit && inv.take('resin', 1)) { p.state.lit = true; p.state.fuel = 4; p.flame.visible = true; this.g.sound?.('fireStart', { at: p.pos }); } } };
     if (d.bed) return { label: 'Sleep', sub: 'Bed', use: () => this.sleep(p) };
-    if (d.chest) return { label: 'Open', sub: 'Chest', use: () => this.openChest(p) };
+    if (d.chest) { const who = this.g.net?.on && this.g.net.chestOf(p); return { label: who ? 'In use' : 'Open', sub: who ? `${who.name} is looking in it` : 'Chest', use: () => { if (!who) this.openChest(p); } }; }
     if (d.station) return { label: 'Craft', sub: d.name, use: () => { this.g.hud.toggle(true); this.g.crafting.open('craft'); } };
     if (d.cook) {
       // every piece cooks on its own timer; one press puts on all the raw meat that fits, or takes off all that's done
@@ -1268,6 +1268,17 @@ export class Build {
     for (const p of lights) { const b = p.lightPos.burn; askLight(p.lightPos, (p.def.fire ? 82 : 9.2) * b.k * Math.min(1, 0.4 + p.state.fuel / 3), p.def.fire ? 18 : 12, b.col, p.def.fire ? 2 : 1.6, true, undefined, b.at); }
     if (this.chest && !input.uiOpen) this.closeChest();
     this.home.update(dt);
+  }
+  // ---- what the others of a room build and take down (net/island.js): put in and taken away as they did it, nothing dropped or
+  // given for it here, and nothing let fall that they haven't said fell (holding)
+  rowOf(p) { const { smoke: _s, rainT: _r, ...state } = p.state; if (p.inv) state.slots = p.inv.slots; return { id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: Math.round(p.hp * 10) / 10, state }; }
+  leave(p) { this.holding = true; try { dust(p.pos.clone().setY(p.pos.y + 0.6), 8, 0xa08060, 0.4); this.remove(p, false); } finally { this.holding = false; } }
+  settle() { this.holding = true; try { this.recompute(); } finally { this.holding = false; } }
+  join(list) {
+    this.holding = true; try {
+      if (list.length > 12) { this.load(list); return; }
+      for (const o of list) { const p = this.place(o.id, new THREE.Vector3(o.x, o.y, o.z), o.rot, { uid: o.uid, hp: o.hp, state: o.state }); if (p) { dust(p.pos.clone().setY(p.pos.y + 0.2), 6, 0xb8a684, 0.3); this.g.sound?.('build', { at: p.pos }); } }
+    } finally { this.holding = false; }
   }
   toJSON() { return this.placed.map((p) => ({ uid: p.uid, id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, rot: p.rot, hp: p.hp, state: { ...p.state, slots: p.inv?.slots } })); }
   // A save loading: every piece in first, then the ground shaped to them all and their support worked out once (placed one

@@ -29,5 +29,5 @@ export function serve() {
     });
   });
   server.on('upgrade', R.upgrade);
-  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, rooms: R.open, close: () => server.close() })));
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${server.address().port}`, rooms: R, close: () => server.close() })));
 }
