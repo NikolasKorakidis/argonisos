@@ -62,7 +62,7 @@ export const FIGHT = {
 };
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;   // (what stops a giant: trial.js)
 const SNOUT = 6.3;   // (the serpent's head in the last phase, from its neck to its nose, metres)
-const TRUNK = 3.6;   // (how far from the middle of the lion's body that head must lie to lie on the ground: any nearer, and the body pushes it up off it)
+const TRUNK = 3.3;   // (how far from the middle of the lion's body that head must lie to lie on the ground: any nearer, and the body pushes it up off it)
 const near = (P, p, far = 45) => Math.max(0, 1 - P.pos.distanceTo(p) / far);
 // where a point lies from a beast: f ahead of it, s to its left, D how far, a which way (0 ahead, + to its left)
 const from = (o, yaw, x, z) => { const dx = x - o.x, dz = z - o.z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = dx * Math.cos(yaw) - dz * Math.sin(yaw); return { f, s, D: Math.hypot(dx, dz), a: Math.atan2(s, f) }; };
@@ -124,7 +124,7 @@ export function chimeraThink(tr, c, dt, d, toP) {
   if (!c.move && !c.far) { const k = c.hp / c.max; if (F.phase === 1 && k <= PHASES[0] + 1e-4) return chimeraMove(tr, c, 'burn'); if (F.phase === 2 && k <= PHASES[1] + 1e-4) return chimeraMove(tr, c, 'fall'); if (F.fell) { F.fell = false; if (F.phase < 3) return chimeraMove(tr, c, 'down'); } }
   if (F.phase > 2 || F.rising) { if (c.far) B.aim = F.aim; else aim(tr, c, dt); }
   c.low = null;
-  if (c.move) { const s = run(tr, c, c.move, dt, d, toP, off); if (F.phase > 2 && c.move?.stuck) { const h = B.point('snakeHead'); if (h && h.y - P.pos.y < 3.4) { const r = root(c), l = Math.hypot(h.x - r.x, h.z - r.z) || 1, ux = (h.x - r.x) / l, uz = (h.z - r.z) / l, k = clamp((P.pos.x - h.x) * ux + (P.pos.z - h.z) * uz, 0, SNOUT - 1); h.x += ux * k; h.z += uz * k; c.low = Object.assign(h, { r: 1.5 }); } } return s; }   // (its head on the ground: a sword finds it there, at the place along it nearest you, however far from the body: creatures.js inArc)
+  if (c.move) { const s = run(tr, c, c.move, dt, d, toP, off); if (F.phase > 2 && c.move?.stuck) { const h = B.point('snakeHead'); if (h && h.y - P.pos.y < 3.4) { const r = root(c), D = B.rig?.snake?.dir, dx = D ? D.x : h.x - r.x, dz = D ? D.z : h.z - r.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, k = clamp((P.pos.x - h.x) * ux + (P.pos.z - h.z) * uz, 0, SNOUT - 1); h.x += ux * k; h.z += uz * k; c.low = Object.assign(h, { r: 1.5 }); } } return s; }   // (its head on the ground: a sword finds it there, at the place along it nearest you, the way its skull is seen to lie, however far from the body: creatures.js inArc)
   if (c.far) return F.slain ? 'idle' : null;   // (a friend's computer runs it: what it does next comes from there, trial.js follow)
   if (F.phase > 2) return serpent(tr, c, dt);
   if (c.state !== 'chase' || c.hitT > 0) return null;

@@ -58,7 +58,7 @@ export class Serpent {
       for (let i = 1; i < N; i++) { const u = i / N, x = X[i], p = O[i], fall = o.heavy * (1 - sm((u - 0.35) / 0.45) * o.rear) * 9 * h * h; _b.subVectors(x, p).multiplyScalar(drag); const q = vMax * 1.25 * h; if (_b.length() > q) _b.setLength(q); p.copy(x); x.add(_b); x.y -= fall; }
       const wave = o.weave * (1 - hot), t = this.t;
       for (let it = 0; it < 9; it++) {
-        X[0].copy(o.root); _b.copy(o.root).addScaledVector(o.out, L[0]); X[1].lerp(_b, 0.5); _b.copy(X[N]).addScaledVector(this.dir, -L[N - 1]); X[N - 1].lerp(_b, mix(0.16, 0.05, hot));
+        X[0].copy(o.root); _b.copy(o.root).addScaledVector(o.out, L[0]); X[1].lerp(_b, 0.5); _b.copy(X[N]).addScaledVector(this.dir, -L[N - 1]); X[N - 1].lerp(_b, mix(0.16, 0.05, hot) + 0.12 * (o.near || 0));
         // (bent as evenly as may be, about the bend its muscle holds: b is what is left of it)
         for (let i = 1; i < N; i++) {
           const m = X[i], a = X[i - 1], c = X[i + 1], l = (L[i - 1] + L[i]) * 0.5, u = i / N; _b.copy(a).add(c).addScaledVector(m, -2); const s = wave * 0.15 * l * Math.sin(Math.PI * u) * Math.sin(t * 1.5 + i * 0.62 - 6), e = o.rear * (1 - hot) * 0.2 * l; _b.addScaledVector(side, -s);
@@ -87,7 +87,7 @@ export class Serpent {
   lie(dt, o) {
     const { X, ds, ups } = this, hot = this.hot; for (let i = 0; i < N; i++) ds[i].subVectors(X[i + 1], X[i]).normalize();
     // the skull: after what it looks at, no further round than a neck goes, or down the line of its blow
-    const D = this.dir, to = _a.copy(o.dir || o.look).normalize(), n = ds[N - 1]; { const a = n.angleTo(to), most = 1.25; if (a > most) { _b.crossVectors(n, to); if (_b.lengthSq() < 1e-6) _b.set(0, 1, 0); to.copy(n).applyAxisAngle(_b.normalize(), most); } } to.lerp(n, o.limp * 0.9).normalize();
+    const D = this.dir, to = _a.copy(o.dir || o.look).normalize(), n = ds[N - 1]; { const a = n.angleTo(to), most = 1.25; if (a > most) { _b.crossVectors(n, to); if (_b.lengthSq() < 1e-6) _b.set(0, 1, 0); to.copy(n).applyAxisAngle(_b.normalize(), most); } } to.lerp(n, o.limp * 0.9 * (1 - (o.near || 0))).normalize();
     this.turn += (mix(2.6, 16, hot) * Math.min(1, D.angleTo(to) * 3) - this.turn) * Math.min(1, dt * mix(7, 40, hot)); swing(D, to, this.turn * dt); { const a = n.angleTo(D); if (a > 1.45) { _b.crossVectors(D, n).normalize(); D.applyAxisAngle(_b, a - 1.45); } } { const low = (this.at[N].y + 0.28 * (o.rad[N - 1] || 1) - X[N].y) / o.head; if (D.y < low && low < 0.9) { const f = Math.hypot(D.x, D.z) || 1e-3, g = Math.sqrt(1 - low * low) / f; D.set(D.x * g, low, D.z * g); } } ds[N].copy(D);
     // its back upwards; where it looks straight up or down, as it was
     const U = this.up; U.addScaledVector(D, -U.dot(D)); _b.copy(UP).addScaledVector(D, -D.y); const k = _b.length(); if (k > 0.05) { _b.divideScalar(k); if (U.lengthSq() < 0.01) U.copy(_b); else swing(U.normalize(), _b, (1.5 + 3 * k) * k * dt * 2); } U.addScaledVector(D, -U.dot(D)).normalize();
