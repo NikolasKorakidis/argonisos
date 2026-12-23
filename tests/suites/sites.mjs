@@ -22,9 +22,9 @@
 // the far north: again all but the plants; and later on 20 December for every fire drawn in texels, a few cards to a fire
 // (render/pixfx.js): the groups alone; and on 23 December for the trees made anew by scripts of our own (trees.py), the
 // offering olives' thicker trunks with their stele, bowl and fire standing a little further out, and Olympos carved anew
-// with what stands on it: all but the tops)
+// with what stands on it: all but the tops; the sanctuaries' cypresses made as the other trees are: the groups alone)
 const FINGERPRINT = {
-  solids: 'a2ea1a83', tops: 'ea1a6164', uses: 'f2ee7acf', colliders: '1d27fdb9', plants: '42f2ed67', groups: 'e0b6c093',
+  solids: 'a2ea1a83', tops: 'ea1a6164', uses: 'f2ee7acf', colliders: '1d27fdb9', plants: '42f2ed67', groups: '3519978e',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
