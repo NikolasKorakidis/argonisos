@@ -233,7 +233,7 @@ class BoltPass extends Pass {
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.renderToScreen ? null : readBuffer); renderer.render(this.scene, camera); renderer.autoClear = ac;
   }
 }
-// (the bolts' pass and the depth kept for it are drawn on the first two frames whatever, under the loading screen, so
+// (the cloud, the bolts' pass and the depth kept for it are drawn on the first two frames whatever, under the loading screen, so
 // their programs are made and linked then and not at the first strike; again after a lost context)
 let warmBolts = 2; CONTEXT.restored.push(() => { warmBolts = 2; });
 const BOLTS_LIT = () => warmBolts > 0 || boltsLit();
@@ -305,7 +305,7 @@ export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunD
   const open = STORM_WALL.open, m = STORM_WALL.mesh; if (!m || !FIELD) return;
   m.visible = !open && !GFX.post;
   // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too)
-  if (PASS) { PASS.wall = !open && wallInView(dt, inside); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
+  if (PASS) { PASS.wall = !open && (wallInView(dt, inside) || warmBolts > 0); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
   // the storm turned on: each size of its billows as one body at its own pace, and rolling upward; its bands their own ways
   const turned = (u, w) => u.value.set(Math.cos(time * w), Math.sin(time * w)); turned(U.turnA, TURN[0]); turned(U.turnB, TURN[1]); turned(U.turnC, TURN[2]); turned(U.turnS, 0.012); U.spin.value = still ? 0 : TURN[1] * dt;
   U.uT.value = time; U.rise.value.set(...RISE).multiplyScalar(time); U.uFall.value = time * 26; BANDS.forEach((b, i) => { const a = time * b.spin * 2 + i * 2.1, c = time * b.spin * 5 + i * 4.4; U.bandsAt.value[i].set(Math.cos(a), Math.sin(a), Math.cos(c), Math.sin(c)); });

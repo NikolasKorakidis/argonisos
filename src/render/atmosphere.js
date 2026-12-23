@@ -432,8 +432,9 @@ export class AtmospherePass extends Pass {
             float k = stormHid(texture2D(tStormFar, vUv).xyz, min(sTrue, tSea));
             // (an edge against it: the antialiasing has mixed the bright sky behind into the pixel's colour while its depth
             // says leaf or roof, so it stood out as a pale fringe round every crown against the dark wall; as much of the
-            // wall over it as the share of sky round it)
-            if (d < 0.99999 && k < 0.99) { float sk = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; sk += step(0.99999, texture2D(tDepth, vUv + o).x); } k = max(k, sk * 0.125); }
+            // wall over it as the share of sky round it, and no brighter than the darkest of the leaf or roof beside it)
+            if (d < 0.99999 && k < 0.99) { float sk = 0.0; vec3 dk = vec3(1e3); for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 ? -1.0 : i == 1 ? 1.0 : 0.0, i == 2 ? -1.0 : i == 3 ? 1.0 : 0.0) * texel; if (texture2D(tDepth, vUv + o).x > 0.99999) sk += 1.0; else dk = min(dk, texture2D(tDiffuse, vUv + o).rgb); }
+              if (sk > 0.0) { col.rgb = mix(col.rgb, min(col.rgb, dk.r < 1e3 ? dk : s.rgb), s.a); k = max(k, sk * 0.2); } }
             sA = s.a * k; col.rgb = col.rgb * (1.0 - sA) + s.rgb * k; } }
           // the low fog: as the mist above, but its foot the ground under the point seen (so a trunk's foot is lost in it
           // while its crown, twenty metres up, stands out darker), lit a little towards the sun. The sky too, as seen up

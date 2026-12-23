@@ -210,7 +210,7 @@ export const MARCH_FRAG = `${SHAPE}
       last = env; gone = dt;
       if (first) { first = false; t += dt * jit * 0.9; if (env < -4.0) continue; }
       // its skin: crisp on the tower's heads, soft on the anvil, where it is ice, and thicker with distance (a pixel's worth)
-      float ice = smoothstep(uTop - 170.0, uTop - 30.0, h), dens = smoothstep(0.0, 6.0 + 34.0 * ice + 0.006 * t, env) * smoothstep(-25.0, 5.0, h) * mix(1.0, 0.7, bandK);
+      float ice = smoothstep(uTop - 170.0, uTop - 30.0, h), dens = smoothstep(0.0, 2.5 + 3.5 * smoothstep(40.0, 260.0, t) + 34.0 * ice + 0.006 * t, env) * smoothstep(-25.0, 5.0, h) * mix(1.0, 0.7, bandK);
       if (dens <= 0.0 && low <= 0.0) { t += dt; continue; }
       if (fg.y < 0.5 && !(h > 40.0)) dens *= smoothstep(-5.0, 40.0, h);   // (on the sea it thins down into its own spray, rather than ending on the water in a dark cut)
       float near = smoothstep(1.0, 16.0, t); dens *= near; low *= smoothstep(4.0, 80.0, t);   // (up close it parts like mist rather than meeting you as a sheet)
@@ -223,7 +223,7 @@ export const MARCH_FRAG = `${SHAPE}
         // one look towards the sun (or, where none of it comes through, out over the land, where the sky's light comes in under
         // the shelf from): how deep the cloud lies that way tells the lit side of a head from its shaded one
         // (while there is much of it still to be seen: deep in, the last answer does)
-        if (dens > 0.0 && T > 0.55) { float e = 9.0 + t * 0.009, cr; vec2 o2 = c / max(q, 1.0); vec3 ps = p + normalize(mix(vec3(o2.x, 0.12, o2.y), sunDir, smoothstep(0.02, 0.35, V.r))) * e; vec2 f2 = fieldAt(ps.xz), c2 = ps.xz - centre; float h2 = ps.y - f2.y;
+        if (dens > 0.0 && T > 0.55) { float e = 5.0 + 4.0 * smoothstep(40.0, 260.0, t) + t * 0.009, cr; vec2 o2 = c / max(q, 1.0); vec3 ps = p + normalize(mix(vec3(o2.x, 0.12, o2.y), sunDir, smoothstep(0.02, 0.35, V.r))) * e; vec2 f2 = fieldAt(ps.xz), c2 = ps.xz - centre; float h2 = ps.y - f2.y;
           float m2 = m + f2.x - fg.x, e2 = mix(envAt(ps, m2, h2, c2, t * 1.8, cr), env - sunDir.y * e, bandK); float k = (e2 - env) / e; lit = mix(max(e2, 0.0) * 0.062, clamp(0.62 + k * 0.62, 0.0, 1.3), 0.6); relief = clamp(0.62 - k * 0.75, 0.06, 1.5); }
         float od = -log(max(V.r, 1e-3)) / ${GRID_K} + lit * 2.4;
         float S = ph0 * exp(-od) * 1.6 + ph1 * 0.62 * exp(-od * 0.36) + 0.075 * exp(-od * 0.11);
