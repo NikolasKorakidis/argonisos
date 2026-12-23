@@ -9,7 +9,8 @@ export const PATCHES = [
     sections: [
       { t: 'The woods', icon: 'tree', items: [
         '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates. Real limbs, real roots, and leaves you can tell apart.',
-        '<b>No more black lines</b> across bark, boulders and the forest floor.',
+        '<b>The forest floor too:</b> mossy trunks the wind brought down long ago, rotted stumps, dead boughs, and pale driftwood along the shore.',
+        '<b>No more black lines</b> across bark, boulders, marble and the ground. Fallen columns are real marble, dulled by the rain.',
         '<b>A felled tree parts where you cut it.</b> The stump shows its rings and splinters, and the log has the bark and the thickness of the tree it came from.',
         '<b>Your axe bites harder:</b> chips fly back at you and the view jolts with the blow. A pickaxe on stone hits harder still, with sparks.',
       ] },
