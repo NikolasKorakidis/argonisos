@@ -7,6 +7,9 @@
 // edge, as by a real fire; by three fires you throw three shadows, each as strong as the light it stands in.
 //   The limbs are found from the model once (limbsOf): for each bone, the skin that hangs on it, as long as it is along the
 // bone's longest way and as thick as half of it lies from there; the twelve biggest. So any creature has its own.
+//   A shader with this in it takes twice as long to build, and there are two hundred of them: only what such a shadow can be
+// seen on has it, by the word BODY_SHADE in its code (SHADES): the land, stone, worked wood, plaster and marble. Not leaves,
+// grass or bark, nor the bodies themselves.
 //   Nothing is asked of a pixel unless a light other than the map's is lit near a body (uBodyAt[0].w), and then a ball round
 // each body is tried first.
 import * as THREE from 'three';
@@ -16,9 +19,11 @@ const at = new Float32Array(BODIES * 4), limb = new Float32Array(BODIES * LIMBS 
 export const BODY_U = { uBodyAt: { value: at }, uBodyLimb: { value: limb } };
 export const BODYSHADE = { on: true, n: 0, at, limb, BODIES, LIMBS };   // (n: the bodies in it now, for the tests)
 for (const k of ['standard', 'physical', 'lambert', 'phong', 'toon']) Object.assign(THREE.ShaderLib[k].uniforms, BODY_U);
+export const SHADES = '#define BODY_SHADE\n';   // (put before a fragment shader's own code)
 const f1 = (x) => x.toFixed(3);
+const WANTED = 'NUM_POINT_LIGHTS > 0 && defined( BODY_SHADE ) && !defined( USE_SKINNING ) && !defined( USE_ALPHATEST )';
 const GLSL = `
-  #if NUM_POINT_LIGHTS > 0
+  #if ${WANTED}
   uniform vec4 uBodyAt[${BODIES}]; uniform vec4 uBodyLimb[${BODIES * LIMBS * 2}];
   vec3 bodyWorld(vec3 v) { return (vec4(v - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz; }
   // how near a and b come: the line from p along d, as far as T, and the limb from a to b. x how far apart, y how far along the line, z how far p itself lies from the limb
@@ -52,7 +57,7 @@ export function patchBodies() {
   C.lights_pars_begin = C.lights_pars_begin + GLSL;
   // (worked out for all the lights in one loop, before three writes its own out light by light: one copy of it in the shader)
   C.lights_fragment_begin = `
-  #if NUM_POINT_LIGHTS > 0
+  #if ${WANTED}
     float bodyK[ NUM_POINT_LIGHTS ]; for (int i = 0; i < NUM_POINT_LIGHTS; i++) bodyK[i] = 1.0;
     if (uBodyAt[0].w > 0.0) { vec3 bodyP = bodyWorld(-vViewPosition);
       for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
@@ -62,7 +67,7 @@ export function patchBodies() {
         vec3 d = pointLights[i].position + vViewPosition; float R = pointLights[i].distance; if (pointLights[i].color == vec3(0.0) || (R > 0.0 && dot(d, d) > R * R)) continue;
         bodyK[i] = bodyClear(bodyP, bodyWorld(pointLights[i].position)); } }
   #endif
-  ` + C.lights_fragment_begin.replace(line, line + '\n    directLight.color *= bodyK[ i ];');
+  ` + C.lights_fragment_begin.replace(line, `${line}\n    #if ${WANTED}\n    directLight.color *= bodyK[ i ];\n    #endif`);
 }
 
 // ---- a body's limbs, from its model: for each bone, in the bone's own space, { bone, a, b, r }. Of every skinned part it

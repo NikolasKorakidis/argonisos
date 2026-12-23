@@ -21,6 +21,7 @@ import { hash21, tileNoise } from '../util/math.js';
 import { patchWet } from './wetness.js';
 import { ATMO } from '../render/atmosphere.js';
 import { PIXEL_GLSL, PIXEL_U, ownTexels } from '../render/pixel.js';
+import { SHADES } from '../render/bodyshade.js';
 
 // ---- Where moss grows on bark, tileable: R blotches, G a broad variation (the bark itself is painted: render/paint.js)
 const N = 256;
@@ -219,7 +220,7 @@ function patch(mat, kind, wet, uv) {
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = def + VERT_PARS + sh.vertexShader.replace('#include <project_vertex>', VERT);
-    sh.fragmentShader = def + FRAG_PARS + sh.fragmentShader.replace('#include <color_fragment>', kind === 'wood' ? WOOD : BARK).replace('#include <normal_fragment_maps>', BUMP(kind === 'wood' ? '0.05' : '0.07'));
+    sh.fragmentShader = (kind === 'wood' ? SHADES : '') + def + FRAG_PARS + sh.fragmentShader.replace('#include <color_fragment>', kind === 'wood' ? WOOD : BARK).replace('#include <normal_fragment_maps>', BUMP(kind === 'wood' ? '0.05' : '0.07'));
   };
   mat.customProgramCacheKey = () => key; ownTexels(mat);
   return wet ? wetKept(mat, wet) : keep(mat);

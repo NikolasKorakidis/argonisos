@@ -380,6 +380,28 @@ def ferny(L, n, tone=(0.1, 0.08, 0.05)):   # (fronds arching out all round from 
             for j in range(3):
                 lift = UP * w * 0.22; W.append((q[j], q[j + 1], q[j] + side * s * w + lift, q[j + 1] + side * s * w + lift, j / 3, (j + 1) / 3, s, pic, (UP + on(a, 0) * 0.3 - side * s * 0.25).normalized(), lerp(0.72, 1.05, j / 2), hue))
     return dict(W=[], tw=[Limb([Vector((0, 0, -0.1)), Vector((0, 0, 0.1))], [0.05, 0.02], False)], wings=W, leaf='fern', tone=tone, seg=6)
+# ---- What lies on the forest floor, of the same wood: a tree the wind brought down long ago, the stub of one that rotted
+# where it stood, a dead branch, roots humping out of the ground, driftwood. lie: turned to lie along x once it is carved,
+# its middle so high over the ground; moss: how much of what faces up it has covered
+def shards(p, r, n, lo, hi): return [Limb([p + on(a, 0) * r * 0.55 - UP * 0.25, p + on(a, 0) * r * rnd(0.6, 0.85) + UP * rnd(lo, hi)], [r * rnd(0.32, 0.46), 0.03], True) for a in [6.283 * (i + rnd(-0.3, 0.3)) / n for i in range(n)]]
+def windfall(L, r, plate=False, tone=(0.105, 0.082, 0.06), moss=0.6, stubs=4, bend=0.05, tris=430, twist=0.1, lump=0.06):
+    T = trunk(L, r, r * 0.68, 0.0, bend, 7, 0.5 if plate else 0.04); W = [T] + shards(T.p[-1], r * 0.68, 5, 0.1, 0.55)
+    if plate: W += [grow(Vector((0, 0, -0.35)), on(6.283 * (i + rnd(-0.3, 0.3)) / 7, rnd(-0.35, 0.3)), rnd(0.55, 1.1), r * 0.5, 0.03, 3, 0.25, 0) for i in range(7)]
+    for i in range(stubs): c, q, _ = T.at(rnd(0.3, 0.92)); a = rnd(0, 6.283); W.append(Limb([c, c + on(a, 0.6) * (q + rnd(0.12, 0.5))], [q * 0.42, q * rnd(0.16, 0.3)]))
+    return dict(W=W, tw=[], cards=[], leaf=None, tone=tone, tris=tris, fuse=dict(flute=(5, 0.13), twist=twist, lump=lump), lie=r * 0.86 + 0.1, moss=moss, near=True)
+def oldstump(h, r, moss=0.6, tone=(0.112, 0.086, 0.062)):
+    T = trunk(h, r, r * 0.86, 0.0, 0.03, 5, 0.42); return dict(W=[T] + shards(T.p[-1], r * 0.86, 6, 0.05, 0.42) + roots(r * 0.95, 6, 0.6), tw=[], cards=[], leaf=None, tone=tone, tris=330, fuse=dict(flute=(6, 0.16), lump=0.05), pit=(h, r * 0.62), moss=moss, near=True)
+def bough(L, r, tone=(0.14, 0.112, 0.084)):
+    a = grow(Vector((-L / 2, 0, r * 0.7)), Vector((1, rnd(-0.2, 0.2), 0.02)), L, r, r * 0.25, 6, 0.16, -0.005, False); tw = [a]
+    for t in (0.35, 0.55, 0.7, 0.85): c, q, d = a.at(t); s = rnd(0, 1) > 0.5; tw.append(grow(c, d + Vector((0, 1 if s else -1, rnd(0.05, 0.5))) * rnd(0.6, 1), L * rnd(0.2, 0.4), q * 0.6, 0.008, 3, 0.25, -0.04, False))
+    return dict(W=[], tw=tw, cards=[], leaf=None, tone=tone, near=True, moss=0.15)
+def humps(L, r, n, tone=(0.115, 0.09, 0.066)):   # (roots with no tree in sight: over the ground and under it again)
+    out = []
+    for i in range(n):
+        a = rnd(-0.5, 0.5) + 6.283 * i / n; q = Vector((0, 0, 0)); P, R = [], []; m = 8; l = L * rnd(0.7, 1.1); f = rnd(0, 6)
+        for k in range(m + 1): P.append(q + UP * (0.05 * math.sin(f + k * 1.7) + r * 0.9 + 0.05 - 0.24 * (k / m) ** 3)); R.append(lerp(r, r * 0.25, k / m)); a += rnd(-0.45, 0.45); q = q + on(a, 0) * l / m
+        out.append(Limb(P, R, False))
+    return dict(W=[], tw=out, cards=[], leaf=None, tone=tone, near=True, moss=0.35, sides=6)
 BARK = dict(oak=(0.095, 0.072, 0.052), olive=(0.125, 0.108, 0.086), plane=(0.165, 0.152, 0.118), holm=(0.082, 0.066, 0.052), poplar=(0.235, 0.232, 0.205), fig=(0.14, 0.127, 0.108), pome=(0.115, 0.083, 0.058), pine=(0.125, 0.07, 0.043), fir=(0.088, 0.071, 0.058), cypress=(0.1, 0.076, 0.056), dead=(0.165, 0.152, 0.132))
 KINDS = {
     'cv_oak0': lambda: broad(13.6, 0.52, 4.2, 5.4, 4.0, ((6, 1), (5, 0.62), (1, 0)), 1.95, 'oak', BARK['oak'], flute=(6, 0.16), lean=0.03),
@@ -419,6 +441,12 @@ KINDS = {
     'cv_bush0': lambda: shrub(0.95, 0.85, 'laurel', 0.5, 273, 0.45, 6), 'cv_bush1': lambda: shrub(1.2, 1.0, 'laurel', 0.5, 273, 0.5, 8), 'cv_bush2': lambda: shrub(0.7, 0.75, 'holm', 0.45, 299, 0.38, 6), 'cv_bush3': lambda: shrub(0.85, 1.05, 'holm', 0.45, 299, 0.42, 8, squash=0.75),
     'cv_fern0': lambda: ferny(0.95, 11), 'cv_fern1': lambda: ferny(0.75, 9),
     'cv_snag1': lambda: dead(5.6, 0.42, 3, 1.8, BARK['dead'], lean=0.1),
+    # (what lies on the forest floor comes last: a kind's dice go by its place in this list)
+    'cv_log0': lambda: windfall(4.3, 0.36, True), 'cv_log1': lambda: windfall(3.6, 0.3, moss=0.75, stubs=5), 'cv_log2': lambda: windfall(2.8, 0.42, moss=0.8, stubs=2), 'cv_log3': lambda: windfall(5.4, 0.38, True, moss=0.5, stubs=6),
+    'cv_stump0': lambda: oldstump(0.78, 0.42), 'cv_stump1': lambda: oldstump(1.15, 0.34, 0.45), 'cv_stump2': lambda: oldstump(0.66, 0.48, 0.8), 'cv_stump3': lambda: oldstump(0.92, 0.25, 0.4), 'cv_stump4': lambda: oldstump(1.5, 0.3, 0.55),
+    'cv_branch0': lambda: bough(1.8, 0.05), 'cv_branch1': lambda: bough(1.4, 0.06), 'cv_branch2': lambda: bough(1.05, 0.04),
+    'cv_roots0': lambda: humps(1.6, 0.08, 2), 'cv_roots1': lambda: humps(1.5, 0.1, 3), 'cv_roots2': lambda: humps(1.9, 0.11, 3),
+    'cv_drift0': lambda: windfall(2.2, 0.15, False, (0.24, 0.225, 0.195), 0, 4, 0.13, 240, 0.9, 0.05), 'cv_drift1': lambda: windfall(2.7, 0.17, True, (0.225, 0.208, 0.178), 0, 5, 0.16, 300, 0.8, 0.05), 'cv_drift2': lambda: windfall(1.4, 0.13, False, (0.25, 0.235, 0.205), 0, 3, 0.12, 190, 1.0, 0.05),
 }
 def wings_mesh(name, W, leaf, n=1, k=1, seg=4):   # (the fir's: every nth bough, both its wings, grown k about its stem)
     me = bpy.data.meshes.new(name); V, F, U, N, Cc = [], [], [], [], []
@@ -432,6 +460,25 @@ def wings_mesh(name, W, leaf, n=1, k=1, seg=4):   # (the fir's: every nth bough,
     att = me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER')
     for i, q in enumerate(Cc): att.data[i].color = q
     me.polygons.foreach_set('use_smooth', [True] * len(F)); me.normals_split_custom_set([tuple(q) for q in N]); me.materials.append(material('tex:cv-' + leaf)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+def ends(o, T):   # (the open foot closed again; and an old stump hollowed where its heart has rotted out)
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    if T.get('pit'):
+        h, r = T['pit']
+        for v in bm.verts:
+            d = math.hypot(v.co.x, v.co.y)
+            if v.co.z > h - 0.25 and d < r: v.co.z -= 0.42 * (1 - (d / r) ** 2)
+    else: bmesh.ops.holes_fill(bm, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
+def lie(o, up):   # (its foot to one side, a little sunk where it has lain for years)
+    mid = max(v.co.z for v in o.data.vertices) / 2 - 0.27
+    for v in o.data.vertices: x, y, z = v.co; v.co = (z - mid, y, -x + up)
+    o.data.update()
+def mossy(o, k, seed):
+    att = o.data.color_attributes['Color'].data
+    for p in o.data.polygons:
+        m = clamp((p.normal.z - 0.15) * 1.6) * clamp((noise.noise(p.center * 1.5 + Vector((seed, 0, 0))) + k * 1.3 - 0.45) * 3)
+        if m <= 0: continue
+        for li in p.loop_indices: c = att[li].color; L = (c[0] + c[1] + c[2]) * 6.5; att[li].color = (lerp(c[0], 0.062 * L, m), lerp(c[1], 0.088 * L, m), lerp(c[2], 0.026 * L, m), 1)
 def write(name, objs):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
@@ -446,11 +493,14 @@ for i, (name, make) in enumerate(KINDS.items()):
         limbs = list(W)
         if twigs:
             bm = bmesh.new(); bm.from_mesh(o.data)
-            for l in twigs: tube(bm, l, 4 if l.r[0] > 0.03 else 3)
+            for l in twigs: tube(bm, l, T.get('sides') or (4 if l.r[0] > 0.03 else 3))
             bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); limbs += twigs
-        o.data.materials.clear(); o.data.materials.append(material('plant')); wood_uv(o, limbs, {'plane': 1, 'poplar': 2}.get(T['leaf'], 0)); wood_paint(o, T['tone'])
+        o.data.materials.clear(); o.data.materials.append(material('plant'))
+        if T.get('near') and W: ends(o, T)
+        wood_uv(o, limbs, {'plane': 1, 'poplar': 2}.get(T['leaf'], 0)); T.get('lie') and lie(o, T['lie']); wood_paint(o, T['tone'], 0.88 if T.get('near') else 0.62); T.get('moss') and mossy(o, T['moss'], i)
         for p in o.data.polygons: p.use_smooth = False
         return o
+    if T.get('near'): write(name, [finish(wood, T['tw'])]); continue
     copies = []
     for tag, ratio, tw in (('_mid', 0.5, T['tw'][::3] if not T.get('wings') else T['tw'][::2]), ('_far', 0.2, [] if W else T['tw'][::3])):
         c = wood.copy(); c.data = wood.data.copy(); bpy.context.scene.collection.objects.link(c); W and mod(c, 'DECIMATE', ratio=ratio); copies.append((tag, finish(c, tw)))

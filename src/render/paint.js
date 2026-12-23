@@ -6,8 +6,8 @@
 //   rock     chiselled: broken faces a hand to a stride across, wider than they are tall as beds of stone split, each lit
 //            by which way it leans, a dark line where one stands over the next and a pale lip where its upper edge catches
 //            the light;
-//   marble   polished and old: broad clouds, a few veins that wander and fork, rain's streaks down it, small chips;
-//   plaster  a wall limewashed by hand: broad strokes, hairline cracks, a few places worn through;
+//   marble   polished and old: broad clouds, soft veins that run on through it, rain's streaks down it;
+//   plaster  a wall limewashed by hand: broad strokes, a few places worn through;
 //   earth    trodden ground: clods and pebbles, each lit on one side, in patches with smooth ground between;
 //   bark     ridges up the trunk, bending and running together, each round: lit on one side, in shade on the other;
 //   wood     grain running up the tile: broad bands, thin dark lines that wander, a knot here and there.
@@ -62,17 +62,18 @@ const DRAW = {
   marble(r, T, M, C, H) {
     const w = tileNoise(N, 5, 3, (x, z) => hash21(x + 61, z + 7)), cloud = tileNoise(N, 3, 2, (x, z) => hash21(x + 17, z + 71)), run = tileNoise(N, 32, 1, (x) => hash21(x + 5, 9));
     for (let k = 0; k < N * N; k++) { const x = k % N; T[k] = 1 + (cloud[k] - 0.5) * 0.2 - smooth(0.62, 0.9, run[x]) * 0.07 * smooth(0.4, 0.7, w[k]); C[k] = (cloud[k] - 0.5) * 0.5; H[k] = 0.5 + (cloud[k] - 0.5) * 0.1; M[k] = w[k]; }
-    // (the veins: long, all running about one way, thick and faint with a thin dark thread, some forking)
-    const vein = (x, y, a, n, d) => line(r, x, y, a, n, 0.5, (k, f, X, Y) => { const s = Math.sin(f * 3.14) * d; T[k] -= 0.17 * s; T[wrap(Y + 1) * N + X] -= 0.07 * s; T[wrap(Y - 1) * N + X] -= 0.05 * s; C[k] -= 0.5 * s; if (d > 0.7 && r() < 0.012) vein(X, Y, a + (r() < 0.5 ? 0.6 : -0.6), n * 0.35, d * 0.6); });
-    for (let i = 0; i < 13; i++) vein(r() * N, r() * N, 0.6 + (r() - 0.5) * 0.4, 90 + r() * 120, 0.5 + r() * 0.5);
-    for (let i = 0; i < 26; i++) chip(r, T, H, 1 + r() * 2.2, 0.2);
+    // (the veins: smoke in the stone, soft and as wide as a hand, running on all one way, thinning out and coming back, a
+    // second finer set across them here and there. Drawn as threads they were cracks in dashes on every step, that nearly
+    // met and didn't: the user, 23 Dec, of such lines, "very ugly")
+    const far = tileNoise(N, 4, 3, (x, z) => hash21(x + 91, z + 33)), thin = tileNoise(N, 3, 2, (x, z) => hash21(x + 41, z + 19)), band = (q, w0) => { const d = Math.abs(q - Math.round(q)) / w0; return Math.exp(-d * d); };
+    for (let k = 0; k < N * N; k++) { const x = (k % N) / N, y = ((k / N) | 0) / N, k1 = smooth(0.32, 0.62, thin[k]), k2 = smooth(0.55, 0.75, 1 - thin[k]);
+      const v = band(x * 2 + y * 3 + far[k] * 1.7, 0.1) * 0.1 * k1 + band(x * 2 + y * 3 + far[k] * 1.7, 0.028) * 0.07 * k1 + band(x * 3 - y * 2 + far[k] * 1.3 + w[k] * 0.3, 0.035) * 0.07 * k2; T[k] -= v; C[k] -= v * 3; }
   },
   plaster(r, T, M, C, H) {
     const w = tileNoise(N, 6, 3, (x, z) => hash21(x + 31, z + 47)), cloud = tileNoise(N, 3, 2, (x, z) => hash21(x + 9, z + 83));
     for (let k = 0; k < N * N; k++) { T[k] = 1 + (cloud[k] - 0.5) * 0.16; C[k] = (w[k] - 0.5) * 0.4; H[k] = 0.5; M[k] = w[k]; }
     for (let i = 0; i < 120; i++) { const x = r() * N, y = r() * N, L = 14 + r() * 30, a = (r() - 0.5) * 0.5, d = (r() - 0.5) * 0.09, h = 2 + r() * 4;   // (the brush's strokes, each a shade lighter or darker)
       for (let q = 0; q < h; q++) for (let p = 0; p < L; p++) T[wrap(Math.round(y + q + p * a)) * N + wrap(Math.round(x + p))] += d; }
-    for (let i = 0; i < 5; i++) line(r, r() * N, r() * N, -1.57 + (r() - 0.5) * 2, 30 + r() * 45, 1.3, (k) => { T[k] -= 0.2; H[k] -= 0.2; });
     for (let i = 0; i < 14; i++) chip(r, T, H, 1.5 + r() * 3.5, 0.2);
   },
   earth(r, T, M, C, H) {

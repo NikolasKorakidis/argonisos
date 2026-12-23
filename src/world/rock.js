@@ -16,6 +16,7 @@ import { hash21, tileNoise, seeded } from '../util/math.js';
 import { wettable } from './wetness.js';
 import { ATMO } from '../render/atmosphere.js';
 import { PIXEL_GLSL, PIXEL_U, ownTexels } from '../render/pixel.js';
+import { SHADES } from '../render/bodyshade.js';
 
 // ---- One tileable texture, made here at start-up: R the stone's tone (slabs, each its own, and the cracks between
 // them dark), G its relief (the slabs rounded off towards their cracks, and the grain), B where lichen grows (blotches),
@@ -199,7 +200,7 @@ export function stony(mat, { edges = false, wet = { dark: 0.55, gloss: 0.7, shin
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, U); sh.uniforms.uStoneD = D;
     sh.vertexShader = def + VERT_PARS + sh.vertexShader.replace('#include <project_vertex>', VERT);
-    sh.fragmentShader = def + FRAG_PARS + sh.fragmentShader.replace('#include <color_fragment>', FRAG).replace('#include <normal_fragment_maps>', BUMP);
+    sh.fragmentShader = SHADES + def + FRAG_PARS + sh.fragmentShader.replace('#include <color_fragment>', FRAG).replace('#include <normal_fragment_maps>', BUMP);
   };
   mat.customProgramCacheKey = () => key;
   return ownTexels(mat);

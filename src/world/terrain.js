@@ -11,6 +11,7 @@ import { ATMO } from '../render/atmosphere.js';
 import { STONE_GLSL } from './rock.js';
 import { PIXEL_U, pxaMat } from '../render/pixel.js';
 import { farAttribute } from './farmap.js';
+import { SHADES } from '../render/bodyshade.js';
 
 // (On Ultra, render/quality.js, a patch splits into finer ones half as far out again, so the land keeps its shape further
 // off: hills and ridges in the distance with their own folds rather than a few broad facets; more of them kept.)
@@ -206,7 +207,7 @@ export function rockGround(mat) {
     sh.vertexShader = 'attribute float rock; attribute vec3 bio; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + sh.vertexShader.replace('#include <project_vertex>', `
       vRock = rock; vBio = bio; vRockP = (modelMatrix * vec4(transformed, 1.0)).xyz; vRockN = normalize(mat3(modelMatrix) * objectNormal);
       #include <project_vertex>`);
-    sh.fragmentShader = 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
+    sh.fragmentShader = SHADES + 'uniform sampler2D uRockTex, uFloorTex; uniform float uNight; varying float vRock; varying vec3 vBio; varying vec3 vRockP, vRockN;\n' + STONE_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${FLOOR}
       // (sampled everywhere, not only on rock: the relief's screen derivatives need every pixel of the quad)
       vec3 rbw = pow(abs(vRockN), vec3(4.0)); rbw /= rbw.x + rbw.y + rbw.z;
       vec3 rp = vRockP / 7.0;   // (a tile 7 m across: slabs of about 1.7 m)

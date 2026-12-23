@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { PX_REFL } from './pxrefl.js';
 import { paintTiles, PAINT_N, PAINTS } from './paint.js';
+import { SHADES } from './bodyshade.js';
 
 export const PIXEL = { off: 0, mild: 16, strong: 8, art: 10 };   // (the setting's choices, texels per metre: at seven, as first tried, a rock's cracks and the bark's furrows were lost in the squares)
 // ---- Pixel art (the user, 21 Dec: "another option… pixel art… the whole game full pixel art, same as Valheim… a rock,
@@ -330,14 +331,15 @@ export const pxMapChunk = (p) => `#ifdef USE_MAP
 // left as it is)
 const PX = new WeakMap(), OWN = new WeakSet();
 export const ownTexels = (mat) => { OWN.add(mat); return pxaMat(mat); };
+const NO_SHADE = new Set(['plant', 'petal', 'sprig', 'leaf', 'fur', 'hide', 'gear', 'flame', 'grain', 'metal']);   // (what no body's soft shadow is drawn on: bodyshade.js)
 export function pixelate(mat, look = 'grain', over = {}) {
   if (PX.has(mat) || OWN.has(mat)) return mat;
-  const L = { map: 1, soft: 0, streak: 0, edge: 0, dense: 1, unit: 1, ...PX_LOOK[look], ...over }, crown = L.map > 1.5, base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (crown ? '|pxC' : '|px'), def = crown ? '#define PX_CROWN\n' : '';
+  const L = { map: 1, soft: 0, streak: 0, edge: 0, dense: 1, unit: 1, ...PX_LOOK[look], ...over }, crown = L.map > 1.5, shades = !crown && !NO_SHADE.has(look), base = mat.onBeforeCompile, key = mat.customProgramCacheKey() + (crown ? '|pxC' : shades ? '|pxS' : '|px'), def = crown ? '#define PX_CROWN\n' : '';
   const U = { uPxK: { value: new THREE.Vector4(L.j, L.b, L.blot, L.hue) }, uPxS: { value: new THREE.Vector3(L.streak, L.edge, L.dense * L.unit) }, uPxMap: { value: L.map }, uPxD: { value: L.dense }, uPxSoft: { value: L.soft }, uPxPaint: { value: L.paint ? PAINTS.indexOf(L.paint === 'rock' && mat.map ? 'marble' : L.paint) : -1 } };   // (unit: metres to one of the shape's own units at rest, for a skinned model whose bones resize it)
   mat.onBeforeCompile = (sh, r) => {
     base?.call(mat, sh, r); Object.assign(sh.uniforms, PIXEL_U, U);
     sh.vertexShader = def + (crown ? 'varying float vPxF;\n' : '') + 'varying vec3 vPxP;\n' + sh.vertexShader.replace('#include <project_vertex>', PX_VERT);
-    sh.fragmentShader = def + sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${PX_SURF_GLSL}`).replace('#include <map_fragment>', pxMapChunk('vPxP')).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = pxSurface(diffuseColor.rgb);');
+    sh.fragmentShader = (shades ? SHADES : '') + def + sh.fragmentShader.replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${PX_SURF_GLSL}`).replace('#include <map_fragment>', pxMapChunk('vPxP')).replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb = pxSurface(diffuseColor.rgb);');
   };
   mat.customProgramCacheKey = () => key;
   PX.set(mat, [look, over, base === THREE.Material.prototype.onBeforeCompile]); return pxaMat(mat);
