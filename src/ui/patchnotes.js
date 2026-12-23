@@ -27,6 +27,11 @@ export const PATCHES = [
         '<b>Dark again.</b> Hardly any daylight finds its way in, the fires on the walls light only their own corner, and your torch reaches further. Do not go in without one.',
         '<b>Every fire gives you a shadow.</b> Your torch throws the strong one, and each fire you pass a softer one of its own. Out in the open too, for you and for every creature near a fire.',
       ] },
+      { t: 'The Chimera', icon: 'fire', items: [
+        '<b>Remade from nose to tail:</b> dark, starved and ragged, a fit companion for the Minotaur.',
+        '<b>Its serpent moves like one huge, heavy snake.</b> It coils, rears, strikes in a line and draws back, and its neck no longer jumps about.',
+        '<b>Parry the serpent at the end</b> and its head falls at your feet, where your blade can reach it.',
+      ] },
       { t: 'Your eyes and hands', icon: 'you', items: [
         '<b>Your eyes take a moment.</b> Look up at the mountains and they come clear in a second or two, look down again and so does what is at your feet.',
         '<b>The hammer\'s menu closes the way it opened.</b> Right click shuts it, Escape shuts it without opening the pause menu, and so does putting the hammer away.',
