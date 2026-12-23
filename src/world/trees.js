@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import QTREES from '../../assets/models/qtrees.js';
 import QBUSH from '../../assets/models/qbushes.js';
 import { clamp, lerp } from '../util/math.js';
-import { patchWet } from './wetness.js';
+import { patchWet, wettable } from './wetness.js';
 import { FLORA, floraGeo, TREE_TALL } from './flora-pack.js';
 import { ROCK_MAT, rockEdges, stony } from './rock.js';
 import { barky } from './wood.js';
@@ -419,7 +419,7 @@ function propGeo(species, v) {
   if (STONY.has(species) && P.mat !== ROCK_MAT && (P.packed || !FLORA[species])) { for (const q of new Set([P.geo, P.lo])) rockEdges(q); P.mat = ROCK_MAT; }
   // the trees' trunks and limbs, and the dead wood lying about, in bark (wood.js); the ruins in stone, as the rocks
   else if (BARKY.has(species) && P.mat !== BARK_MAT && P.mat !== BARK_UV_MAT && (P.packed || !FLORA[species])) P.mat = P.own ? BARK_UV_MAT : BARK_MAT;
-  else if (RUINS.has(species) && P.mat !== RUIN_MAT && (P.packed || !FLORA[species])) P.mat = RUIN_MAT;
+  else if (RUINS.has(species) && P.mat !== RUIN_MAT && P.mat !== COLUMN_MAT && (P.packed || !FLORA[species])) P.mat = COLUMNS.has(species) ? COLUMN_MAT : RUIN_MAT;
   else if (FLOWERY.has(species) && !P.mat) P.mat = FLOWER_MAT;
   return P;
 }
@@ -444,7 +444,9 @@ FLOWER_MAT.customProgramCacheKey = () => 'prop'; pixelate(FLOWER_MAT, 'petal');
 // the trees' bark (wood.js) and the ruins' stone (rock.js), each one program
 const BARK_MAT = barky(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.62, gloss: 0.72, shine: 0.1 });
 const BARK_UV_MAT = barky(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { dark: 0.62, gloss: 0.72, shine: 0.1 }, true);   // (our own trees': laid along each limb)
-const RUIN_MAT = stony(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { wet: { dark: 0.6, gloss: 0.7, shine: 0.1 } });
+const RUIN_MAT = stony(new THREE.MeshStandardMaterial({ color: 0x9a9484, vertexColors: true, roughness: 0.9 }), { wet: { dark: 0.6, gloss: 0.7, shine: 0.1 } });
+// (columns and herms are marble, as the temple's: in the boulders' broken faces they were camouflage; and all of it dulled by its years in the rain: new white glared in the shade of a wood)
+const COLUMNS = new Set(['colfall', 'colstand', 'herm']), COLUMN_MAT = pixelate(wettable(new THREE.MeshStandardMaterial({ color: 0x9a9484, vertexColors: true, roughness: 0.8 }), { dark: 0.68, gloss: 0.35 }), 'marble');
 // Leaf and impostor cut-outs: instead of a hard alpha test (which shimmers as you move), the edge is sharpened to about one
 // pixel and handed to the MSAA samples as coverage (alpha to coverage), so leaves get smooth, stable edges
 export const A2C_FRAG = `#ifdef USE_ALPHATEST
