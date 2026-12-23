@@ -62,6 +62,7 @@ export const FIGHT = {
 };
 const SOLID = (k) => !k.low && k.ref?.sp === undefined;   // (what stops a giant: trial.js)
 const SNOUT = 6.3;   // (the serpent's head in the last phase, from its neck to its nose, metres)
+const TRUNK = 3.3;   // (how far from the middle of the lion's body that head must lie to lie on the ground: any nearer, and the body pushes it up off it)
 const near = (P, p, far = 45) => Math.max(0, 1 - P.pos.distanceTo(p) / far);
 // where a point lies from a beast: f ahead of it, s to its left, D how far, a which way (0 ahead, + to its left)
 const from = (o, yaw, x, z) => { const dx = x - o.x, dz = z - o.z, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), s = dx * Math.cos(yaw) - dz * Math.sin(yaw); return { f, s, D: Math.hypot(dx, dz), a: Math.atan2(s, f) }; };
@@ -123,7 +124,7 @@ export function chimeraThink(tr, c, dt, d, toP) {
   if (!c.move && !c.far) { const k = c.hp / c.max; if (F.phase === 1 && k <= PHASES[0] + 1e-4) return chimeraMove(tr, c, 'burn'); if (F.phase === 2 && k <= PHASES[1] + 1e-4) return chimeraMove(tr, c, 'fall'); if (F.fell) { F.fell = false; if (F.phase < 3) return chimeraMove(tr, c, 'down'); } }
   if (F.phase > 2 || F.rising) { if (c.far) B.aim = F.aim; else aim(tr, c, dt); }
   c.low = null;
-  if (c.move) { const s = run(tr, c, c.move, dt, d, toP, off); if (F.phase > 2 && c.move?.stuck) { const h = B.point('snakeHead'); if (h && h.y - P.pos.y < 3.4) { const r = root(c), l = Math.hypot(h.x - r.x, h.z - r.z) || 1, ux = (h.x - r.x) / l, uz = (h.z - r.z) / l, k = clamp((P.pos.x - h.x) * ux + (P.pos.z - h.z) * uz, 0, SNOUT - 1); h.x += ux * k; h.z += uz * k; c.low = Object.assign(h, { r: 1.5 }); } } return s; }   // (its head on the ground: a sword finds it there, at the place along it nearest you, however far from the body: creatures.js inArc)
+  if (c.move) { const s = run(tr, c, c.move, dt, d, toP, off); if (F.phase > 2 && c.move?.stuck) { const h = B.point('snakeHead'); if (h && h.y - P.pos.y < 3.4) { const r = root(c), D = B.rig?.snake?.dir, dx = D ? D.x : h.x - r.x, dz = D ? D.z : h.z - r.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, k = clamp((P.pos.x - h.x) * ux + (P.pos.z - h.z) * uz, 0, SNOUT - 1); h.x += ux * k; h.z += uz * k; c.low = Object.assign(h, { r: 1.5 }); } } return s; }   // (its head on the ground: a sword finds it there, at the place along it nearest you, the way its skull is seen to lie, however far from the body: creatures.js inArc)
   if (c.far) return F.slain ? 'idle' : null;   // (a friend's computer runs it: what it does next comes from there, trial.js follow)
   if (F.phase > 2) return serpent(tr, c, dt);
   if (c.state !== 'chase' || c.hitT > 0) return null;
@@ -374,7 +375,7 @@ function serpent(tr, c, dt) {
 function strike(tr, c, m, dt, H) {
   const g = tr.g, P = g.player, D = FIGHT.strike, M = MOVES.strike, B = c.body, e = m.e, r = root(c), reach = (B.rig?.longS ?? 15) * 0.92;
   if (c.far && !m.to) return 'strike'; if (!c.far && (e < M.lock || !m.to)) { const dx = P.pos.x - r.x, dz = P.pos.z - r.z, l = Math.hypot(dx, dz) || 1, k = Math.min(l, reach) / l; m.to = V(r.x + dx * k, 0, r.z + dz * k); m.to.y = groundAt(tr, V(m.to.x, P.pos.y, m.to.z)); }
-  if (e > 0.35 && !m.hit2) { m.mark ||= mark(m.to, { r: D.r, color: 0x9aff40, life: 3 }); m.mark.m.position.set(m.to.x, m.to.y + 0.12, m.to.z); m.mark.set(clamp((e - 0.35) / (M.hit - 0.35), 0, 1) * 0.7, D.r); }
+  if (e > 0.35 && !m.hit2) { m.mark ||= mark(m.to, { r: D.r, color: 0xb4c44a, life: 3 }); m.mark.m.position.set(m.to.x, m.to.y + 0.12, m.to.z); m.mark.set(clamp((e - 0.35) / (M.hit - 0.35), 0, 1) * 0.7, D.r); }
   B.tailTo = (m.tip ||= V()).copy(m.to).setY(m.to.y + 0.6); if (H.once('sw', M.hit - 0.4)) g.sound?.('sting', { at: B.point('snakeHead') || r });
   if (H.once('hit2', M.hit)) { m.mark?.done(); const s = H.blow('strike', D.dmg, V(lerp(m.to.x, r.x, 0.3), m.to.y + 1, lerp(m.to.z, r.z, 0.3))); if (typeof s === 'number' && s > 0) P.stats.add('poisoned', D.venom);
     const q = m.to.clone().setY(m.to.y + 0.3); if (c.move === m) { FX.stingFx(B.point('snakeHead') || q.clone().setY(q.y + 3), q); dust(q, 12, 0x7a6c5c, 0.9); }   // (parried, it spills no venom and strikes no ground: either would hide its head from you)
@@ -425,7 +426,7 @@ export function chimeraReel(tr, c, secs) {
 // a place on open ground for its head to lie, its snout a stride from you (the head, grown, is SNOUT metres long, and points away from its root): towards its root if it can, not in its body nor behind a rock
 function beside(tr, c) {
   const P = tr.parryAt || tr.g.player.pos, r = root(c), a0 = Math.atan2(r.x - P.x, r.z - P.z), eye = V(P.x, P.y + 1, P.z); let best = null;
-  for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const q = V(P.x + Math.sin(a0 + o) * (SNOUT + 0.4), 0, P.z + Math.cos(a0 + o) * (SNOUT + 0.4)); q.y = groundAt(tr, V(q.x, P.y, q.z)); best ||= q; if (offBody(c, q.x, q.z) > c.T.r && !tr.g.creatures.cover(eye, q.clone().setY(q.y + 1))) return q; }
+  for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const q = V(P.x + Math.sin(a0 + o) * (SNOUT + 0.4), 0, P.z + Math.cos(a0 + o) * (SNOUT + 0.4)); q.y = groundAt(tr, V(q.x, P.y, q.z)); best ||= q; if (offBody(c, q.x, q.z) > Math.max(c.T.r, TRUNK) && !tr.g.creatures.cover(eye, q.clone().setY(q.y + 1))) return q; }
   return best;
 }
 function hurtHead(tr, c, k, n) {

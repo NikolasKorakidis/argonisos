@@ -10,7 +10,7 @@ import { scorch } from './bossblows.js';
 import { LIGHTNING } from '../world/lightning.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), soft = () => (LIGHTNING.soft ? 0.45 : 1), some = (n) => Math.floor(n + Math.random());
-const FIRE = 0xff7a20, DEEP = 0xff5210, HOT = 0xfff0c0, SMOKE = 0x1e1a18, VENOM = 0x9aff30, MIST = 0x7aba28;
+const FIRE = 0xff7a20, DEEP = 0xff5210, HOT = 0xfff0c0, SMOKE = 0x1e1a18, VENOM = 0xa6bc3c, MIST = 0x66762e;
 // the fire gathering (k: how full its throat is, 0..1): embers drawn in to its jaws, the glow between its teeth, its light on its own neck
 export function fillFx(p, f, k, dt) {
   for (let i = some(dt * (30 + 120 * k)); i > 0; i--) { const a = rr(0, 6.283), b = rr(-1, 1), r = rr(1.5, 3.2), o = V(Math.cos(a) * r, b * r * 0.7, Math.sin(a) * r).addScaledVector(f, 1), L = rr(0.3, 0.5); spawn(p.clone().add(o), o.multiplyScalar(-0.95 / L), { life: L, size: rr(0.07, 0.16), col: FIRE, k: 3.4 * soft(), cover: 0, flick: 0.4, fade: 0.3 }); }
