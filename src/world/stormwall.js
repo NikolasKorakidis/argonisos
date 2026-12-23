@@ -1,11 +1,11 @@
-// Zeus's storm wall: Valtos stays sealed this milestone. A wall of storm cloud some 800 m high stands on the marsh
-// border (a contour of the biome field, so it follows the same wiggles as the land), turning slowly round the marsh and
-// boiling upward, lit from inside by lightning, and anything that walks into it is pushed back out by the wind.
-//   The cloud is marched as a volume (storm-shader.js) at a quarter of the resolution after the atmosphere pass, against
-//   the scene's depth, so the land and trees in front of it hide it and its foot melts into the ground; it does its own
-//   aerial perspective (darkened and blued with distance, but never lost in the player's mist), so it looms on the
-//   horizon from anywhere on the island. Its shape comes from a 2D field of how far each place lies inside the border,
-//   baked once.
+// Zeus's storm wall: Valtos stays sealed this milestone. A supercell some 900 m high, its dome half as high again, stands
+// on the marsh border (a contour of the biome field, so it follows the same wiggles as the land), turning slowly round the
+// marsh and boiling upward, lit from inside by lightning, and anything that walks into it is pushed back out by the wind.
+//   The cloud is a volume (storm-shader.js), marched just before the atmosphere pass at a sixteenth of its pixels and
+//   worked into a half-sized picture kept from frame to frame, which that pass lays over the scene, behind what is nearer.
+//   It does its own aerial perspective (darkened and blued with distance, but never lost in the player's mist), so it
+//   looms on the horizon from anywhere on the island. Its shape comes from a 2D field of how far each place lies inside
+//   the border, baked once. Why it is as it is, and what it costs: docs/plans/storm-wall.md.
 //   Lightning (lightning.js, shared with the weather's thunderstorms): flashes in the cloud every second or so, some
 //   striking down out of it as bolts; thunder follows at the speed of sound.
 //   Near the wall the wind turns and blows into it, rain falls, the light darkens and dust is swept in.
@@ -13,7 +13,7 @@
 import { lod0 } from '../render/lod0.js';
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from '../../vendor/three/jsm/postprocessing/Pass.js';
-import { biomeWeights, heightAt } from './gen.js';
+import { biomeWeights, heightAt, fbm } from './gen.js';
 import { scene, camera, composer, atmosphere, renderer, GFX, hemi, CONTEXT } from '../render/core.js';
 import { ATMO } from '../render/atmosphere.js';
 import { WIND } from './wind.js';
@@ -159,7 +159,7 @@ const U = {
   tDepth: { value: null }, tLin: { value: null }, tField: { value: null }, tNoise: { value: null }, tLight: { value: null }, tNew: { value: null }, tNewFar: { value: null }, tOld: { value: null }, tOldFar: { value: null },
   projInv: { value: new THREE.Matrix4() }, camWorld: { value: new THREE.Matrix4() }, prevVP: { value: new THREE.Matrix4() }, camPos: { value: new THREE.Vector3() }, fullRes: { value: new THREE.Vector2(1, 1) }, halfRes: { value: new THREE.Vector2(1, 1) }, quartRes: { value: new THREE.Vector2(1, 1) }, off: { value: new THREE.Vector2() }, camNF: { value: new THREE.Vector2(0.15, 6000) },
   histOK: { value: 0 }, fresh: { value: 0.25 }, hot: { value: 0 }, spin: { value: 0 }, jitK: { value: 0 }, pxA: { value: 0.002 }, uLayer: { value: 0 },
-  bounds: { value: new THREE.Vector4() }, field: { value: new THREE.Vector3(E, FS, FN) }, centre: { value: CENTRE }, uT: { value: 0 }, uTop: { value: TOP },
+  bounds: { value: new THREE.Vector4() }, field: { value: new THREE.Vector3(E, FS, FN) }, centre: { value: CENTRE }, uTop: { value: TOP },
   turnA: { value: new THREE.Vector2(1, 0) }, turnB: { value: new THREE.Vector2(1, 0) }, turnC: { value: new THREE.Vector2(1, 0) }, turnS: { value: new THREE.Vector2(1, 0) }, rise: { value: new THREE.Vector3() }, uFall: { value: 0 }, bands: { value: BANDS.map(() => new THREE.Vector3(0, 0, 1e5)) }, bandsAt: { value: BANDS.map(() => new THREE.Vector4()) },
   sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() }, ambCol: { value: new THREE.Color() }, gndCol: { value: new THREE.Color() }, dustCol: { value: new THREE.Color(1.05, 0.8, 0.56) }, fogCol: { value: new THREE.Color() },
   flashCol: { value: new THREE.Color(0.62, 0.7, 1.0).multiplyScalar(1.5) }, flashOn: { value: 0 }, fogV: { value: 2400 }, fogMax: { value: 0.62 }, hiK: { value: 0 },
@@ -267,23 +267,41 @@ const DU = { camPos: U.camPos, inward: { value: new THREE.Vector2(1, 0) }, uT: {
 const dust = new THREE.Points(dustGeo, new THREE.ShaderMaterial({ uniforms: DU, vertexShader: DUST_VERT, fragmentShader: DUST_FRAG, transparent: true, depthWrite: false }));
 dust.frustumCulled = false; dust.visible = false;
 
-// ---- On Low graphics (no post passes): the old curtain, taller, along the border
+// ---- On Low graphics (no passes after the scene): the same great shape as a surface, drawn as any other thing is. Round the
+// storm's middle, how far out the cloud reaches at each height (macro), lumped by a noise and lit by the sun and the sky,
+// its small heads and their turning done by a noise in the pixels. Made only when it is first wanted.
+const ROWS = [-8, 14, 32, 44, 52, 60, 74, 94, 120, 150, 190, 240, 300, 370, 440, 520, 600, 680, 740, 790, 820, 845, 865, 885, 905, 930, 970, 1030, 1110, 1200, 1290, 1360], AROUND = 300;
+function shellGeo() {
+  const pos = [], idx = [], n = ROWS.length, out = (dx, dz, h) => { const inside = (q) => { const x = CENTRE.x + dx * q, z = CENTRE.y + dz * q; return macro(fieldAt(x, z)[0], h, q, Math.hypot(x, z)) > 0; };
+    for (let q = 2640; q > 0; q -= 40) if (inside(q)) { let a = q, b = q + 40; for (let k = 0; k < 4; k++) { const m = (a + b) / 2; if (inside(m)) a = m; else b = m; } return a; } return 0; };
+  for (let i = 0; i < AROUND; i++) { const t = (i / AROUND) * Math.PI * 2, dx = Math.cos(t), dz = Math.sin(t);
+    for (const h of ROWS) { let q = out(dx, dz, h); const x = CENTRE.x + dx * q, z = CENTRE.y + dz * q, tower = sm(70, 300, h) * (1 - 0.6 * sm(TOP - 120, TOP - 20, h));
+      if (q > 0) q += (fbm(dx * 9 + 40, h / 170 + dz * 9, 3) - 0.5) * 210 * tower + (fbm(dx * 30 + 7, h / 60 + dz * 30, 2) - 0.5) * 60 * (0.3 + tower);
+      const [, g] = fieldAt(x, z); pos.push(CENTRE.x + dx * Math.max(q, 0), Math.max(g, 0) * (1 - sm(200, 900, h)) + h, CENTRE.y + dz * Math.max(q, 0)); } }
+  for (let i = 0; i < AROUND; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, b = ((i + 1) % AROUND) * n + k; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
 function buildCurtain(scene) {
-  const pos = [], up = [], idx = [];
-  for (const c of FIELD.pts) {   // (a short upright quad at each crossing, across the border's normal)
-    const tx = -c.nz * 11, tz = c.nx * 11, [, g] = fieldAt(c.x, c.z), y = g - 6, n = pos.length / 3;
-    pos.push(c.x - tx, y, c.z - tz, c.x + tx, y, c.z + tz, c.x + tx, y + TOP, c.z + tz, c.x - tx, y + TOP, c.z - tz); up.push(0, 0, 1, 1); idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aUp', new THREE.Float32BufferAttribute(up, 1)); geo.setIndex(idx);
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: U.uT, uDay: { value: 1 } },
-    vertexShader: 'attribute float aUp; varying float vUp; varying vec3 vW; void main() { vUp = aUp; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uT, uDay; varying float vUp; varying vec3 vW;
-      float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-      float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      void main() { vec3 q = vW * 0.006 + vec3(uT * 0.01, -uT * 0.03, 0.0); float n = vn(q) * 0.6 + vn(q * 2.7) * 0.4;
-        float a = smoothstep(0.0, 0.05, vUp) * (1.0 - smoothstep(0.75, 1.0, vUp) * (1.0 - n)) * smoothstep(2.0, 20.0, length(cameraPosition - vW));
-        gl_FragColor = vec4(mix(vec3(0.01, 0.012, 0.02), vec3(0.08, 0.085, 0.11), n) * uDay, clamp(a, 0.0, 0.96)); }` });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'stormWall'; scene.add(mesh); return mesh;
+  const mat = new THREE.ShaderMaterial({ transparent: true, uniforms: { turnB: U.turnB, turnC: U.turnC, rise: U.rise, centre: U.centre, sunDir: U.sunDir, sunCol: U.sunCol, ambCol: U.ambCol, gndCol: U.gndCol, fogCol: { value: scene.fog.color }, fogV: { value: 1500 } },
+    vertexShader: 'varying vec3 vW, vN; void main() { vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec2 turnB, turnC, centre; uniform vec3 rise, sunDir, sunCol, ambCol, gndCol, fogCol; uniform float fogV; varying vec3 vW, vN;
+      float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h1(i), h1(i + vec3(1, 0, 0)), f.x), mix(h1(i + vec3(0, 1, 0)), h1(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h1(i + vec3(0, 0, 1)), h1(i + vec3(1, 0, 1)), f.x), mix(h1(i + vec3(0, 1, 1)), h1(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      vec2 rot(vec2 a, vec2 v) { return vec2(a.x * v.x - a.y * v.y, a.y * v.x + a.x * v.y); }
+      void main() {
+        vec2 c = vW.xz - centre; float t = length(cameraPosition - vW), h = vW.y;
+        vec3 p = vec3(rot(turnB, c), h * 1.25 - rise.y).xzy / 95.0, q = vec3(rot(turnC, c), h * 1.2 - rise.z).xzy / 34.0;
+        float a = 1.0 - abs(vn(p) * 2.0 - 1.0), b = 1.0 - abs(vn(q) * 2.0 - 1.0), n = mix(a, b, 0.35 * (1.0 - smoothstep(900.0, 2200.0, t))), tier = smoothstep(40.0, 62.0, h) * (1.0 - smoothstep(120.0, 260.0, h));
+        n = mix(n, n * 0.5 + 0.5 * abs(sin((h + a * 16.0) * 0.105)), tier);
+        float up = normalize(vN).y, lam = clamp(dot(normalize(vN), sunDir) * 0.75 + 0.25 + (n - 0.6) * 0.5, 0.0, 1.0);
+        float under = 1.0 - smoothstep(20.0, 120.0, h) * 0.6;
+        vec3 col = sunCol * lam * lam * (0.35 + 0.65 * n) * 0.5 * (1.0 - 0.6 * under) + ambCol * (0.12 + 0.5 * n * n) * (0.6 + 0.4 * up) * mix(vec3(0.46, 0.56, 0.62), vec3(0.9), smoothstep(100.0, 800.0, h)) + gndCol * under * 0.4 * n;
+        col = mix(col, fogCol, 0.6 * (1.0 - exp(-t / fogV)) + 0.35 * (1.0 - smoothstep(0.0, 120.0, h)) * smoothstep(100.0, 500.0, t));
+        gl_FragColor = vec4(col, smoothstep(-4.0, 34.0, h) * smoothstep(2.0, 26.0, t));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = 'stormWall'; mesh.visible = false; scene.add(mesh); return mesh;
 }
 
 export function buildStormWall(scene) {
@@ -303,12 +321,12 @@ export function buildStormWall(scene) {
 const _c = new THREE.Color(), _o = new THREE.Vector2(); let lastFl = 0;
 export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunDir, fogCol, inside = false }) {
   const open = STORM_WALL.open, m = STORM_WALL.mesh; if (!m || !FIELD) return;
-  m.visible = !open && !GFX.post;
+  m.visible = !open && !GFX.post; if (m.visible && !m.geometry.index) { m.geometry.dispose(); m.geometry = shellGeo(); }
   // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too)
-  if (PASS) { PASS.wall = !open && (wallInView(dt, inside) || warmBolts > 0); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } } m.material.uniforms.uDay.value = 0.25 + light.day * 0.75;
+  if (PASS) { PASS.wall = !open && (wallInView(dt, inside) || warmBolts > 0); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } }
   // the storm turned on: each size of its billows as one body at its own pace, and rolling upward; its bands their own ways
   const turned = (u, w) => u.value.set(Math.cos(time * w), Math.sin(time * w)); turned(U.turnA, TURN[0]); turned(U.turnB, TURN[1]); turned(U.turnC, TURN[2]); turned(U.turnS, 0.012); U.spin.value = still ? 0 : TURN[1] * dt;
-  U.uT.value = time; U.rise.value.set(...RISE).multiplyScalar(time); U.uFall.value = time * 26; BANDS.forEach((b, i) => { const a = time * b.spin * 2 + i * 2.1, c = time * b.spin * 5 + i * 4.4; U.bandsAt.value[i].set(Math.cos(a), Math.sin(a), Math.cos(c), Math.sin(c)); });
+  U.rise.value.set(...RISE).multiplyScalar(time); U.uFall.value = time * 26; BANDS.forEach((b, i) => { const a = time * b.spin * 2 + i * 2.1, c = time * b.spin * 5 + i * 4.4; U.bandsAt.value[i].set(Math.cos(a), Math.sin(a), Math.cos(c), Math.sin(c)); });
   // the cloud's light: the sun (or moon) and the sky's light round it, from the hemisphere light's sky colour; its
   // distance haze from the fog, but thinner (it must read from across the island) and never quite closing in
   U.sunDir.value.copy(sunDir).normalize(); U.sunCol.value.copy(sun.color).multiplyScalar(Math.min(1.6, sun.intensity) * 0.55);

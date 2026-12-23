@@ -135,7 +135,7 @@ const VIEW = `uniform sampler2D tDepth; uniform mat4 projInv, camWorld; uniform 
 export const MARCH_FRAG = `${SHAPE}
   ${VIEW}
   layout(location = 1) out highp vec4 oFar;
-  uniform sampler3D tLight; uniform vec3 sunDir, sunCol, ambCol, gndCol, flashCol, dustCol; uniform float uFall, pxA, jitK, gust;
+  uniform sampler3D tLight; uniform vec3 sunDir, sunCol, ambCol, gndCol, flashCol, dustCol; uniform float uFall, pxA, jitK;
   ${STORM_AIR}
   uniform vec4 flashP[4]; uniform float flashI[4], flashOn; uniform vec4 caves[4];
   float LOOKS = 0.0;   // (how many looks into its textures a ray takes: for the tests, PROBE)
@@ -273,7 +273,7 @@ export const RESOLVE_FRAG = `
     vec4 old = textureLod(tOld, pu, 0.0), of = textureLod(tOldFar, pu, 0.0);
     vec4 lo = min(now, min(min(a, b), min(c, d))), hi = max(now, max(max(a, b), max(c, d))), pad = (hi - lo) * mix(0.9, 0.2, max(mv, hot)) + abs(hi) * mix(0.06, 0.01, max(mv, hot));
     vec4 held = clamp(old, lo - pad, hi + pad);
-    float k = mine ? mix(fresh, 0.9, hot) : max(mv * 0.1, hot * 0.5);
+    float k = mine ? mix(fresh, 0.55, hot) : max(mv * 0.1, hot * 0.18);   // (a flash is followed within a few frames: any sooner, and the strides showed as hatching while it lasted)
     gl_FragColor = mix(held, now, k); oFar = mix(of, nf, mine ? max(k, 0.5) : k);
   }`;
 
