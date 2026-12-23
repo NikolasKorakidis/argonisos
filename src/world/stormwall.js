@@ -23,8 +23,11 @@ import { addShake } from '../render/fx.js';
 import { stormAmbience } from '../audio/sound.js';
 import { NOISE_FRAG, GRID, GRID_FRAG, MARCH_FRAG, RESOLVE_FRAG, KEEP_FRAG, DUST_VERT, DUST_FRAG } from './storm-shader.js';
 import { ULTRA } from '../render/quality.js';
+import { MOOD } from '../render/mood.js';
 import { CAPS } from '../render/caps.js';
 import { lerp } from '../util/math.js';
+// (how far it is gone behind the Chimera's fight's own sky, 0 to 1: under that red and then green sky it stood as a grey block)
+const away = () => { const w = Math.max(MOOD.w.ember, MOOD.w.venom); return w * w * (3 - 2 * w); };
 
 const WALL_V = 0.3, TOP = 860;   // (where the anvil spreads: the dome over the middle climbs some 300 m higher)
 // The picture kept from frame to frame is this many times smaller than the frame each way (the march itself twice that:
@@ -216,7 +219,7 @@ class StormPass extends Pass {
       const o = OFFS[this.frame & 3]; U.off.value.set(o[0], o[1]); U.jitK.value = this.still ? 0 : ((this.frame >> 2) * 0.61803) % 1; U.fresh.value = this.still ? 1 : 0.25; U.histOK.value = this.good > 0 ? 1 : 0;
       renderer.setRenderTarget(this.rt); this.march.render(renderer);
       const from = this.hist[this.frame & 1], to = this.hist[(this.frame + 1) & 1]; [U.tNew.value, U.tNewFar.value] = this.rt.texture; [U.tOld.value, U.tOldFar.value] = from.texture;
-      renderer.setRenderTarget(to); this.resolve.render(renderer); [ATMO.tStorm.value, ATMO.tStormFar.value] = to.texture; ATMO.stormOn.value = 1;
+      renderer.setRenderTarget(to); this.resolve.render(renderer); [ATMO.tStorm.value, ATMO.tStormFar.value] = to.texture; ATMO.stormOn.value = 1 - away();
       U.prevVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frame++; this.good++;
     } else this.good = 0;
     if (BOLTS_LIT()) { renderer.setRenderTarget(this.lin); this.keep.render(renderer); U.tLin.value = this.lin.texture; }
@@ -326,7 +329,7 @@ export function updateStormWall(time, dt, { light, focus, still, atmo, sun, sunD
   const open = STORM_WALL.open, m = STORM_WALL.mesh; if (!m || !FIELD) return;
   m.visible = !open && !GFX.post; if (m.visible && !m.geometry.index) { m.geometry.dispose(); m.geometry = shellGeo(); }
   // the pass only while some of the wall can be seen, or a bolt is lit (it draws the weather's too)
-  if (PASS) { PASS.wall = !open && (wallInView(dt, inside) || warmBolts > 0); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } }
+  if (PASS) { PASS.wall = !open && away() < 1 && (wallInView(dt, inside) || warmBolts > 0); PASS.still = still; BOLT_PASS.enabled = BOLTS_LIT(); if (warmBolts > 0) warmBolts--; PASS.enabled = PASS.wall || BOLT_PASS.enabled; if (!PASS.enabled) { ATMO.stormOn.value = 0; PASS.good = 0; } }
   // the storm turned on: each size of its billows as one body at its own pace, and rolling upward; its bands their own ways
   const turned = (u, w) => u.value.set(Math.cos(time * w), Math.sin(time * w)); turned(U.turnA, TURN[0]); turned(U.turnB, TURN[1]); turned(U.turnC, TURN[2]); turned(U.turnS, 0.012); U.spin.value = still ? 0 : TURN[1] * dt;
   U.rise.value.set(...RISE).multiplyScalar(time); U.uFall.value = time * 26; BANDS.forEach((b, i) => { const a = time * b.spin * 2 + i * 2.1, c = time * b.spin * 5 + i * 4.4; U.bandsAt.value[i].set(Math.cos(a), Math.sin(a), Math.cos(c), Math.sin(c)); });
