@@ -54,8 +54,9 @@ const fogData = (g, wait) => { if (FOG.url && (FOG.v === fogV(g) || !wait)) retu
 // field meadow again, a scene by it moved; 11: the woods let up to the edge of its flat ground; 12: the
 // Labyrinth moved to the Dead Lands in the far eastern hills, its old field meadow again: resettle.js; 13: the Chimera's shrine become a lair on the
 // island's southern end, the southern Giants' cave in the far north, the old places of both forest again) an older save keeps
-// everything else but lets the trees and pickups come back. 15: half as many fiber bushes again.
-export const WORLD_LAYOUT = 15;
+// everything else but lets the trees and pickups come back. 15: half as many fiber bushes again; 16: Olympos carved anew, all that
+// grows and lies on it moved: resettle.js.
+export const WORLD_LAYOUT = 16;
 // ---- Playing together (src/net/): which parts of a save are the world's, held by the room and shared by all in it, and which
 // the hero's own, who goes from world to world with them. Of the trial: SHARED_TRIAL the world's (lists of what was found, maps
 // of what was done), OWN_TRIAL the hero's (the power in you, the day you last prayed, Olympos's sight)

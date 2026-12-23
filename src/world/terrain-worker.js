@@ -1,6 +1,6 @@
 // Terrain worker: builds terrain patches (positions, normals, colours, uvs, bare rock) off the main thread so streaming
 // the world never stutters. Also bakes the world height texture used by the water shader.
-import { heightAt, biomeWeights, groundColor, fbm, isRock, meadowPath, trailOff, TRAIL, routeAt, CAVE, CAVES } from './gen.js';
+import { heightAt, biomeWeights, groundColor, fbm, slopeGrade, isRock, meadowPath, trailOff, TRAIL, routeAt, CAVE, CAVES } from './gen.js';
 import { caveRock } from './cave.js';
 import { layoutCell, CELL, shadeAround, bakeShade, solidsAround, SPECIES, STRIDE, treeDensity, mtnK, flowerPatch, flowerKinds, FLOWER_CARPET } from './flora.js';
 // how wide a space to keep round the things that stand about but aren't solid (metres at scale 1)
@@ -85,7 +85,9 @@ function woodsTexture({ id, N, extent }) {
   const data = new Float32Array(N * N * 4), w = { p: 0, y: 0, v: 0, r: 0 };
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = ((i + 0.5) / N - 0.5) * extent, z = ((j + 0.5) / N - 0.5) * extent, k = (j * N + i) * 4, h = heightAt(x, z), dk = deadAt(x, z);
-    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - dk) * (1 - burntAt(x, z)); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
+    // (none on Olympos's cliffs, where from afar the woods are painted on by this: only its benches and gentler slopes are green)
+    const cliff = h > 45 && mtnK(x, z) > 0 ? smooth(0.75, 1.3, slopeGrade(x, z)) * mtnK(x, z) : 0;
+    data[k] = Math.min(1, treeDensity(x, z, h, biomeWeights(x, z, w)) * 36) * (1 - cliff) * (1 - dk) * (1 - burntAt(x, z)); data[k + 1] = h; data[k + 2] = dk; data[k + 3] = 1;
   }
   return { id, data, N, extent };
 }

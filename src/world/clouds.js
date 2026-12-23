@@ -369,7 +369,7 @@ const deckOff = new THREE.Vector2(), cuOff = new THREE.Vector2(), scudOff = new 
 // full band low down, a thinner collar over it, a halo just under the summit, and now and then in fair weather a cap
 // wrapped round the summit itself (the halo's shape drawn tight); mist lies in the valleys at its foot. Each: its shape,
 // its height (a share of the mountain's), its tube's half-width and its height in metres, its dice and which way it turns
-const RINGS = [['clouds/olympos-band', 0.5, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.68, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.86, 30, 36, 0.02, 1], ['clouds/olympos-halo', 0.97, 34, 34, 0.3, -1]];
+const RINGS = [['clouds/olympos-band', 0.37, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.56, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.7, 26, 30, 0.02, 1], ['clouds/olympos-halo', 0.96, 30, 32, 0.3, -1]];
 const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0 };
 const mistMat = cloudMat({ soft: true, mist: true, land: true, tint: 1.05, haze: [900, 3200] });
 // (without the pack files: a plain low-poly ring)
