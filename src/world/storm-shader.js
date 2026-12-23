@@ -273,8 +273,8 @@ export const RESOLVE_FRAG = `
     float mv = smoothstep(0.02, 0.6, length((pu - uv) * halfRes));   // (0 while the view is held)
     vec4 old = textureLod(tOld, pu, 0.0), of = textureLod(tOldFar, pu, 0.0);
     vec4 lo = min(now, min(min(a, b), min(c, d))), hi = max(now, max(max(a, b), max(c, d))), pad = (hi - lo) * mix(0.9, 0.2, max(mv, hot)) + abs(hi) * mix(0.06, 0.01, max(mv, hot));
-    vec4 held = mix(old, clamp(old, lo - pad, hi + pad), mine ? 1.0 : clamp(mv * 4.0 + hot, 0.0, 1.0));   // (while the view is held only in its own turn: by the others' rays, which fall beside its own, an edge of the cloud came and went)
-    float k = mine ? mix(fresh, 0.55, hot) : max(mv * 0.1, hot * 0.18);   // (a flash is followed within a few frames: any sooner, and the strides showed as hatching while it lasted)
+    vec4 held = mix(old, clamp(old, lo - pad, hi + pad), mine ? 1.0 : clamp(mv * 4.0 + hot * 3.0, 0.0, 1.0));   // (while the view is held only in its own turn: by the others' rays, which fall beside its own, an edge of the cloud came and went)
+    float k = mix(mine ? fresh : mv * 0.1, 0.4, smoothstep(0.0, 0.3, hot));   // (a flash is followed within a few frames by every pixel alike: in their turns only, it came up as a grid of dots; any sooner, and the strides showed as hatching)
     gl_FragColor = mix(held, now, k); oFar = mix(of, nf, mine ? max(k, 0.5) : k);
   }`;
 

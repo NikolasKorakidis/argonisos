@@ -294,13 +294,13 @@ function buildCurtain(scene) {
       void main() {
         vec2 c = vW.xz - centre; float t = length(cameraPosition - vW), h = vW.y;
         vec3 p = vec3(rot(turnB, c), h * 1.25 - rise.y).xzy / 95.0, q = vec3(rot(turnC, c), h * 1.2 - rise.z).xzy / 34.0;
-        float a = 1.0 - abs(vn(p) * 2.0 - 1.0), b = 1.0 - abs(vn(q) * 2.0 - 1.0), n = mix(a, b, 0.35 * (1.0 - smoothstep(900.0, 2200.0, t))), tier = smoothstep(40.0, 62.0, h) * (1.0 - smoothstep(120.0, 260.0, h));
+        float a = sqrt(abs(vn(p) * 2.0 - 1.0)), b = sqrt(abs(vn(q) * 2.0 - 1.0)), n = mix(a, b, 0.4 * (1.0 - smoothstep(1400.0, 3000.0, t))), tier = smoothstep(40.0, 62.0, h) * (1.0 - smoothstep(120.0, 260.0, h));
         n = mix(n, n * 0.5 + 0.5 * abs(sin((h + a * 16.0) * 0.105)), tier);
         float up = normalize(vN).y, lam = clamp(dot(normalize(vN), sunDir) * 0.75 + 0.25 + (n - 0.6) * 0.5, 0.0, 1.0);
         float under = 1.0 - smoothstep(20.0, 120.0, h) * 0.6;
-        vec3 col = sunCol * lam * lam * (0.35 + 0.65 * n) * 0.5 * (1.0 - 0.6 * under) + ambCol * (0.12 + 0.5 * n * n) * (0.6 + 0.4 * up) * mix(vec3(0.46, 0.56, 0.62), vec3(0.9), smoothstep(100.0, 800.0, h)) + gndCol * under * 0.4 * n;
-        col = mix(col, fogCol, 0.6 * (1.0 - exp(-t / fogV)) + 0.35 * (1.0 - smoothstep(0.0, 120.0, h)) * smoothstep(100.0, 500.0, t));
-        gl_FragColor = vec4(col, smoothstep(-4.0, 34.0, h) * smoothstep(2.0, 26.0, t));
+        vec3 col = sunCol * lam * lam * (0.35 + 0.65 * n) * 0.5 * (1.0 - 0.6 * under) + mix(vec3(dot(ambCol, vec3(0.3, 0.5, 0.2))), ambCol, 0.45) * (0.06 + 0.44 * n * n) * (0.6 + 0.4 * up) * mix(vec3(0.46, 0.56, 0.62), vec3(0.9), smoothstep(100.0, 800.0, h)) + gndCol * under * 0.4 * n;
+        col = mix(col, fogCol, 0.6 * (1.0 - exp(-t / fogV)) + 0.12 * (1.0 - smoothstep(0.0, 120.0, h)) * smoothstep(100.0, 500.0, t));
+        gl_FragColor = vec4(col, smoothstep(-6.0, 12.0, h) * smoothstep(2.0, 26.0, t));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
