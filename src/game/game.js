@@ -219,13 +219,13 @@ export function installGame(g) {
   function target() {
     const X = crosshair.set(camera, player.pos), P = player.pos, f = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw)); let best = null, bt = Infinity;
     const offer = (t, u) => { if (u && t !== null && t !== undefined && t < bt) { bt = t; best = u; } };
-    { const u = g.owl.interactable(P), q = g.owl.pos; if (u) offer(X.post(q.x, q.y - 0.2, q.z, 0.7, 0.9), u); }
+    const owl = g.owl.interactable(P); if (owl) { const q = g.owl.pos; offer(X.post(q.x, q.y - 0.7, q.z, 1.1, 2.2), owl); }
     for (const v of g.pickups.visible) if (Math.hypot(v.x - P.x, v.z - P.z) < REACH && Math.abs(v.y - P.y) < 2.5) offer(X.post(v.x, v.y + 0.12, v.z, v.kind === 'bush' ? 0.42 : 0.3, v.kind === 'bush' ? 0.4 : 0.1), { v });
     for (const a of g.combat.arrows) if (a.stuck && a.whole) { const q = a.m.position; if (Math.hypot(q.x - P.x, q.z - P.z) < REACH && Math.abs(q.y - P.y - 1) < 2) offer(X.post(q.x, q.y - 0.15, q.z, 0.28, 0.3), { label: `Pull out the ${ITEMS[a.id].name.toLowerCase()}`, use: () => { const got = g.combat.pull(a); if (got) { g.give(got.id, 1); g.sound('pick'); g.acts.reach(); } } }); }
     for (const u of [g.graves.interactable(P, X), g.trial.interactable(P, X), g.loot.interactable(P, f, X), g.build?.interactable?.(P, f, X)]) if (u) offer(u.t, u);
     { const tb = g.harvest.tomatoBush(X); if (tb) offer(tb.t, { label: tb.ready ? 'Pick tomatoes' : 'No ripe tomatoes', sub: 'Tomato bush', use: () => g.harvest.pickTomatoes(tb) }); }
     { const t = g.harvest.fruitTree(X); if (t) offer(t.t, { kind: 'fruit', t, label: t.ready ? `Pick ${t.fruit[0]}s` : 'Picked clean' }); }
-    if (!best) return null;
+    if (!best) return owl;   // (nothing else to use: the owl waiting by you, wherever you look)
     { const w = g.build.rayBlock(X.origin, _wall.copy(X.origin).addScaledVector(X.dir, bt)); if (w !== null && w < bt - 0.5 && w > 0.5) return null; }   // (a wall of yours before it)
     const p = best.v; if (!p) return best;
     // (a drop of something this version no longer knows, from an old save, is named by its id rather than stopping the frame)
@@ -311,7 +311,7 @@ export function installGame(g) {
       const roof = player.stats.has('underRoof'), inside = (roof && g.amb.walled) || !!g.structures.inCave?.(player.pos);
       listen(camera.position, camera.getWorldDirection(_look)); fires(g.fires || []); birds(g.birdsNear, player.pos, BIRD_R); waters(riverSounds(camera.position));   // (the river's water: river.js)
       updateAmbience(dt, { wind: Math.min(1, Math.max(0, (WIND.speed - 2.3) / 8)), gust: WIND.gust, windDir: { x: WIND.dir.x, z: WIND.dir.y }, rain: WEATHER.k.rain, night: LIGHT.night, dusk: LIGHT.dusk, fire: fd, roof: roof ? 1 : 0, inside: inside ? 1 : 0, lair: lairAir(player.pos.x, player.pos.z), ...g.amb }); }
-    if (hit('KeyC') && !g.map.open && !g.buildMenu.open) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
+    if (hit('KeyC') && !g.map.open && !g.buildMenu.open && !(g.build.sel && g.build.hammer)) hud.toggle(!hud.open);   // C opens and closes the pack and crafting, on whichever tab you left it
     if (input.uiOpen || player.dead) { hud.prompt(null); if (g.net?.on) { g.pickups.update(player.pos, g.S.day); g.harvest.update(dt); } g.build.update(dt); g.creatures.update(dt); g.combat.update(dt); g.structures.update(dt); g.trial.fight(dt); return; }   // (a fight goes on behind a menu, as in Valheim: trial.js fight)
     const t = g.acts.held ? null : target();   // (nothing to use while asleep or getting up: acts.js held)
     if (!g.build.active && !(g.build.hammer && g.build.aimPiece)) hud.prompt(t ? 'E' : null, t?.label, t?.sub, t?.alt);

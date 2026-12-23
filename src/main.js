@@ -284,7 +284,7 @@ function loop() {
   const busy = !game.started || game.paused;
   const pauseKey = hit('KeyP') || (hit('Escape') && performance.now() - (game.pausedAt || 0) > 400);   // (the Esc that just paused us via the mouse release doesn't unpause)
   if (game.started && pauseKey && !hud.open && !game.map?.open && !game.owl?.open && !game.owl?.reading && !game.buildMenu?.open && !(game.build?.sel && !game.paused)) game.pause(!game.paused);
-  if (!busy && !game.buildMenu?.open && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
+  if (!busy && !game.buildMenu?.open && !(game.build?.sel && game.build.hammer) && (hit('Tab') || hit('KeyI') || (hit('Escape') && hud.open))) hud.toggle();
   if (!busy) for (let k = 0; k < COLS; k++) if (act('Digit' + hotKey(k))) useSlot(k);   // (0 is the tenth; act: not through a menu, input.js)
   if (hit('F3')) setPerfOverlay(!SETTINGS.perf);
   if (hit('F4') && PERF.on) {   // (with Shift, first what each part of the picture costs this card: ui/cost.js)

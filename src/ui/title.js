@@ -196,7 +196,9 @@ export function pauseMenu(g) {
   // bot (navigator.webdriver), whose reloads it would hold up. The world saves itself as the page goes either way (game.js)
   addEventListener('beforeunload', (e) => { if (!g.started || g.leaving || navigator.webdriver) return; e.preventDefault(); e.returnValue = true; });   // (returnValue: for the browsers before preventDefault was enough)
   // the browser keeps the Esc press that frees the mouse to itself, so losing the mouse mid-game pauses too
-  input.onUnlock = () => { if (g.started && !g.paused && !input.uiOpen && !g.player.dead) g.pause(true); };
+  // (Escape lets go of the mouse before any key is heard, so with a piece in your hands it means that, not the pause menu:
+  // it puts the piece down, and a click takes hold of the mouse again)
+  input.onUnlock = () => { if (!g.started || g.paused || input.uiOpen || g.player.dead) return; if (g.build?.sel && g.build.hammer && document.hasFocus()) { g.build.stop(); g.pausedAt = performance.now(); return; } g.pause(true); };
   // Fullscreen asks for Esc for itself (Keyboard Lock, settings.js), so a tap pauses and you hold it to leave. Where the
   // browser won't give it (Safari, Firefox), Esc leaves fullscreen and the page never hears it, and with the pack or the
   // map open the mouse is free already: so leaving fullscreen mid-game pauses as well, any panel closed so the menu shows

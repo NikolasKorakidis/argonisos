@@ -15,7 +15,7 @@ import { clearGrass } from '../world/grass.js';
 import { setCut, SHAPE, groundAt } from '../world/groundcut.js';
 import { waterAt } from '../world/river.js';
 import { camera } from '../render/core.js';
-import { input, hit } from '../input.js';
+import { input, hit, consume } from '../input.js';
 import { burst, dust, addShake } from '../render/fx.js';
 import { ITEMS } from '../game/items.js';
 import { icon } from '../ui/icons.js';
@@ -232,6 +232,8 @@ export class Build {
   // the hammer in hand and in use: not while asleep, getting up or under the night's shot (acts.js held), when its aim,
   // ghost, support colours and prompts are put away
   get hammer() { return this.g.equippedTool('build') && !this.g.acts?.held; }
+  // no piece in your hands any more
+  stop() { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
   select(id) { this.sel = id; if (this.ghost) { this.g.scene.remove(this.ghost); this.ghost = null; } this.preview(null); if (id !== 'repair') { this.makeGhost(PIECE[id]); this.look(PIECE[id]); } this.g.hud.toast(`${this.piece(id).name}: <span class="kbd">LMB</span> place · <span class="kbd">R</span> turn · <span class="kbd">Q</span> ${this.free ? 'snap again' : 'free placement'} · <span class="kbd">MMB</span> remove · <span class="kbd">RMB</span> menu`); }
   // a pack's piece's model, loaded the first time it's wanted: then whatever stands of it and the ghost take it on
   look(def) {
@@ -1196,7 +1198,7 @@ export class Build {
   // ---- per frame
   update(dt) {
     const g = this.g, hammer = this.hammer; this.dt = dt;
-    if (hammer !== this.tint) this.updateTint();
+    if (hammer !== this.tint) { if (!hammer) this.stop(); this.updateTint(); }   // (put away, the piece goes with it)
     this.showReach(hammer && !g.S.freeBuild);   // (Free build asks for no bench: no rings)
     if (!hammer && this.ghost) { this.ghost.visible = false; this.preview(null); }
     if (hammer && !input.uiOpen && !g.player.dead) {
@@ -1213,7 +1215,7 @@ export class Build {
           if (hit('KeyR')) this.rot += step;
           if (input.wheel) { this.rot += input.wheel * step; input.wheel = input.wheelPx = 0; }
         }
-        if (hit('Escape')) { this.sel = null; if (this.ghost) this.g.scene.remove(this.ghost); this.ghost = null; this.preview(null); }
+        if (hit('Escape') || hit('Tab') || hit('KeyC')) { this.stop(); consume('Escape', 'Tab', 'KeyC'); return; }   // (used up: the first press puts the piece down, the next opens the pack)
       }
       const target = this.aim(), tp = target?.piece && target.p.distanceTo(g.player.pos) <= REACH ? target.piece : null;   // (taken down and mended within the hero's reach, as placed)
       this.takeDown(tp, dt);   // (MMB or X)

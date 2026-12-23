@@ -31,7 +31,7 @@ export class HUD {
       <div id="act" class="hidden"><i></i><span></span></div>
       <div id="stam" class="full"><div class="vbar"><i class="ghost"></i><i class="val"></i></div><u></u></div>
       <div id="vitals"><div id="foods"></div><div class="vbar" id="hpBar"><span>${icon('health')}</span><i class="ghost"></i><i class="val"></i><u></u></div></div>`;
-    document.body.appendChild(hud); this.el = hud; document.documentElement.style.setProperty('--owl', `url("${iconImg('owl').src}")`);   // (the owl by her words: ui.css #owlTalk)
+    document.body.appendChild(hud); this.el = hud; document.documentElement.style.setProperty('--owl', `url("${iconImg('athena').src}")`);   // (the owl by her words: ui.css #owlTalk)
     const death = el('div', '', '<h1>You have fallen</h1><p>Zeus is not done with you yet…</p>'); death.id = 'death'; document.body.appendChild(death);
     this.inv = null; this.player = null; this.last = {}; this.open = false; this.sel = -1; this.skillQ = []; this.skillT = null;
     // inventory screen

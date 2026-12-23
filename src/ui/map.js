@@ -44,7 +44,6 @@ export class WorldMap {
     // compass
     const mm = document.createElement('div'); mm.id = 'minimap'; mm.innerHTML = '<canvas width="260" height="260"></canvas><div id="biomeLabel"></div>'; document.getElementById('hud').appendChild(mm); this.mini = mm.querySelector('canvas'); this.biomeEl = mm.querySelector('#biomeLabel');
     const c = document.createElement('div'); c.id = 'compass'; c.innerHTML = '<div id="compassStrip"></div><i></i>'; document.getElementById('hud').appendChild(c); this.strip = c.querySelector('#compassStrip');
-    this.know(SITES.house);   // the temple is found by exploring
   }
   // where on the island the pointer is, and the mark under it (-1: none)
   under(e) { const r = this.cv.getBoundingClientRect(), k = EXT / this.zoom / r.width; return [this.cx + (e.clientX - r.left - r.width / 2) * k, this.cz + (e.clientY - r.top - r.height / 2) * k]; }

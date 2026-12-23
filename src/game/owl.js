@@ -14,7 +14,7 @@ const K = (k) => `<span class="kbd">${k}</span>`;
 export const TOPICS = {
   intro: [
     { title: 'The Trial', body: 'You wake on Argonisos because Zeus wills it. This island is your trial: survive it, grow strong on it, and bring down the beasts that rule its lands.<br><br>I am the Owl. I will find you whenever there is something you should know.' },
-    { title: 'Everything Teaches', body: `Whatever you pick up shows you what it can become. Fallen branches give you wood; wood and stone make a club, a dagger, a hammer.<br><br>Press ${K('C')} to see what you can make, ${K('Tab')} for your pack, ${K('M')} for your map. An abandoned house is marked on it. Somewhere out in the meadows stands Zeus's temple: find it.` },
+    { title: 'Everything Teaches', body: `Whatever you pick up shows you what it can become. Fallen branches give you wood; wood and stone make a club, a dagger, a hammer.<br><br>Press ${K('C')} to see what you can make, ${K('Tab')} for your pack, ${K('M')} for your map: it is empty, and fills as you walk. Somewhere out in the meadows stands Zeus's temple: find it.` },
     { title: 'How You Move', body: `${K('WASD')} move · ${K('Shift')} sprint · ${K('Space')} jump · ${K('Ctrl')} sneak<br>${K('LMB')} strike, or hold to draw the bow and let go to loose · ${K('RMB')} block · ${K('RMB')}+${K('Space')} dodge · ${K('Q')} kick (with the hammer, free placement) · ${K('E')} use · ${K('R')} put away or take up what you hold · ${K('1')}–${K('8')} hotbar<br>${K('X')} sit down (by a fire it rests you; ${K('F10')} hides the HUD, ${K('WASD')} stands you up) · ${K('G')} wave · ${K('H')} cheer<br><br>Hunt with care: a beast that hasn't noticed you takes a sneak attack hard.` },
   ],
   fight: [{ title: 'Guard and Roll', body: `You took a blow. Hold ${K('RMB')} with a weapon, a shield or the bow to raise your guard: it soaks the blow for stamina. Raise it <b>just as the blow comes</b> and you parry it: the beast staggers, open to you. The biggest of them don't stagger, and a tower shield can't parry.<br><br>With ${K('RMB')} held, whatever is in your hands (the bow, or nothing at all), ${K('Space')} <b>rolls</b> you clear, the way you are pressing. It costs stamina, and in the heart of the roll nothing touches you.<br><br>Wounds close only on food: without it you heal not at all. Eat what you pick (olives, acorns, tomatoes) from the hotbar, and later cooked meat; every few breaths each food heals you a little, and the more you have eaten the more.` }],
@@ -65,8 +65,8 @@ function owlModel() {
   // the barn owl from the team's pack (tools/assets) takes the carved one's place once it has loaded: a metre and a bit
   // across the wings, flapping, gliding and hovering with her own clips
   loadGLB('pack/owl').then((gl) => {
-    const body = gl.scene; body.updateMatrixWorld(true); const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()); body.scale.multiplyScalar(0.9 / Math.max(size.x, size.z));
-    body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; m.material.color.multiplyScalar(0.7); m.material.roughness = 0.95; pixelate(m.material, 'fur'); } });   // (her white plumage glows in our light otherwise; her feathers in texels, render/pixel.js)
+    const body = gl.scene; body.updateMatrixWorld(true); const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()); body.scale.multiplyScalar(1.1 / Math.max(size.x, size.z));
+    body.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; m.material.color.multiplyScalar(0.4); m.material.roughness = 0.95; pixelate(m.material, 'fur'); } });   // (her white plumage glows in our light otherwise; her feathers in texels, render/pixel.js)
     for (const c of [...g.children]) if (c !== mark) g.remove(c);
     g.add(body); body.position.y = 0.3; o.wings.length = 0; o.head = new THREE.Object3D();
     o.mixer = new THREE.AnimationMixer(body); for (const c of gl.animations) o.acts[c.name] = o.mixer.clipAction(c);
@@ -79,6 +79,8 @@ function owlPose(o, name, rate, dt) {
   if (o.cur !== name) { o.acts[name].reset().fadeIn(0.3).play(); o.acts[o.cur]?.fadeOut(0.3); o.cur = name; }
   o.acts[name].timeScale = rate; o.mixer.update(dt);
 }
+
+const LEFT = 9;   // (metres from her before she follows)
 
 export class Owl {
   constructor(g) {
@@ -152,15 +154,24 @@ export class Owl {
     this.st.met = true; this.leave(); this.g.acts?.wave();   // (a wave as she flies off)
   }
   draw() { const c = this.cards[this.card]; this.box.querySelector('h3').textContent = c.title; this.box.querySelector('p').innerHTML = c.body; this.box.querySelector('.dots').innerHTML = this.cards.map((_, i) => `<i class="${i === this.card ? 'on' : ''}"></i>`).join(''); this.box.querySelector('#owlNext').textContent = this.card === this.cards.length - 1 ? 'Farewell' : 'Next'; }
-  // is she roughly where the hero is facing (then E talks to her before anything else)
-  interactable(pos) { if (this.state !== 'escort' || this.hushed || !this.hasNews || this.pos.distanceTo(pos.clone().setY(pos.y + 1.5)) > 4.5) return null; return { label: 'Talk to the Owl', sub: 'She has something to tell you', use: () => this.talk() }; }
+  // near enough to talk to (game.js target: she is easy to aim at, and E finds her with nothing else under the crosshair)
+  interactable(pos) { if (this.state !== 'escort' || this.hushed || !this.hasNews || Math.hypot(this.pos.x - pos.x, this.pos.z - pos.z) > 5.5 || Math.abs(this.pos.y - pos.y) > 4) return null; return { label: 'Talk to the Owl', sub: 'She has something to tell you', use: () => this.talk() }; }
   // ---- flying
-  arrive() { const P = this.g.player.pos; this.state = 'escort'; this.o.g.visible = true; this.pos.copy(P).add(new THREE.Vector3(25, 22, -15)); this.vel.set(0, 0, 0); this.g.sound?.('owl', { at: this.pos }); this.g.hud.toast('The <b>Owl</b> has something to tell you <span class="kbd">E</span>'); }
+  arrive() { const P = this.g.player.pos; this.state = 'escort'; this.spot?.set(1e9, 0, 0); this.o.g.visible = true; this.pos.copy(P).add(new THREE.Vector3(25, 22, -15)); this.vel.set(0, 0, 0); this.g.sound?.('owl', { at: this.pos }); this.g.hud.toast('The <b>Owl</b> has something to tell you <span class="kbd">E</span>'); }
   leave() { this.state = 'leave'; this.t = 0; this.from = this.pos.clone(); }
+  // She comes down before you, at the height of your eyes, and stays there (the user, 23 Dec: "it's moving with me… it's too
+  // difficult to talk to the owl"): beside where you were looking as she came, on open ground, and only when you have gone
+  // LEFT metres from it does she choose another place. (Before, she flew at your shoulder, a step out of every reach)
   escortTarget(out) {
-    const P = this.g.player, side = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), fwd = new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-    out.copy(P.pos).addScaledVector(side, -1.9).addScaledVector(fwd, 1.1); const gy = Math.max(heightAt(out.x, out.z), P.pos.y - 0.5); out.y = gy + 2.5 + Math.sin(this.t * 1.7) * 0.15;   // up and off to the side, out of your view
-    return out;
+    const P = this.g.player, at = this.spot ||= new THREE.Vector3(1e9, 0, 0); if (Math.hypot(at.x - P.pos.x, at.z - P.pos.z) > LEFT) this.settle(at);
+    return out.copy(at).setY(at.y + Math.sin(this.t * 1.7) * 0.03);
+  }
+  settle(at) {
+    const g = this.g, P = g.player, cy = g.player.camYaw + Math.PI, y0 = P.pos.y;
+    for (const [d, a] of [[2.6, -0.4], [2.6, 0.4], [2.6, -0.9], [2.6, 0.9], [2.2, 0], [2.6, 1.6], [2.6, -1.6], [2.4, 0]]) {
+      const x = P.pos.x + Math.sin(cy + a) * d, z = P.pos.z + Math.cos(cy + a) * d, gy = P.groundHere ? P.groundHere(x, z, y0 + 1) : heightAt(x, z); at.set(x, Math.max(gy, y0 - 0.6, -0.2) + 1.15, z);
+      if (Math.abs(gy - y0) < 1.4 && !(g.colliders && [...g.colliders.near(x, z, 0.8)].length)) return;
+    }
   }
   update(dt) {
     const g = this.g, o = this.o; this.t += dt;

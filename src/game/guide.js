@@ -22,7 +22,7 @@ export function steps(g) {
     { t: 'Talk to the Owl', h: `She's flying beside you with a <b>!</b> over her head. Face her and press ${K('E')}.`, done: () => g.owl.st.done.includes('intro') },
     { t: 'Gather wood', h: 'Pick up fallen branches: each gives 2 wood.', done: () => seen('wood') },
     { t: 'Make a weapon', h: `${K('C')}: a <b>crude club</b> (6 wood) or a <b>crude dagger</b> (1 wood, 2 stone). Equip it from the hotbar (${K('1')}–${K('8')}).`, done: () => seen('crudeClub') || seen('crudeDagger') },
-    { t: 'Search the abandoned house', h: 'It\'s on your map. The old chest inside holds rope, leather, a dagger and a torch.', done: () => tr().looted.includes('houseChest'), go: () => SITES.house },
+    { t: 'Search the abandoned house', h: 'It stands in the meadows. The old chest inside holds rope, leather, a dagger and a torch.', done: () => tr().looted.includes('houseChest'), go: () => SITES.house },
     { t: 'Make a hammer', h: `${K('C')} → <b>Wooden Hammer</b> (4 wood).`, done: () => seen('hammer') },
     { t: 'Build a workbench', h: `Hammer in hand, ${K('RMB')} → Build → <b>Workbench</b> (10 wood). Aim, ${K('LMB')} to place.`, done: () => placed('workbench') },
     { t: 'Hunt a deer', h: `Deer give leather and <b>deer hides</b> (you'll need 5 for the Minotaur). Sneak (${K('Ctrl')}) up close: an unaware animal takes a sneak attack.`, done: () => seen('deerHide') },
