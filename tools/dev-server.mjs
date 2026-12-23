@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { rooms } from '../server/local.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // (the project, one up from tools/)
 const PORT = Number(process.env.PORT) || 8000;
@@ -23,9 +24,12 @@ const CLIENT = `<script>(() => { let up = false; const c = () => { const es = ne
 
 // Never served: the private design docs and the git histories (the licensed packs' backup among them). Compared lower-cased,
 // since the Mac's disk ignores case and /Concept/ would otherwise walk straight past a plain prefix test
-const PRIVATE = new Set(['concept', '.git', '.assets-git']);
+const PRIVATE = new Set(['concept', '.git', '.assets-git', '.rooms']);
+// Playing together: the rooms, on this same port (server/room.js), kept between runs in .rooms/ (never in git)
+const ROOMS = rooms({ dir: path.join(ROOT, '.rooms') });
 const clients = new Set();
 const server = http.createServer((req, res) => {
+  if (ROOMS.http(req, res)) return;
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/__reload') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -48,11 +52,12 @@ const server = http.createServer((req, res) => {
     res.end(data);
   });
 });
+server.on('upgrade', ROOMS.upgrade);
 
 // editors and scripts often write a file in several steps: wait for things to settle, then reload once
 let timer = null;
 fs.watch(ROOT, { recursive: true }, (_, name) => {
-  if (!name || /(^|[\\/])(\.git|node_modules|tests[\\/]reports)([\\/]|$)|\.DS_Store$|~$|\.swp$/.test(name)) return;
+  if (!name || /(^|[\\/])(\.git|\.rooms|\.claude|node_modules|tests[\\/]reports)([\\/]|$)|\.DS_Store$|~$|\.swp$/.test(name)) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
     console.log(`${new Date().toLocaleTimeString()}  changed ${name}, reloading ${clients.size} page(s)`);
