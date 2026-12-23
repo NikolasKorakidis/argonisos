@@ -57,7 +57,8 @@ Counted in looks into its textures a ray (the same on every machine), with one r
 | From the sea (450 m) | 98 | 88 |
 
 The old one also drew its bands as see-through meshes, kept the depth every frame and blurred itself with a dear filter
-in the frame's own pass; those are gone, so a whole frame of it is no dearer than it was (timings in the patch's report).
+in the frame's own pass; those are gone, so a whole frame of it is no dearer than it was: at 1280 × 720 on High, one after the other on a busy machine, a read-back in
+each pass counted in, 5.0 to 7.7 ms for the new one's passes and 5.7 to 10.9 for the old one's, the new one less at all six.
 Medium's strides are longer and at most 64 to High's 84, and it leaves out the smallest heads (a tenth to a quarter fewer
 looks); Ultra takes up to 110 and keeps its picture at the full size. Low, which has no passes after the scene, has the
 same great shape as a mesh (`shellGeo`), lit in its own shader. None of it is drawn while out of view.
