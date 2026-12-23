@@ -12,6 +12,7 @@ import { tileNoise, hash21, seeded } from '../util/math.js';
 import { ULTRA } from './quality.js';
 import { CAPS } from './caps.js';
 import { patchIndoor } from './indoor.js';
+import { patchBodies } from './bodyshade.js';
 import { PXA_GLSL, PX_ART } from './pixel.js';
 import { REFL_GLSL, PX_REFL, pxReflSize } from './pxrefl.js';
 
@@ -247,6 +248,7 @@ THREE.ShaderChunk.lights_fragment_end = `
 }
 
 patchIndoor();   // (under the Labyrinth's roof: no light through its walls, and the sky's only by its holes, render/indoor.js)
+patchBodies();   // (the soft shadows bodies throw by the fires that draw no map, render/bodyshade.js)
 // (after indoor.js's, which looks for three's own lines: reflections in squares, render/pxrefl.js REFL_GLSL: a fire's light and every glint worked out at the middle of the square
 // the point lies in on its face's plane, the sky's mirror (lights_fragment_maps) the same; not on a moving body, where the
 // squares would crawl, nor in pixel art's own texels, which do it already)

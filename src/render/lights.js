@@ -32,12 +32,12 @@ for (let i = 0; i < N; i++) { const L = new THREE.PointLight(0xffa050, 0, 18, 1.
 // some 2,600 objects for each face, for the fifty-odd that stand round a fire.
 // Only a light that stays put casts (a fire, a brazier, a stand of torches): the torch in your hand moved the caster
 // every frame, and every frame it drew all six faces and searched the scene again. (But in the Labyrinth's dark, where
-// yours is often the only light there is and little stands round you to be drawn, your torch casts when no fire is within
-// LONE metres of you, or HELD once it does: still 'hand', and as seldom as any other.) The Labyrinth's walls and roof are left out of it while
+// yours is the light you go by and little stands round you to be drawn, your torch casts, whatever fire burns near: still
+// 'hand'. The fires you pass throw your soft shadow beside its strong one, bodyshade.js: the user, 23 Dec.) The Labyrinth's walls and roof are left out of it while
 // they stand: render/indoor.js has their shadows for every light, and drawn six times over they were most of the cost. And it keeps its fire while that one
 // is lit near you, unless another comes much nearer (KEEP): with the camera turning between two fires of a camp it
 // swapped from one to the other and back, each swap all six faces again.
-const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.5, KEEP = 1.3 * 1.3, SWAY = 20, DRAWS = 45, LONE = 9, HELD = 7, caster = pool[0];
+const SHADOW_N = ULTRA ? 512 : 256, SHADOW_NEAR = 40, FIRE_LAYER = 7, CASTS = 0.5, KEEP = 1.3 * 1.3, SWAY = 20, DRAWS = 45, caster = pool[0];
 caster.castShadow = BOOT_GFX === 'high' || ULTRA; caster.shadow.mapSize.set(SHADOW_N, SHADOW_N); caster.shadow.bias = -0.004; caster.shadow.normalBias = 0.03;
 caster.shadow.camera.near = 0.25; caster.shadow.camera.layers.set(FIRE_LAYER); caster.shadow.autoUpdate = false;
 // (updates: how many times its map has been drawn, for the performance overlay and the tests)
@@ -109,7 +109,7 @@ export function updateLights(dt = 0.016, hold = false) {
   let c = null; const S0 = slots[0];
   if (casts) { for (const a of asks) if (a.still === true) { c = a; break; }
     if (c && S0.a?.still === true) for (const a of asks) if (a.slot === S0 && a !== c && a.d < c.d * KEEP) { c = a; break; }
-    if (INDOOR.p[0] * INDOOR.p[14] > 0.5 && (!c || c.d > (S0.a?.still === 'hand' ? HELD : LONE) ** 2)) c = asks.find((a) => a.still === 'hand') || c; }
+    if (INDOOR.p[0] * INDOOR.p[14] > 0.5) c = asks.find((a) => a.still === 'hand') || c; }
   const want = c ? [c] : [], from = casts ? 1 : 0; for (const a of asks) { if (want.length >= (c || !casts ? N : N - 1)) break; if (a !== c) want.push(a); }
   if (c && c.slot !== S0) {
     if (c.slot) { const q = c.slot; trade(S0, q); c.slot = S0; if (q.a) q.a.slot = q; }
@@ -141,5 +141,8 @@ export function updateLights(dt = 0.016, hold = false) {
   }
   asks.length = 0;
 }
+// (the lights lit now that draw no shadow map: what stands by them throws soft ones, render/bodyshade.js)
+const _plain = [];
+export const plainLights = () => { _plain.length = 0; for (let i = caster.castShadow ? 1 : 0; i < N; i++) if (pool[i].intensity > 0.01) _plain.push(pool[i]); return _plain; };
 // (what the pool is lighting now, for the tests: where each fire rests, how far up its light is and whether it casts)
 export const lit = () => slots.map((s, i) => (s.a && pool[i].intensity > 0 ? { p: s.p.clone(), at: pool[i].position.clone(), g: s.g, k: pool[i].intensity, d: pool[i].distance, still: s.a.still, casts: i === 0 && caster.castShadow } : null)).filter(Boolean);

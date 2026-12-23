@@ -4,6 +4,34 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-45', name: 'Patch 45', title: 'Root and Rain', date: '23 December 2026',
+    intro: 'The woods have been grown again from the root, it rains as far as you can see, and the Labyrinth is dark once more.',
+    sections: [
+      { t: 'The woods', icon: 'tree', items: [
+        '<b>Every tree and shrub is new</b>, made for this island: oaks, twisted old olives with hollow trunks, planes with flaking bark, white poplars, black pines, firs, cypresses, figs and pomegranates. Real limbs, real roots, and leaves you can tell apart.',
+        '<b>No more black lines</b> across bark, boulders and the forest floor.',
+        '<b>A felled tree parts where you cut it.</b> The stump shows its rings and splinters, and the log has the bark and the thickness of the tree it came from.',
+        '<b>Your axe bites harder:</b> chips fly back at you and the view jolts with the blow. A pickaxe on stone hits harder still, with sparks.',
+      ] },
+      { t: 'The rain', icon: 'wet', items: [
+        '<b>It rains everywhere</b>, all the way to the hills, not only round you.',
+        '<b>It lands on what is there:</b> boulders, roofs, water, and your own head and shoulders. Under a boulder or a roof it stays dry.',
+      ] },
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Dark again.</b> Hardly any daylight finds its way in, the fires on the walls light only their own corner, and your torch reaches further. Do not go in without one.',
+        '<b>Every fire gives you a shadow.</b> Your torch throws the strong one, and each fire you pass a softer one of its own. Out in the open too, for you and for every creature near a fire.',
+      ] },
+      { t: 'Your eyes and hands', icon: 'you', items: [
+        '<b>Your eyes take a moment.</b> Look up at the mountains and they come clear in a second or two, look down again and so does what is at your feet.',
+        '<b>The hammer\'s menu closes the way it opened.</b> Right click shuts it, Escape shuts it without opening the pause menu, and so does putting the hammer away.',
+        '<b>The hammer\'s menu and the crafting list keep still</b> as you go through them.',
+        '<b>The number on a slot</b> is no longer hidden behind the picture.',
+        '<b>The owl</b> comes down low and waits for you, so you can talk to her. She has a better portrait too.',
+        '<b>A new trial starts with an empty map.</b> What is on the island is yours to find.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-44', name: 'Patch 44', title: 'All Aboard', date: '23 December 2026',
     intro: 'The island is no longer yours alone, unless you want it to be. And every menu has been made again, clearer and finer.',
     sections: [

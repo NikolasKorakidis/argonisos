@@ -265,6 +265,16 @@ def cards_mesh(name, cards, leaf):
     att = me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER')
     for i, q in enumerate(Cc): att.data[i].color = q
     me.polygons.foreach_set('use_smooth', [True] * len(F)); me.normals_split_custom_set([tuple(n) for n in N]); me.materials.append(material('tex:cv-' + leaf)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+# Nothing hangs lower than 2.9 m on the meadows' trees at their smallest (the hero walks under them all: tests/suites/woods.mjs):
+# a sprig a little too low is lifted, one far too low left out. SMALL: the smallest each is grown to (world/flora.js)
+SMALL = dict(oak=0.95, olive=0.95, plane=1.0, holm=0.95, poplar=0.95, fig=0.95, pome=0.9, cypress=0.85)
+def clear(cards, low):
+    out = []
+    for c in cards:
+        z = c.p.z - abs(c.x.z) - abs(c.y.z)
+        if z < low - 0.7: continue
+        out.append(c if z >= low else Card(c.p + UP * (low - z), c.x, c.y, c.n, c.k, c.t, c.pic))
+    return out
 def thin(cards, n, k, pull=0):
     out = []
     for i, c in enumerate(cards):
@@ -448,7 +458,7 @@ for i, (name, make) in enumerate(KINDS.items()):
     for tag, w in out:
         o = [w]
         if T.get('wings'): o.append(wings_mesh('leaves', T['wings'], T['leaf'], *{'': (1, 1), '_mid': (2, 1.55), '_far': (4, 2.4)}[tag], seg=T.get('seg', 4)))
-        elif T['cards']: o.append(cards_mesh('leaves', {'': T['cards'], '_mid': thin(T['cards'], 2, 1.36), '_far': thin(T['cards'], 6, 2.1)}[tag], T['leaf']))
+        elif T['cards']: o.append(cards_mesh('leaves', clear({'': T['cards'], '_mid': thin(T['cards'], 2, 1.36), '_far': thin(T['cards'], 6, 2.1)}[tag], next((3.0 / v for k, v in SMALL.items() if name.startswith('cv_' + k)), -9)), T['leaf']))
         write(name + tag, o)
 for k in LEAF:
     if (ONLY and not os.environ.get('LEAVES')) or (os.environ.get('LEAVES', '1') != '1' and k not in os.environ['LEAVES'].split(',')): continue

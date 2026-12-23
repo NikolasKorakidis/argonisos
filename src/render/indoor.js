@@ -181,7 +181,7 @@ export function layIndoor({ c, boxes, rounds, statues, holes, gate }) {
   tex.needsUpdate = true; INDOOR.open = G; INDOOR.p.set([1, c.x, c.z, c.y, 0, 0, gx, gz]); INDOOR.on = true;
 }
 // (how open each is: a hole's middle and how far out it is half gone; the arena under the dome's eye)
-const OPEN = { hole: 0.34, holeR: 6, dome: 0.15 };
+const OPEN = { hole: 0.15, holeR: 5, dome: 0.02 };
 const look = (F, x, z) => { const u = Math.min(N - 1.001, Math.max(0, ((x + HALF) / (2 * HALF)) * N - 0.5)), v = Math.min(N - 1.001, Math.max(0, ((z + HALF) / (2 * HALF)) * N - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + N] * (1 - a) + F[k + N + 1] * a) * b; };
 // the shader's walk (labClear) for the CPU, in the Labyrinth's plan: how much of a light s wide at b is seen from a
 export function clear(ax, az, bx, bz, s = 0.16) {

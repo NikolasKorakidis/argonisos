@@ -30,7 +30,8 @@ import { groundAt } from '../world/groundcut.js';
 import { heldModel, isLeftHanded } from '../player/held.js';
 import { strikeKind } from '../player/hero.js';
 import { updateFx, stepDust, landDust } from '../render/fx.js';
-import { askLight, updateLights, FIRE_SHADOW } from '../render/lights.js';
+import { askLight, updateLights, plainLights, FIRE_SHADOW } from '../render/lights.js';
+import { stepBodies } from '../render/bodyshade.js';
 import { stepFigure, dropFigure } from '../render/figure.js';
 import { updateStains } from '../render/stain.js';
 import { FIRE_T, HAND_SEED, burnLight } from '../render/flame.js';
@@ -289,7 +290,7 @@ export function installGame(g) {
       const going = Math.min(1, Math.hypot(player.hv.x, player.hv.z) / 4), yaw = player.yaw, c = Math.cos(yaw), s = Math.sin(yaw), q = g.torchLight.getWorldPosition(torchAt).sub(player.pos), fresh = !torchRel.on;
       const rel = _a.set(q.x * c - q.z * s, q.y, q.x * s + q.z * c), ease = fresh ? 1 : 1 - Math.exp(-dt / (0.15 + 1.1 * going)); torchRel.on = true; torchRel.p.lerp(rel, ease); torchRel.yaw += Math.atan2(Math.sin(yaw - torchRel.yaw), Math.cos(yaw - torchRel.yaw)) * (fresh ? 1 : 1 - Math.exp(-dt / 0.22)); torchRel.y = fresh || Math.abs(player.pos.y - torchRel.y) > 1.5 ? player.pos.y : torchRel.y + (player.pos.y - torchRel.y) * (1 - Math.exp(-dt / 0.12));
       { const c2 = Math.cos(torchRel.yaw), s2 = Math.sin(torchRel.yaw), r = torchRel.p; torchAt.set(player.pos.x + r.x * c2 + r.z * s2, torchRel.y + r.y, player.pos.z - r.x * s2 + r.z * c2); }
-      const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); askLight(torchAt, 7.6 * b.k, 14, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
+      const b = burnLight(torchAt, HAND_SEED, 0.06 * (1 - 0.8 * going)); const deep = LIGHT.dark || 0; askLight(torchAt, (7.6 + 5 * deep) * b.k, 14 + 5 * deep, b.col, undefined, 'hand', undefined, b.at); FIRE_SHADOW.figure = stepFigure(player, dt); } else { torchRel.on = false; dropFigure(); }   // (burning as its flame does, held.js; it moves: it casts the fire's shadows only in the Labyrinth's dark, render/lights.js, his own by a steady figure of him, render/figure.js)
     stepGore(dt, player.swimming ? 14 : player.stats.has('underRoof') ? 0 : 1.5 * WEATHER.k.rain); updateFlush(dt); updateDread(dt, g); g.owl.update(dt); g.guide.update(dt); g.quest.update(dt); g.buildMenu.update();
     olympos(player.pos);
     if (g.owl.open && !g.net?.together) { hud.prompt(null); return; }
@@ -341,7 +342,11 @@ export function installGame(g) {
     // loot from kills is picked up as you walk over it
     for (const d of [...g.pickups.drops]) if (d.extra?.auto && Math.hypot(d.x - player.pos.x, d.z - player.pos.z) < 1.8 && Math.abs(d.y - player.pos.y) < 2) { if (g.net?.on) { g.net.claim(d, (ok) => { if (ok) { g.give(d.item, d.n); g.sound('pick'); } }); continue; } g.pickups.take(d); g.give(d.item, d.n); g.sound('pick'); }
   };
-  g.lateUpdate = (dt) => { updateFx(dt, camera); updateStains(dt, player.pos, g.weatherRain(), g.underRoof); if (!(g.paused && g.started) || g.net?.together) updateLights(dt, g.S.still); g.occlusion.update(dt); };
+  // (who may throw a soft shadow by the fires: you, whoever plays with you, and what lives near; render/bodyshade.js)
+  const shades = []; const throwShade = () => { const L = plainLights(); shades.length = 0;
+    if (L.length) { shades.push({ root: player.hero.root, pos: player.pos }); for (const c of g.creatures?.list || []) shades.push({ root: c.body.obj, pos: c.pos }); if (g.net?.together) for (const o of g.net.others.values()) if (o.root) shades.push({ root: o.root, pos: o.pos }); }
+    stepBodies(shades, L, camera.position); };
+  g.lateUpdate = (dt) => { updateFx(dt, camera); updateStains(dt, player.pos, g.weatherRain(), g.underRoof); if (!(g.paused && g.started) || g.net?.together) updateLights(dt, g.S.still); throwShade(); g.occlusion.update(dt); };
   hud.onToggle = (on) => { if (on) g.crafting.open(); };
   // (the fight arena, src/dev/arena.js, starts on a trial of its own: the player's save is never read here, nor written)
   g.loaded = g.S.arena || g.S.olympos ? false : load(g); g.loot.sync();   // (what the save says was searched, shown emptied)

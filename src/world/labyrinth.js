@@ -79,7 +79,7 @@ const CHUNK = 4, CW = (2 * (LAB_R + 8)) / CHUNK;
 const COVER = { kinds: ['block', 'wall', 'block', 'frieze', 'block', 'wall', 'block', 'block', 'wall', 'frieze', 'block', 'wall', 'block', 'block'], apart: 21, r: [37, 88] };
 // the fires on the walls (sconces): the share of cells with one, how high, and the share of them lit; and what one lit
 // gives (the light pool, render/lights.js: enough to find the way by, not to see without a torch)
-const SCONCE = { cold: 0.14, apart: 4, y: 4.4, k: 10, d: 15 };   // (cold: the share of the cells off the way with a dead bowl; apart: the most cells of the way between two fires)
+const SCONCE = { cold: 0.14, apart: 4, y: 4.4, k: 5.5, d: 13 };   // (cold: the share of the cells off the way with a dead bowl; apart: the most cells of the way between two fires)
 // the towers round its outer wall: how many, how wide along it and deep, how tall (the two by the gate, then one tall and
 // one lower by turns), how far out their middles stand, and which of them have lost their tops
 const TOWERS = { n: 12, w: 12, d: 10, h: [51, 42, 35], out: 2.5, broken: [3, 8] };
@@ -515,7 +515,7 @@ export function buildLabyrinth(St, ctx, K) {
     // (the beam from its head back to the wall, under the gallery)
     { const ca = Math.cos(a), sa = Math.sin(a), rm = (COLS.r + Rin) / 2, f = { a: [ca * rm, COLS.h, sa * rm], b: [ca * rm * 0.8, 1, sa * rm * 0.8], t0: 0.4 + rd(0, 0.4), dur: rd(1.3, 1.7), mode: 1, yaw: a + Math.PI / 2, ang: rd(0.6, 1.2), arc: 0 };
       add('whole', x, z, W, fallOn(box(Rin - COLS.r + 1.6, 1.0, 1.6, ca * rm, COLS.h - 1, sa * rm, ca, sa, { tint: 0.7, moss: 0 }), f)); }
-    if (i % 2) { brazier(St, ctx, P, K, pack, Math.cos(a) * (COLS.r - 2.8), Math.sin(a) * (COLS.r - 2.8), 1.1); Object.assign(St.lights.at(-1), { k: 13, d: 17 }); }
+    if (i % 2) { brazier(St, ctx, P, K, pack, Math.cos(a) * (COLS.r - 2.8), Math.sin(a) * (COLS.r - 2.8), 1.1); Object.assign(St.lights.at(-1), { k: 7.5, d: 15 }); }
   }
   // (the gallery: its floor on the columns' heads and the beams, its parapet; in lengths that fall in, between the dome's courses and the walls)
   for (let q = 0; q < COLS.n; q++) {
@@ -605,7 +605,7 @@ export function buildLabyrinth(St, ctx, K) {
   // is clear; the bones and the shields lie flat and stay
   const PP = [], propsG = new THREE.Group(), vanLights = []; ctx.grp.add(propsG);
   const vanFire = () => { const f = St.flames.at(-1); f.removeFromParent(); propsG.add(f); vanLights.push(St.lights.at(-1)); };
-  const dim = (k = 11, d = 15) => Object.assign(St.lights.at(-1), { k, d });   // (the maze's fires lighting less than the sites' great fires: structures.js update)
+  const dim = (k = 6, d = 13) => Object.assign(St.lights.at(-1), { k, d });   // (the maze's fires lighting less than the sites' great fires: structures.js update)
   const meets = M.cells.filter((c) => c.nb.filter((e) => e.open).length >= 3 && !M.halls.some((h) => h.cells.includes(c)) && M.ways.some((w) => w.includes(c)));   // (on the right way only, as every fire in the maze: below)
   for (let i = 0, n = 0; i < meets.length && n < 8; i += 3) { const c = meets[(i * 7) % meets.length], [x, z] = at(c, 0, LAB.ring / 2 - T / 2 - 1.1); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 0.9)); vanFire(); dim(); n++; }
   // the fires on the walls: a bronze bowl on a stone bracket at SCONCE.y, on the face of a ring's wall in a cell here and
@@ -620,7 +620,7 @@ export function buildLabyrinth(St, ctx, K) {
   // (a place along a cell's walls, clear of its doorways: near its middle for choice, else wherever there is one)
   const spot = (c) => { const first = hash(c.id, 23) < 0.5; for (const q of [(hash(c.id, 21) - 0.5) * 0.3, 0, 0.28, -0.28, 0.38, -0.38]) for (const o of [first, !first]) { const a = (c.a0 + c.a1) / 2 + q * (c.a1 - c.a0); if (!blocked(o ? c.r1 : c.r0, a, 1.2)) return [a, o]; } return null; };
   const litWay = new Map(), onWay = new Set(M.ways.flat()); for (const w of M.ways) { let last = 0, due = false; w.forEach((c, i) => { if (!i || litWay.has(c)) return; due ||= (w[i - 1].nb.filter((e) => e.open).length >= 3 && i - last > 1) || i - last >= SCONCE.apart; const at = due && spot(c); if (at) { litWay.set(c, at); last = i; due = false; } }); }
-  for (const sg of [-1, 1]) { const [x, z] = way(sg * 3.9, -T / 2 - 2.2); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 1.2)); vanFire(); dim(20, 26); }
+  for (const sg of [-1, 1]) { const [x, z] = way(sg * 3.9, -T / 2 - 2.2); into(RU.walls, () => brazier(St, ctx, PP, K, pack, x, z, 1.2)); vanFire(); dim(14, 22); }
   for (const c of M.cells) {
     const lit = litWay.has(c), at = lit ? litWay.get(c) : !onWay.has(c) && hash(c.k * 7.3 + 1, c.i * 2.9 + 4) < SCONCE.cold ? spot(c) : null; if (!at) continue;
     const [am, outer] = at, R = outer ? c.r1 : c.r0, sd = outer ? -1 : 1;
@@ -688,7 +688,7 @@ export function buildLabyrinth(St, ctx, K) {
     const R = h.r + 2.9, a = h.at, x = Math.cos(a) * R, z = Math.sin(a) * R, tx = -Math.sin(a), tz = Math.cos(a), skull = 'all/polygonvikings/sm-prop-cow-skull-01';
     PP.push([box(3.6, 1.6, 3.2, x, 0, z, tx, tz, { tint: 0.85, taper: 0.04, moss: 0.4 }), W], [box(3.9, 0.35, 3.5, x, 1.6, z, tx, tz, { tint: 1, moss: 0 }), W]); into(RU.walls, () => St.solid(ctx, x, z, 1.5, 9)); plan.statues.push({ x, z, r: 1.25 });   // (against the wall, so the way down the middle stays clear)
     figures.push(poseOf('minotaur', ['Idle', 'Taunt', 'Attack3'][i % 3], [0.2, 1.1, 0.5][i % 3]).then((g) => g && colossus(propsG, g, x, 1.9, z, Math.atan2(-Math.cos(a), -Math.sin(a)), 6.4 / 3.2, 0.9)));
-    for (const sd of [-1, 1]) { into(RU.walls, () => brazier(St, ctx, PP, K, pack, x + tx * sd * 2.9 - Math.cos(a) * 1.4, z + tz * sd * 2.9 - Math.sin(a) * 1.4, 0.9)); vanFire(); dim(13, 17); }   // (fires at his feet, lighting him from below)
+    for (const sd of [-1, 1]) { into(RU.walls, () => brazier(St, ctx, PP, K, pack, x + tx * sd * 2.9 - Math.cos(a) * 1.4, z + tz * sd * 2.9 - Math.sin(a) * 1.4, 0.9)); vanFire(); dim(7.5, 14); }   // (fires at his feet, lighting him from below)
     if (hasPiece(skull)) for (const sd of [-1, 1]) PP.push(...piece(skull, x + tx * sd * 1.4 - Math.cos(a) * 2.2, 0.05, z + tz * sd * 1.4 - Math.sin(a) * 2.2, -a - Math.PI / 2 + sd * 0.4, 1.8));
   });
   // (the men of stone: in the arena, and one at the end of every blind way, his back to it)
@@ -805,7 +805,7 @@ export function buildLabyrinth(St, ctx, K) {
 // passage and in time), for what has no place of its own: the lens, the picture's edges, the dust in the air (main.js).
 // FAINT: the share of the sky's light left everywhere under the roof, even, so that the dark is black stone and not a
 // blank screen. All of it gone once the Minotaur has brought the roof down (lab.broken).
-const FAINT = 0.006, POOL_BACK = 0.55;   // (half of what they were: the tester, 22 Dec, "darker, horror")
+const FAINT = 0.0012, POOL_BACK = 0.15;   // (a fifth of what they were: the user, 23 Dec, "our torch should be our main source of light. So now it's very, very bright")
 export const LAB_DARK = { k: 0, lab: null };
 const LAB_SEEN = LAB_R + 260;   // (further off than this nobody can tell how its inside is lit, and no material asks)
 export function updateLabDark(dt, cam, still = false) {
