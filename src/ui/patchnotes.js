@@ -5,7 +5,7 @@ import { glyph } from './icons.js';
 export const PATCHES = [
   {
     id: 'patch-44', name: 'Patch 44', title: 'All Aboard', date: '23 December 2026',
-    intro: 'The island is no longer yours alone, unless you want it to be. And every menu has been made again, larger and finer.',
+    intro: 'The island is no longer yours alone, unless you want it to be. And every menu has been made again, clearer and finer.',
     sections: [
       { t: 'Playing together', icon: 'ship', items: [
         '<b>Up to four of you on one island.</b> Open the pause menu, choose Call Your Friends, and send them the link or read them the six letters on the sail. No account, nothing to install.',
@@ -19,13 +19,18 @@ export const PATCHES = [
         '<b>Your grave opens only to you</b>, and a chest somebody is looking in is theirs until they close it.',
       ] },
       { t: 'The menus', icon: 'temple', items: [
-        '<b>Everything is larger and easier to read</b>, and grows with your screen: pictures, words, buttons and bars.',
+        '<b>Everything is a little larger and easier to read</b>, and grows with your screen: pictures, words, buttons and bars.',
         '<b>Made of what the island is made of:</b> dark wood, fired clay and bronze, painted like an old vase.',
         '<b>The pack</b> shows what you point at in a large picture, how much you carry as a bar, and a sign for every skill.',
         '<b>The pause menu</b> puts what you can do first, with the settings beside it: Picture, Sound and Play.',
         '<b>The map</b> fills the window, with your markers in a row under it to pick from.',
         '<b>The hammer\'s menu</b> has a picture on every tab.',
         '<b>The keys work everywhere:</b> arrows or Tab to move, Enter to choose, Escape to go back.',
+      ] },
+      { t: 'The Labyrinth', icon: 'bull', items: [
+        '<b>Now you will hear it.</b> What follows you is there from the first corridor, walking when you walk: breath in the dark, and hooves on the stone a step behind yours. Running still brings it closer. Sneaking still loses it.',
+        '<b>Your shadow is your own again.</b> By the torch in your hand it has your real shape, with your armour and all you carry, and it moves with you without leaping about the walls.',
+        '<b>No more pale clouds at your heels.</b> The dust of your steps no longer shines in the dark.',
       ] },
     ],
   },

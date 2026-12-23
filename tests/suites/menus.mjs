@@ -22,7 +22,7 @@ export default {
       await page.setViewportSize({ width: w, height: h }); await t.wait(300); const at = `${w}×${h}: `;
       await t.eval(`g.crafting.tab = 'craft'; g.hud.toggle(true); g.crafting.open('craft'); await frames(4); g.hud.info(0); return true;`);
       await t.step(at + 'the pack, crafting and the hero fit beside one another', FITS('#invPanel'));
-      await t.step(at + '…none of the three over another, and an item\'s place at least 52 px', `const b = [...document.querySelectorAll('#invPanel > .pnl')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).sort((p, q) => p.left - q.left), s = document.querySelector('#invGrid .slot').getBoundingClientRect(); return (b.length === 3 && b.every((r, i) => !i || r.left >= b[i - 1].right) && s.width >= 52) || JSON.stringify([b.map((r) => [r.left, r.right]), s.width]);`);
+      await t.step(at + '…none of the three over another, and an item\'s place at least 48 px', `const b = [...document.querySelectorAll('#invPanel > .pnl')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).sort((p, q) => p.left - q.left), s = document.querySelector('#invGrid .slot').getBoundingClientRect(); return (b.length === 3 && b.every((r, i) => !i || r.left >= b[i - 1].right) && s.width >= 48) || JSON.stringify([b.map((r) => [r.left, r.right]), s.width]);`);
       await t.eval(`g.hud.toggle(false); g.map.toggle(true); await frames(4); return true;`); await t.step(at + 'the map fits', FITS('#mapPanel'));
       await t.eval(`g.map.toggle(false); g.buildMenu.toggle(true); await frames(4); return true;`); await t.step(at + 'the build menu fits', FITS('#buildMenu'));
       await t.eval(`g.buildMenu.toggle(false); g.pause(true); await frames(4); return true;`);

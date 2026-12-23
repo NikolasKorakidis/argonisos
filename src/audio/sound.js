@@ -599,16 +599,19 @@ const SFX = {
     noise(0.9, { ...o, type: 'bandpass', freq: 300, q: 1.2, vol: 0.42 * v, attack: 0.06, slide: -170, delay: 0.72 }); tone(62, 0.8, { type: 'sawtooth', vol: 0.05 * v, slide: -14, attack: 0.08, delay: 0.72, wet: 0.3, pan: s.pan * 0.5 });
     sub(0.7, { f0: 44, f1: 30, k: 0.35 * k, at, near: 15, far: 120, delay: 0.72, attack: 0.1, rumble: 0.3 }); },
   // ---- what walks behind you in the Labyrinth (game/dread.js; at: where, k: how near, 0 far off to 1 at your neck). Its breath
-  // (in through the nose, then out, longer and lower, his growl slowed in it): far off a murmur, dulled and drowned in the
-  // echo; near, dry and plain and quick. hoof: one set down (side: which); heart: your own; neck: the breath at your neck
+  // (in through the nose, then out, longer and lower, his growl slowed in it): far off dulled and drowned in the echo, but
+  // always heard over the howl of the place; near, dry and plain and quick. hoof: (the hero's own step on stone and the slam's
+  // weight, both slowed) one set down (side: which); heart: your own; neck: the breath at your neck
   dread: ({ at, k = 0, what = 'breath', side = 1 } = {}) => {
-    const p = at ? spatial(at, 4, 200).pan : 0, v = labK * (0.05 + 0.4 * Math.pow(k, 1.4)), o = { bus: deepBus, brown: true, pan: p, wet: 1 - 0.75 * k }, dull = 0.55 + 0.75 * k; if (v < 0.004) return; note('dread:' + what, v);
+    const p = at ? spatial(at, 4, 200).pan : 0, v = labK * (0.34 + 0.4 * Math.pow(k, 1.3)) * (what === 'neck' ? 1.75 : what === 'hoof' ? 0.66 : 1), o = { bus: deepBus, brown: true, pan: p, wet: 1 - 0.75 * k }, dull = 0.55 + 0.75 * k; if (v < 0.004) return; note('dread:' + what, v);
     if (what === 'heart') { for (const [d, f] of [[0, 1], [0.17, 0.7]]) tone(54, 0.16, { vol: 0.16 * k * f * labK, slide: -20, attack: 0.008, delay: d, wet: 0, bus: deepBus }); return; }
-    if (what === 'hoof') { noise(0.3, { ...o, type: 'lowpass', freq: 170 * dull, vol: 1.1 * v, attack: 0.006, pan: p + side * 0.1 }); tone(58, 0.24, { bus: deepBus, pan: p, vol: 0.45 * v, slide: -22, attack: 0.005, wet: o.wet }); if (k > 0.5) noise(0.05, { bus: deepBus, freq: 1500, q: 1.2, vol: 0.2 * v, pan: p, wet: 0.4 }); return; }
+    if (what === 'hoof') { const wt = 0.35 + 0.4 * o.wet; play('stepRock', { bus: deepBus, pan: p + side * 0.1, wet: wt, vol: 3.2 * v, rate: [0.5, 0.58], lp: 1500 + 2600 * k, gap: 0.2 }); play('slamHit', { bus: deepBus, pan: p, wet: wt, vol: 0.5 * v, rate: [0.55, 0.62], lp: 260 + 240 * k, dur: 0.5, gap: 0.2 });
+      noise(0.3, { ...o, type: 'lowpass', freq: 170 * dull, vol: 1.1 * v, attack: 0.006, pan: p + side * 0.1 }); tone(58, 0.24, { bus: deepBus, pan: p, vol: 0.45 * v, slide: -22, attack: 0.005, wet: o.wet }); if (k > 0.5) noise(0.05, { bus: deepBus, freq: 1500, q: 1.2, vol: 0.2 * v, pan: p, wet: 0.4 }); return; }
+    breathing = now() + (what === 'neck' ? 2.4 : 2.8);   // (the howl draws in while it breathes: labyrinth, below)
     const neck = what === 'neck', q = neck ? 1.5 : 1, a = neck ? 0.5 : 1.05 - 0.45 * k, b = neck ? 2.1 : 1.7 - 0.6 * k;
-    if (!neck) { noise(a, { ...o, type: 'bandpass', freq: 330 * dull, q: 1.5, slide: 150, vol: 0.7 * v, attack: a * 0.6 }); if (k > 0.35) noise(a * 0.9, { bus: deepBus, freq: 1250, q: 1, slide: 300, vol: 0.1 * v * k, attack: a * 0.5, pan: p, wet: o.wet }); }
-    noise(b, { ...o, type: 'bandpass', freq: 290 * dull * q, q: 1.1, slide: -170, vol: 1.05 * v * q, attack: neck ? 0.05 : b * 0.18, delay: neck ? 0 : a + 0.08 }); if (k > 0.35) noise(b * 0.8, { bus: deepBus, freq: 1100, q: 0.7, slide: -600, vol: 0.2 * v * k * q, attack: 0.06, delay: neck ? 0 : a + 0.08, pan: p, wet: o.wet });
-    play('growl', { bus: deepBus, pan: p, wet: o.wet, vol: (neck ? 0.6 : 0.42) * v, rate: [0.38, 0.46], lp: 380 + 700 * k, delay: neck ? 0 : a, dur: b + 0.4, gap: 0.3 }); if (neck) { noise(0.16, { bus: deepBus, brown: true, type: 'lowpass', freq: 700, vol: 0.5 * v, pan: p, wet: 0.2 }); sub(1.2, { f0: 46, f1: 28, k: 0.35 * labK, attack: 0.05, rumble: 0.8 }); }
+    if (!neck) { noise(a, { ...o, type: 'bandpass', freq: 330 * dull, q: 1.5, slide: 150, vol: 0.7 * v, attack: a * 0.6 }); noise(a * 0.9, { bus: deepBus, freq: 1150, q: 1, slide: 300, vol: v * (0.07 + 0.08 * k), attack: a * 0.5, pan: p, wet: o.wet }); }
+    noise(b, { ...o, type: 'bandpass', freq: 290 * dull * q, q: 1.1, slide: -170, vol: (neck ? 1.05 : 1.35) * v * q, attack: neck ? 0.05 : b * 0.18, delay: neck ? 0 : a + 0.08 }); noise(b * 0.8, { bus: deepBus, freq: 1000, q: 0.7, slide: -600, vol: v * (0.13 + 0.12 * k) * q, attack: 0.06, delay: neck ? 0 : a + 0.08, pan: p, wet: o.wet });
+    play('growl', { bus: deepBus, pan: p, wet: o.wet, vol: 0.6 * v, rate: [0.38, 0.46], lp: 560 + 700 * k, delay: neck ? 0 : a, dur: b + 0.4, gap: 0.3 }); if (neck) { noise(0.16, { bus: deepBus, brown: true, type: 'lowpass', freq: 700, vol: 0.5 * v, pan: p, wet: 0.2 }); sub(1.2, { f0: 46, f1: 28, k: 0.35 * labK, attack: 0.05, rumble: 0.8 }); }
   },
   // the snort and the scrape of a hoof as he lowers his horns to charge: the warning, so it's heard over the fight (some
   // 15 dB up, with the first pack's growl slowed in it for the bull's chest), the music dipping under it
@@ -932,10 +935,11 @@ function undying(dt, k, rain) {
 // its pace and dulled to a hollow rush; the weight of the stone under it, felt more than heard, and a low drone that
 // comes and goes. And now and then, far off in the dark and drowned in the echo: water dripping, the stone groaning as
 // it settles. (What breathes in there goes by how you go: game/dread.js, SFX.dread.) All on deepBus: not dulled as the world outside is (ambW).
-let labK = 0, labIn = 0, dripT = 3, groanT = 14, humT = 6;
+let labK = 0, labIn = 0, dripT = 3, groanT = 14, humT = 6, breathing = 0, drawn = 0;
 export const LAB_SOUND = { get k() { return labK; }, get in() { return labIn; } };
 function labyrinth(dt, rain, wind) {
-  const t = now(), k = labK, q = k * 0.35, e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
+  drawn += ((now() < breathing ? 1 : 0) - drawn) * Math.min(1, dt * 2.2);
+  const t = now(), k = labK, q = k * 0.35 * (1 - 0.45 * drawn), e = k * 0.6, v1 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.093 + 1.3), 2), v2 = Math.pow(0.5 + 0.5 * Math.sin(t * 0.157 + 2.2) * Math.sin(t * 0.071 + 0.4), 2), w = 0.75 + 0.25 * wind, sh = (name, v, freq) => synth(name, v, 0.9, freq, dt, deepBus);
   sh('howl', q * (0.1 + 0.6 * v1) * w, 250 + 190 * v1 + 25 * Math.sin(t * 1.1)); sh('howl2', q * (0.02 + 0.42 * v2) * w, 420 + 260 * v2 + 35 * Math.sin(t * 0.83));
   sh('moan', q * (0.14 + 0.2 * v2), 95 + 60 * v1); sh('depths', q * (0.3 + 0.08 * Math.sin(t * 0.13)));
   bed('bedWindStrong', q * (0.2 + 0.22 * v1) * w, dt, { tc: 2, bus: hollow(), rate: 0.5, name: 'labWind' });

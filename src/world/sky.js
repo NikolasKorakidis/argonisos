@@ -145,7 +145,7 @@ export const sunDir = new THREE.Vector3(0, 1, 0), moonDir = new THREE.Vector3(0,
 const SUN_RISE = new THREE.Vector2(0.848, 0.53), SUN_LEAN = new THREE.Vector2(0.53, -0.848);
 const skyDay = new THREE.Color(0xa9cfe8), skyDusk = new THREE.Color(0xe6a88c), skyNight = new THREE.Color(0x09111f);   // (night: a deep blue-black, a shade over the land, so trees and hills stand dark against it)
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
-export const LIGHT = { day: 1, dusk: 0, night: 0, elev: 1 };   // shared with water, weather, fog
+export const LIGHT = { day: 1, dusk: 0, night: 0, elev: 1, dark: 0 };   // shared with water, weather, fog (dark: how far you are under the Labyrinth's roof, 0 to 1: world/labyrinth.js)
 export function isNight(t) { return t >= DAY_FRACTION; }
 // elevation of the sun: 0 at sunrise, 1 at noon, 0 at sunset; through the night it only dips a little below the
 // horizon, so dusk and dawn are long, slow twilights instead of a sudden drop into darkness

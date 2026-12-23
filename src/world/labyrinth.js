@@ -820,7 +820,7 @@ export function updateLabDark(dt, cam, still = false) {
     U[9] = sun.color.r * b; U[10] = sun.color.g * b * 0.92; U[11] = sun.color.b * b * 0.8; U[12] = -ux * off; U[13] = -uz * off;
   }
   LAB_DARK.k += (want - LAB_DARK.k) * (still ? 1 : Math.min(1, dt * 1.4)); const k = LAB_DARK.k < 1e-3 ? 0 : LAB_DARK.k;
-  return U[14] = k;
+  return U[14] = LIGHT.dark = k;
 }
 // (whether p stands under the Labyrinth's roof, its holes left out: out of the rain and the wind, structures.js underRoof)
 export function underLab(L, p) {

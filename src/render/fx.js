@@ -56,8 +56,11 @@ export function fling(p, v, { size = 0.1, life = 1.2, color = 0xffffff, floor = 
 export const FX = { dust: 0 };
 const DUST = { step: { n: 2, size: 0.26, life: 0.7, out: 0.6, up: 0.35, a: 0.55 }, land: { n: [8, 18], size: [0.3, 0.5], life: 1.0, out: [1.6, 3.6], up: 0.45, a: 0.6 } };
 const _dv = new THREE.Vector3(), _dp = new THREE.Vector3(), _dc = new THREE.Color();
+// (in the Labyrinth no day falls on it: lit as if it did, every step left pale round clouds shining in the dark behind you,
+// the user, 23 Dec, "looks like bubbles". There it is a breath of dust, thin and as dim as the floor by a torch)
 function puff(x, y, z, vx, vy, vz, size, life, col, a, drag) {
-  _dc.set(col).offsetHSL(0, -0.05, 0.06 + (Math.random() - 0.5) * 0.06).multiplyScalar((0.3 + 0.7 * LIGHT.day) * a); FX.dust++;
+  a *= 1 - 0.68 * LIGHT.dark;
+  _dc.set(col).offsetHSL(0, -0.05, 0.06 + (Math.random() - 0.5) * 0.06).multiplyScalar(lerp(0.3 + 0.7 * LIGHT.day, 0.13, LIGHT.dark) * a); FX.dust++;
   spawn(_dp.set(x, y, z), _dv.set(vx, vy, vz), { life, size, col: _dc, cover: a, soft: 1, near: true, drag, grow: 1.6, grav: -0.25, turb: 0.15, wind: 0.2, fade: 0.12 });
 }
 export function stepDust(at, col, dx, dz, k = 1) {
