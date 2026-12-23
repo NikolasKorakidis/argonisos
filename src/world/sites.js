@@ -121,14 +121,15 @@ function digCave(c, i) {
   // temple's, so nothing above moves (the nearest place to any of them stands well beyond its hill). Nothing grows in the
   // cave, in front of its mouth or on the path worn down from it; the hill's slopes keep the forest.
   SITES.caves.forEach(digCave);
-  // (a small flat top for the altar and its ring of stones, the very top of the dome levelled; setPeak lays the path up
-  // too, ending there: gen.js layRoute)
-  if (pk) { setPeak(pk.x, pk.z); const y = heightAt(pk.x, pk.z) - 1.5; addPad(pk.x, pk.z, 8.5, 20, y); SITES.peak = { x: pk.x, z: pk.z, y, kind: 'peak', r: 12 }; clears.push([pk.x, pk.z, 22]); }
+  // (a small flat top for the altar and its ring of stones, the middle of the summit's floor levelled; setPeak lays the ways
+  // up too, the first ending there: gen.js layWays)
+  if (pk) { setPeak(pk.x, pk.z); const y = heightAt(pk.x, pk.z) - 1.2; addPad(pk.x, pk.z, 8.5, 13, y); SITES.peak = { x: pk.x, z: pk.z, y, kind: 'peak', r: 12 }; clears.push([pk.x, pk.z, 22]); }
   // (Patch 24) places to stop on the way up Olympos (structures.js mtnSpot), laid by the path's line, each a site of its
   // own: a ledge at the hairpin nearest halfway up, levelled, with a bench and a little shrine looking out over the
   // island; a spring in the cut of the path's uphill bank where it is deepest, a third of the way up; broken votive
-  // columns and prayer stones on a levelled stand beside the path where the crest begins; and an eagle's nest on the
-  // lesser summit. rot turns each so its +z looks out from the mountain (or, for the spring, from the bank onto the path).
+  // columns and prayer stones on a levelled stand in the saddle where the way to Skolio leaves; an eagle's nest on the
+  // Throne's highest tooth, where nobody climbs; and at the ends of the other ways (24 Dec) a fallen shrine on Skolio, the
+  // nine Muses in a half ring on their plateau, and the altar of the Sun on Profitis Ilias. rot turns each so its +z looks out from the mountain (or, for the spring, from the bank onto the path).
   if (pk) {
     const R = PEAK.route, base = R[0].y, span = SITES.peak.y - base, side = (i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.z - a.z) / l, -(b.x - a.x) / l]; };
     const up = (i) => { const [nx, nz] = side(i), p = R[i]; return heightAt(p.x + nx * 9, p.z + nz * 9) > heightAt(p.x - nx * 9, p.z - nz * 9) ? 1 : -1; };   // (which side of the line the land rises on)
@@ -138,8 +139,12 @@ function digCave(c, i) {
       const s = spot(R[t].x + ox * 8.5, R[t].z + oz * 8.5, R[t].y, 0, Math.atan2(ox, oz)); SITES.mtn.push(pad(s, 4.5, 8, 'mtn', R[t].y)); }
     { let best = -1, bi = 0; for (let i = Math.floor(R.length * 0.25); i < R.length * 0.42; i++) { if (PEAK.turns.some((q) => Math.abs(q - i) < 10)) continue; const [nx, nz] = side(i), u = up(i), cut = heightAt(R[i].x + nx * u * 8, R[i].z + nz * u * 8) - R[i].y; if (cut > best) { best = cut; bi = i; } }
       const [nx, nz] = side(bi), u = up(bi), s = spot(R[bi].x + nx * u * 3.4, R[bi].z + nz * u * 3.4, R[bi].y, 1, Math.atan2(-nx * u, -nz * u)); s.r = 3; SITES.mtn.push(s); clears.push([s.x, s.z, 3.5]); }
-    { const i = Math.max(1, PEAK.crest - 6), [nx, nz] = side(i), u = -up(i), s = spot(R[i].x + nx * u * 8, R[i].z + nz * u * 8, R[i].y, 2, Math.atan2(nx * u, nz * u)); SITES.mtn.push(pad(s, 3.5, 7, 'mtn', R[i].y)); }
+    { const j = PEAK.ways[1].pts[0], i = R.reduce((b, p, k) => (Math.hypot(p.x - j.x, p.z - j.z) < Math.hypot(R[b].x - j.x, R[b].z - j.z) ? k : b), 0) - 5, [nx, nz] = side(i), u = -up(i), s = spot(R[i].x + nx * u * 8, R[i].z + nz * u * 8, R[i].y, 2, Math.atan2(nx * u, nz * u)); SITES.mtn.push(pad(s, 3.5, 7, 'mtn', R[i].y)); }
     { const T = PEAK.towers[0]; if (T) { const s = spot(T.x, T.z, heightAt(T.x, T.z) - 0.4, 3, Math.atan2(SITES.peak.x - T.x, SITES.peak.z - T.z)); s.r = 3; SITES.mtn.push(s); } }
+    const top = (w, v) => { const p = PEAK.ways[w].pts, e = p.at(-1), b = p.at(-6), s = spot(e.x, e.z, e.y, v, Math.atan2(b.x - e.x, b.z - e.z)); SITES.mtn.push(pad(s, 5, 8, 'mtn', e.y)); clears.push([e.x, e.z, 8]); };   // (+z back the way the path comes up)
+    top(1, 4);
+    { const x = PEAK.x - 104 * 0.711 - 57 * 0.704, z = PEAK.z - 104 * 0.704 + 57 * 0.711, s = spot(x, z, 392, 5, Math.atan2(-0.704, 0.711)); s.r = 9; SITES.mtn.push(pad(s, 8, 13, 'mtn', heightAt(x, z))); clears.push([x, z, 12]); }
+    top(2, 6);
   }
   setDetail(true);   // the ground's small bumps, now that nothing will be placed by its height (see detail() in gen.js)
   layRiver([SITES.temple, SITES.house, SITES.chimera, ...SITES.olives, ...SITES.caves, SITES.town, ...SITES.spots, ...SITES.mtn].filter(Boolean).map((s) => [s.x, s.z, s.r * 1.6]).concat([[OLD_LAB.x, OLD_LAB.z, OLD_LAB.r]]));   // (Patch 24) the river, last of all, from the land as it now is: nothing above moves (river.js)

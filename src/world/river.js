@@ -14,6 +14,7 @@
 // wherever it stood higher. So every bank stands at or above the water and every bed below it, and the water's surface
 // (waterAt) is the same function the ground was carved by.
 import { heightAt, noise, fbm, setRiverHook, meadowPath, isRock } from './gen.js';
+import { LEVELS } from './olympos-land.js';
 import { clamp, lerp, smooth } from '../util/math.js';
 
 // The course, from the spring to the sea: [x, z, half width (m), depth at the deepest (m), valley side's slope, width of
@@ -113,14 +114,16 @@ export function layRiver(keep = []) {
   const land = new Float32Array(n);
   for (let i = 0; i < n; i++) { const nx = -TZ[i], nz = TX[i], h = Math.min(WL[i], WR[i]) * 0.5; land[i] = Math.min(heightAt(X[i], Z[i]), heightAt(X[i] + nx * h, Z[i] + nz * h), heightAt(X[i] - nx * h, Z[i] - nz * h)); }
   const kd = (i) => KINDS[R.K[i]];
-  W[0] = land[0] - DROP.M;
-  for (let i = 1; i < n; i++) { const k = kd(i); W[i] = k === 'K' && kd(i - 1) === 'K' ? W[i - 1] : Math.min(W[i - 1] - GRADE[k] * STEP, land[i] - DROP[k]); }
+  // (down Olympos and out over its foot the levels are the mountain's own, LEVELS: its gorge and its falls were carved to them,
+  // tools/olympos.mjs, and below the last fall they are what they always were, so the river out on the meadows stays as it was)
+  const M = LEVELS.length; for (let i = 0; i < M; i++) W[i] = LEVELS[i]; if (!M) W[0] = land[0] - DROP.M;
+  for (let i = Math.max(1, M); i < n; i++) { const k = kd(i); W[i] = k === 'K' && kd(i - 1) === 'K' ? W[i - 1] : Math.min(W[i - 1] - GRADE[k] * STEP, land[i] - DROP[k]); }
   // eased where it runs, a few times over (each time kept from rising again), but not over the falls' faces
   const steep = (i) => i > 0 && i < n - 1 && (W[i - 1] - W[i + 1]) / (2 * STEP) > 0.9;
   for (let pass = 0; pass < 3; pass++) {
     const c = W.slice();
-    for (let i = 1; i < n - 1; i++) { if (kd(i) === 'K' || steep(i)) continue; let a = 0, m = 0; for (let j = -4; j <= 4; j++) { const q = clamp(i + j, 0, n - 1); if (steep(q)) continue; a += c[q]; m++; } W[i] = Math.min(c[i], a / m); }
-    for (let i = 1; i < n; i++) W[i] = Math.min(W[i], W[i - 1] - (kd(i) === 'K' ? 0 : GRADE[kd(i)] * STEP * 0.5));
+    for (let i = Math.max(1, M); i < n - 1; i++) { if (kd(i) === 'K' || steep(i)) continue; let a = 0, m = 0; for (let j = -4; j <= 4; j++) { const q = clamp(i + j, 0, n - 1); if (steep(q)) continue; a += c[q]; m++; } W[i] = Math.min(c[i], a / m); }
+    for (let i = Math.max(1, M); i < n; i++) W[i] = Math.min(W[i], W[i - 1] - (kd(i) === 'K' ? 0 : GRADE[kd(i)] * STEP * 0.5));
   }
   // from the lake down to the sea the fall is shared out evenly down the ravine's rapids (cutting it deeper), rather than
   // kept for one drop where the land meets the beach

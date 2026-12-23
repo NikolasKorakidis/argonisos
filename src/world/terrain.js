@@ -3,7 +3,7 @@
 // 4 km. Patches are built in a small pool of workers and swapped in only when ready: while children are still being
 // built the parent stays on screen, so the ground never has holes. Skirts hide the seams between detail levels.
 import * as THREE from 'three';
-import { WORLD } from './gen.js';
+import { WORLD, heightAt } from './gen.js';
 import { seeded, hash21, tileNoise } from '../util/math.js';
 import { PRIORITY } from './pool.js';
 import { ULTRA } from '../render/quality.js';
@@ -27,7 +27,7 @@ const INDEX = (() => {
   for (let i = RES; i > 0; i--) ring.push(RES * n + i);
   for (let j = RES; j > 0; j--) ring.push(j * n);
   const s0 = n * n, L = ring.length;
-  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, sa, b, b, sa, sb); }
+  for (let k = 0; k < L; k++) { const a = ring[k], b = ring[(k + 1) % L], sa = s0 + k, sb = s0 + ((k + 1) % L); idx.push(a, b, sa, b, sb, sa); }   // (facing outwards, towards the neighbour they are seen from: facing in, they were never drawn, and the sky showed at every seam where the neighbour's edge stood higher)
   return new THREE.BufferAttribute(new Uint32Array(idx), 1);
 })();
 
@@ -69,7 +69,7 @@ export class Terrain {
   // Pick the patches to draw around point p (camera). Returns true if the ground near p is fully covered. The children's
   // picks go straight into out, and are taken back out again if this patch is drawn in their place: no lists made.
   select(nd, p, out) {
-    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + Math.max(0, p.y - 120) * 0.5;
+    const cx = nd.x0 + nd.size / 2, cz = nd.z0 + nd.size / 2, d = Math.max(0, Math.hypot(p.x - cx, p.z - cz) - nd.size * 0.5) + this.up;
     nd.lastUsed = this.frame; nd.d = d;
     if (nd.size > MIN_SIZE && d < nd.size * SPLIT) {
       const h = nd.size / 2, start = out.length;
@@ -86,6 +86,8 @@ export class Terrain {
   }
   update(camPos) {
     const f = ++this.frame, sel = this.sel; sel.length = 0;
+    const { x, z } = camPos, g = Math.max(0, heightAt(x, z), heightAt(x + 60, z), heightAt(x - 60, z), heightAt(x, z + 60), heightAt(x, z - 60));   // (the highest ground about: at a cliff's edge what lies straight below changes by hundreds of metres in a step)
+    this.up = Math.max(0, camPos.y - g - 120) * 0.5;   // (from high in the air everything is further off; by the height over the ground, not over the sea: standing on Olympos, the ground at your feet was drawn as coarsely as from a bird's height)
     this.select(this.node(-ROOT / 2, -ROOT / 2, ROOT), camPos, sel);
     for (const nd of sel) { nd.shown = f; if (nd.mesh) nd.mesh.visible = !nd.empty; }
     for (const nd of this.visible) if (nd.shown !== f && nd.mesh) nd.mesh.visible = false;
@@ -179,7 +181,7 @@ const FLOOR = `
       // each biome's floor (FLOOR_TEX), not on bare rock, fading out with distance (where the mipmaps would only grey it);
       // the forest's litter and roots only where there is wood (the woods texture) and above the beach (the review of 20
       // Nov: the forest's weight runs out over the east coast and up Olympos, and drew black roots over the sand and rock)
-      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y);
+      float fw = smoothstep(0.12, 0.45, texture2D(uWoods, vRockP.xz / uWoodsExt + 0.5).r) * smoothstep(1.5, 4.0, vRockP.y) * (1.0 - smoothstep(230.0, 330.0, vRockP.y));   // (nor above the trees on Olympos, whose snow and stone its moss dyed green)
       float fy = vBio.x * (1.0 - vRock) * fw, fv = vBio.y * (1.0 - vRock), fd = 1.0 - smoothstep(25.0, 70.0, length(vViewPosition));
       // (its colour in texels when the Pixel texture setting is on, render/pixel.js; the moss's relief, and so the light,
       // from the smooth look)

@@ -198,7 +198,7 @@ function cloudMat({ soft = false, mist = false, land = false, own = false, ring 
         float hz = max(smoothstep(uHaze.x, uHaze.y, dist), uHide); ${fade ? '' : 'c = mix(c, skyAt(vP), hz);'}
         ${land ? `c = mix(c, uFog, smoothstep(uFogR.x, uFogR.y, dist));   // (lying on the land, they're in its fog as the land is)` : ''}
         ${soft ? `// soft: the edges seen side-on thin away, and it fades as you walk into it (the fog takes over: cloudAt)
-        float a = vK * ${mist ? 'vFade * 0.6' : 'smoothstep(0.0, 0.5, abs(dot(n, normalize(vP - cameraPosition))))'} * smoothstep(10.0, ${mist ? '45.0' : '110.0'}, dist);   // (mist: soft to its rims, whichever way it's seen)
+        float a = vK * ${mist ? 'vFade * 0.6' : 'smoothstep(0.0, 0.5, abs(dot(n, normalize(vP - cameraPosition))))'} * smoothstep(${ring ? '70.0, 240.0' : mist ? '10.0, 45.0' : '10.0, 110.0'}, dist);   // (mist: soft to its rims, whichever way it's seen; a collar gone well before you are at it: its few great faces, seen from the ways that pass it, stood in the air like panes of glass)
         if (a < 0.003) discard; gl_FragColor = vec4(c, a);` : fade ? `float side = 1.0 - smoothstep(0.25, 0.6, normalize(vP - cameraPosition).y), al = mix(1.0, smoothstep(0.0, 0.3, vUp), side) * (1.0 - hz); gl_FragColor = vec4(c * al, al);` : 'gl_FragColor = vec4(c, 1.0);'}
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -232,7 +232,7 @@ class Kind {
 // ---- Fair-weather cumulus: each shape its own draw, scattered over a TILE-metre square that wraps round you. Their
 // bases lie at about one height, as real cumulus do (where the rising air is cool enough for its damp to cloud)
 const puffs = new THREE.Scene(); puffs.name = 'puffs';   // (drawn into a picture of their own: drawClouds, below)
-const TILE = 9000, BASE = 620, cumulus = [], shapes = {};
+const TILE = 9000, BASE = 700, cumulus = [], shapes = {};   // (clear of Olympos's summits: one hanging about the top at its own height was a black ceiling over the altar)
 CUMULUS.forEach(([name, n, w0, w1, floor], v) => {
   const r = seeded(101 + v * 17), K = new Kind(heapGeo(7 + v), n, cloudMat({ tile: TILE, own: true }), (i, a) => {
     const w = w0 + r() ** 1.5 * (w1 - w0);
@@ -369,7 +369,7 @@ const deckOff = new THREE.Vector2(), cuOff = new THREE.Vector2(), scudOff = new 
 // full band low down, a thinner collar over it, a halo just under the summit, and now and then in fair weather a cap
 // wrapped round the summit itself (the halo's shape drawn tight); mist lies in the valleys at its foot. Each: its shape,
 // its height (a share of the mountain's), its tube's half-width and its height in metres, its dice and which way it turns
-const RINGS = [['clouds/olympos-band', 0.5, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.68, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.86, 30, 36, 0.02, 1], ['clouds/olympos-halo', 0.97, 34, 34, 0.3, -1]];
+const RINGS = [['clouds/olympos-band', 0.37, 72, 78, 0.1, 1], ['clouds/olympos-collar', 0.56, 48, 56, 0.26, -1], ['clouds/olympos-halo', 0.7, 26, 30, 0.02, 1], ['clouds/olympos-halo', 0.96, 30, 32, 0.3, -1]];
 const MTN = { rings: [], mist: null, sheets: [], k: 0, cap: 0, capK: 0, mistK: 0 };
 const mistMat = cloudMat({ soft: true, mist: true, land: true, tint: 1.05, haze: [900, 3200] });
 // (without the pack files: a plain low-poly ring)
