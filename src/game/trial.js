@@ -752,7 +752,7 @@ export class Trial {
 // boss is (models.js) and sat upright on the stand, looking out the way the stand faces. Loaded once, the first time one is shown.
 // (cut: which way the neck's cut is turned: down under the Minotaur's head; behind the Chimera's, a beast's head lying on
 // its jaw looking out)
-const HEAD = { minotaur: { file: 'pack/minotaur', head: 'Head', neck: 'Neck', h: 3.2, cut: [0, -1, 0] }, chimera: { file: 'pack/chimera', head: 'head', neck: 'neck', len: 6, cut: [0, 0, -1], own: 'pack/chimeraHead5', was: 'pack/chimeraHead', wide: 1.9, sink: 0.37 } };
+const HEAD = { minotaur: { file: 'pack/minotaur', head: 'Head', neck: 'Neck', h: 3.2, cut: [0, -1, 0] }, chimera: { file: 'pack/chimera', head: 'head', neck: 'neck', len: 6, cut: [0, 0, -1], own: 'pack/chimeraHead5', was: 'pack/chimeraHead', wide: 1.9, sink: 0.24 } };
 const NECK = 0.6, KEEP = 0.5;   // (how much of the neck's own pull counts as the head's, and how much a vertex needs to be kept)
 const TROPHY = 1.4;   // (a little bigger than the boss wore it, so it reads as a trophy on the stand)
 const heads = {};
