@@ -20,9 +20,11 @@
 // stone to read and their groups added, the Labyrinth's own moved: again all but the plants; and on 20 December for the
 // Chimera's lair on the southern end (world/lair.js: its altar new, its stones to read added) and the Giants' cave moved to
 // the far north: again all but the plants; and later on 20 December for every fire drawn in texels, a few cards to a fire
-// (render/pixfx.js): the groups alone)
+// (render/pixfx.js): the groups alone; and on 23 December for the trees made anew by scripts of our own (trees.py), the
+// offering olives' thicker trunks with their stele, bowl and fire standing a little further out, and Olympos carved anew
+// with what stands on it: all but the tops)
 const FINGERPRINT = {
-  solids: '519934e7', tops: 'ea1a6164', uses: '3a27805b', colliders: '9f232f1d', plants: '635a3674', groups: '7d2b0a28',
+  solids: 'a2ea1a83', tops: 'ea1a6164', uses: 'f2ee7acf', colliders: '1d27fdb9', plants: '42f2ed67', groups: 'e0b6c093',
 };
 
 // (FNV-1a over numbers rounded to a fixed precision, as in world.mjs, so the last float bit doesn't count; the mesh
