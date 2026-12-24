@@ -254,6 +254,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 // A tree stands a little into the ground, deeper on a slope, so its spreading roots don't stand clear of the land on the
 // downhill side (the layout's height is the ground at the trunk; drawing only). This is on top of the sink each pack
 // model already has in its geometry, down to where its roots close into the trunk (rootTop in flora-pack.js).
+export const BOLE = { n: 9, step: 0.5 };   // (a trunk followed up to 4.5 m: bole)
 const ROOTED = SPECIES.map((s) => s.res === 'tree' && s.name !== 'titan');
 // (a matrix from one list into another, with no view made for each: a rebuild copies tens of thousands)
 function copy16(to, o, from, i) { for (let e = 0; e < 16; e++) to[o + e] = from[i + e]; }
@@ -342,13 +343,43 @@ export class Vegetation {
     if (!atlasComplete()) { let tries = 40; const again = () => { if (atlasComplete() || !--tries) bakeImpostors(models); else setTimeout(again, 500); }; setTimeout(again, 500); }
   }
   geoFor(sp, v) { return propGeo(SPECIES[sp].name, v); }
+  // How wide a tree's trunk really is a man's chest up, over the roots and under the boughs, per unit of its scale, about
+  // where it was planted: where following it begins (bole). Most of the model's points there, never less than the species' col
+  trunkR(sp, v) {
+    const P = this.geoFor(sp, v), col = SPECIES[sp].col; if (P.trunkR) return P.trunkR;
+    const p = P.geo.attributes.position, d = []; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.8 && y < 1.5) d.push(Math.hypot(p.getX(i), p.getZ(i))); }
+    d.sort((a, b) => a - b); return (P.trunkR = d.length < 6 ? col : Math.max(col, Math.min(d[Math.floor(d.length * 0.9)], d[d.length >> 1] * 1.2)));
+  }
+  // The round you and the beasts are held off, [x, z, r] from where the tree is planted: about the trunk from the knee to over
+  // the head, as it leans. The species' own figure (flora.js col) is what the woods are laid out by and can't change; our own
+  // trees (trees.py) are wider than it, the old olives by almost as much again, and one went in through the bark (the user,
+  // 24 Dec: "you see the inside")
+  trunk(sp, v) {
+    const P = this.geoFor(sp, v), col = SPECIES[sp].col, b = this.bole(sp, v); if (!b) return [0, 0, col]; if (P.trunk) return P.trunk;
+    let x = 0, z = 0, r = col; for (let k = 3; k < 12; k += 3) { x += b[k] / 3; z += b[k + 1] / 3; } for (let k = 3; k < 12; k += 3) r = Math.max(r, Math.hypot(b[k] - x, b[k + 1] - z) + b[k + 2] * 0.88);
+    return (P.trunk = [x, z, r]);
+  }
+  // ...and how it bends on its way up, which the camera is held off by and which stays whole when its crown is in the way
+  // (render/occlusion.js): its middle and its width at every BOLE.step up, [x, z, r] each, in the model's own units; followed
+  // from the foot, each step looking only about the last one's middle, so the boughs parting from it don't count
+  bole(sp, v) {
+    const P = this.geoFor(sp, v); if (P.bole !== undefined) return P.bole; if (!P.own || SPECIES[sp].res !== 'tree') return (P.bole = null);
+    const p = P.geo.attributes.position, out = new Float32Array(BOLE.n * 3), R = this.trunkR(sp, v); let cx = 0, cz = 0, r = R;
+    for (let k = 0; k < BOLE.n; k++) {
+      const y = (k + 0.5) * BOLE.step, near = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < BOLE.step * 0.6) { const x = p.getX(i) - cx, z = p.getZ(i) - cz; if (Math.hypot(x, z) < r * 1.35 + 0.05) near.push(x, z); }
+      const n = near.length / 2; if (n >= 5) { let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += near[i * 2] / n; mz += near[i * 2 + 1] / n; } const l = Math.min(1, 0.3 / (Math.hypot(mx, mz) || 1)); mx *= l; mz *= l; cx += mx; cz += mz;
+        const d = []; for (let i = 0; i < n; i++) d.push(Math.hypot(near[i * 2] - mx, near[i * 2 + 1] - mz)); d.sort((a, b) => a - b); r = Math.min(k ? r * 1.15 : 1e9, Math.max(0.12, d[Math.floor(n * 0.88)])); }
+      out.set([cx, cz, r], k * 3);
+    }
+    return (P.bole = out);
+  }
   // One stand-in of every species and variant in each of its bands' materials, for the loading screen to compile their
   // shaders (main.js warmUp) before any of them first comes into view (shared programs make most of these the same one)
   // (also: a material made from each near one, compiled with them: the faded copy for when a tree hides the hero)
   warmMeshes(also) {
-    const g = new THREE.Group(), I = new THREE.Matrix4(), add = (geo, mat, more) => { const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, I); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); if (more && also) add(geo, also(mat)); };
+    const g = new THREE.Group(), I = new THREE.Matrix4(), add = (geo, mat, more) => { const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, I); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); if (more && also) add(geo, also(mat, false, more === 'wood')); };
     for (let sp = 0; sp < SPECIES.length; sp++) for (let v = 0; v < looks(sp); v++) { const P = this.geoFor(sp, v);
-      for (const band of ULTRA ? 'nfgr' : 'nf') { add(P.geo, cut(P.mat || propMat, band), band === 'n'); if (P.cards) add(P.cards, cut(P.cardMat || leafMat, band), band === 'n'); } }
+      for (const band of ULTRA ? 'nfgr' : 'nf') { add(P.geo, cut(P.mat || propMat, band), band === 'n' && (P.own && SPECIES[sp].res === 'tree' ? 'wood' : true)); if (P.cards) add(P.cards, cut(P.cardMat || leafMat, band), band === 'n'); } }
     add(this.geoFor(SPECIES.findIndex((s) => s.name === 'rock'), 0).geo, ROCK_MAT);   // (and the stone as the stones you pick up are drawn in it, uncut: pickups.js)
     const im = this.buildImpostors(new Float32Array(STRIDE), new Set()); this.group.remove(im); im.frustumCulled = false; im.userData.ownGeometry = true; g.add(im);   // (and the impostors'; its geometry its own, for the warm-up to dispose)
     return g;
@@ -690,6 +721,8 @@ export class Vegetation {
   }
   // How high tree i of near cell cx,cz stands, as it is drawn (sunk a little on a slope: matrixOf)
   footY(cx, cz, i) { const it = this.near.get(cx + ',' + cz)?.items; return it ? matrixOf(it, i, false).elements[13] : null; }
+  // ...and just how it is drawn in its batch: where, turned and how big, as a matrix
+  matrixAt(cell, i, to) { return to.copy(matrixOf(cell.items, i, false)); }
   // One tree or rock as its own little object (for felling animations): instanced meshes of count 1 in a group
   // (geo: a part of its wood instead of all of it, and mat its bark: a felled one's, harvest.js)
   single(sp, v, geo, mat) {

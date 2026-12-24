@@ -20,7 +20,7 @@ const CALM = new Set(['idle', 'wander', 'graze']), BIT = { aware: 1, guard: 2, r
 const TURN = { every: 0.4, least: 1.5, boss: 9, stay: 7, blow: 12, mind: 8 };   // (looked at every so many seconds; kept at least that long; how much nearer another must be, metres; what a blow counts for, metres, and for how long it is minded, s)
 const GROUP = { r: 100, hp: 0.3, dmg: 0.04, most: 5 };   // (each friend within r metres: so much more health, so much harder blows, up to so many of you)
 export const MOVE = ['dir', 'v', 'flip', 'secs', 'reel', 'more', 'bellow', 'enrage', 'wall', 'again', 'to', 'bite'];   // (what of a boss's move the others must be told, besides how far into it it is)
-const SKIP = new Set(['body', 'T', 'pos', 'far', 'src', 'said', 'mother', 'brood', 'nav', 'route', 'move', 'ctl', 'ch', 'stone', 'dropped', 'arrows', 'saidMove', 'snaps', 'low', 'calledBy', 'id', 'v', 'down', 'shove', 'free', 'minds', 'at', 'gaveT', 'mineT', 'turnAt', 'reelMine', 'heard', 'lastMove', 'gone', 'dead']);
+const SKIP = new Set(['body', 'T', 'pos', 'far', 'src', 'said', 'mother', 'brood', 'nav', 'route', 'move', 'ctl', 'ch', 'stone', 'dropped', 'arrows', 'saidMove', 'snaps', 'low', 'calledBy', 'born', 'id', 'v', 'down', 'shove', 'free', 'minds', 'at', 'gaveT', 'mineT', 'turnAt', 'reelMine', 'heard', 'lastMove', 'gone', 'dead']);
 const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000, num = Number.isFinite, vec = (a) => Array.isArray(a) && a.length === 3 && a.every(num);
 // a plain copy of what can be sent: numbers, words, yes and no, places ({ $: [x, y, z] }) and lists and maps of them
 function plain(o, skip = SKIP, deep = 0) {
