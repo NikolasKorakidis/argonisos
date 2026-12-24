@@ -65,7 +65,9 @@ edit) · `legacy/` the old prologue prototype (`classic.html`, `play.html`, `gam
   so never fitted, stretched, pruned, sunk or darkened as the pack's plants are (what is said above of those holds for what is left of them). Their
   bark lies along each limb by `aBark` (the model's UV: metres round and along, +1000 for each kind of bark, under -400 a cut face; `BARK_UV_MAT`,
   `wood.js`). No leaf hangs under 2.9 m on the meadows' kinds (`SMALL` in the script). A felled one is cut through at its real height
-  (`world/felled.js`: `cutTree` the stump and what falls, `logGeo` the log, all in its own bark).
+  (`world/felled.js`: `cutTree` the stump and what falls, `logGeo` the log, all in its own bark). How wide a trunk is to walk into is measured on
+  its model (`veg.trunk`, a collider's `px`, `pz`, `r`), and its bend, for the camera, too (`veg.bole`); `col` in `flora.js` only lays the woods out. In the camera's way a tree's
+  leaves and boughs go, never its trunk (`thinnedCopy`, `occlusion.js`).
 - **Fonts:** titles, names and labels use **Stoix** (Eireni Moutoussi, SIL OFL; `assets/fonts/stoix/` with its `OFL.txt`, which must stay
   beside it; its Latin letters are drawn the Greek way, S as Σ, D as Δ), falling back to Cinzel for the signs it lacks;
   running text stays in Alegreya Sans. The source files are in `incoming assets/fonts/stoix/`.

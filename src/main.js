@@ -90,7 +90,7 @@ veg.onCell = (key, items, cx, cz) => {
   const list = [];
   for (let i = 0; i < items.length / STRIDE; i++) {
     const o = i * STRIDE, sp = SPECIES[items[o]]; if (!sp.col || !(items[o + 6] > 0) || veg.gone(`${cx},${cz},${i}`)) continue;   // (nor what lies under something built, nor the slots the layout left empty, at no size: review, an axe felled them from thin air)
-    const s = items[o + 6]; list.push({ x: items[o + 2], z: items[o + 4], y: items[o + 3], r: sp.col * s, h: sp.h ? sp.h * s * 1.4 : undefined, ref: { cx, cz, i, sp: items[o], s } });
+    const s = items[o + 6], [tx, tz, tr] = veg.trunk(items[o], items[o + 1]), cs = Math.cos(items[o + 5]) * s, sn = Math.sin(items[o + 5]) * s; list.push({ x: items[o + 2], z: items[o + 4], px: items[o + 2] + tx * cs + tz * sn, pz: items[o + 4] - tx * sn + tz * cs, y: items[o + 3], r: tr * s, h: sp.h ? sp.h * s * 1.4 : undefined, ref: { cx, cz, i, sp: items[o], s } });
   }
   colliders.addGroup('v' + key, list);
 };

@@ -4,6 +4,19 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-47', name: 'Patch 47', title: 'Seen and Solid', date: '24 December 2026',
+    intro: 'Two things put right that you found while playing together.',
+    sections: [
+      { t: 'Playing together', icon: 'ship', items: [
+        '<b>The animals can be seen again.</b> Deer, boars, hares and foxes were there in a shared world, and could strike you, but nobody could see them.',
+      ] },
+      { t: 'The woods', icon: 'tree', items: [
+        '<b>No more hollow trees.</b> A trunk close to your eyes stays solid: only the leaves and boughs in your way thin out.',
+        '<b>Every trunk is as wide as it looks</b>, so neither you nor your view goes in through the bark.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-46', name: 'Patch 46', title: 'Open Harbour', date: '24 December 2026',
     intro: 'The ship can put to sea: playing together is open to everyone, wherever your friends are.',
     sections: [
