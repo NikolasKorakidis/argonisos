@@ -1,8 +1,7 @@
 # Playing together
 
-**Status: being built, December 2026 (branch `coop-net`), as proposed below; the three decisions at the end were taken as
-recommended. Steps 1 to 4 work between two games on one computer and are tested so; step 5 waits for the menus and for a
-server online ("Putting it online").**
+**Status: built, December 2026, as proposed below; the three decisions at the end were taken as
+recommended. All five steps are in the game, and since 24 December 2026 the rooms are online ("Putting it online").**
 
 ## What was built, and where it differs from the proposal
 
@@ -29,8 +28,9 @@ The server needs an account of your own with Cloudflare; the free plan is enough
 3. That address goes into `LIVE` in `src/net/line.js`, beginning `wss://` instead of `https://`, and the game is published
    as always.
 
-Until then "play together" on the live site says that it is not ready; on `npm run dev` it works, for anyone on the same
-network.
+Done on 24 December 2026. After a change to `server/room.js` or `server/worker.js`, run step 2 again: the site's own deploy
+does not touch the rooms. A game older or newer than the room's island is turned away (`WORLD_LAYOUT`). On `npm run dev` the
+rooms are the dev server's own; `?rooms=wss://…` there plays through the live ones.
 
 ## In short
 

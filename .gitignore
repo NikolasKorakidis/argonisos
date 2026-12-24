@@ -36,3 +36,5 @@ assets/video/intros/
 # The rooms of the dev server (playing together on this computer: tools/dev-server.mjs)
 .rooms/
 __pycache__/
+# What wrangler keeps while it works (server/: the account it is signed in to, its simulator)
+.wrangler/
