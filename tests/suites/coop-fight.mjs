@@ -10,6 +10,14 @@ export default {
     const D = await duo(s), [t, b] = D.games; await Promise.all([t, b].map((r) => r.eval(calm)));
     const at = await t.eval(`return [P.pos.x, P.pos.z]`); await b.eval(`P.spawn(${at[0]} + 3, ${at[1]}); return 1`); await t.until(`[...g.net.others.values()][0].pos.distanceTo(P.pos) < 5`, 5000);
     const one = (r, f) => r.eval(`const c = g.creatures.list.find((c) => c.id === window.__id) || g.creatures.list[0]; ${f}`), name = async () => { const id = await t.eval(`return until(() => g.creatures.list[0]?.id, 3000)`); await Promise.all([t, b].map((r) => r.eval(`window.__id = '${id}'; return 1`))); return id; };
+    // ---- every kind has a body to be seen by, on both screens and the same one (the user, 24 Dec: the animals were there, and struck, unseen)
+    const KINDS = ['deer', 'hog', 'rabbit', 'fox', 'dryad', 'dryadling', 'skeleton', 'skeletonArcher', 'giant'];
+    await t.eval(`g.creatures.hold = true; ${JSON.stringify(KINDS)}.forEach((k, i) => { for (const young of [false, true]) g.creatures.spawn(k, P.pos.x + 5 + i * 3, P.pos.z + (young ? 8 : 12), { level: 0, young }); }); return 1`);
+    const bodies = (r) => r.eval(`const all = () => g.creatures.list.map((c) => { const m = []; c.body.obj.traverse((o) => { let on = o.isMesh; for (let p = o; p; p = p.parent) on &&= p.visible; if (on) m.push(o.name); }); return [c.id, c.type + (c.young ? ' (young)' : ''), m.join('+'), m.length]; });
+      await until(() => g.creatures.list.length >= ${2 * KINDS.length} && all().every((q) => q[0] && q[3]), 8000); return all()`), [seenA, seenB] = await Promise.all([t, b].map(bodies)), none = (l) => l.filter((q) => !q[3]).map((q) => q[1]).join(', ');
+    s.check('every creature has a body, for the one whose it is', seenA.length === 2 * KINDS.length && !none(seenA), `${seenA.length} there, unseen: ${none(seenA)}`); s.check('and for the friend', seenB.length === 2 * KINDS.length && !none(seenB), `${seenB.length} there, unseen: ${none(seenB)}`);
+    { const other = new Map(seenB.map((q) => [q[0], q[2]])), odd = seenA.filter((q) => other.get(q[0]) !== q[2]); s.check('with the same coat for both', !odd.length, odd.map((q) => `${q[1]}: ${q[2]} / ${other.get(q[0])}`).join(' | ')); }
+    await t.eval(`g.creatures.hold = false; return 1`); await Promise.all([t, b].map((r) => r.eval(calm))); await Promise.all([t, b].map((r) => r.until('!g.creatures.list.length', 4000)));
     // ---- a deer at peace
     await t.eval(`const c = g.creatures.spawn('deer', P.pos.x + 14, P.pos.z + 6, { level: 1, young: false }); c.yaw = 1; c.senseK0 = 1; return 1`); await name();
     await b.step('a beast near one of you is there for the other', `const c = await until(() => g.creatures.list[0], 4000); return c && c.type === 'deer' && c.far && c.level === 1 && !c.young ? true : c ? [c.type, c.far, c.level, c.young].join() : 'none';`);

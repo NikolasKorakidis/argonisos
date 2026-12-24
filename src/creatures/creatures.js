@@ -137,7 +137,7 @@ export class Creatures {
   constructor(g) { this.g = g; this.list = []; this.t = 0; this.plates = new Map(); preloadBodies(); this.nav = new Nav(g.colliders, BIG, (c) => g.trial?.clearLine(c, c.pos.distanceTo(g.player.pos)), OVER); this.unsticks = 0; this.unjams = 0; this.calls = 0; this.noise = 0; this.clashT = 0; this.pv = new THREE.Vector3(); this.pp0 = null; this.box = document.createElement('div'); this.box.id = 'plates'; document.getElementById('hud').appendChild(this.box); }
   spawn(type, x, z, o = {}) {
     const T = TYPES[type], level = o.level ?? (Math.random() < 0.12 ? (Math.random() < 0.25 ? 2 : 1) : 0), k = 1 + 0.25 * level;
-    const net = this.g.net?.on, body = makeBody(type, level, x, z, o.young, T.size, T.pace, net && o.look === undefined ? { ...o, look: [x, z] } : o), y = Math.max(heightAt(x, z), -0.3), young = !!body.young, yk = young ? YOUNG_K : 1;
+    const net = this.g.net?.on, body = makeBody(type, level, x, z, o.young, T.size, T.pace, o.look === undefined ? { ...o, look: [x, z] } : o), y = Math.max(heightAt(x, z), -0.3), young = !!body.young, yk = young ? YOUNG_K : 1;
     body.obj.position.set(x, y, z); body.obj.rotation.order = 'YXZ'; body.obj.userData.nearShadow = true; this.g.scene.add(body.obj);   // (it moves: it casts into the near shadow map only, render/core.js)
     const c = { type, T: young ? youngOf(type) : T, body, level, young, dropK: yk, hp: rr(...T.hp) * k * yk, max: 0, pos: body.obj.position, yaw: Math.random() * 6.28, speed: 0, state: 'idle', t: Math.random() * 4, target: null, home: new THREE.Vector3(x, y, z),
       atkCd: rr(0.5, 1.5), rangedCd: rr(2, 4), hitT: 0, flash: 0, aware: !!o.aware, dmgK: k * yk, deadT: 0, boss: o.boss, summoned: o.summoned, vy: 0, stuck: 0, lastP: new THREE.Vector3(x, y, z) };
@@ -146,7 +146,7 @@ export class Creatures {
     if (T.smart) { c.lastSeen = o.aware ? this.g.player.pos.clone() : new THREE.Vector3(x, y, z); c.lastVel = new THREE.Vector3(); c.seenT = o.aware ? 0 : 99; c.spin = Math.random() < 0.5 ? -1 : 1;
       if (o.post) { const q = o.post === true ? {} : o.post; c.post = { x, z, yaw: q.yaw ?? c.yaw, patrol: q.patrol?.map((p) => ({ x: p.x, z: p.z })) || null, wait: q.wait || [2, 5], i: 0 }; c.yaw = c.post.yaw; } }
     if (o.summoned && T.risen && !o.far) { const R = T.risen; c.hp *= R.hp; c.dmgK *= R.dmg; c.pace = rr(...R.pace); c.rise = RISE; c.slot = Math.random() * 6.283; c.spin = Math.random() < 0.5 ? -1 : 1; c.rattleT = rr(1, 3); this.g.sound?.('boneRise', { at: c.pos }); }
-    if (net && !o.far) { c.born = [x, z]; if (o.look !== undefined || o.age !== undefined) c.pick = { look: o.look, age: o.age }; c.mineT = performance.now(); }   // (what the others need to make the same one: net/beasts.js)
+    if (!o.far) { c.born = [x, z]; if (o.look !== undefined || o.age !== undefined) c.pick = { look: o.look, age: o.age }; if (net) c.mineT = performance.now(); }   // (what the others need to make the same one, kept from the first: a friend may come later: net/beasts.js)
     c.max = c.hp; this.list.push(c); return c;
   }
   knows(type) { return Object.hasOwn(TYPES, type); }

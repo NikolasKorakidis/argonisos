@@ -124,7 +124,7 @@ function packTemplate(kind) {
 // (the same skeleton, at the same rest, so the bind it was exported with still holds), on the body's material
 function wear(m, look) {
   const own = [], bones = {}; m.traverse((o) => { if (o.isSkinnedMesh) own.push(o); if (o.isBone) bones[o.name] = o; });
-  if (!own.length || look.skeleton.bones.some((b) => !bones[b.name])) return;
+  if (!own.length || !look || look.skeleton.bones.some((b) => !bones[b.name])) return;
   const v = new THREE.SkinnedMesh(look.geometry, own[0].material); v.name = look.name; v.castShadow = v.receiveShadow = true; v.frustumCulled = false;
   v.bind(new THREE.Skeleton(look.skeleton.bones.map((b) => bones[b.name]), look.skeleton.boneInverses), look.bindMatrix);
   own[0].parent.add(v); for (const o of own) o.removeFromParent();
@@ -134,9 +134,10 @@ class PackBody {
     this.obj = new THREE.Group(); this.mixer = null; this.acts = {}; this.cur = null; this.mats = []; this.speedRef = PACK[kind].run; this.walkRef = PACK[kind].walk; this.len = PACK[kind].len * scale; this.lean = { z: 0, x: 0, r: 0 };
     packTemplate(kind).then((T) => {
       if (this.gone) return; const m = cloneSkinned(T.root); m.scale.multiplyScalar(scale);
-      // (which one goes by where it was born: the spawner has put the body there by the time its model is in; or the one
-      // asked for, look: the fight arena's, src/dev/arena.js)
-      if (T.looks.length) wear(m, T.looks[look !== undefined ? look % T.looks.length : Math.floor(hash21(Math.round(this.obj.position.x * 10), Math.round(this.obj.position.z * 10)) * T.looks.length)]);
+      // (which one goes by where it was born: look, that place [x, z], the same on every screen of those playing together;
+      // or a number, the one asked for: the fight arena's, src/dev/arena.js; without either, where its body stands)
+      const [lx, lz] = Array.isArray(look) ? look : [this.obj.position.x, this.obj.position.z];
+      if (T.looks.length) wear(m, T.looks[typeof look === 'number' ? look % T.looks.length : Math.floor(hash21(Math.round(lx * 10), Math.round(lz * 10)) * T.looks.length)]);
       m.traverse((o) => { if (o.isMesh) { o.material = [].concat(o.material).map((mt) => { const c = pixelate(mt.clone(), 'fur'); c.userData.shared = false; this.mats.push(c); return c; }); if (o.material.length === 1) o.material = o.material[0]; } });   // (the coat in texels, on the body as it rests: render/pixel.js)
       this.obj.add(m); this.mixer = new THREE.AnimationMixer(m);
       for (const [k, clip] of Object.entries(T.clips)) this.acts[k] = this.mixer.clipAction(clip);
