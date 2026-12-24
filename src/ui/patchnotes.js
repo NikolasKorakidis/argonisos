@@ -4,6 +4,16 @@ import { glyph } from './icons.js';
 
 export const PATCHES = [
   {
+    id: 'patch-46', name: 'Patch 46', title: 'Open Harbour', date: '24 December 2026',
+    intro: 'The ship can put to sea: playing together is open to everyone, wherever your friends are.',
+    sections: [
+      { t: 'Playing together', icon: 'ship', items: [
+        '<b>Invite your friends from anywhere.</b> Open the pause menu, choose Call Your Friends, and send them the link or read them the six letters on the sail. Up to four of you on one island, with no account and nothing to install.',
+        '<b>The island waits for you.</b> It is kept when you all leave, so come back by the same link or code. One that nobody visits for half a year is let go.',
+      ] },
+    ],
+  },
+  {
     id: 'patch-45', name: 'Patch 45', title: 'Root and Rain', date: '23 December 2026',
     intro: 'The woods have been grown again from the root, Olympos carved anew, and the Labyrinth is dark once more.',
     sections: [

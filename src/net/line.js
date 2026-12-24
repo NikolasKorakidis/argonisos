@@ -2,9 +2,9 @@
 // sooner at first and then less often, and the room's own copy of the world comes down anew. Nothing here knows the game.
 //
 // Where the rooms are: beside the game itself on this computer or the local network (the dev server and the tests' answer
-// /room/…); for the live site, the address of the Cloudflare worker (server/wrangler.toml; docs/plans/coop.md), empty until
-// there is one, and playing together says it isn't open yet. ?rooms=wss://… tries another, on this computer only.
-const LIVE = '';
+// /room/…); for the live site, the address of the Cloudflare worker (server/wrangler.toml; docs/plans/coop.md); left
+// empty, playing together says it isn't open yet. ?rooms=wss://… tries another, on this computer only.
+const LIVE = 'wss://argonisos-rooms.korakidisn.workers.dev';
 const here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[\w-]+\.local)$/.test(location.hostname);
 const asked = here && new URLSearchParams(location.search).get('rooms');
 export const ROOMS = asked || (here ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}` : LIVE);
