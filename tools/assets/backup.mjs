@@ -5,13 +5,21 @@
 // them again), all but the ones the game loads. The public site is built from it with these files (pages.yml).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), DIR = path.join(ROOT, '.assets-git');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), DIR = path.join(ROOT, '.assets-git');
 const REMOTE = process.env.ASSETS_REMOTE || 'https://github.com/NikolasKorakidis/argonisos-assets.git';
-const PATHS = ['assets/models/pack', 'assets/sounds/pack', 'assets/ui/pack', 'assets/video/pack', 'incoming assets/catalogue'];
+const PATHS = ['assets/models/pack', 'assets/sounds/pack', 'assets/ui/pack', 'assets/video/pack', 'incoming assets/catalogue',
+  // (and what is ours or was fetched by hand, so isn't in the team's drive: small, and nothing else has a copy)
+  'incoming assets/mixamo', 'incoming assets/fonts', 'incoming assets/video', 'incoming assets/guids.tsv', 'incoming assets/audio/voice', 'incoming assets/audio/pixabay-cinematic-thud', 'incoming assets/audio/pixabay-pillow-hit'];
 const git = (...a) => execFileSync('git', ['--git-dir', DIR, '--work-tree', ROOT, '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...a], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-if (!fs.existsSync(DIR)) { execFileSync('git', ['init', '-q', '--bare', '-b', 'main', DIR]); git('config', 'core.bare', 'false'); git('remote', 'add', 'origin', REMOTE); }
+const stop = (why) => { console.error(why); process.exit(1); };
+// The live site is built from this backup, so it must never go backwards. On a computer that hasn't fetched the pack files,
+// or not the newest, what is missing here would be recorded as deleted: npm run setup comes first.
+if (!fs.existsSync(DIR)) stop('No .assets-git here: run npm run setup first, which fetches the pack files and their history.');
+git('fetch', '-q', 'origin', 'main');
+try { git('merge-base', '--is-ancestor', 'origin/main', 'HEAD'); } catch { stop('The private repo has newer pack files than this computer: run npm run setup -- --packs first.'); }
 git('add', '-f', '--all', '--', ...PATHS, ':(exclude)incoming assets/catalogue/*.blend*', ':(exclude)assets/models/pack/all', ':(exclude)assets/models/pack/all-lod*');   // (-f: this repo's .gitignore names them; every model on its own is made again by everything.mjs)
 // ...except the few of pack/all the game itself loads (the cape, the chests, bones, the temple's furnishings): the public
 // site is built from this backup (.github/workflows/pages.yml), so those must be in it. Found in the code: whole names
@@ -33,6 +41,8 @@ for (const f of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true }).filt
 const files = [...used].map((u) => `assets/models/pack/${u}.glb`), gone = files.filter((f) => !fs.existsSync(path.join(ROOT, f)));
 if (gone.length) { console.error('the game loads these, but they are missing (node tools/assets/everything.mjs):\n  ' + gone.join('\n  ')); process.exit(1); }
 git('add', '-f', '--', ...files);
+const lost = git('diff', '--cached', '--name-only', '--diff-filter=D').split('\n').filter(Boolean);
+if (lost.length > 20 && !process.argv.includes('--deleted')) { git('reset', '-q'); stop(`${lost.length} files in the backup are missing here (${lost.slice(0, 3).join(', ')}…). If you meant to delete them, run this again with --deleted.`); }
 if (!git('status', '--porcelain', '--', ...PATHS).trim()) { console.log('nothing new to back up'); process.exit(0); }
 git('commit', '-q', '-m', `Backup ${new Date().toISOString().slice(0, 10)}`);
 git('push', '-q', '-u', 'origin', 'main');

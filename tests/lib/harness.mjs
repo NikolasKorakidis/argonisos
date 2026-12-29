@@ -13,7 +13,8 @@ export const REPORTS = path.join(ROOT, 'tests/reports');
 // tabs pushed 60 fps down to 22 in one run): the 1-minute load average over a third of the cores. Timings and the like
 // are then recorded but not failed (Run.budget).
 export const busy = () => os.loadavg()[0] > os.cpus().length * 0.35;
-export const GPU_ARGS = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+// (the way to the card each system has: Metal on a Mac, Direct3D 11 on Windows, as players' browsers use, and Vulkan elsewhere)
+export const GPU_ARGS = [`--use-angle=${{ darwin: 'metal', win32: 'd3d11' }[process.platform] || 'vulkan'}`, '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 export const launch = (headed = false, extra = []) => chromium.launch({ headless: !headed, args: [...GPU_ARGS, ...extra] });
 
 // Errors the page may print that say nothing about the game (a missing favicon)
