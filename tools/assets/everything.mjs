@@ -7,13 +7,14 @@
 // again (after a change to kinds.mjs). All of it stays out of the public repo with the rest of pack/.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
 import { kindOf, KINDS } from './kinds.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolve(HERE, '../..');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
 const OUT = path.join(ROOT, 'assets/models/pack/all'), TEX = path.join(ROOT, 'assets/models/pack/tex'), WORK = path.join(OUT, '.records');
-const BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender';
+const BLENDER = process.env.BLENDER || '/Applications/Blender.app/Contents/MacOS/Blender';
 const args = process.argv.slice(2), sortOnly = args.includes('--sort'), want = args.filter((a) => !a.startsWith('--'));
 fs.mkdirSync(WORK, { recursive: true }); fs.mkdirSync(TEX, { recursive: true });
 

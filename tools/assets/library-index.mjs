@@ -4,8 +4,9 @@
 // materials it can't find (most packs paint everything from one atlas).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), PACK = path.join(ROOT, 'incoming assets/Argonisos-Assets/Assets');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), PACK = path.join(ROOT, 'incoming assets/Argonisos-Assets/Assets');
 const walk = (d, out = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, out); else out.push(p); } return out; };
 const files = walk(PACK), guid = new Map();
 for (const f of files) if (f.endsWith('.meta')) { const m = fs.readFileSync(f, 'utf8').match(/^guid: (\w+)/m); if (m) guid.set(m[1], f.slice(0, -5)); }

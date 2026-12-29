@@ -16,10 +16,11 @@
 //   normalised 16-bit numbers (glTF allows it; three's loader reads them).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { FBXLoader } from '../../vendor/three/jsm/loaders/FBXLoader.js';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolve(HERE, '../..');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
 const SRC = path.join(ROOT, 'incoming assets/mixamo'), OUT = path.join(ROOT, 'assets/models');
 // [our name, Mixamo's file (or a list of files, the first found taken), options]: loop (a cycle: only its steady travel
 // taken out), cut ([from, to] seconds), rate (played this much faster in the file itself), optional (left out, and the

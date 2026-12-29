@@ -29,11 +29,12 @@
 // all of this stays out of the public repo (git-ignored); tools/assets/backup.mjs takes assets/sounds/pack whole.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolve(HERE, '../..');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../..');
 const PACK = process.env.PACK || path.join(ROOT, 'incoming assets/Argonisos-Assets/Assets'), OUT = path.join(ROOT, 'assets/sounds/pack');
 const { sounds, soundGroups = {}, soundDirs = {}, music } = JSON.parse(fs.readFileSync(path.join(HERE, 'manifest.json'), 'utf8'));
 const FINALS = path.join(ROOT, soundDirs.finals || ''), MUSIC = path.join(ROOT, soundDirs.music || ''), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'argonisos-sounds-'));

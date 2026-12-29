@@ -1,0 +1,4 @@
+# The same line endings on every computer (Git for Windows would otherwise turn them, and every file would show as changed)
+* text=auto eol=lf
+# As it came from its author
+assets/fonts/stoix/OFL.txt -text

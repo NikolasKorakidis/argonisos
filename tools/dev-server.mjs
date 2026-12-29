@@ -67,7 +67,7 @@ fs.watch(ROOT, { recursive: true }, (_, name) => {
 
 // (open to the local network, so the game can be tried from another computer or a phone at home; the private files stay
 // refused above whatever the case. npm run dev:local keeps it to this machine, e.g. on a network you don't trust)
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.argv.includes('--local') ? '127.0.0.1' : process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, () => {
   console.log(`Argonisos dev server: http://localhost:${PORT}  (pages reload when files change)`);
   // (and where other machines on the network find it)

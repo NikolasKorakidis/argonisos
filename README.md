@@ -4,6 +4,10 @@ An open-world survival game in three.js, in the spirit of Valheim: you wake on N
 make from what you pick up, build shelter against the cold and the rain, and track down the beasts that rule each land.
 
 ## Run
+Once, on a new computer (Node 22 or newer; `docs/handover.md` has the steps in full):
+```bash
+npm run setup # the packages, the tests' browser and, for those who may read them, the licensed models and sounds
+```
 ES modules need a local server:
 ```bash
 npm run dev   # then open http://localhost:8000
@@ -13,7 +17,6 @@ The dev server reloads open pages when a file changes. three.js r160 is vendored
 
 ## Test
 ```bash
-npm install && npx playwright install chromium   # once
 npm test              # every suite: the whole trial end to end, building, features, movement, bosses, performance, looks
 npm run test:quick    # without the slow ones (perf, visual, creatures, combat, light, structures)
 npm run playtest -- --minutes 20   # a bot plays on its own and writes a report of what went wrong
@@ -50,7 +53,9 @@ Debug: F3 info line · F9 free camera · T (with F3 on) time ×60.
 ## Code
 - `src/`: the game. `assets/models/`: models and textures. `vendor/three/`: three.js r160 and its add-ons (untouched).
   `legacy/`: the old prototype. `tests/`: the suites and the playtest bot. `tools/`: the dev server, the checks, a lint
-  hook for Claude Code and the asset pipeline. `docs/plans/`: plans, each with its status; `docs/reviews/`: reviews.
+  hook for Claude Code and the asset pipeline. `docs/handover.md`: where the work
+  stands, what was decided and what is open; `docs/code-map.md`: what each file does; `docs/plans/`: plans, each with its
+  status; `docs/reviews/`: reviews.
 - `src/world`: generation (`gen.js`), sites, streamed terrain (`terrain.js` + `terrain-worker.js` in a worker pool),
   vegetation in three bands (full trees, light far meshes, impostor cards), grass, sky, water, weather, storm wall,
   pickups, structures.
